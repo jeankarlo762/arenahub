@@ -12,7 +12,7 @@ const sizes = {
   xl: 'text-6xl',
 }
 
-export function MTLogo({ size = 'md', color = '#F2B705', className = '' }: MKLogoProps) {
+export function MTLogo({ size = 'md', color = '#B80000', className = '' }: MKLogoProps) {
   return (
     <span
       className={`font-black italic tracking-tighter leading-none select-none ${sizes[size]} ${className}`}

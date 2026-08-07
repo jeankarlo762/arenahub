@@ -13,7 +13,7 @@ export default function Logo({ size = 'md' }: LogoProps) {
   return (
     <div className="flex items-center gap-2 leading-none">
       <span
-        className={`${s.mk} font-black italic text-[#F2B705]`}
+        className={`${s.mk} font-black italic text-[#B80000]`}
         style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.04em' }}
       >
         MK

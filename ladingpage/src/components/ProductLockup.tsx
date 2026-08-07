@@ -14,7 +14,7 @@ export default function ProductLockup({ size = 'hero' }: ProductLockupProps) {
       </span>
       <div className="flex items-baseline gap-2">
         <span
-          className={`${isHero ? 'text-5xl md:text-7xl' : 'text-3xl'} font-black italic text-[#F2B705] leading-none`}
+          className={`${isHero ? 'text-5xl md:text-7xl' : 'text-3xl'} font-black italic text-[#B80000] leading-none`}
           style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.04em' }}
         >
           Arena

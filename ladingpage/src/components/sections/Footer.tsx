@@ -15,7 +15,7 @@ export default function Footer() {
     <footer className="relative border-t border-white/8" style={{ background: '#0A0A0A' }}>
       {/* Diagonal amber accent bottom */}
       <div
-        className="absolute bottom-0 right-0 left-0 h-px bg-[#F2B705] opacity-20"
+        className="absolute bottom-0 right-0 left-0 h-px bg-[#B80000] opacity-20"
         style={{ transform: 'skewX(-9deg)' }}
       />
 
@@ -67,7 +67,7 @@ export default function Footer() {
                 href={`mailto:${LINKS.contact}`}
                 className="flex items-center gap-2 text-sm text-white/55 hover:text-white transition-colors"
               >
-                <Mail size={14} className="text-[#F2B705]" />
+                <Mail size={14} className="text-[#B80000]" />
                 {LINKS.contact}
               </a>
               <a
@@ -76,7 +76,7 @@ export default function Footer() {
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 text-sm text-white/55 hover:text-white transition-colors"
               >
-                <span className="text-[#F2B705] text-xs font-bold">IG</span>
+                <span className="text-[#B80000] text-xs font-bold">IG</span>
                 {LINKS.instagram}
               </a>
             </div>
@@ -89,7 +89,7 @@ export default function Footer() {
           </p>
           <div className="flex items-center gap-1 text-xs text-white/20">
             <span>Feito com</span>
-            <span className="text-[#F2B705]">♥</span>
+            <span className="text-[#B80000]">♥</span>
             <span>pela MK Sistemas</span>
           </div>
         </div>

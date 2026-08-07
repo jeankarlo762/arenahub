@@ -17,13 +17,13 @@ export default function Hero() {
       <div
         className="absolute top-0 right-0 w-[600px] h-[600px] opacity-[0.04] pointer-events-none"
         style={{
-          background: 'linear-gradient(135deg, #F2B705 0%, transparent 60%)',
+          background: 'linear-gradient(135deg, #B80000 0%, transparent 60%)',
           transform: 'skewX(-9deg)',
           transformOrigin: 'top right',
         }}
       />
       <div
-        className="absolute bottom-0 left-0 w-[400px] h-[2px] bg-[#F2B705] opacity-20 pointer-events-none"
+        className="absolute bottom-0 left-0 w-[400px] h-[2px] bg-[#B80000] opacity-20 pointer-events-none"
         style={{ transform: 'skewX(-9deg)' }}
       />
 
@@ -41,7 +41,7 @@ export default function Hero() {
               {...fadeUp(0.15)}
             >
               Sua quadra<br />
-              <span className="text-[#F2B705]">no automático.</span>
+              <span className="text-[#B80000]">no automático.</span>
             </motion.h1>
 
             <motion.p
@@ -57,7 +57,7 @@ export default function Hero() {
                 href={LINKS.whatsapp}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 bg-[#F2B705] text-[#0A0A0A] font-semibold px-6 py-3.5 rounded hover:bg-[#DEB966] transition-colors text-base"
+                className="inline-flex items-center justify-center gap-2 bg-[#B80000] text-white font-semibold px-6 py-3.5 rounded hover:bg-[#8F0000] transition-colors text-base"
               >
                 <MessageCircle size={18} />
                 Tenho interesse
@@ -80,7 +80,7 @@ export default function Hero() {
                 'Suporte incluso',
               ].map((item) => (
                 <span key={item} className="flex items-center gap-1.5 text-xs text-white/40">
-                  <span className="w-1 h-1 rounded-full bg-[#F2B705]" />
+                  <span className="w-1 h-1 rounded-full bg-[#B80000]" />
                   {item}
                 </span>
               ))}

@@ -134,7 +134,7 @@ export default function SuperAdminDashboard() {
                       contentStyle={{ borderRadius: 12, border: '1px solid #e5e7eb', fontSize: 13 }}
                       formatter={(v: number) => [`${v} arena(s)`, 'Novas']}
                     />
-                    <Bar dataKey="count" fill="#F2B705" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="count" fill="#B80000" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )}

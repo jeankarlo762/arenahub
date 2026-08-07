@@ -6,7 +6,7 @@ import { useBrandingStore, applyBrandingCss } from '../../store/branding.store'
 import * as settingsApi from '../../api/settings.api'
 
 const PRESET_COLORS = [
-  { label: 'Âmbar', value: '#F2B705' },
+  { label: 'Vermelho MK', value: '#B80000' },
   { label: 'Azul', value: '#3b82f6' },
   { label: 'Verde', value: '#22c55e' },
   { label: 'Roxo', value: '#8b5cf6' },
@@ -83,7 +83,7 @@ export function BrandingTab() {
                     }
                   }}
                   className="w-28 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-mono focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
-                  placeholder="#F2B705"
+                  placeholder="#B80000"
                 />
               </div>
             </div>

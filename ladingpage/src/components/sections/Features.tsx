@@ -20,7 +20,7 @@ export default function Features() {
       <div className="max-w-6xl mx-auto px-4 md:px-6">
         <AnimatedSection className="text-center mb-16">
           <span
-            className="text-xs text-[#F2B705] uppercase tracking-widest"
+            className="text-xs text-[#B80000] uppercase tracking-widest"
             style={{ fontFamily: '"JetBrains Mono", monospace' }}
           >
             // FUNCIONALIDADES
@@ -30,7 +30,7 @@ export default function Features() {
             style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
           >
             Tudo que sua arena<br />
-            <span className="text-[#F2B705]">precisa. Num lugar só.</span>
+            <span className="text-[#B80000]">precisa. Num lugar só.</span>
           </h2>
         </AnimatedSection>
 
@@ -39,12 +39,12 @@ export default function Features() {
             const Icon = iconMap[feature.icon];
             return (
               <AnimatedSection key={feature.title} delay={Math.floor(i / 4) * 0.1 + (i % 4) * 0.08}>
-                <div className="group p-5 rounded-xl border border-white/8 bg-white/[0.02] hover:border-[#F2B705]/30 hover:bg-white/[0.04] transition-all h-full flex flex-col gap-3">
+                <div className="group p-5 rounded-xl border border-white/8 bg-white/[0.02] hover:border-[#B80000]/30 hover:bg-white/[0.04] transition-all h-full flex flex-col gap-3">
                   <div
                     className="w-8 h-8 flex items-center justify-center rounded"
                     style={{ background: 'rgba(242,183,5,0.12)' }}
                   >
-                    {Icon && <Icon size={16} className="text-[#F2B705]" />}
+                    {Icon && <Icon size={16} className="text-[#B80000]" />}
                   </div>
                   <h3
                     className="text-base font-black italic uppercase text-white leading-tight"
@@ -64,7 +64,7 @@ export default function Features() {
             href={LINKS.whatsapp}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 bg-[#F2B705] text-[#0A0A0A] font-semibold px-8 py-3.5 rounded hover:bg-[#DEB966] transition-colors text-base"
+            className="inline-flex items-center gap-2 bg-[#B80000] text-white font-semibold px-8 py-3.5 rounded hover:bg-[#8F0000] transition-colors text-base"
           >
             <MessageCircle size={18} />
             Tenho interesse

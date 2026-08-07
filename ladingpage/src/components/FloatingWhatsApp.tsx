@@ -8,7 +8,7 @@ export default function FloatingWhatsApp() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Falar no WhatsApp"
-      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-[#F2B705] text-[#0A0A0A] font-semibold px-4 py-3 rounded-full shadow-lg hover:bg-[#DEB966] transition-colors"
+      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-[#B80000] text-white font-semibold px-4 py-3 rounded-full shadow-lg hover:bg-[#8F0000] transition-colors"
       initial={{ opacity: 0, scale: 0.8, y: 20 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ delay: 1.5, duration: 0.4, ease: [0.25, 0.1, 0.25, 1] }}

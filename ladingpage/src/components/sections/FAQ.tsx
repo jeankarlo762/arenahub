@@ -11,7 +11,7 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
     <div className="border-b border-white/8">
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between gap-4 py-5 text-left focus-visible:outline-2 focus-visible:outline-[#F2B705]"
+        className="w-full flex items-center justify-between gap-4 py-5 text-left focus-visible:outline-2 focus-visible:outline-[#B80000]"
         aria-expanded={open}
       >
         <span className="text-base font-medium text-white/80">{question}</span>
@@ -47,7 +47,7 @@ export default function FAQ() {
         <div className="grid md:grid-cols-2 gap-12 md:gap-20">
           <AnimatedSection>
             <span
-              className="text-xs text-[#F2B705] uppercase tracking-widest"
+              className="text-xs text-[#B80000] uppercase tracking-widest"
               style={{ fontFamily: '"JetBrains Mono", monospace' }}
             >
               // DÚVIDAS
@@ -57,13 +57,13 @@ export default function FAQ() {
               style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
             >
               Perguntas<br />
-              <span className="text-[#F2B705]">frequentes.</span>
+              <span className="text-[#B80000]">frequentes.</span>
             </h2>
             <p className="text-white/45 text-sm mt-4 leading-relaxed">
               Não achou a resposta que precisava?{' '}
               <a
                 href={`https://wa.me/${''}`}
-                className="text-[#F2B705] hover:text-[#DEB966] transition-colors"
+                className="text-[#B80000] hover:text-[#DEB966] transition-colors"
               >
                 Fala com a gente no WhatsApp.
               </a>

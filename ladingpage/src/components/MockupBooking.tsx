@@ -16,9 +16,9 @@ const slots = [
 ];
 
 const slotStyle: Record<string, string> = {
-  free: 'border border-white/20 text-white/60 hover:border-[#F2B705]/50',
+  free: 'border border-white/20 text-white/60 hover:border-[#B80000]/50',
   taken: 'bg-white/5 text-white/20 cursor-not-allowed line-through',
-  selected: 'bg-[#F2B705] text-[#0A0A0A] font-semibold',
+  selected: 'bg-[#B80000] text-white font-semibold',
 };
 
 export default function MockupBooking() {
@@ -34,7 +34,7 @@ export default function MockupBooking() {
       {/* Header */}
       <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between" style={{ background: '#131416' }}>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-[#F2B705] font-black italic" style={{ fontFamily: '"Archivo", sans-serif' }}>MK</span>
+          <span className="text-[10px] text-[#B80000] font-black italic" style={{ fontFamily: '"Archivo", sans-serif' }}>MK</span>
           <span className="text-xs text-white/50">· reservas</span>
         </div>
         <span className="text-[10px] text-white/30" style={{ fontFamily: '"JetBrains Mono", monospace' }}>Sábado, 28 Jun</span>
@@ -50,7 +50,7 @@ export default function MockupBooking() {
             {['Quadra 1', 'Quadra 2', 'Quadra 3'].map((q, i) => (
               <button
                 key={q}
-                className={`px-3 py-1.5 rounded text-xs border transition-colors ${i === 0 ? 'border-[#F2B705] text-[#F2B705]' : 'border-white/15 text-white/40'}`}
+                className={`px-3 py-1.5 rounded text-xs border transition-colors ${i === 0 ? 'border-[#B80000] text-[#B80000]' : 'border-white/15 text-white/40'}`}
               >
                 {q}
               </button>
@@ -87,7 +87,7 @@ export default function MockupBooking() {
             Livre
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-sm bg-[#F2B705] inline-block" />
+            <span className="w-2 h-2 rounded-sm bg-[#B80000] inline-block" />
             Selecionado
           </span>
           <span className="flex items-center gap-1">
@@ -97,7 +97,7 @@ export default function MockupBooking() {
         </div>
 
         {/* CTA */}
-        <button className="w-full bg-[#F2B705] text-[#0A0A0A] font-semibold py-3 rounded text-sm">
+        <button className="w-full bg-[#B80000] text-white font-semibold py-3 rounded text-sm">
           Confirmar reserva — 11:00
         </button>
       </div>

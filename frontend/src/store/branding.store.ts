@@ -13,7 +13,7 @@ interface BrandingState extends BrandingData {
 }
 
 export const useBrandingStore = create<BrandingState>((set) => ({
-  primaryColor: '#F2B705',
+  primaryColor: '#B80000',
   logoUrl: null,
   companyName: null,
   loaded: false,

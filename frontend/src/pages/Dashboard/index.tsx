@@ -267,7 +267,7 @@ function AdminDashboard() {
 
   useEffect(() => { load() }, [load])
 
-  const chartColor = '#F2B705'
+  const chartColor = '#B80000'
   const chartGrid  = darkMode ? '#374151' : '#f0f0f0'
   const chartTick  = darkMode ? '#9ca3af' : '#6b7280'
 
