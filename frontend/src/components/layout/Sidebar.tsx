@@ -22,7 +22,6 @@ import {
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
 import { useUIStore } from '../../store/ui.store'
-import { useBrandingStore } from '../../store/branding.store'
 import { MTLogo } from '../ui/MTLogo'
 import * as authApi from '../../api/auth.api'
 import toast from 'react-hot-toast'
@@ -48,7 +47,6 @@ const adminItems = [
 export function Sidebar() {
   const { user, refreshToken, clearAuth, hasModule } = useAuthStore()
   const { sidebarOpen, toggleSidebar, darkMode, toggleDarkMode } = useUIStore()
-  const { logoUrl } = useBrandingStore()
   const navigate = useNavigate()
 
   const isAdmin = user?.role === 'ADMIN'
@@ -89,11 +87,7 @@ export function Sidebar() {
           >
             <Menu size={20} />
           </button>
-          {sidebarOpen && (
-            logoUrl
-              ? <img src={logoUrl} alt="Logo" className="h-12 max-w-[148px] object-contain" />
-              : <MTLogo size="lg" />
-          )}
+          {sidebarOpen && <MTLogo size="lg" />}
         </div>
 
         <nav className="flex-1 py-4 flex flex-col gap-0.5 overflow-y-auto [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: 'none' }}>

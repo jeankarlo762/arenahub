@@ -22,12 +22,11 @@ model Tenant {
   updatedAt     DateTime @updatedAt
 }
 
-// Branding por tenant — cor primária, logo (base64), nome de exibição e mensagens WhatsApp.
+// Configuração de mensagens WhatsApp por tenant (templates + número do dono).
+// A customização visual (cor/logo/nome) foi removida — a plataforma usa a
+// identidade fixa do ArenaHub. O nome do modelo é mantido por compatibilidade.
 model TenantBranding {
   tenantId                  String   @id
-  primaryColor              String   @default("#B80000")
-  logoUrl                   String?
-  companyName               String?
   whatsappTemplate          String?  // confirmação enviada ao cliente
   whatsappReminderTemplate  String?  // lembrete 1h antes do agendamento
   whatsappOwnerTemplate     String?  // aviso de novo agendamento para o dono

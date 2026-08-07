@@ -3,9 +3,7 @@ import { Toaster } from 'react-hot-toast'
 import { useEffect } from 'react'
 import { PrivacyBanner } from './components/ui/PrivacyBanner'
 import { useAuthStore } from './store/auth.store'
-import { useBrandingStore, applyBrandingCss } from './store/branding.store'
 import * as authApi from './api/auth.api'
-import * as settingsApi from './api/settings.api'
 
 import LoginPage from './pages/Login'
 import SuperAdminLoginPage from './pages/SuperAdmin/Login'
@@ -77,19 +75,6 @@ function AppInit() {
           useAuthStore.getState().clearAuth()
         }
       })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessToken])
-
-  // Load tenant branding (color/logo/name) once authenticated and apply globally.
-  useEffect(() => {
-    if (!accessToken || useAuthStore.getState().user?.role === 'SUPERADMIN') return
-    settingsApi.getBranding()
-      .then((b) => {
-        useBrandingStore.getState().setBranding(b)
-        applyBrandingCss(b.primaryColor)
-      })
-      .catch(() => {})
-      .finally(() => useBrandingStore.getState().setLoaded())
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken])
 

@@ -12,9 +12,6 @@ export async function settingsRoutes(app: FastifyInstance) {
   app.get('/payment-fees', settingsController.getPaymentFees)
   app.put('/payment-fees/:method', admin, settingsController.upsertPaymentFee as RouteHandlerMethod)
 
-  app.get('/branding', settingsController.getBranding)
-  app.put('/branding', admin, settingsController.upsertBranding)
-
   app.get('/business-hours', settingsController.getBusinessHours)
   app.put('/business-hours', admin, settingsController.setBusinessHours as RouteHandlerMethod)
 }
