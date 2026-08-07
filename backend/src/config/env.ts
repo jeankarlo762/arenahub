@@ -1,7 +1,12 @@
 import { z } from 'zod'
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  // Trata NODE_ENV vazio/ausente como não-definido → assume 'production'.
+  // (Railway às vezes injeta NODE_ENV="" , o que quebrava o enum e derrubava o boot.)
+  NODE_ENV: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() !== '' ? v : undefined),
+    z.enum(['development', 'production', 'test']).default('production'),
+  ),
   PORT: z.coerce.number().default(3001),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32),
