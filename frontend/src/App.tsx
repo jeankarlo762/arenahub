@@ -19,6 +19,7 @@ import SuportePage from './pages/SuperAdmin/Suporte'
 import SuperAdminEmailPage from './pages/SuperAdmin/Email'
 import ContratosPage from './pages/SuperAdmin/Contratos'
 import IntegracoesPage from './pages/SuperAdmin/Integracoes'
+import PagamentosPage from './pages/SuperAdmin/Pagamentos'
 import DashboardPage from './pages/Dashboard'
 import CourtsPage from './pages/Courts'
 import BookingsPage from './pages/Bookings'
@@ -119,6 +120,7 @@ export default function App() {
         <Route path="/superadmin/email" element={<RequireSuperAdmin><SuperAdminEmailPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/contratos" element={<RequireSuperAdmin><ContratosPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/integracoes" element={<RequireSuperAdmin><IntegracoesPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/pagamentos" element={<RequireSuperAdmin><PagamentosPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/suporte" element={<RequireSuperAdmin><SuportePage /></RequireSuperAdmin>} />
         <Route path="/" element={<RequireAuth><DashboardPage /></RequireAuth>} />
         <Route path="/courts" element={<RequireAuth><CourtsPage /></RequireAuth>} />

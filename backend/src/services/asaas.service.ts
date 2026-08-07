@@ -88,3 +88,105 @@ export async function testConnection(): Promise<{ ok: boolean }> {
   await asaasRequest('/myAccount')
   return { ok: true }
 }
+
+// ─── Subcontas por arena ─────────────────────────────────────────────────────
+
+export interface SubaccountInput {
+  name: string
+  email: string
+  cpfCnpj: string
+  mobilePhone: string
+  incomeValue: number
+  address: string
+  addressNumber: string
+  province: string
+  postalCode: string
+  birthDate?: string // obrigatório p/ CPF
+  companyType?: string // p/ CNPJ: MEI | LIMITED | INDIVIDUAL | ASSOCIATION
+}
+
+function paymentPublic(row: {
+  asaasAccountId: string | null
+  asaasWalletId: string | null
+  status: string
+  asaasApiKeyEnc: string | null
+  lastError: string | null
+} | null) {
+  return {
+    configured: !!row?.asaasApiKeyEnc,
+    accountId: row?.asaasAccountId ?? null,
+    walletId: row?.asaasWalletId ?? null,
+    status: row?.status ?? 'PENDING',
+    lastError: row?.lastError ?? null,
+  }
+}
+
+export async function getTenantPayment(tenantId: string) {
+  const row = await prisma.tenantPaymentAccount.findUnique({ where: { tenantId } })
+  return paymentPublic(row)
+}
+
+// apiKey da subconta (para criar cobranças na conta da arena). Null se não criada.
+export async function getSubaccountApiKey(tenantId: string): Promise<string | null> {
+  const row = await prisma.tenantPaymentAccount.findUnique({ where: { tenantId } })
+  return row?.asaasApiKeyEnc ? decryptSecret(row.asaasApiKeyEnc) : null
+}
+
+// Cria a subconta Asaas da arena usando a conta RAIZ (CNPJ). Guarda a apiKey
+// (devolvida só uma vez) criptografada + walletId.
+export async function createSubaccount(tenantId: string, data: SubaccountInput) {
+  const existing = await prisma.tenantPaymentAccount.findUnique({ where: { tenantId } })
+  if (existing?.asaasApiKeyEnc) {
+    throw Object.assign(new Error('Esta arena já tem conta de pagamento criada'), { statusCode: 409 })
+  }
+
+  const digits = data.cpfCnpj.replace(/\D/g, '')
+  const isCnpj = digits.length === 14
+  const body: Record<string, unknown> = {
+    name: data.name,
+    email: data.email,
+    cpfCnpj: digits,
+    mobilePhone: data.mobilePhone.replace(/\D/g, ''),
+    incomeValue: data.incomeValue,
+    address: data.address,
+    addressNumber: data.addressNumber,
+    province: data.province,
+    postalCode: data.postalCode.replace(/\D/g, ''),
+    ...(data.birthDate && !isCnpj ? { birthDate: data.birthDate } : {}),
+    ...(isCnpj ? { companyType: data.companyType || 'LIMITED' } : {}),
+  }
+
+  try {
+    const res = await asaasRequest<{ id: string; apiKey: string; walletId: string }>('/accounts', {
+      method: 'POST',
+      body,
+    })
+    return paymentPublic(
+      await prisma.tenantPaymentAccount.upsert({
+        where: { tenantId },
+        create: {
+          tenantId,
+          asaasAccountId: res.id,
+          asaasApiKeyEnc: encryptSecret(res.apiKey),
+          asaasWalletId: res.walletId,
+          status: 'ACTIVE',
+        },
+        update: {
+          asaasAccountId: res.id,
+          asaasApiKeyEnc: encryptSecret(res.apiKey),
+          asaasWalletId: res.walletId,
+          status: 'ACTIVE',
+          lastError: null,
+        },
+      }),
+    )
+  } catch (err: unknown) {
+    const msg = (err as { message?: string }).message ?? 'Falha ao criar subconta'
+    await prisma.tenantPaymentAccount.upsert({
+      where: { tenantId },
+      create: { tenantId, status: 'ERROR', lastError: msg },
+      update: { status: 'ERROR', lastError: msg },
+    })
+    throw err
+  }
+}

@@ -427,6 +427,21 @@ model ZapSignConfig {
   updatedAt   DateTime @updatedAt
 }
 
+// Conta de pagamento (subconta Asaas) de cada arena. A MK (conta raiz CNPJ)
+// cria uma subconta por arena; o dinheiro das cobranças nasce nela. Guardamos
+// a apiKey da subconta CRIPTOGRAFADA (o Asaas devolve só uma vez).
+// status: PENDING | ACTIVE | ERROR
+model TenantPaymentAccount {
+  tenantId       String   @id
+  asaasAccountId String? // id da subconta no Asaas
+  asaasApiKeyEnc String? // apiKey da subconta — criptografada
+  asaasWalletId  String? // walletId da subconta (split/transferências)
+  status         String   @default("PENDING")
+  lastError      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
 // Configuração GLOBAL do Asaas (pagamentos). API key da conta RAIZ da MK,
 // usada para criar subcontas por arena e cobranças. Gravada CRIPTOGRAFADA.
 model AsaasConfig {
