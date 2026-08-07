@@ -6,6 +6,7 @@ import { hashPassword } from '../utils/password'
 import * as emailService from '../services/email.service'
 import * as contractService from '../services/contract.service'
 import * as zapsignService from '../services/zapsign.service'
+import * as asaasService from '../services/asaas.service'
 
 const createTenantSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -491,5 +492,24 @@ export async function superAdminRoutes(app: FastifyInstance) {
       active: z.boolean().optional(),
     }).parse(req.body)
     return reply.send(await zapsignService.setConfig(input))
+  })
+
+  // ---------- Integrações (Asaas — pagamentos) ----------
+  app.get('/integrations/asaas', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await asaasService.getConfig())
+  })
+
+  app.put('/integrations/asaas', async (req: FastifyRequest, reply: FastifyReply) => {
+    const input = z.object({
+      apiKey: z.string().max(600).optional(),
+      sandbox: z.boolean().optional(),
+      active: z.boolean().optional(),
+    }).parse(req.body)
+    return reply.send(await asaasService.setConfig(input))
+  })
+
+  // Testa a API key do Asaas (consulta /myAccount).
+  app.post('/integrations/asaas/test', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await asaasService.testConnection())
   })
 }

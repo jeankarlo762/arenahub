@@ -427,6 +427,16 @@ model ZapSignConfig {
   updatedAt   DateTime @updatedAt
 }
 
+// Configuração GLOBAL do Asaas (pagamentos). API key da conta RAIZ da MK,
+// usada para criar subcontas por arena e cobranças. Gravada CRIPTOGRAFADA.
+model AsaasConfig {
+  id        String   @id @default("default")
+  apiKeyEnc String? // API key da conta raiz — criptografada
+  sandbox   Boolean  @default(true) // começa em sandbox por segurança
+  active    Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
 // Contrato de prestação de serviço gerado pelo super admin para um comércio.
 // Fluxo: DRAFT (rascunho) -> SENT (enviado p/ assinatura via ZapSign) ->
 // SIGNED (assinado). O campo `signed` espelha "assinado: sim/não".
