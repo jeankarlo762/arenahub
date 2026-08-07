@@ -17,8 +17,8 @@ const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
 export const DEFAULT_CLIENT_SUBJECT = '✅ Agendamento confirmado — {arena}'
 export const DEFAULT_CLIENT_BODY = `
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#111">
-  <div style="background:#F2B705;padding:20px 24px;border-radius:12px 12px 0 0">
-    <h1 style="margin:0;font-size:20px;color:#0A0A0A">Agendamento confirmado! 🎾</h1>
+  <div style="background:#B80000;padding:20px 24px;border-radius:12px 12px 0 0">
+    <h1 style="margin:0;font-size:20px;color:#fff">Agendamento confirmado! 🎾</h1>
   </div>
   <div style="border:1px solid #eee;border-top:0;border-radius:0 0 12px 12px;padding:24px">
     <p>Olá, <strong>{nome}</strong>! Sua reserva foi realizada com sucesso.</p>
@@ -38,7 +38,7 @@ export const DEFAULT_OWNER_SUBJECT = '🔔 Novo agendamento — {quadra} em {dat
 export const DEFAULT_OWNER_BODY = `
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#111">
   <div style="background:#0A0A0A;padding:20px 24px;border-radius:12px 12px 0 0">
-    <h1 style="margin:0;font-size:20px;color:#F2B705">Novo agendamento 🔔</h1>
+    <h1 style="margin:0;font-size:20px;color:#B80000">Novo agendamento 🔔</h1>
   </div>
   <div style="border:1px solid #eee;border-top:0;border-radius:0 0 12px 12px;padding:24px">
     <p>Uma nova reserva foi registrada na sua arena:</p>

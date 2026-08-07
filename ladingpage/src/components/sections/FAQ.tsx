@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AnimatedSection from '../AnimatedSection';
-import { FAQ_ITEMS } from '../../content';
+import { FAQ_ITEMS, LINKS } from '../../content';
 
 function FAQItem({ question, answer }: { question: string; answer: string }) {
   const [open, setOpen] = useState(false);
@@ -62,8 +62,10 @@ export default function FAQ() {
             <p className="text-white/45 text-sm mt-4 leading-relaxed">
               Não achou a resposta que precisava?{' '}
               <a
-                href={`https://wa.me/${''}`}
-                className="text-[#B80000] hover:text-[#DEB966] transition-colors"
+                href={LINKS.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#B80000] hover:text-[#8F0000] transition-colors"
               >
                 Fala com a gente no WhatsApp.
               </a>

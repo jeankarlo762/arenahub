@@ -4,6 +4,8 @@ import { prisma } from '../config/database'
 import { authenticate, requireSuperAdmin } from '../middlewares/auth'
 import { hashPassword } from '../utils/password'
 import * as emailService from '../services/email.service'
+import * as contractService from '../services/contract.service'
+import * as zapsignService from '../services/zapsign.service'
 
 const createTenantSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -416,5 +418,78 @@ export async function superAdminRoutes(app: FastifyInstance) {
     const { to } = z.object({ to: z.string().email('E-mail inválido') }).parse(req.body)
     await emailService.sendTestEmail(to)
     return reply.send({ ok: true })
+  })
+
+  // ---------- Contratos (geração + assinatura via ZapSign) ----------
+  const contractSchema = z.object({
+    clientName: z.string().min(1, 'Nome obrigatório').max(200),
+    clientDocument: z.string().max(30).optional().nullable(),
+    clientEmail: z.string().email('E-mail inválido').or(z.literal('')).optional().nullable(),
+    clientPhone: z.string().max(30).optional().nullable(),
+    clientAddress: z.string().max(300).optional().nullable(),
+    title: z.string().max(200).optional(),
+    serviceObject: z.string().max(2000).optional().nullable(),
+    monthlyValue: z.coerce.number().min(0).optional(),
+    paymentDay: z.coerce.number().int().min(1).max(31).optional().nullable(),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal('')),
+    durationMonths: z.coerce.number().int().min(0).optional().nullable(),
+    bodyText: z.string().max(20000).optional().nullable(),
+    notes: z.string().max(2000).optional().nullable(),
+  })
+
+  app.get('/contracts', async (req: FastifyRequest<{ Querystring: { status?: string; search?: string } }>, reply: FastifyReply) => {
+    return reply.send(await contractService.listContracts(req.query))
+  })
+
+  app.get<{ Params: { id: string } }>('/contracts/:id', async (req, reply: FastifyReply) => {
+    return reply.send(await contractService.getContract(req.params.id))
+  })
+
+  app.post('/contracts', async (req: FastifyRequest, reply: FastifyReply) => {
+    const input = contractSchema.parse(req.body)
+    const c = await contractService.createContract(
+      { ...input, startDate: input.startDate || null },
+      req.user.id,
+    )
+    return reply.status(201).send(c)
+  })
+
+  app.patch<{ Params: { id: string } }>('/contracts/:id', async (req, reply: FastifyReply) => {
+    const input = contractSchema.partial().parse(req.body)
+    const c = await contractService.updateContract(req.params.id, { ...input, startDate: input.startDate || null })
+    return reply.send(c)
+  })
+
+  app.delete<{ Params: { id: string } }>('/contracts/:id', async (req, reply: FastifyReply) => {
+    await contractService.deleteContract(req.params.id)
+    return reply.status(204).send()
+  })
+
+  // Download do PDF gerado (rascunho/preview)
+  app.get<{ Params: { id: string } }>('/contracts/:id/pdf', async (req, reply: FastifyReply) => {
+    const { buffer, filename } = await contractService.generatePdf(req.params.id)
+    return reply
+      .header('Content-Type', 'application/pdf')
+      .header('Content-Disposition', `attachment; filename="${filename}"`)
+      .send(buffer)
+  })
+
+  // Enviar para assinatura (ZapSign)
+  app.post<{ Params: { id: string } }>('/contracts/:id/send', async (req, reply: FastifyReply) => {
+    return reply.send(await contractService.sendForSignature(req.params.id))
+  })
+
+  // ---------- Integrações (ZapSign) ----------
+  app.get('/integrations/zapsign', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await zapsignService.getConfig())
+  })
+
+  app.put('/integrations/zapsign', async (req: FastifyRequest, reply: FastifyReply) => {
+    const input = z.object({
+      apiToken: z.string().max(400).optional(),
+      sandbox: z.boolean().optional(),
+      active: z.boolean().optional(),
+    }).parse(req.body)
+    return reply.send(await zapsignService.setConfig(input))
   })
 }

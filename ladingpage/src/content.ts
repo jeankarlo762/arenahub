@@ -4,7 +4,7 @@
 // ============================================================
 
 export const LINKS = {
-  whatsapp: 'https://wa.me/5511939404620',
+  whatsapp: 'https://wa.me/5548991221256',
   form: '[URL_DO_FORM]',
   companySite: '[URL_SITE_EMPRESA]',
   contact: 'contato@mksistemas.com.br',

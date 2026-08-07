@@ -25,7 +25,7 @@ model Tenant {
 // Branding por tenant — cor primária, logo (base64), nome de exibição e mensagens WhatsApp.
 model TenantBranding {
   tenantId                  String   @id
-  primaryColor              String   @default("#F2B705")
+  primaryColor              String   @default("#B80000")
   logoUrl                   String?
   companyName               String?
   whatsappTemplate          String?  // confirmação enviada ao cliente
@@ -415,6 +415,53 @@ model EmailConfig {
   ownerBodyHtml   String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+}
+
+// Configuração GLOBAL de integrações externas (super admin). Por enquanto,
+// o ZapSign (assinatura eletrônica). O token é gravado CRIPTOGRAFADO.
+model ZapSignConfig {
+  id          String   @id @default("default")
+  apiTokenEnc String? // token da API do ZapSign — criptografado
+  sandbox     Boolean  @default(false)
+  active      Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+}
+
+// Contrato de prestação de serviço gerado pelo super admin para um comércio.
+// Fluxo: DRAFT (rascunho) -> SENT (enviado p/ assinatura via ZapSign) ->
+// SIGNED (assinado). O campo `signed` espelha "assinado: sim/não".
+// status: DRAFT | SENT | SIGNED | CANCELLED
+model Contract {
+  id             String    @id @default(cuid())
+  // Dados do cliente/comércio — preenchidos manualmente no formulário.
+  clientName     String
+  clientDocument String? // CPF/CNPJ
+  clientEmail    String? // e-mail que recebe o link de assinatura
+  clientPhone    String?
+  clientAddress  String?
+  // Termos
+  title          String    @default("Contrato de Prestação de Serviço")
+  serviceObject  String? // objeto do contrato
+  monthlyValue   Decimal   @default(0)
+  paymentDay     Int? // dia do mês de vencimento (1-31)
+  startDate      DateTime?
+  durationMonths Int? // vigência em meses
+  bodyText       String? // corpo/cláusulas (template preenchido, editável)
+  notes          String?
+  // Assinatura
+  status         String    @default("DRAFT")
+  signed         Boolean   @default(false)
+  signedAt       DateTime?
+  zapsignToken   String? // token do documento no ZapSign
+  signUrl        String? // link de assinatura do cliente
+  signedPdfUrl   String? // PDF assinado (retornado pelo ZapSign)
+  createdBy      String? // userId do super admin
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+  @@index([zapsignToken])
+  @@index([createdAt])
 }
 
 // Trilha de auditoria — registra toda criação/edição/exclusão feita no sistema.

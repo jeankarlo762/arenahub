@@ -1,6 +1,6 @@
 import { ReactNode, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, KeyRound, LifeBuoy, Mail, LogOut, Menu, X } from 'lucide-react'
+import { LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, KeyRound, LifeBuoy, Mail, FileText, Plug, LogOut, Menu, X } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
 
@@ -12,6 +12,8 @@ const navItems = [
   { to: '/superadmin/auditoria', icon: ScrollText, label: 'Auditoria', end: false },
   { to: '/superadmin/seguranca', icon: KeyRound, label: 'Segurança', end: false },
   { to: '/superadmin/email', icon: Mail, label: 'E-mail', end: false },
+  { to: '/superadmin/contratos', icon: FileText, label: 'Contratos', end: false },
+  { to: '/superadmin/integracoes', icon: Plug, label: 'Integrações', end: false },
   { to: '/superadmin/suporte', icon: LifeBuoy, label: 'Suporte', end: false },
 ]
 

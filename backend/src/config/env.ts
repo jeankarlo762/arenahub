@@ -16,6 +16,9 @@ const envSchema = z.object({
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_FROM_NUMBER: z.string().optional(),
+  // ZapSign (assinatura eletrônica de contratos) — optional até configurar.
+  ZAPSIGN_API_TOKEN: z.string().optional(),
+  ZAPSIGN_BASE_URL: z.string().default('https://api.zapsign.com.br/api/v1'),
 })
 
 const parsed = envSchema.safeParse(process.env)
