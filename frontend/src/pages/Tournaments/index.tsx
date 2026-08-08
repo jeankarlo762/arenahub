@@ -270,7 +270,7 @@ function PlayersTab() {
           {filtered.map((player, idx) => {
             const isExpanded = expanded === player.id
             const rank = idx + 1
-            const medal = rank <= 3 && player.points > 0 ? '🥇🥈🥉'[rank - 1] : null
+            const medal = rank <= 3 && player.points > 0
             return (
               <div key={player.id} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden shadow-sm">
                 <div
@@ -284,7 +284,7 @@ function PlayersTab() {
                     medal && rank === 3 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400' :
                     'bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
                   }`}>
-                    {medal ?? `#${rank}`}
+                    {medal ? `${rank}º` : `#${rank}`}
                   </div>
 
                   {/* Avatar */}
@@ -375,7 +375,7 @@ function PlayersTab() {
                             <div className="flex items-center gap-3 shrink-0">
                               {entry.position ? (
                                 <span className="text-sm text-gray-600 dark:text-gray-400">
-                                  {entry.position === 1 ? '🥇' : entry.position === 2 ? '🥈' : entry.position === 3 ? '🥉' : `${entry.position}º`}
+                                  {entry.position}º
                                 </span>
                               ) : (
                                 <span className="text-xs text-gray-400 dark:text-gray-500 italic">Posição não definida</span>

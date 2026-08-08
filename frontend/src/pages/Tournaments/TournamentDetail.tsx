@@ -597,7 +597,7 @@ function BracketPreview({ tournament, matchType, onRefresh }: BracketPreviewProp
 
         {/* Champion slot */}
         <div className="flex flex-col shrink-0 ml-1" style={{ paddingTop: SLOT_H * (Math.pow(2, rounds.length) - 1) }}>
-          <div className="text-center text-xs font-semibold text-yellow-500 uppercase tracking-wider mb-2 whitespace-nowrap">🏆 Campeão</div>
+          <div className="flex items-center justify-center gap-1 text-xs font-semibold text-yellow-500 uppercase tracking-wider mb-2 whitespace-nowrap"><Crown size={12} /> Campeão</div>
           <div className="w-44 border-2 border-yellow-400 rounded-lg px-3 py-3 bg-yellow-50 text-center min-h-[40px] flex items-center justify-center">
             {tournament.champion
               ? <p className="text-sm font-bold text-yellow-700">{tournament.champion}</p>

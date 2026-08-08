@@ -258,15 +258,15 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
           <p className="text-sm font-medium text-gray-700 mb-2">Pontuação do ranking</p>
           <div className="grid grid-cols-3 gap-3">
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500">🥇 1º lugar</label>
+              <label className="text-xs text-gray-500">1º lugar</label>
               <Input type="number" min="0" error={errors.pointsFirst?.message} {...register('pointsFirst')} />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500">🥈 2º lugar</label>
+              <label className="text-xs text-gray-500">2º lugar</label>
               <Input type="number" min="0" error={errors.pointsSecond?.message} {...register('pointsSecond')} />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500">🥉 3º lugar</label>
+              <label className="text-xs text-gray-500">3º lugar</label>
               <Input type="number" min="0" error={errors.pointsThird?.message} {...register('pointsThird')} />
             </div>
           </div>

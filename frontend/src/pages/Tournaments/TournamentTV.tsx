@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { Maximize2, RefreshCw } from 'lucide-react'
+import { Maximize2, RefreshCw, Trophy } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import * as tournamentsApi from '../../api/tournaments.api'
 import type { Tournament, TournamentTeam } from '../../types/tournament'
@@ -168,7 +168,7 @@ export default function TournamentTVPage() {
       <div className="flex-1 p-8">
         {groups.length === 0 && noGroupTeams.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full gap-4 text-gray-500">
-            <div className="text-6xl">🏆</div>
+            <Trophy size={64} className="text-gray-600" />
             <p className="text-2xl font-medium">Aguardando início do torneio</p>
             <p className="text-gray-600">{tournament.teams.length} participante(s) inscrito(s)</p>
           </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { Maximize2, RefreshCw, Trophy } from 'lucide-react'
+import { Maximize2, RefreshCw, Trophy, Crown, Check } from 'lucide-react'
 import { Toaster } from 'react-hot-toast'
 import toast from 'react-hot-toast'
 import { Spinner } from '../../components/ui/Spinner'
@@ -149,15 +149,15 @@ export default function TournamentBracketPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
-        <Spinner size="lg" className="text-orange-500" />
+      <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center">
+        <Spinner size="lg" className="text-[#FF5A52]" />
       </div>
     )
   }
 
   if (!tournament) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center text-gray-400 text-lg">
+      <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center text-gray-400 text-lg">
         Torneio não encontrado
       </div>
     )
@@ -168,29 +168,38 @@ export default function TournamentBracketPage() {
   const secondsSinceRefresh = Math.floor((now.getTime() - lastRefresh.getTime()) / 1000)
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+    <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col relative overflow-hidden">
       <Toaster position="top-right" />
 
+      {/* Brilho ambiente (atmosfera de transmissão) */}
+      <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[900px] rounded-full opacity-[0.22]"
+        style={{ background: 'radial-gradient(circle, #B80000 0%, rgba(184,0,0,0) 62%)' }} />
+      <div className="pointer-events-none absolute inset-0 opacity-[0.04]"
+        style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px)', backgroundSize: '44px 44px' }} />
+
+      {/* Faixa de acento no topo */}
+      <div className="h-1 shrink-0 relative z-10" style={{ background: 'linear-gradient(90deg,#8F0000,#FF3B30,#8F0000)' }} />
+
       {/* Header */}
-      <div className="bg-gray-900 border-b border-gray-800 px-6 py-4 flex items-center justify-between gap-4 shrink-0">
+      <div className="relative z-10 px-6 py-4 flex items-center justify-between gap-4 shrink-0 border-b border-white/10 bg-black/40 backdrop-blur">
         <div className="flex items-center gap-4 min-w-0">
           {tournament.imageUrl ? (
-            <img src={tournament.imageUrl} alt={tournament.name} className="w-12 h-12 rounded-xl object-contain bg-gray-800 border border-gray-700 shrink-0" />
+            <img src={tournament.imageUrl} alt={tournament.name} className="w-12 h-12 rounded-xl object-contain bg-white/5 border border-white/10 shrink-0" />
           ) : (
-            <div className="w-12 h-12 bg-orange-500 rounded-xl flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-[0_0_24px_rgba(184,0,0,.5)]" style={{ background: 'linear-gradient(135deg,#B80000,#FF3B30)' }}>
               <Trophy size={24} className="text-white" />
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="text-xl font-bold text-white truncate">{tournament.name}</h1>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-gray-400 text-sm">{tournament.sport}</span>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight uppercase text-white truncate leading-none">{tournament.name}</h1>
+            <div className="flex items-center gap-2 flex-wrap mt-1">
+              <span className="text-gray-300 text-sm font-medium">{tournament.sport}</span>
               <span className="text-gray-600">·</span>
               <span className="text-gray-400 text-sm">{formatDate(tournament.startDate)} – {formatDate(tournament.endDate)}</span>
               {tournament.court && (
                 <>
                   <span className="text-gray-600">·</span>
-                  <span className="text-orange-400 text-sm font-medium">{tournament.court.name}</span>
+                  <span className="text-[#FF5A52] text-sm font-semibold">{tournament.court.name}</span>
                 </>
               )}
             </div>
@@ -198,42 +207,43 @@ export default function TournamentBracketPage() {
         </div>
 
         <div className="flex items-center gap-4 shrink-0">
-          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-            tournament.status === 'FINISHED' ? 'bg-green-900/50 text-green-400 border border-green-700' :
-            tournament.status === 'IN_PROGRESS' ? 'bg-orange-900/50 text-orange-400 border border-orange-700' :
-            'bg-gray-800 text-gray-400 border border-gray-700'
+          <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${
+            tournament.status === 'FINISHED' ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40' :
+            tournament.status === 'IN_PROGRESS' ? 'bg-[#B80000]/20 text-[#FF5A52] border border-[#B80000]/50' :
+            'bg-white/5 text-gray-400 border border-white/10'
           }`}>
             {TOURNAMENT_STATUS_LABELS[tournament.status]}
           </span>
           <div className="flex items-center gap-1.5 text-gray-500 text-sm">
-            <RefreshCw size={12} className={secondsSinceRefresh < 5 ? 'text-green-400 animate-spin' : ''} />
+            <RefreshCw size={12} className={secondsSinceRefresh < 5 ? 'text-emerald-400 animate-spin' : ''} />
             <span>{secondsSinceRefresh}s</span>
           </div>
           <div className="text-right hidden sm:block">
-            <div className="text-lg font-mono font-bold text-orange-400">
+            <div className="text-lg font-mono font-bold text-[#FF5A52]">
               {now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
             </div>
           </div>
-          <button onClick={enterFullscreen} className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors" title="Tela cheia">
+          <button onClick={enterFullscreen} className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors" title="Tela cheia">
             <Maximize2 size={18} />
           </button>
         </div>
       </div>
 
-      {/* Champion banner */}
+      {/* Faixa do campeão */}
       {tournament.champion && (
-        <div className="bg-gradient-to-r from-yellow-900/40 via-yellow-800/30 to-yellow-900/40 border-b border-yellow-700/50 px-6 py-3 flex items-center justify-center gap-3">
-          <span className="text-2xl">🏆</span>
+        <div className="relative z-10 px-6 py-3 flex items-center justify-center gap-3 border-b border-amber-500/30"
+          style={{ background: 'linear-gradient(90deg, rgba(245,197,24,0) 0%, rgba(245,197,24,.14) 50%, rgba(245,197,24,0) 100%)' }}>
+          <Crown size={26} className="text-amber-300 drop-shadow-[0_0_10px_rgba(245,197,24,.6)]" />
           <div className="text-center">
-            <p className="text-xs text-yellow-400/70 uppercase tracking-widest font-semibold">Campeão</p>
-            <p className="text-2xl font-bold text-yellow-300">{tournament.champion}</p>
+            <p className="text-[10px] text-amber-400/80 uppercase tracking-[0.25em] font-bold">Campeão</p>
+            <p className="text-2xl font-black text-amber-200 uppercase tracking-tight leading-none">{tournament.champion}</p>
           </div>
-          <span className="text-2xl">🏆</span>
+          <Crown size={26} className="text-amber-300 drop-shadow-[0_0_10px_rgba(245,197,24,.6)]" />
         </div>
       )}
 
-      {/* Bracket — centered in viewport */}
-      <div className="flex-1 overflow-auto">
+      {/* Bracket */}
+      <div className="flex-1 overflow-auto relative z-10">
         <div className="min-h-full flex items-center justify-center p-6 sm:p-10">
           {tournament.teams.length === 0 ? (
             <div className="flex flex-col items-center gap-4 text-gray-500">
@@ -252,17 +262,24 @@ export default function TournamentBracketPage() {
                 />
               ))}
 
-              {/* Champion slot */}
+              {/* Slot do campeão — destaque */}
               <div
                 className="flex flex-col shrink-0 ml-2"
                 style={{ paddingTop: SLOT_H * (Math.pow(2, rounds.length) - 1) }}
               >
-                <div className="text-center text-xs font-bold text-yellow-400 uppercase tracking-widest mb-3 whitespace-nowrap">
-                  🏆 Campeão
+                <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-amber-300 uppercase tracking-[0.22em] mb-3 whitespace-nowrap">
+                  <Crown size={13} /> Campeão
                 </div>
-                <div className="w-56 border-2 border-yellow-500 rounded-xl bg-yellow-900/20 px-4 py-4 text-center min-h-[56px] flex items-center justify-center">
+                <div
+                  className="w-56 rounded-2xl px-4 py-5 text-center min-h-[64px] flex items-center justify-center border"
+                  style={{
+                    background: tournament.champion ? 'linear-gradient(135deg, rgba(245,197,24,.18), rgba(184,0,0,.10))' : 'rgba(255,255,255,.03)',
+                    borderColor: tournament.champion ? 'rgba(245,197,24,.55)' : 'rgba(255,255,255,.10)',
+                    boxShadow: tournament.champion ? '0 0 44px rgba(245,197,24,.28)' : 'none',
+                  }}
+                >
                   {tournament.champion
-                    ? <p className="font-bold text-yellow-300 text-sm">{tournament.champion}</p>
+                    ? <p className="font-black text-amber-200 text-base uppercase tracking-tight">{tournament.champion}</p>
                     : <p className="text-gray-600 text-xs italic">A definir</p>
                   }
                 </div>
@@ -272,12 +289,16 @@ export default function TournamentBracketPage() {
         </div>
       </div>
 
-      {/* Footer */}
-      <div className="bg-gray-900 border-t border-gray-800 px-6 py-2.5 flex items-center justify-between text-xs text-gray-600 shrink-0">
-        <span>ArenaHub — Chaveamento · {tournament.name}</span>
-        <span className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse inline-block" />
-          Clique em um participante para avançá-lo de fase · Auto-refresh a cada 30s
+      {/* Footer / marca d'água */}
+      <div className="relative z-10 px-6 py-2.5 flex items-center justify-between text-xs text-gray-500 shrink-0 border-t border-white/10 bg-black/40 backdrop-blur">
+        <span className="flex items-center gap-2 font-bold tracking-tight">
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-black italic text-white" style={{ background: 'linear-gradient(135deg,#B80000,#FF3B30)' }}>A</span>
+          <span className="text-gray-300">ArenaHub</span>
+          <span className="text-gray-600 font-normal">· {tournament.name}</span>
+        </span>
+        <span className="hidden sm:flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse inline-block" />
+          Ao vivo · atualiza a cada 30s
         </span>
       </div>
     </div>
@@ -298,8 +319,10 @@ function BracketRoundColumn({
 
   return (
     <div className="flex flex-col shrink-0" style={{ paddingTop }}>
-      <div className="text-center text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 px-2 whitespace-nowrap">
-        {round.name}
+      <div className="flex items-center justify-center gap-2 mb-3 px-2 whitespace-nowrap">
+        <span className="h-px w-4 bg-gradient-to-r from-transparent to-[#B80000]/70" />
+        <span className="text-[11px] font-bold text-[#FF5A52] uppercase tracking-[0.2em]">{round.name}</span>
+        <span className="h-px w-4 bg-gradient-to-l from-transparent to-[#B80000]/70" />
       </div>
 
       <div className="flex flex-col" style={{ gap }}>
@@ -308,14 +331,13 @@ function BracketRoundColumn({
           const isSaving = savingKey === key
           return (
             <div key={mIdx} className="flex items-center">
-              <div className={`w-56 border rounded-xl overflow-hidden bg-gray-900 shadow-lg transition-opacity ${isSaving ? 'opacity-60' : ''} ${
-                match.winnerId ? 'border-gray-700' : 'border-gray-700'
-              }`}>
+              <div className={`w-56 rounded-2xl overflow-hidden border border-white/10 bg-white/[0.03] backdrop-blur-sm shadow-[0_10px_34px_rgba(0,0,0,.55)] transition-opacity ${isSaving ? 'opacity-60' : ''}`}>
                 <MatchSlot match={match} teamSlot="team1" onClickTeam={onClickTeam} />
-                <div className="border-t border-gray-700" />
+                <div className="border-t border-white/10" />
                 <MatchSlot match={match} teamSlot="team2" onClickTeam={onClickTeam} />
               </div>
-              <div className="w-4 h-px bg-gray-700 shrink-0" />
+              {/* Conector */}
+              <div className="w-5 h-[2px] shrink-0" style={{ background: 'linear-gradient(90deg, rgba(184,0,0,.7), rgba(184,0,0,0))' }} />
             </div>
           )
         })}
@@ -338,7 +360,7 @@ function MatchSlot({
   const isLoser = !!team && !!match.winnerId && match.winnerId !== team.id
   const canClick = !!team
 
-  // Pending slot (later round, no winner yet)
+  // Slot pendente (fase futura, sem vencedor ainda)
   if (!team) {
     return (
       <div className="flex items-center gap-3 px-4 text-gray-600 text-xs italic" style={{ height: SLOT_H }}>
@@ -355,47 +377,51 @@ function MatchSlot({
       type="button"
       onClick={() => canClick && onClickTeam(match, team)}
       disabled={!canClick}
-      className={`w-full flex items-center gap-3 px-4 text-left transition-all ${
+      className={`relative w-full flex items-center gap-3 px-4 text-left transition-all ${
         isWinner
-          ? 'bg-green-900/30 hover:bg-green-900/40'
+          ? 'hover:brightness-110'
           : isLoser
-          ? 'opacity-30 hover:opacity-50'
-          : 'hover:bg-gray-800'
+          ? 'opacity-35 hover:opacity-60'
+          : 'hover:bg-white/[0.06]'
       } ${canClick ? 'cursor-pointer' : 'cursor-default'}`}
-      style={{ height: SLOT_H }}
+      style={{
+        height: SLOT_H,
+        ...(isWinner ? { background: 'linear-gradient(90deg, rgba(16,185,129,.22), rgba(16,185,129,.03))' } : {}),
+      }}
     >
+      {/* Barra de vencedor */}
+      {isWinner && <span className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-400" />}
+
       {/* Avatar */}
       {photo ? (
-        <img src={photo} alt={team.name} className="w-9 h-9 rounded-full object-cover border-2 border-gray-600 shrink-0" />
+        <img src={photo} alt={team.name} className={`w-9 h-9 rounded-full object-cover shrink-0 ring-2 ${isWinner ? 'ring-emerald-400/70' : 'ring-white/15'}`} />
       ) : (
-        <div className={`w-9 h-9 rounded-full border-2 flex items-center justify-center text-sm font-bold shrink-0 ${
+        <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-black shrink-0 ring-2 ${
           isWinner
-            ? 'bg-green-500/20 border-green-500/60 text-green-400'
-            : 'bg-orange-500/20 border-orange-500/40 text-orange-400'
-        }`}>
+            ? 'bg-emerald-500/20 ring-emerald-400/60 text-emerald-300'
+            : 'ring-white/15 text-[#FF5A52]'
+        }`} style={!isWinner ? { background: 'rgba(184,0,0,.18)' } : {}}>
           {team.name.charAt(0).toUpperCase()}
         </div>
       )}
 
-      {/* Name */}
+      {/* Nome */}
       <div className="min-w-0 flex-1">
-        <p className={`text-sm font-semibold truncate ${isWinner ? 'text-green-300' : 'text-white'}`}>
+        <p className={`text-sm font-bold truncate ${isWinner ? 'text-emerald-200' : 'text-white'}`}>
           {team.name}
         </p>
         {players.length > 1 && (
-          <p className="text-[11px] text-gray-500 truncate">{players.map(p => p.name).join(' · ')}</p>
+          <p className="text-[11px] text-gray-400 truncate">{players.map(p => p.name).join(' · ')}</p>
         )}
         {players.length === 1 && players[0].name !== team.name && (
-          <p className="text-[11px] text-gray-500 truncate">{players[0].name}</p>
+          <p className="text-[11px] text-gray-400 truncate">{players[0].name}</p>
         )}
       </div>
 
-      {/* Winner indicator */}
+      {/* Indicador de vencedor */}
       {isWinner && (
-        <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center shrink-0">
-          <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
+        <div className="w-5 h-5 rounded-full bg-emerald-400 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(16,185,129,.6)]">
+          <Check size={13} className="text-[#0A0A0A]" strokeWidth={3} />
         </div>
       )}
     </button>
