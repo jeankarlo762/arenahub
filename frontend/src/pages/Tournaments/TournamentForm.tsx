@@ -245,7 +245,7 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <DatePicker label="Data início" error={errors.startDate?.message} {...register('startDate')} />
           <DatePicker label="Data fim" error={errors.endDate?.message} {...register('endDate')} />
         </div>

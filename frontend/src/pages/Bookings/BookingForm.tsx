@@ -237,7 +237,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
                 Nenhum horário disponível nesta data
               </p>
             ) : (
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
                 {slots.map((slot) => {
                   const isSelected = selectedTimes.includes(slot.startTime)
                   const isAvailable = slot.available

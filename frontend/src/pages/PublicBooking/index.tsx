@@ -284,13 +284,26 @@ export default function PublicBookingPage() {
             <BackButton onClick={() => setStep('courts')} />
             <SummaryChip label="Quadra" value={selectedCourt.name} />
             <h2 className="text-lg font-bold text-gray-800">Escolha a data</h2>
-            <input
-              type="date"
-              min={today}
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full px-4 py-3 text-base rounded-xl border border-gray-300 focus:border-orange-400 focus:ring-2 focus:ring-orange-200 outline-none bg-white"
-            />
+            <label className="relative block">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-orange-500 pointer-events-none">
+                <CalendarDays size={22} />
+              </span>
+              <input
+                type="date"
+                min={today}
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="w-full pl-12 pr-4 py-4 text-base font-medium rounded-xl border-2 border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-200 outline-none bg-white text-gray-800"
+              />
+            </label>
+            {selectedDate ? (
+              <div className="flex items-center gap-2 text-sm text-gray-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
+                <CheckCircle size={16} className="text-orange-500 shrink-0" />
+                <span>Data escolhida: <strong className="capitalize">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</strong></span>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-400">Toque no campo acima para abrir o calendário e escolher o dia.</p>
+            )}
             <Button onClick={() => { if (selectedDate) { setSelectedTimes([]); setStep('slots') } }} disabled={!selectedDate}>
               Ver horários disponíveis
             </Button>

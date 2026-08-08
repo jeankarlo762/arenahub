@@ -14,3 +14,40 @@ body {
 .dark body {
   color-scheme: dark;
 }
+
+/* ── Rolagem horizontal visível ─────────────────────────────────────────────
+   Toda área que rola pro lado (tabelas, calendário) mostra uma barra fina e
+   colorida — assim o usuário SABE que dá pra deslizar na horizontal. */
+.overflow-x-auto,
+.scroll-x {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(184, 0, 0, 0.55) rgba(0, 0, 0, 0.06);
+  -webkit-overflow-scrolling: touch;
+}
+.overflow-x-auto::-webkit-scrollbar,
+.scroll-x::-webkit-scrollbar { height: 9px; }
+.overflow-x-auto::-webkit-scrollbar-track,
+.scroll-x::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.05); border-radius: 999px; }
+.overflow-x-auto::-webkit-scrollbar-thumb,
+.scroll-x::-webkit-scrollbar-thumb { background: rgba(184, 0, 0, 0.5); border-radius: 999px; }
+.overflow-x-auto::-webkit-scrollbar-thumb:hover,
+.scroll-x::-webkit-scrollbar-thumb:hover { background: rgba(184, 0, 0, 0.75); }
+.dark .overflow-x-auto,
+.dark .scroll-x { scrollbar-color: rgba(255, 90, 82, 0.6) rgba(255, 255, 255, 0.08); }
+.dark .overflow-x-auto::-webkit-scrollbar-track,
+.dark .scroll-x::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.07); }
+.dark .overflow-x-auto::-webkit-scrollbar-thumb,
+.dark .scroll-x::-webkit-scrollbar-thumb { background: rgba(255, 90, 82, 0.55); }
+
+/* ── Campo de data mais claro (mostra que é pra escolher uma data) ─────────── */
+input[type="date"] { position: relative; }
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 1;
+  cursor: pointer;
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+}
+input[type="date"]::-webkit-datetime-edit-year-field,
+input[type="date"]::-webkit-datetime-edit-month-field,
+input[type="date"]::-webkit-datetime-edit-day-field { padding: 0 1px; }
