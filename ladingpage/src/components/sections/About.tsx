@@ -41,7 +41,7 @@ export default function About() {
 
           <AnimatedSection delay={0.3}>
             <a
-              href="https://www.instagram.com/maytecnologia.app/"
+              href="https://www.instagram.com/mksistemas.com.br/"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 text-sm text-[#B80000] hover:text-[#DEB966] transition-colors"

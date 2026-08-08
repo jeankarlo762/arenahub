@@ -1,4 +1,3 @@
-import { Mail } from 'lucide-react';
 import Logo from '../Logo';
 import { LINKS } from '../../content';
 
@@ -64,14 +63,7 @@ export default function Footer() {
             </p>
             <div className="flex flex-col gap-3">
               <a
-                href={`mailto:${LINKS.contact}`}
-                className="flex items-center gap-2 text-sm text-white/55 hover:text-white transition-colors"
-              >
-                <Mail size={14} className="text-[#B80000]" />
-                {LINKS.contact}
-              </a>
-              <a
-                href="https://www.instagram.com/maytecnologia.app/"
+                href="https://www.instagram.com/mksistemas.com.br/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 text-sm text-white/55 hover:text-white transition-colors"

@@ -8,7 +8,7 @@ export const LINKS = {
   form: '[URL_DO_FORM]',
   companySite: '[URL_SITE_EMPRESA]',
   contact: 'contato@mksistemas.com.br',
-  instagram: '@maytecnologia.app',
+  instagram: '@mksistemas.com.br',
 };
 
 export const SOCIAL_PROOF = [
