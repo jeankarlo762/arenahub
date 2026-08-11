@@ -51,8 +51,27 @@ function isSlotPast(dateStr: string, startTime: string): boolean {
   return h * 60 + m <= now.getHours() * 60 + now.getMinutes()
 }
 
+// Fixed full-viewport shell with its own internal scroll: prevents iOS/Android
+// rubber-band bounce and sideways drag from revealing space beyond the page
+// edges. All step content scrolls inside this frame instead of the body.
+const PAGE_FRAME = 'fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-none touch-pan-y'
+
 export default function PublicBookingPage() {
   const { slug } = useParams<{ slug: string }>()
+
+  // Lock body scroll while this page is mounted so the outer document never
+  // scrolls/bounces — only the inner frame above does.
+  useEffect(() => {
+    const { body } = document
+    const prevOverflow = body.style.overflow
+    const prevOverscroll = body.style.overscrollBehavior
+    body.style.overflow = 'hidden'
+    body.style.overscrollBehavior = 'none'
+    return () => {
+      body.style.overflow = prevOverflow
+      body.style.overscrollBehavior = prevOverscroll
+    }
+  }, [])
 
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
@@ -173,7 +192,7 @@ export default function PublicBookingPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className={`${PAGE_FRAME} bg-gray-50 flex items-center justify-center`}>
         <Spinner size="lg" className="text-orange-500" />
       </div>
     )
@@ -181,7 +200,7 @@ export default function PublicBookingPage() {
 
   if (networkError) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4 text-gray-500 px-6 text-center">
+      <div className={`${PAGE_FRAME} bg-gray-50 flex flex-col items-center justify-center gap-4 text-gray-500 px-6 text-center`}>
         <MapPin size={48} className="text-gray-300" />
         <p className="text-xl font-semibold">Erro de conexão</p>
         <p className="text-sm">Não foi possível conectar ao servidor. Tente novamente em instantes.</p>
@@ -197,7 +216,7 @@ export default function PublicBookingPage() {
 
   if (notFound || !tenant) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4 text-gray-500 px-6 text-center">
+      <div className={`${PAGE_FRAME} bg-gray-50 flex flex-col items-center justify-center gap-4 text-gray-500 px-6 text-center`}>
         <MapPin size={48} className="text-gray-300" />
         <p className="text-xl font-semibold">Página não encontrada</p>
         <p className="text-sm">Este link de agendamento não existe ou foi desativado.</p>
@@ -214,7 +233,7 @@ export default function PublicBookingPage() {
   const stepIndex = steps.indexOf(step)
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-orange-50 via-gray-50 to-gray-50">
+    <div className={`${PAGE_FRAME} bg-gradient-to-b from-orange-50 via-gray-50 to-gray-50`}>
       <Toaster position="top-center" />
 
       {/* Header */}
@@ -494,8 +513,15 @@ export default function PublicBookingPage() {
 
 function BackButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 w-fit">
-      <ChevronLeft size={16} /> Voltar
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-1.5 self-start rounded-full border border-gray-200 bg-white pl-2 pr-3.5 py-2 text-sm font-semibold text-gray-600 shadow-sm transition-all hover:border-orange-300 hover:text-orange-600 hover:shadow active:scale-95"
+    >
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-100 text-gray-500">
+        <ChevronLeft size={14} />
+      </span>
+      Voltar
     </button>
   )
 }

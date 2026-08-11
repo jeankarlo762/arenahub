@@ -25,7 +25,7 @@ export default function AutoBookingPage() {
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  const publicUrl = slug ? `${window.location.origin}/booking/${slug}` : null
+  const publicUrl = slug ? `${window.location.origin}/agendamento/${slug}` : null
 
   useEffect(() => {
     getBookingSlug()

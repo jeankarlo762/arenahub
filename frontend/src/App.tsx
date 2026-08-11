@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useEffect } from 'react'
 import { PrivacyBanner } from './components/ui/PrivacyBanner'
@@ -40,6 +40,11 @@ import PublicBookingPage from './pages/PublicBooking'
 import ConfirmPresencePage from './pages/ConfirmPresence'
 import PrivacidadePage from './pages/Privacidade'
 import TermosPage from './pages/Termos'
+
+function RedirectToAgendamento() {
+  const { slug } = useParams<{ slug: string }>()
+  return <Navigate to={`/agendamento/${slug}`} replace />
+}
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user } = useAuthStore()
@@ -126,7 +131,8 @@ export default function App() {
         <Route path="/audit" element={<RequireAdmin><AuditPage /></RequireAdmin>} />
         <Route path="/suporte" element={<RequireAuth><SuporteUserPage /></RequireAuth>} />
         <Route path="/minha-conta" element={<RequireAuth><AccountPage /></RequireAuth>} />
-        <Route path="/booking/:slug" element={<PublicBookingPage />} />
+        <Route path="/agendamento/:slug" element={<PublicBookingPage />} />
+        <Route path="/booking/:slug" element={<RedirectToAgendamento />} />
         <Route path="/confirmar/:id" element={<ConfirmPresencePage />} />
         <Route path="/privacidade" element={<PrivacidadePage />} />
         <Route path="/termos" element={<TermosPage />} />
