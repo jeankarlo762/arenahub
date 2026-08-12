@@ -303,27 +303,49 @@ export default function PublicBookingPage() {
             <BackButton onClick={() => setStep('courts')} />
             <SummaryChip label="Quadra" value={selectedCourt.name} />
             <h2 className="text-lg font-bold text-gray-800">Escolha a data</h2>
+            {/*
+              O <input type="date"> nativo renderiza de forma inconsistente entre
+              navegadores (no WebView do WhatsApp/iOS ele aparece em branco, sem
+              placeholder nem ícone visível). Por isso ele fica invisível e só
+              recebe o toque — quem o usuário vê é o cartão abaixo, que sempre
+              mostra o mesmo ícone + texto, tornando óbvio que ali é pra escolher
+              a data, com ou sem valor selecionado.
+            */}
             <label className="relative block">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-orange-500 pointer-events-none">
-                <CalendarDays size={22} />
-              </span>
               <input
                 type="date"
                 min={today}
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-full pl-12 pr-4 py-4 text-base font-medium rounded-xl border-2 border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-200 outline-none bg-white text-gray-800"
+                aria-label="Escolher data do agendamento"
+                className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0"
               />
+              <div
+                className={`flex w-full items-center gap-3 rounded-xl border-2 px-4 py-4 transition-colors peer-focus:border-orange-400 peer-focus:ring-2 peer-focus:ring-orange-200 ${
+                  selectedDate ? 'border-orange-300 bg-orange-50' : 'border-gray-200 bg-white'
+                }`}
+              >
+                <CalendarDays size={22} className={`shrink-0 ${selectedDate ? 'text-orange-500' : 'text-gray-400'}`} />
+                <span className={`truncate text-base font-medium ${selectedDate ? 'text-gray-900' : 'text-gray-400'}`}>
+                  {selectedDate
+                    ? new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })
+                    : 'Toque para escolher a data'}
+                </span>
+              </div>
             </label>
-            {selectedDate ? (
+            {selectedDate && (
               <div className="flex items-center gap-2 text-sm text-gray-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
                 <CheckCircle size={16} className="text-orange-500 shrink-0" />
                 <span>Data escolhida: <strong className="capitalize">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</strong></span>
               </div>
-            ) : (
-              <p className="text-sm text-gray-400">Toque no campo acima para abrir o calendário e escolher o dia.</p>
             )}
-            <Button onClick={() => { if (selectedDate) { setSelectedTimes([]); setStep('slots') } }} disabled={!selectedDate}>
+            <Button
+              size="lg"
+              onClick={() => { if (selectedDate) { setSelectedTimes([]); setStep('slots') } }}
+              disabled={!selectedDate}
+              className="w-full rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
+            >
+              <Clock size={18} />
               Ver horários disponíveis
             </Button>
           </div>
@@ -406,7 +428,13 @@ export default function PublicBookingPage() {
                     <p className="text-xs text-gray-500">{selectedTimes.length} horário(s) · {brl(totalPrice)}</p>
                     <p className="text-sm font-semibold text-gray-900">Total selecionado</p>
                   </div>
-                  <Button onClick={() => setStep('form')}>Continuar</Button>
+                  <Button
+                    size="lg"
+                    onClick={() => setStep('form')}
+                    className="rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
+                  >
+                    Continuar
+                  </Button>
                 </div>
               </div>
             )}
@@ -460,7 +488,14 @@ export default function PublicBookingPage() {
               </span>
             </label>
 
-            <Button onClick={handleSubmit} loading={submitting} disabled={!name.trim() || !phone.trim() || !consentGiven}>
+            <Button
+              size="lg"
+              onClick={handleSubmit}
+              loading={submitting}
+              disabled={!name.trim() || !phone.trim() || !consentGiven}
+              className="w-full rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
+            >
+              <CheckCircle size={18} />
               Confirmar {chosenSlots.length > 1 ? `${chosenSlots.length} horários` : 'agendamento'}
               {totalPrice > 0 ? ` · ${brl(totalPrice)}` : ''}
             </Button>
