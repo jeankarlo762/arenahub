@@ -52,7 +52,7 @@ export default function Features() {
                   >
                     {feature.title}
                   </h3>
-                  <p className="text-white/50 text-sm leading-snug">{feature.description}</p>
+                  <p className="text-white text-sm leading-snug">{feature.description}</p>
                 </div>
               </AnimatedSection>
             );

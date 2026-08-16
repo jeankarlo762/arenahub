@@ -7,7 +7,7 @@ export default function ProductLockup({ size = 'hero' }: ProductLockupProps) {
   return (
     <div className="flex flex-col items-start">
       <span
-        className="text-[10px] uppercase tracking-[0.3em] text-[#F8F8F8]/50 mb-2"
+        className="text-[10px] uppercase tracking-[0.3em] text-[#F8F8F8] mb-2"
         style={{ fontFamily: '"JetBrains Mono", monospace' }}
       >
         UM PRODUTO MK SISTEMAS

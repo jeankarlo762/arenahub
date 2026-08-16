@@ -14,13 +14,13 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
         className="w-full flex items-center justify-between gap-4 py-5 text-left focus-visible:outline-2 focus-visible:outline-[#B80000]"
         aria-expanded={open}
       >
-        <span className="text-base font-medium text-white/80">{question}</span>
+        <span className="text-base font-medium text-white">{question}</span>
         <motion.div
           animate={{ rotate: open ? 180 : 0 }}
           transition={{ duration: 0.2 }}
           className="shrink-0"
         >
-          <ChevronDown size={18} className="text-white/40" />
+          <ChevronDown size={18} className="text-white" />
         </motion.div>
       </button>
       <AnimatePresence>
@@ -32,7 +32,7 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
             transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
             className="overflow-hidden"
           >
-            <p className="text-white/55 text-sm leading-relaxed pb-5">{answer}</p>
+            <p className="text-white text-sm leading-relaxed pb-5">{answer}</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -59,7 +59,7 @@ export default function FAQ() {
               Perguntas<br />
               <span className="text-[#B80000]">frequentes.</span>
             </h2>
-            <p className="text-white/45 text-sm mt-4 leading-relaxed">
+            <p className="text-white text-sm mt-4 leading-relaxed">
               Não achou a resposta que precisava?{' '}
               <a
                 href={LINKS.whatsapp}

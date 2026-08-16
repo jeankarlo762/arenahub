@@ -23,11 +23,11 @@ export default function Footer() {
           {/* Brand */}
           <div className="flex flex-col gap-4">
             <Logo size="md" />
-            <p className="text-white/40 text-sm leading-relaxed max-w-xs">
+            <p className="text-white text-sm leading-relaxed max-w-xs">
               ArenaHub é um produto da MK Sistemas — sistemas que funcionam, sem enrolação.
             </p>
             <span
-              className="text-[10px] text-white/25 uppercase tracking-widest"
+              className="text-[10px] text-white uppercase tracking-widest"
               style={{ fontFamily: '"JetBrains Mono", monospace' }}
             >
               ArenaHub — um produto MK Sistemas
@@ -37,7 +37,7 @@ export default function Footer() {
           {/* Nav */}
           <div>
             <p
-              className="text-[10px] text-white/30 uppercase tracking-widest mb-4"
+              className="text-[10px] text-white uppercase tracking-widest mb-4"
               style={{ fontFamily: '"JetBrains Mono", monospace' }}
             >
               Navegação
@@ -45,7 +45,7 @@ export default function Footer() {
             <ul className="flex flex-col gap-2.5">
               {NAV_LINKS.map((link) => (
                 <li key={link.href}>
-                  <a href={link.href} className="text-sm text-white/55 hover:text-white transition-colors">
+                  <a href={link.href} className="text-sm text-white hover:text-white transition-colors">
                     {link.label}
                   </a>
                 </li>
@@ -56,7 +56,7 @@ export default function Footer() {
           {/* Contact */}
           <div>
             <p
-              className="text-[10px] text-white/30 uppercase tracking-widest mb-4"
+              className="text-[10px] text-white uppercase tracking-widest mb-4"
               style={{ fontFamily: '"JetBrains Mono", monospace' }}
             >
               Contato
@@ -66,7 +66,7 @@ export default function Footer() {
                 href="https://www.instagram.com/mksistemas.com.br/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 text-sm text-white/55 hover:text-white transition-colors"
+                className="flex items-center gap-2 text-sm text-white hover:text-white transition-colors"
               >
                 <span className="text-[#B80000] text-xs font-bold">IG</span>
                 {LINKS.instagram}
@@ -76,10 +76,10 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-white/8 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-white/25">
+          <p className="text-xs text-white">
             © {year} MK Sistemas. Todos os direitos reservados.
           </p>
-          <div className="flex items-center gap-1 text-xs text-white/20">
+          <div className="flex items-center gap-1 text-xs text-white">
             <span>Feito com</span>
             <span className="text-[#B80000]">♥</span>
             <span>pela MK Sistemas</span>

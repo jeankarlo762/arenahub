@@ -36,7 +36,7 @@ export default function PublicLink() {
             </AnimatedSection>
 
             <AnimatedSection delay={0.2}>
-              <p className="text-white/60 text-lg mb-8 leading-relaxed">
+              <p className="text-white text-lg mb-8 leading-relaxed">
                 Compartilhe um link. Seu cliente escolhe o horário, paga e confirma — sem precisar te chamar. Você só opera a arena.
               </p>
             </AnimatedSection>
@@ -46,7 +46,7 @@ export default function PublicLink() {
                 <AnimatedSection key={i} delay={0.28 + i * 0.07}>
                   <div className="flex items-start gap-3">
                     <CheckCircle size={16} className="text-[#B80000] shrink-0 mt-0.5" />
-                    <p className="text-white/65 text-sm">{b}</p>
+                    <p className="text-white text-sm">{b}</p>
                   </div>
                 </AnimatedSection>
               ))}

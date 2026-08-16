@@ -43,7 +43,7 @@ export default function HowItWorks() {
                 >
                   {step.title}
                 </h3>
-                <p className="text-white/55 text-sm leading-relaxed">{step.description}</p>
+                <p className="text-white text-sm leading-relaxed">{step.description}</p>
               </div>
             </AnimatedSection>
           ))}

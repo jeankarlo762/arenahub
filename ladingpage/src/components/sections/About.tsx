@@ -12,7 +12,7 @@ export default function About() {
               <Logo size="md" />
               <div className="w-px h-10 bg-white/10" />
               <span
-                className="text-xs text-white/40 uppercase tracking-widest"
+                className="text-xs text-white uppercase tracking-widest"
                 style={{ fontFamily: '"JetBrains Mono", monospace' }}
               >
                 A empresa por trás
@@ -31,10 +31,10 @@ export default function About() {
           </AnimatedSection>
 
           <AnimatedSection delay={0.2}>
-            <p className="text-white/60 text-base leading-relaxed mb-6">
+            <p className="text-white text-base leading-relaxed mb-6">
               A MK Sistemas desenvolve sistemas e produtos de software com foco em resolver problemas reais de quem opera negócios. O ArenaHub é um dos nossos produtos — construído ouvindo donos de arena e refinado com uso no dia a dia.
             </p>
-            <p className="text-white/50 text-base leading-relaxed mb-8">
+            <p className="text-white text-base leading-relaxed mb-8">
               Acreditamos que tecnologia boa não precisa ser complicada. Precisa funcionar.
             </p>
           </AnimatedSection>

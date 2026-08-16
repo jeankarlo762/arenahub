@@ -39,7 +39,7 @@ export default function Navbar() {
             <a
               key={link.label}
               href={link.href}
-              className="text-sm text-white/60 hover:text-white transition-colors"
+              className="text-sm text-white hover:text-white transition-colors"
             >
               {link.label}
             </a>
@@ -59,7 +59,7 @@ export default function Navbar() {
 
         {/* Hamburger */}
         <button
-          className="md:hidden text-white/70 hover:text-white p-1"
+          className="md:hidden text-white hover:text-white p-1"
           onClick={() => setOpen(!open)}
           aria-label={open ? 'Fechar menu' : 'Abrir menu'}
         >
@@ -75,7 +75,7 @@ export default function Navbar() {
               <a
                 key={link.label}
                 href={link.href}
-                className="text-sm text-white/70 hover:text-white py-2.5 border-b border-white/5 transition-colors"
+                className="text-sm text-white hover:text-white py-2.5 border-b border-white/5 transition-colors"
                 onClick={() => setOpen(false)}
               >
                 {link.label}

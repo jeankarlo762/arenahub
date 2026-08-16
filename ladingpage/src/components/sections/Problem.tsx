@@ -22,7 +22,7 @@ export default function Problem() {
               style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
             >
               Caderno + grupo de<br />
-              <span className="text-white/50">WhatsApp dá nisso:</span>
+              <span className="text-white">WhatsApp dá nisso:</span>
             </h2>
           </AnimatedSection>
 
@@ -33,14 +33,14 @@ export default function Problem() {
                   <div className="w-6 h-6 rounded-full bg-red-500/15 flex items-center justify-center shrink-0 mt-0.5">
                     <X size={13} className="text-red-400" />
                   </div>
-                  <p className="text-white/70 text-base leading-snug">{problem}</p>
+                  <p className="text-white text-base leading-snug">{problem}</p>
                 </div>
               </AnimatedSection>
             ))}
           </div>
 
           <AnimatedSection delay={0.55}>
-            <p className="mt-8 text-white/40 text-sm italic">
+            <p className="mt-8 text-white text-sm italic">
               Não é falta de dedicação. É falta de ferramenta.
             </p>
           </AnimatedSection>

@@ -45,7 +45,7 @@ export default function Hero() {
             </motion.h1>
 
             <motion.p
-              className="text-lg text-white/60 leading-relaxed max-w-md"
+              className="text-lg text-white leading-relaxed max-w-md"
               {...fadeUp(0.25)}
             >
               Pare de perder dinheiro com horário vazio e horas perdidas no WhatsApp.
@@ -64,7 +64,7 @@ export default function Hero() {
               </a>
               <a
                 href="#funcionalidades"
-                className="inline-flex items-center justify-center gap-2 border border-white/20 text-white/80 font-medium px-6 py-3.5 rounded hover:border-white/40 hover:text-white transition-colors text-base"
+                className="inline-flex items-center justify-center gap-2 border border-white/20 text-white font-medium px-6 py-3.5 rounded hover:border-white/40 hover:text-white transition-colors text-base"
               >
                 Ver funcionalidades
               </a>
@@ -79,7 +79,7 @@ export default function Hero() {
                 'Mensalidade sem fidelidade',
                 'Suporte incluso',
               ].map((item) => (
-                <span key={item} className="flex items-center gap-1.5 text-xs text-white/40">
+                <span key={item} className="flex items-center gap-1.5 text-xs text-white">
                   <span className="w-1 h-1 rounded-full bg-[#B80000]" />
                   {item}
                 </span>
@@ -104,7 +104,7 @@ export default function Hero() {
             animate={{ y: [0, 8, 0] }}
             transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
           >
-            <ChevronDown size={20} className="text-white/20" />
+            <ChevronDown size={20} className="text-white" />
           </motion.div>
         </motion.div>
       </div>

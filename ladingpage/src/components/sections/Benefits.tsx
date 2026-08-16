@@ -45,7 +45,7 @@ export default function Benefits() {
                       {Icon && <Icon size={22} className="text-[#B80000]/60 mb-1" />}
                     </div>
                     <span
-                      className="text-[10px] text-white/35 uppercase tracking-widest"
+                      className="text-[10px] text-white uppercase tracking-widest"
                       style={{ fontFamily: '"JetBrains Mono", monospace' }}
                     >
                       {benefit.statLabel}
@@ -63,7 +63,7 @@ export default function Benefits() {
                     >
                       {benefit.title}
                     </h3>
-                    <p className="text-white/50 text-sm leading-relaxed">{benefit.description}</p>
+                    <p className="text-white text-sm leading-relaxed">{benefit.description}</p>
                   </div>
                 </div>
               </AnimatedSection>

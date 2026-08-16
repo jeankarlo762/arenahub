@@ -27,7 +27,7 @@ export default function Testimonials() {
             <AnimatedSection key={i} delay={i * 0.08}>
               <div className="flex flex-col gap-5 p-6 rounded-xl border border-white/8 bg-white/[0.02] h-full">
                 <Quote size={18} className="text-[#B80000]" />
-                <p className="text-white/75 text-sm leading-relaxed flex-1 italic">{t.text}</p>
+                <p className="text-white text-sm leading-relaxed flex-1 italic">{t.text}</p>
                 <div className="flex items-center gap-3 pt-4 border-t border-white/8">
                   <div className="w-9 h-9 rounded-full bg-[#B80000]/15 flex items-center justify-center shrink-0">
                     <span
@@ -39,7 +39,7 @@ export default function Testimonials() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-white">{t.name}</p>
-                    <p className="text-xs text-white/40">{t.arena}</p>
+                    <p className="text-xs text-white">{t.arena}</p>
                   </div>
                 </div>
               </div>
