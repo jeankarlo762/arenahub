@@ -15,7 +15,7 @@ export default function CourtsPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [bookingFormOpen, setBookingFormOpen] = useState(false)
-  const [bookingPreSelect, setBookingPreSelect] = useState<{ courtId: string; date: string; startTime: string } | undefined>()
+  const [bookingPreSelect, setBookingPreSelect] = useState<{ courtId: string; date: string; startTimes: string[] } | undefined>()
   const [slotsRefreshKey, setSlotsRefreshKey] = useState(0)
 
   const load = useCallback(async () => {
@@ -30,8 +30,8 @@ export default function CourtsPage() {
 
   useEffect(() => { load() }, [load])
 
-  function handleBookSlot(court: Court, date: string, slot: AvailabilitySlot) {
-    setBookingPreSelect({ courtId: court.id, date, startTime: slot.startTime })
+  function handleBookSlots(court: Court, date: string, slots: AvailabilitySlot[]) {
+    setBookingPreSelect({ courtId: court.id, date, startTimes: slots.map((s) => s.startTime) })
     setBookingFormOpen(true)
   }
 
@@ -81,7 +81,7 @@ export default function CourtsPage() {
                 </div>
 
                 <CourtOccupancyBanner courtId={court.id} />
-                <CourtSlotsPanel court={court} onBookSlot={handleBookSlot} refreshKey={slotsRefreshKey} />
+                <CourtSlotsPanel court={court} onBookSlots={handleBookSlots} refreshKey={slotsRefreshKey} />
               </div>
             ))}
           </div>

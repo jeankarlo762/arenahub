@@ -32,7 +32,7 @@ interface BookingFormProps {
   onClose: () => void
   onSuccess: () => void
   courts: Court[]
-  preSelect?: { courtId: string; date: string; startTime: string }
+  preSelect?: { courtId: string; date: string; startTimes: string[] }
 }
 
 
@@ -42,7 +42,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [selectedTimes, setSelectedTimes] = useState<string[]>([])
   const [slotsError, setSlotsError] = useState('')
-  const [pendingTime, setPendingTime] = useState<string | null>(null)
+  const [pendingTimes, setPendingTimes] = useState<string[]>([])
 
   const {
     register,
@@ -63,10 +63,10 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
       setSlots([])
       setSelectedTimes([])
       setSlotsError('')
-      setPendingTime(null)
+      setPendingTimes([])
     } else if (preSelect) {
       reset({ courtId: preSelect.courtId, date: preSelect.date })
-      setPendingTime(preSelect.startTime)
+      setPendingTimes(preSelect.startTimes)
     } else {
       // Fresh booking — ensure no fields are pre-filled from a previous open
       reset({ courtId: '', date: '', customerName: '', customerPhone: '', customerEmail: '', notes: '' })
@@ -74,7 +74,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
       setSlots([])
       setSelectedTimes([])
       setSlotsError('')
-      setPendingTime(null)
+      setPendingTimes([])
     }
   }, [open, reset, preSelect])
 
@@ -94,9 +94,10 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
       .then((av) => {
         const newSlots = av.slots ?? []
         setSlots(newSlots)
-        if (pendingTime && newSlots.some((s) => s.startTime === pendingTime && s.available)) {
-          setSelectedTimes([pendingTime])
-          setPendingTime(null)
+        if (pendingTimes.length > 0) {
+          const valid = pendingTimes.filter((t) => newSlots.some((s) => s.startTime === t && s.available))
+          if (valid.length > 0) setSelectedTimes(valid)
+          setPendingTimes([])
         }
       })
       .catch(() => setSlots([]))

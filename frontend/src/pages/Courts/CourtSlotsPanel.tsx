@@ -2,6 +2,7 @@
 import { ChevronDown, ChevronUp, X, Phone, User } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { DatePicker } from '../../components/ui/DatePicker'
+import { Button } from '../../components/ui/Button'
 import type { Court, AvailabilitySlot, SlotBookingInfo } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 import { toInputDate } from '../../utils/date'
@@ -9,14 +10,15 @@ import { formatCurrency } from '../../utils/format'
 
 interface CourtSlotsPanelProps {
   court: Court
-  onBookSlot?: (court: Court, date: string, slot: AvailabilitySlot) => void
+  onBookSlots?: (court: Court, date: string, slots: AvailabilitySlot[]) => void
   refreshKey?: number
 }
 
-export function CourtSlotsPanel({ court, onBookSlot, refreshKey }: CourtSlotsPanelProps) {
+export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPanelProps) {
   const [open, setOpen] = useState(true)
   const [date, setDate] = useState(toInputDate(new Date()))
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
+  const [selectedTimes, setSelectedTimes] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [quickLoading, setQuickLoading] = useState(false)
   const [closed, setClosed] = useState(false)
@@ -73,6 +75,7 @@ export function CourtSlotsPanel({ court, onBookSlot, refreshKey }: CourtSlotsPan
     setLoading(true)
     setClosed(false)
     setPopup(null)
+    setSelectedTimes([])
     try {
       const av = await courtsApi.getCourtAvailability(court.id, date)
       if (!av.available) {
@@ -98,7 +101,9 @@ export function CourtSlotsPanel({ court, onBookSlot, refreshKey }: CourtSlotsPan
 
   function handleSlotClick(slot: AvailabilitySlot, e: React.MouseEvent<HTMLButtonElement>) {
     if (slot.available) {
-      onBookSlot?.(court, date, slot)
+      setSelectedTimes((prev) =>
+        prev.includes(slot.startTime) ? prev.filter((t) => t !== slot.startTime) : [...prev, slot.startTime],
+      )
       return
     }
     if (!slot.booking) return
@@ -111,6 +116,12 @@ export function CourtSlotsPanel({ court, onBookSlot, refreshKey }: CourtSlotsPan
       zIndex: 9999,
     })
     setPopup({ booking: slot.booking, slot })
+  }
+
+  function handleAgendar() {
+    const chosen = slots.filter((s) => selectedTimes.includes(s.startTime))
+    if (chosen.length === 0) return
+    onBookSlots?.(court, date, chosen)
   }
 
   const available = slots.filter((s) => s.available).length
@@ -178,6 +189,7 @@ export function CourtSlotsPanel({ court, onBookSlot, refreshKey }: CourtSlotsPan
             <div className="grid grid-cols-3 gap-1.5">
               {slots.map((slot) => {
                 const isRented = !slot.available && !!(slot as { rental?: { clientName: string } }).rental
+                const isSelected = slot.available && selectedTimes.includes(slot.startTime)
                 return (
                   <button
                     key={slot.startTime}
@@ -185,17 +197,30 @@ export function CourtSlotsPanel({ court, onBookSlot, refreshKey }: CourtSlotsPan
                     onClick={(e) => handleSlotClick(slot, e)}
                     title={isRented ? `Alugado: ${(slot as { rental?: { clientName: string } }).rental?.clientName}` : undefined}
                     className={`rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors ${
-                      slot.available
-                        ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
-                        : isRented
-                          ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 cursor-default'
-                          : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
+                      isSelected
+                        ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
+                        : slot.available
+                          ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
+                          : isRented
+                            ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 cursor-default'
+                            : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
                     }`}
                   >
                     {slot.startTime}
                   </button>
                 )
               })}
+            </div>
+          )}
+
+          {selectedTimes.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={() => setSelectedTimes([])}>
+                Limpar
+              </Button>
+              <Button type="button" variant="primary" size="sm" className="flex-1" onClick={handleAgendar}>
+                Agendar {selectedTimes.length > 1 ? `(${selectedTimes.length})` : ''}
+              </Button>
             </div>
           )}
 
