@@ -309,7 +309,7 @@ export default function TenantsPage() {
                 ? <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl px-4 py-6 text-center">Nenhuma arena ativa</p>
                 : activeTenants.map((tenant) => (
                     <TenantCard key={tenant.id} tenant={tenant} busy={actionId === tenant.id}
-                      onOpenUsers={() => openUsers(tenant)} onEdit={() => openEdit(tenant)} onToggle={() => handleToggle(tenant)} />
+                      onOpenUsers={() => openUsers(tenant)} onEdit={() => openEdit(tenant)} onToggle={() => handleToggle(tenant)} onDelete={() => handleDelete(tenant)} />
                   ))
               }
             </div>
@@ -594,6 +594,9 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
           <Trash2 size={20} className="text-red-500" />
           <p className="text-sm font-semibold text-gray-800 text-center">Excluir "{tenant.name}"?</p>
           <p className="text-xs text-gray-400 text-center">Todos os dados da arena serão removidos permanentemente.</p>
+          {tenant.active && (
+            <p className="text-xs font-medium text-red-500 text-center">Esta arena está ativa — os usuários dela perderão o acesso imediatamente.</p>
+          )}
           <div className="flex gap-2">
             <button
               onClick={() => setConfirmDelete(false)}
