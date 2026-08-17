@@ -32,7 +32,7 @@ export async function getRevenueByMethod(params?: DateRange): Promise<RevenueIte
 export interface FinancialTransaction {
   id: string
   date: string
-  type: 'court' | 'bar'
+  type: 'court' | 'bar' | 'rental'
   customerName: string
   description: string
   amount: number
@@ -40,7 +40,7 @@ export interface FinancialTransaction {
   status?: string
 }
 
-export async function getTransactions(params?: { startDate?: string; endDate?: string }): Promise<FinancialTransaction[]> {
+export async function getTransactions(params?: DateRange): Promise<FinancialTransaction[]> {
   const res = await api.get<FinancialTransaction[]>('/financial/transactions', { params })
   return res.data
 }

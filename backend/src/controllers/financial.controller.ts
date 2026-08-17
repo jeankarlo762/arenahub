@@ -30,5 +30,6 @@ export async function getByMethod(request: FastifyRequest, reply: FastifyReply) 
 
 export async function getTransactions(request: FastifyRequest, reply: FastifyReply) {
   const filters = financialFiltersSchema.parse(request.query)
-  return reply.send(await financialService.getTransactions(filters))
+  const { source } = sourceSchema.parse(request.query)
+  return reply.send(await financialService.getTransactions({ ...filters, source }))
 }

@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
+import { Download } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Card } from '../../components/ui/Card'
 import { DatePicker } from '../../components/ui/DatePicker'
@@ -21,6 +22,31 @@ const COLORS = CHART_COLORS
 
 type Source = 'courts' | 'bar' | 'rentals' | 'all'
 type QuickPeriod = 'today' | 'week' | 'month' | 'custom'
+
+const SOURCE_LABELS: Record<Source, string> = {
+  courts: 'Quadras', bar: 'Bar', rentals: 'Mensalistas', all: 'Tudo',
+}
+
+const TYPE_LABELS: Record<string, string> = {
+  court: 'Quadra', bar: 'Bar', rental: 'Mensalista',
+}
+
+function csvCell(value: string | number): string {
+  return `"${String(value).replace(/"/g, '""')}"`
+}
+
+const CSV_BOM = String.fromCharCode(0xfeff)
+
+function downloadCsv(rows: (string | number)[][], filename: string) {
+  const csv = rows.map((r) => r.map(csvCell).join(',')).join('\n')
+  const blob = new Blob([CSV_BOM + csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 function getPeriodDates(period: QuickPeriod): { start: string; end: string } {
   const today = new Date().toISOString().slice(0, 10)
@@ -50,6 +76,7 @@ export default function FinancialPage() {
   const [byMethod, setByMethod] = useState<RevenueItem[]>([])
   const [barStats, setBarStats] = useState<BarStats | null>(null)
   const [loading, setLoading] = useState(true)
+  const [exporting, setExporting] = useState(false)
 
   function getPrevPeriod(start: string, end: string): { prevStart: string; prevEnd: string } {
     const s = new Date(start + 'T00:00:00')
@@ -97,6 +124,68 @@ export default function FinancialPage() {
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [load])
+
+  async function handleExport() {
+    setExporting(true)
+    try {
+      const transactions = await financialApi.getTransactions({ startDate, endDate, source })
+
+      const rows: (string | number)[][] = [
+        ['Relatório Financeiro'],
+        ['Período', `${startDate} a ${endDate}`],
+        ['Origem', SOURCE_LABELS[source]],
+        [],
+        ['Resumo'],
+        ['Total', formatCurrency(summary?.total ?? 0)],
+        ['Recebido', formatCurrency(summary?.received ?? 0)],
+        ['Pendente', formatCurrency(summary?.pending ?? 0)],
+        ['Transações', summary?.paymentCount ?? 0],
+        [],
+      ]
+
+      if (byCourt.length > 0) {
+        rows.push(
+          ['Receita por Quadra'],
+          ['Quadra', 'Receita', 'Transações'],
+          ...byCourt.map((c) => [c.name ?? '—', formatCurrency(c.revenue), c.count]),
+          [],
+        )
+      }
+
+      if (byMethod.length > 0) {
+        rows.push(
+          ['Formas de Pagamento'],
+          ['Forma', 'Receita', 'Transações'],
+          ...byMethod.map((m) => [METHOD_LABELS[m.method ?? ''] ?? (m.method || 'Outro'), formatCurrency(m.revenue), m.count]),
+          [],
+        )
+      }
+
+      if (barStats && barStats.byMargin.length > 0) {
+        rows.push(
+          ['Maior Margem de Lucro (bar)'],
+          ['Produto', 'Custo', 'Venda', 'Qtd', 'Margem'],
+          ...barStats.byMargin.map((p) => [p.name, formatCurrency(p.costPrice), formatCurrency(p.salePrice), p.quantity, `${p.margin.toFixed(1)}%`]),
+          [],
+        )
+      }
+
+      rows.push(
+        ['Transações Detalhadas'],
+        ['Data', 'Tipo', 'Cliente', 'Descrição', 'Valor', 'Forma de Pagamento', 'Status'],
+        ...transactions.map((t) => [
+          formatDate(t.date), TYPE_LABELS[t.type] ?? t.type, t.customerName, t.description,
+          formatCurrency(t.amount), METHOD_LABELS[t.method] ?? t.method, t.status === 'PAID' ? 'Pago' : (t.status ?? 'Pago'),
+        ]),
+      )
+
+      downloadCsv(rows, `financeiro-${startDate}-a-${endDate}.csv`)
+    } catch {
+      toast.error('Erro ao exportar planilha')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   function applyQuickPeriod(p: QuickPeriod) {
     setQuickPeriod(p)
@@ -189,6 +278,10 @@ export default function FinancialPage() {
                 ))}
               </div>
             </div>
+
+            <Button variant="secondary" onClick={handleExport} loading={exporting} className="ml-auto">
+              <Download size={15} /> Exportar Planilha
+            </Button>
           </div>
         </Card>
 
