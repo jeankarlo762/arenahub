@@ -5,4 +5,7 @@ export interface Client {
   phone?: string
   createdAt: string
   updatedAt: string
+  totalSpent?: number
+  totalBookings?: number
+  totalOrders?: number
 }

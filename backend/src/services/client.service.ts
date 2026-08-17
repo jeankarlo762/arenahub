@@ -2,7 +2,7 @@ import { prisma } from '../config/database'
 import { CreateClientInput, UpdateClientInput } from '../schemas/client.schema'
 
 export async function listClients(search?: string) {
-  return prisma.client.findMany({
+  const clients = await prisma.client.findMany({
     where: search
       ? {
           OR: [
@@ -13,6 +13,39 @@ export async function listClients(search?: string) {
         }
       : undefined,
     orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+  })
+
+  if (clients.length === 0) return []
+
+  // Bookings/orders link to clients by name+phone (no clientId FK), so stats
+  // are computed in bulk here instead of N+1 calls to getClientHistory.
+  const [bookings, orders] = await Promise.all([
+    prisma.booking.findMany({
+      where: { status: { not: 'CANCELLED' } },
+      select: { customerName: true, customerPhone: true, totalPrice: true },
+    }),
+    prisma.barOrder.findMany({
+      where: { status: 'CLOSED' },
+      select: { customerName: true, total: true },
+    }),
+  ])
+
+  return clients.map((client) => {
+    const nameQuery = `${client.firstName} ${client.lastName}`
+    const clientBookings = bookings.filter(
+      (b) => (client.phone && b.customerPhone === client.phone) || b.customerName.includes(nameQuery),
+    )
+    const clientOrders = orders.filter((o) => o.customerName.includes(nameQuery))
+    const totalSpent =
+      clientBookings.reduce((s, b) => s + Number(b.totalPrice), 0) +
+      clientOrders.reduce((s, o) => s + Number(o.total), 0)
+
+    return {
+      ...client,
+      totalSpent,
+      totalBookings: clientBookings.length,
+      totalOrders: clientOrders.length,
+    }
   })
 }
 

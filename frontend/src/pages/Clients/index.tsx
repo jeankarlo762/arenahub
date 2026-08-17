@@ -1,5 +1,5 @@
-﻿import { useState, useEffect, useCallback, useRef } from 'react'
-import { Plus, Search, Pencil, Trash2, Users } from 'lucide-react'
+﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { Plus, Search, Pencil, Trash2, Users, ArrowUp, ArrowDown, RotateCcw } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -8,13 +8,24 @@ import { Layout } from '../../components/layout/Layout'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { Input } from '../../components/ui/Input'
-import { formatPhone } from '../../utils/format'
+import { Select } from '../../components/ui/Select'
+import { formatCurrency, formatPhone } from '../../utils/format'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import type { Client } from '../../types/client'
 import * as clientsApi from '../../api/clients.api'
 import { ClientDetailModal } from './ClientDetailModal'
+
+type SortField = 'nome' | 'totalSpent' | 'totalBookings' | 'totalOrders'
+const SORT_OPTIONS: { value: SortField; label: string }[] = [
+  { value: 'nome', label: 'Nome' },
+  { value: 'totalSpent', label: 'Total gasto' },
+  { value: 'totalOrders', label: 'Comandas' },
+  { value: 'totalBookings', label: 'Agendamentos' },
+]
+const DEFAULT_SORT_FIELD: SortField = 'nome'
+const DEFAULT_SORT_DIR: 'asc' | 'desc' = 'asc'
 
 const AVATAR_COLORS = [
   'bg-orange-100 text-orange-700',
@@ -51,6 +62,9 @@ export default function ClientsPage() {
   const [detailOpen, setDetailOpen] = useState(false)
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [sortField, setSortField] = useState<SortField>(DEFAULT_SORT_FIELD)
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>(DEFAULT_SORT_DIR)
+  const filtersActive = sortField !== DEFAULT_SORT_FIELD || sortDir !== DEFAULT_SORT_DIR
 
   const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({ resolver: zodResolver(schema) })
 
@@ -71,6 +85,25 @@ export default function ClientsPage() {
   function openCreate() { setSelected(null); reset({ firstName: '', lastName: '', phone: '' }); setFormOpen(true) }
   function openEdit(c: Client) { setSelected(c); reset({ firstName: c.firstName, lastName: c.lastName, phone: c.phone ?? '' }); setFormOpen(true) }
   function openDetail(c: Client) { setDetailClient(c); setDetailOpen(true) }
+
+  function clearFilters() {
+    setSortField(DEFAULT_SORT_FIELD)
+    setSortDir(DEFAULT_SORT_DIR)
+  }
+
+  const sortedClients = useMemo(() => {
+    const list = [...clients]
+    list.sort((a, b) => {
+      let cmp: number
+      if (sortField === 'nome') {
+        cmp = `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'pt-BR')
+      } else {
+        cmp = (a[sortField] ?? 0) - (b[sortField] ?? 0)
+      }
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [clients, sortField, sortDir])
 
   async function onSubmit(data: FormData) {
     try {
@@ -115,13 +148,41 @@ export default function ClientsPage() {
           <Button onClick={openCreate}><Plus size={16} /> Novo Cliente</Button>
         </div>
 
+        {!loading && clients.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <Select
+              options={SORT_OPTIONS}
+              value={sortField}
+              onChange={(e) => setSortField(e.target.value as SortField)}
+              className="w-auto min-w-40"
+            />
+            <button
+              type="button"
+              onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+              title={sortDir === 'asc' ? 'Crescente' : 'Decrescente'}
+              className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-orange-500 transition-colors"
+            >
+              {sortDir === 'asc' ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+            </button>
+            {filtersActive && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+              >
+                <RotateCcw size={13} /> Limpar filtros
+              </button>
+            )}
+          </div>
+        )}
+
         {loading ? (
           <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
         ) : clients.length === 0 ? (
           <EmptyState icon={<Users size={48} />} title="Nenhum cliente cadastrado" description="Adicione clientes para gerenciá-los aqui" action={{ label: 'Novo Cliente', onClick: openCreate }} />
         ) : (
           <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 overflow-hidden">
-            {clients.map((c) => (
+            {sortedClients.map((c) => (
               <div key={c.id} className="flex items-center gap-4 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors group">
                 {/* Clicking the row (not actions) opens detail */}
                 <button
@@ -134,6 +195,20 @@ export default function ClientsPage() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{c.firstName} {c.lastName}</p>
                     {c.phone && <p className="text-xs text-gray-400 dark:text-gray-500">{c.phone}</p>}
+                  </div>
+                  <div className="hidden sm:flex items-center gap-4 shrink-0 text-xs text-gray-500 dark:text-gray-400 px-2">
+                    <span className="text-right w-20">
+                      <span className="block font-semibold text-green-600 dark:text-green-400">{formatCurrency(c.totalSpent ?? 0)}</span>
+                      <span className="block">Total gasto</span>
+                    </span>
+                    <span className="text-right w-16">
+                      <span className="block font-semibold text-gray-900 dark:text-gray-100">{c.totalBookings ?? 0}</span>
+                      <span className="block">Agendamentos</span>
+                    </span>
+                    <span className="text-right w-16">
+                      <span className="block font-semibold text-gray-900 dark:text-gray-100">{c.totalOrders ?? 0}</span>
+                      <span className="block">Comandas</span>
+                    </span>
                   </div>
                 </button>
                 <div className="flex gap-2 shrink-0">
