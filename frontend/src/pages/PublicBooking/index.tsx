@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { MapPin, Clock, ChevronLeft, CalendarDays, CheckCircle, Check } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
@@ -83,6 +83,7 @@ export default function PublicBookingPage() {
   const [step, setStep] = useState<Step>('courts')
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
   const [selectedDate, setSelectedDate] = useState('')
+  const dateInputRef = useRef<HTMLInputElement>(null)
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedTimes, setSelectedTimes] = useState<string[]>([])
@@ -306,13 +307,24 @@ export default function PublicBookingPage() {
             {/*
               O <input type="date"> nativo renderiza de forma inconsistente entre
               navegadores (no WebView do WhatsApp/iOS ele aparece em branco, sem
-              placeholder nem ícone visível). Por isso ele fica invisível e só
-              recebe o toque — quem o usuário vê é o cartão abaixo, que sempre
-              mostra o mesmo ícone + texto, tornando óbvio que ali é pra escolher
-              a data, com ou sem valor selecionado.
+              placeholder nem ícone visível). Por isso ele fica invisível — quem o
+              usuário vê é o cartão abaixo, que sempre mostra o mesmo ícone + texto.
+              O toque no cartão dispara showPicker() explicitamente, porque em vários
+              navegadores/webviews mobile um input invisível (opacity-0) não abre o
+              calendário nativo de forma confiável apenas recebendo o clique.
             */}
-            <label className="relative block">
+            <label
+              className="relative block"
+              onClick={() => {
+                const input = dateInputRef.current
+                if (!input) return
+                if (typeof input.showPicker === 'function') {
+                  try { input.showPicker() } catch { /* ignore — falls back to native tap behavior */ }
+                }
+              }}
+            >
               <input
+                ref={dateInputRef}
                 type="date"
                 min={today}
                 value={selectedDate}
