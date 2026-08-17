@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { UserRound, Plus, Shield, User as UserIcon, Search, Pencil } from 'lucide-react'
+import { UserRound, Plus, Shield, User as UserIcon, Search, Pencil, Eye, EyeOff } from 'lucide-react'
 import * as superAdminApi from '../../api/superadmin.api'
 import type { Tenant, GlobalUser } from '../../types/tenant'
 import { Spinner } from '../../components/ui/Spinner'
@@ -35,6 +35,8 @@ export default function TenantUsersPage() {
   const [openCreate, setOpenCreate] = useState(false)
   const [editUser, setEditUser] = useState<GlobalUser | null>(null)
   const [actionId, setActionId] = useState<string | null>(null)
+  const [showCreatePassword, setShowCreatePassword] = useState(false)
+  const [showEditPassword, setShowEditPassword] = useState(false)
 
   const createForm = useForm<CreateForm>({ resolver: zodResolver(createSchema), defaultValues: { role: 'OPERATOR' } })
   const editForm = useForm<EditForm>({ resolver: zodResolver(editSchema) })
@@ -241,7 +243,12 @@ export default function TenantUsersPage() {
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-gray-700">Senha de Login</label>
-            <input {...createForm.register('password')} type="password" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="••••••" />
+            <div className="relative">
+              <input {...createForm.register('password')} type={showCreatePassword ? 'text' : 'password'} className="w-full rounded-lg border border-gray-300 pl-3 pr-10 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="••••••" />
+              <button type="button" tabIndex={-1} onClick={() => setShowCreatePassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                {showCreatePassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
             {createForm.formState.errors.password && <p className="text-xs text-red-500">{createForm.formState.errors.password.message}</p>}
           </div>
           <div className="flex flex-col gap-1">
@@ -283,7 +290,12 @@ export default function TenantUsersPage() {
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-gray-700">Nova Senha (opcional)</label>
-            <input {...editForm.register('password')} type="password" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="Deixe em branco para manter" />
+            <div className="relative">
+              <input {...editForm.register('password')} type={showEditPassword ? 'text' : 'password'} className="w-full rounded-lg border border-gray-300 pl-3 pr-10 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="Deixe em branco para manter" />
+              <button type="button" tabIndex={-1} onClick={() => setShowEditPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                {showEditPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
             {editForm.formState.errors.password && <p className="text-xs text-red-500">{editForm.formState.errors.password.message}</p>}
           </div>
         </div>
