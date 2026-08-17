@@ -45,10 +45,47 @@ export async function superAdminRoutes(app: FastifyInstance) {
 
   app.post('/tenants', async (req: FastifyRequest, reply: FastifyReply) => {
     const input = createTenantSchema.parse(req.body)
+    const passwordHash = await hashPassword(input.adminPassword)
 
     const existingTenant = await prisma.tenant.findUnique({ where: { email: input.email } })
+
+    // An inactive arena holding this email doesn't block a new signup — the
+    // slot is reactivated with the freshly submitted data instead of leaving
+    // the SuperAdmin stuck deleting the old row first just to reuse the email.
     if (existingTenant) {
-      return reply.status(409).send({ error: true, message: 'Email da arena já cadastrado', code: 'CONFLICT' })
+      if (existingTenant.active) {
+        return reply.status(409).send({ error: true, message: 'Email da arena já cadastrado', code: 'CONFLICT' })
+      }
+
+      const existingUser = await prisma.user.findUnique({ where: { email: input.adminEmail } })
+      if (existingUser && existingUser.tenantId !== existingTenant.id) {
+        return reply.status(409).send({ error: true, message: 'Email do admin já está em uso', code: 'CONFLICT' })
+      }
+
+      const tenant = await prisma.tenant.update({
+        where: { id: existingTenant.id },
+        data: {
+          name: input.name,
+          phone: input.phone,
+          mrrValue: input.mrrValue,
+          setupFee: input.setupFee,
+          modulesConfig: input.modulesConfig ?? null,
+          active: true,
+        },
+      })
+
+      if (existingUser) {
+        await prisma.user.update({
+          where: { id: existingUser.id },
+          data: { name: input.adminName, passwordHash, role: 'ADMIN', active: true },
+        })
+      } else {
+        await prisma.user.create({
+          data: { name: input.adminName, email: input.adminEmail, passwordHash, role: 'ADMIN', tenantId: tenant.id },
+        })
+      }
+
+      return reply.status(200).send({ ...tenant, reactivated: true })
     }
 
     const existingUser = await prisma.user.findUnique({ where: { email: input.adminEmail } })
@@ -67,7 +104,6 @@ export async function superAdminRoutes(app: FastifyInstance) {
       },
     })
 
-    const passwordHash = await hashPassword(input.adminPassword)
     await prisma.user.create({
       data: {
         name: input.adminName,

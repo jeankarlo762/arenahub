@@ -185,11 +185,12 @@ export default function TenantsPage() {
 
   async function onSubmit(data: FormData) {
     try {
-      await superAdminApi.createTenant({
+      const result = await superAdminApi.createTenant({
         ...data,
         modulesConfig: JSON.stringify(createModules),
       })
-      toast.success('Tenant criado — login do admin já está ativo')
+      const reactivated = (result as Tenant & { reactivated?: boolean }).reactivated
+      toast.success(reactivated ? 'Arena reativada com os novos dados' : 'Tenant criado — login do admin já está ativo')
       setOpenModal(false)
       setCreateModules(DEFAULT_MODULES_CONFIG)
       reset()
