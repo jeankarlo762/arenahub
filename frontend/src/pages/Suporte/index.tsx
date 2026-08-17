@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Layout } from '../../components/layout/Layout'
-import { LifeBuoy, ChevronDown, Plus, Download, MessageSquare, Clock, CheckCircle2, XCircle, AlertCircle, Loader2 } from 'lucide-react'
-import { listMyTickets, createSupportTicket } from '../../api/support.api'
-import type { SupportTicket } from '../../api/support.api'
+import { LifeBuoy, ChevronDown, Plus, Download, MessageSquare, Clock, CheckCircle2, XCircle, AlertCircle, Loader2, Send } from 'lucide-react'
+import { listMyTickets, createSupportTicket, listTicketMessages, sendTicketMessage } from '../../api/support.api'
+import type { SupportTicket, TicketMessage } from '../../api/support.api'
 import toast from 'react-hot-toast'
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; icon: typeof Clock; label: string }> = {
@@ -18,11 +18,39 @@ function formatDate(iso: string) {
     ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
-function TicketCard({ ticket }: { ticket: SupportTicket }) {
+function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: () => void }) {
   const [expanded, setExpanded] = useState(false)
+  const [messages, setMessages] = useState<TicketMessage[] | null>(null)
+  const [loadingMessages, setLoadingMessages] = useState(false)
+  const [newMessage, setNewMessage] = useState('')
+  const [sending, setSending] = useState(false)
   const s = STATUS_STYLES[ticket.status] ?? STATUS_STYLES.OPEN
   const StatusIcon = s.icon
-  const hasReply = !!ticket.replyText
+  const hasReply = (ticket._count?.messages ?? 0) > 0 || !!ticket.replyText
+
+  useEffect(() => {
+    if (!expanded || messages !== null) return
+    setLoadingMessages(true)
+    listTicketMessages(ticket.id)
+      .then(setMessages)
+      .catch(() => toast.error('Erro ao carregar conversa'))
+      .finally(() => setLoadingMessages(false))
+  }, [expanded, messages, ticket.id])
+
+  async function handleSend() {
+    if (!newMessage.trim()) return
+    setSending(true)
+    try {
+      const message = await sendTicketMessage(ticket.id, { body: newMessage.trim() })
+      setMessages((prev) => [...(prev ?? []), message])
+      setNewMessage('')
+      onChanged()
+    } catch {
+      toast.error('Erro ao enviar mensagem')
+    } finally {
+      setSending(false)
+    }
+  }
 
   function downloadAttachment() {
     if (!ticket.attachmentBase64 || !ticket.attachmentName) return
@@ -95,26 +123,65 @@ function TicketCard({ ticket }: { ticket: SupportTicket }) {
             </div>
           )}
 
-          {/* Resposta do suporte */}
-          {hasReply ? (
-            <div className="bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="p-1 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                  <MessageSquare size={13} className="text-green-600 dark:text-green-400" />
-                </div>
-                <p className="text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wide">Resposta do Suporte</p>
-                {ticket.repliedAt && (
-                  <span className="ml-auto text-xs text-green-600/70 dark:text-green-500/70">{formatDate(ticket.repliedAt)}</span>
+          {/* Conversa */}
+          <div>
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Conversa</p>
+            {loadingMessages ? (
+              <div className="flex justify-center py-4">
+                <Loader2 size={18} className="animate-spin text-gray-300 dark:text-gray-600" />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {messages && messages.length > 0 ? (
+                  messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`max-w-[85%] rounded-xl px-3 py-2 ${
+                        m.authorType === 'TENANT'
+                          ? 'self-end bg-orange-500 text-white'
+                          : 'self-start bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 text-green-900 dark:text-green-200'
+                      }`}
+                    >
+                      {m.authorType === 'SUPPORT' && (
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-green-700 dark:text-green-400 mb-0.5">
+                          {m.authorName ?? 'Equipe ArenaHub'}
+                        </p>
+                      )}
+                      <p className="text-sm whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                      <p className={`text-[10px] mt-1 ${m.authorType === 'TENANT' ? 'text-orange-100' : 'text-green-600/70 dark:text-green-500/70'}`}>
+                        {formatDate(m.createdAt)}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2.5">
+                    <Clock size={13} />
+                    Aguardando resposta da equipe de suporte…
+                  </div>
                 )}
               </div>
-              <p className="text-sm text-green-900 dark:text-green-200 whitespace-pre-wrap leading-relaxed">{ticket.replyText}</p>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2.5">
-              <Clock size={13} />
-              Aguardando resposta da equipe de suporte…
-            </div>
-          )}
+            )}
+          </div>
+
+          {/* Composer */}
+          <div className="flex items-end gap-2">
+            <textarea
+              value={newMessage}
+              onChange={(e) => setNewMessage(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }}
+              rows={2}
+              maxLength={5000}
+              placeholder="Escreva uma mensagem…"
+              className="flex-1 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-400 dark:focus:ring-orange-600 resize-none"
+            />
+            <button
+              onClick={handleSend}
+              disabled={sending || !newMessage.trim()}
+              className="shrink-0 p-2.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-lg transition-colors"
+            >
+              {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -207,15 +274,15 @@ export default function SuportePage() {
   const [loading, setLoading] = useState(true)
   const [showNew, setShowNew] = useState(false)
 
-  async function load() {
-    setLoading(true)
+  async function load(opts?: { silent?: boolean }) {
+    if (!opts?.silent) setLoading(true)
     try {
       const data = await listMyTickets()
       setTickets(data)
     } catch {
       toast.error('Erro ao carregar tickets')
     } finally {
-      setLoading(false)
+      if (!opts?.silent) setLoading(false)
     }
   }
 
@@ -284,7 +351,7 @@ export default function SuportePage() {
               </button>
             </div>
           ) : (
-            tickets.map(t => <TicketCard key={t.id} ticket={t} />)
+            tickets.map(t => <TicketCard key={t.id} ticket={t} onChanged={() => load({ silent: true })} />)
           )}
         </div>
       </div>

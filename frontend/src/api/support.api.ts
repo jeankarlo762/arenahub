@@ -12,10 +12,30 @@ export interface SupportTicket {
   attachmentBase64: string | null
   attachmentName: string | null
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'
+  // Legado de resposta única (pré-chat) — só usado como fallback pro badge
+  // "Respondido" em tickets antigos ainda não migrados para a thread.
   replyText: string | null
   repliedAt: string | null
   createdAt: string
   updatedAt: string
+  _count?: { messages: number }
+}
+
+export interface TicketMessage {
+  id: string
+  ticketId: string
+  authorType: 'TENANT' | 'SUPPORT'
+  authorName: string | null
+  body: string
+  attachmentBase64: string | null
+  attachmentName: string | null
+  createdAt: string
+}
+
+export interface SendMessagePayload {
+  body: string
+  attachmentBase64?: string | null
+  attachmentName?: string | null
 }
 
 export interface CreateTicketPayload {
@@ -52,12 +72,27 @@ export async function listMyTickets(): Promise<SupportTicket[]> {
   return res.data
 }
 
+export async function listTicketMessages(ticketId: string): Promise<TicketMessage[]> {
+  const res = await api.get<TicketMessage[]>(`/support/tickets/${ticketId}/messages`)
+  return res.data
+}
+
+export async function sendTicketMessage(ticketId: string, payload: SendMessagePayload): Promise<TicketMessage> {
+  const res = await api.post<TicketMessage>(`/support/tickets/${ticketId}/messages`, payload)
+  return res.data
+}
+
 export async function updateTicketStatus(id: string, status: string): Promise<SupportTicket> {
   const res = await api.patch<SupportTicket>(`/superadmin/support/tickets/${id}`, { status })
   return res.data
 }
 
-export async function replyToTicket(id: string, replyText: string): Promise<SupportTicket> {
-  const res = await api.patch<SupportTicket>(`/superadmin/support/tickets/${id}`, { replyText })
+export async function listAdminTicketMessages(ticketId: string): Promise<TicketMessage[]> {
+  const res = await api.get<TicketMessage[]>(`/superadmin/support/tickets/${ticketId}/messages`)
+  return res.data
+}
+
+export async function sendAdminTicketMessage(ticketId: string, payload: SendMessagePayload): Promise<TicketMessage> {
+  const res = await api.post<TicketMessage>(`/superadmin/support/tickets/${ticketId}/messages`, payload)
   return res.data
 }

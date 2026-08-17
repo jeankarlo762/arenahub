@@ -7,6 +7,9 @@ import * as emailService from '../services/email.service'
 import * as contractService from '../services/contract.service'
 import * as zapsignService from '../services/zapsign.service'
 import * as asaasService from '../services/asaas.service'
+import * as supportService from '../services/support.service'
+import { sendTicketMessageSchema } from '../schemas/support.schema'
+import { getUser } from '../config/tenant-context'
 
 const createTenantSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -309,6 +312,7 @@ export async function superAdminRoutes(app: FastifyInstance) {
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
+        include: { _count: { select: { messages: true } } },
       }),
     ])
 
@@ -318,21 +322,29 @@ export async function superAdminRoutes(app: FastifyInstance) {
   app.patch<{ Params: { id: string } }>('/support/tickets/:id', async (req, reply: FastifyReply) => {
     const input = z.object({
       status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']).optional(),
-      replyText: z.string().max(5000).optional().nullable(),
     }).parse(req.body)
-
-    const data: Record<string, unknown> = {}
-    if (input.status !== undefined) data.status = input.status
-    if (input.replyText !== undefined) {
-      data.replyText = input.replyText
-      data.repliedAt = input.replyText ? new Date() : null
-    }
 
     const ticket = await prisma.supportTicket.update({
       where: { id: req.params.id },
-      data,
+      data: input,
     })
     return reply.send(ticket)
+  })
+
+  app.get<{ Params: { id: string } }>('/support/tickets/:id/messages', async (req, reply: FastifyReply) => {
+    return reply.send(await supportService.listTicketMessages(req.params.id))
+  })
+
+  app.post<{ Params: { id: string } }>('/support/tickets/:id/messages', async (req, reply: FastifyReply) => {
+    const input = sendTicketMessageSchema.parse(req.body)
+    const message = await supportService.addTicketMessage(req.params.id, {
+      authorType: 'SUPPORT',
+      authorName: getUser()?.name ?? 'Equipe ArenaHub',
+      body: input.body,
+      attachmentBase64: input.attachmentBase64 ?? null,
+      attachmentName: input.attachmentName ?? null,
+    })
+    return reply.status(201).send(message)
   })
 
   // ---------- Auditoria global (todas as arenas) ----------

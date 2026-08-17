@@ -1,8 +1,8 @@
 import { useEffect, useState, useCallback } from 'react'
 import { SuperAdminLayout } from './SuperAdminLayout'
-import { LifeBuoy, ChevronDown, Download, RefreshCw, MessageSquare, Send } from 'lucide-react'
-import { listSupportTickets, updateTicketStatus, replyToTicket } from '../../api/support.api'
-import type { SupportTicket } from '../../api/support.api'
+import { LifeBuoy, ChevronDown, Download, RefreshCw, MessageSquare, Send, Loader2, Clock } from 'lucide-react'
+import { listSupportTickets, updateTicketStatus, listAdminTicketMessages, sendAdminTicketMessage } from '../../api/support.api'
+import type { SupportTicket, TicketMessage } from '../../api/support.api'
 import toast from 'react-hot-toast'
 
 const STATUS_OPTIONS = [
@@ -33,11 +33,22 @@ function formatDate(iso: string) {
     ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
-function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatusChange: () => void }) {
+function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatusChange: (opts?: { silent?: boolean }) => void }) {
   const [expanded, setExpanded] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
-  const [replyText, setReplyText] = useState(ticket.replyText ?? '')
+  const [messages, setMessages] = useState<TicketMessage[] | null>(null)
+  const [loadingMessages, setLoadingMessages] = useState(false)
+  const [newMessage, setNewMessage] = useState('')
   const [sendingReply, setSendingReply] = useState(false)
+
+  useEffect(() => {
+    if (!expanded || messages !== null) return
+    setLoadingMessages(true)
+    listAdminTicketMessages(ticket.id)
+      .then(setMessages)
+      .catch(() => toast.error('Erro ao carregar conversa'))
+      .finally(() => setLoadingMessages(false))
+  }, [expanded, messages, ticket.id])
 
   async function handleStatus(status: string) {
     setUpdatingStatus(true)
@@ -53,14 +64,16 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
   }
 
   async function handleReply() {
-    if (!replyText.trim()) return
+    if (!newMessage.trim()) return
     setSendingReply(true)
     try {
-      await replyToTicket(ticket.id, replyText.trim())
-      toast.success('Resposta enviada')
-      onStatusChange()
+      const message = await sendAdminTicketMessage(ticket.id, { body: newMessage.trim() })
+      setMessages((prev) => [...(prev ?? []), message])
+      setNewMessage('')
+      toast.success('Mensagem enviada')
+      onStatusChange({ silent: true })
     } catch {
-      toast.error('Erro ao enviar resposta')
+      toast.error('Erro ao enviar mensagem')
     } finally {
       setSendingReply(false)
     }
@@ -95,7 +108,7 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
             <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLES[ticket.status] ?? STATUS_STYLES.OPEN}`}>
               {STATUS_LABELS[ticket.status] ?? ticket.status}
             </span>
-            {ticket.replyText && (
+            {((ticket._count?.messages ?? 0) > 0 || !!ticket.replyText) && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
                 <MessageSquare size={10} /> Respondido
               </span>
@@ -137,17 +150,55 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
             </div>
           )}
 
-          {/* Reply box */}
+          {/* Conversa */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <MessageSquare size={14} className="text-gray-500 dark:text-gray-400" />
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Resposta ao usuário</p>
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Conversa</p>
             </div>
+
+            {loadingMessages ? (
+              <div className="flex justify-center py-4">
+                <Loader2 size={18} className="animate-spin text-gray-300 dark:text-gray-600" />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {messages && messages.length > 0 ? (
+                  messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`max-w-[85%] rounded-xl px-3 py-2 ${
+                        m.authorType === 'SUPPORT'
+                          ? 'self-end bg-orange-500 text-white'
+                          : 'self-start bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200'
+                      }`}
+                    >
+                      {m.authorType === 'TENANT' && (
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">
+                          {m.authorName ?? ticket.userName ?? 'Cliente'}
+                        </p>
+                      )}
+                      <p className="text-sm whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                      <p className={`text-[10px] mt-1 ${m.authorType === 'SUPPORT' ? 'text-orange-100' : 'text-gray-400 dark:text-gray-500'}`}>
+                        {formatDate(m.createdAt)}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2.5">
+                    <Clock size={13} />
+                    Nenhuma mensagem ainda
+                  </div>
+                )}
+              </div>
+            )}
+
             <textarea
-              value={replyText}
-              onChange={e => setReplyText(e.target.value)}
+              value={newMessage}
+              onChange={e => setNewMessage(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleReply() } }}
               rows={3}
-              placeholder="Digite sua resposta para o usuário…"
+              placeholder="Digite sua mensagem para o usuário…"
               className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none"
             />
             <div className="flex items-center justify-between">
@@ -166,11 +217,11 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
               </div>
               <button
                 onClick={handleReply}
-                disabled={sendingReply || !replyText.trim()}
+                disabled={sendingReply || !newMessage.trim()}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-orange-500 hover:bg-orange-600 text-white rounded-lg disabled:opacity-50 transition-colors"
               >
                 <Send size={12} />
-                {sendingReply ? 'Enviando…' : 'Enviar Resposta'}
+                {sendingReply ? 'Enviando…' : 'Enviar Mensagem'}
               </button>
             </div>
           </div>
@@ -188,8 +239,8 @@ export default function SuportePage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [loading, setLoading] = useState(true)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true)
     try {
       const res = await listSupportTickets({ status: statusFilter || undefined, page, pageSize: 20 })
       setTickets(res.tickets)
@@ -198,7 +249,7 @@ export default function SuportePage() {
     } catch {
       toast.error('Erro ao carregar tickets')
     } finally {
-      setLoading(false)
+      if (!opts?.silent) setLoading(false)
     }
   }, [statusFilter, page])
 
@@ -220,7 +271,7 @@ export default function SuportePage() {
             </div>
           </div>
           <button
-            onClick={load}
+            onClick={() => load()}
             disabled={loading}
             className="p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
           >
