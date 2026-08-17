@@ -1,9 +1,33 @@
 import { useEffect, useState, useCallback } from 'react'
 import { SuperAdminLayout } from './SuperAdminLayout'
-import { LifeBuoy, ChevronDown, Download, RefreshCw, MessageSquare, Send, Loader2, Clock } from 'lucide-react'
+import { LifeBuoy, ChevronDown, Download, Paperclip, X, RefreshCw, MessageSquare, Send, Loader2, Clock } from 'lucide-react'
 import { listSupportTickets, updateTicketStatus, listAdminTicketMessages, sendAdminTicketMessage } from '../../api/support.api'
 import type { SupportTicket, TicketMessage } from '../../api/support.api'
+import { useAttachmentPicker } from '../../hooks/useAttachmentPicker'
+import { downloadAttachment, isImageAttachment, attachmentDataUrl } from '../../utils/attachment'
 import toast from 'react-hot-toast'
+
+const ATTACHMENT_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip'
+
+function MessageAttachment({ base64, name }: { base64: string; name: string }) {
+  if (isImageAttachment(name)) {
+    return (
+      <a href={attachmentDataUrl(base64, name)} target="_blank" rel="noreferrer" className="block mt-1.5">
+        <img src={attachmentDataUrl(base64, name)} alt={name} className="max-h-40 rounded-lg border border-black/10" />
+      </a>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => downloadAttachment(base64, name)}
+      className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-1 text-xs rounded-lg bg-black/10 hover:bg-black/20 transition-colors truncate max-w-full"
+    >
+      <Download size={11} className="shrink-0" />
+      <span className="truncate">{name}</span>
+    </button>
+  )
+}
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Todos' },
@@ -40,6 +64,7 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
   const [loadingMessages, setLoadingMessages] = useState(false)
   const [newMessage, setNewMessage] = useState('')
   const [sendingReply, setSendingReply] = useState(false)
+  const { attachment, handleFileChange, clear: clearAttachment } = useAttachmentPicker()
 
   useEffect(() => {
     if (!expanded || messages !== null) return
@@ -64,12 +89,17 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
   }
 
   async function handleReply() {
-    if (!newMessage.trim()) return
+    if (!newMessage.trim() && !attachment) return
     setSendingReply(true)
     try {
-      const message = await sendAdminTicketMessage(ticket.id, { body: newMessage.trim() })
+      const message = await sendAdminTicketMessage(ticket.id, {
+        body: newMessage.trim() || attachment!.name,
+        attachmentBase64: attachment?.base64,
+        attachmentName: attachment?.name,
+      })
       setMessages((prev) => [...(prev ?? []), message])
       setNewMessage('')
+      clearAttachment()
       toast.success('Mensagem enviada')
       onStatusChange({ silent: true })
     } catch {
@@ -77,23 +107,6 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
     } finally {
       setSendingReply(false)
     }
-  }
-
-  function downloadAttachment() {
-    if (!ticket.attachmentBase64 || !ticket.attachmentName) return
-    const ext = ticket.attachmentName.split('.').pop()?.toLowerCase() ?? ''
-    const mimeMap: Record<string, string> = {
-      pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-      gif: 'image/gif', txt: 'text/plain', csv: 'text/csv',
-      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      xls: 'application/vnd.ms-excel',
-      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    }
-    const mime = mimeMap[ext] ?? 'application/octet-stream'
-    const link = document.createElement('a')
-    link.href = `data:${mime};base64,${ticket.attachmentBase64}`
-    link.download = ticket.attachmentName
-    link.click()
   }
 
   return (
@@ -141,7 +154,7 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
             <div>
               <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Anexo</p>
               <button
-                onClick={downloadAttachment}
+                onClick={() => downloadAttachment(ticket.attachmentBase64!, ticket.attachmentName!)}
                 className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors"
               >
                 <Download size={14} />
@@ -179,6 +192,9 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
                         </p>
                       )}
                       <p className="text-sm whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                      {m.attachmentBase64 && m.attachmentName && (
+                        <MessageAttachment base64={m.attachmentBase64} name={m.attachmentName} />
+                      )}
                       <p className={`text-[10px] mt-1 ${m.authorType === 'SUPPORT' ? 'text-orange-100' : 'text-gray-400 dark:text-gray-500'}`}>
                         {formatDate(m.createdAt)}
                       </p>
@@ -193,6 +209,15 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
               </div>
             )}
 
+            {attachment && (
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg self-start max-w-full">
+                <Paperclip size={13} className="text-orange-500 shrink-0" />
+                <span className="text-xs text-orange-700 dark:text-orange-300 truncate">{attachment.name}</span>
+                <button type="button" onClick={clearAttachment} className="text-orange-400 hover:text-orange-600 shrink-0">
+                  <X size={13} />
+                </button>
+              </div>
+            )}
             <textarea
               value={newMessage}
               onChange={e => setNewMessage(e.target.value)}
@@ -202,8 +227,8 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
               className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none"
             />
             <div className="flex items-center justify-between">
-              <div className="flex gap-2 flex-wrap">
-                <p className="text-xs text-gray-500 dark:text-gray-400 self-center mr-1">Status:</p>
+              <div className="flex gap-2 flex-wrap items-center">
+                <p className="text-xs text-gray-500 dark:text-gray-400 mr-1">Status:</p>
                 {STATUS_OPTIONS.filter(s => s.value && s.value !== ticket.status).map(s => (
                   <button
                     key={s.value}
@@ -215,14 +240,20 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
                   </button>
                 ))}
               </div>
-              <button
-                onClick={handleReply}
-                disabled={sendingReply || !newMessage.trim()}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-orange-500 hover:bg-orange-600 text-white rounded-lg disabled:opacity-50 transition-colors"
-              >
-                <Send size={12} />
-                {sendingReply ? 'Enviando…' : 'Enviar Mensagem'}
-              </button>
+              <div className="flex items-center gap-2">
+                <label className="p-2 text-gray-400 dark:text-gray-500 hover:text-orange-500 border border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer transition-colors">
+                  <Paperclip size={14} />
+                  <input type="file" accept={ATTACHMENT_ACCEPT} onChange={handleFileChange} className="hidden" />
+                </label>
+                <button
+                  onClick={handleReply}
+                  disabled={sendingReply || (!newMessage.trim() && !attachment)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-orange-500 hover:bg-orange-600 text-white rounded-lg disabled:opacity-50 transition-colors"
+                >
+                  <Send size={12} />
+                  {sendingReply ? 'Enviando…' : 'Enviar Mensagem'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
