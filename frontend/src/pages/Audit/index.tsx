@@ -110,14 +110,20 @@ export default function AuditPage() {
               <option value="">Toda ação</option>
               {ACTIONS.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}
             </select>
-            <div className="flex flex-col gap-0.5">
-              <label className="text-xs text-gray-400 dark:text-gray-500">Data início</label>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="text-sm rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="text-xs text-gray-400 dark:text-gray-500">Data fim</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="text-sm rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" />
-            </div>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              aria-label="Data início"
+              className="text-sm rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+            />
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              aria-label="Data fim"
+              className="text-sm rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+            />
           </div>
           {(search || entity || action || startDate || endDate) && (
             <div className="flex justify-end">
