@@ -1,9 +1,16 @@
 import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import { Link } from 'react-router-dom'
-import { Pencil, Archive, Phone, Calendar, FileText, ExternalLink } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { Pencil, Archive, Phone, Calendar, FileText, ExternalLink, Copy } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { PipelineLead, PipelineStage } from '../../../types/pipeline'
+
+function copyPhone(phone: string) {
+  navigator.clipboard.writeText(phone)
+    .then(() => toast.success('Telefone copiado'))
+    .catch(() => toast.error('Não foi possível copiar'))
+}
 
 const ACTION_LABEL: Partial<Record<PipelineStage, string>> = {
   CADASTRO: 'Enviar contrato',
@@ -63,7 +70,14 @@ export function LeadCard({ lead, onAdvance, onEdit, onArchive, onToggleFollowUp 
 
       <div className="flex items-center gap-1.5 text-xs text-gray-500">
         <Phone size={12} className="shrink-0" />
-        <span className="truncate">{lead.phone}</span>
+        <span className="truncate flex-1">{lead.phone}</span>
+        <button
+          onClick={() => copyPhone(lead.phone)}
+          className="shrink-0 p-0.5 rounded text-gray-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
+          title="Copiar telefone"
+        >
+          <Copy size={11} />
+        </button>
       </div>
 
       {lead.stage === 'CONTRATO' && lead.contract && (

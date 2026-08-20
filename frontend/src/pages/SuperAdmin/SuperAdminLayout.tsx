@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react'
+import { ReactNode, useState, useRef, useLayoutEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, KeyRound, LifeBuoy, Mail,
@@ -61,9 +61,24 @@ const navGroups: NavGroup[] = [
   },
 ]
 
+// Cada página do SuperAdmin monta seu próprio <SuperAdminLayout>, então a
+// sidebar é desmontada/remontada a cada navegação — sem isso, o scroll do
+// menu voltaria pro topo a cada clique. Uma variável fora do componente
+// sobrevive a essa remontagem (um useState local não sobreviveria).
+let savedSidebarScroll = 0
+
 function SidebarContent({ onClose }: { onClose?: () => void }) {
   const { user, clearAuth } = useAuthStore()
   const navigate = useNavigate()
+  const navRef = useRef<HTMLElement>(null)
+
+  useLayoutEffect(() => {
+    if (navRef.current) navRef.current.scrollTop = savedSidebarScroll
+  }, [])
+
+  function handleNavScroll(e: React.UIEvent<HTMLElement>) {
+    savedSidebarScroll = e.currentTarget.scrollTop
+  }
 
   function handleLogout() {
     clearAuth()
@@ -89,7 +104,7 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
         )}
       </div>
 
-      <nav className="flex-1 py-4 overflow-y-auto">
+      <nav ref={navRef} onScroll={handleNavScroll} className="flex-1 py-4 overflow-y-auto">
         {navGroups.map((group, i) => (
           <div
             key={group.title ?? i}

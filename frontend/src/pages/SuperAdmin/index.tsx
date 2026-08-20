@@ -10,7 +10,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, formatBRLInput, parseBRLInput } from '../../utils/format'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { ALL_MODULES, DEFAULT_MODULES_CONFIG, parseModulesConfig, type ModulesConfig } from '../../config/modules'
 
@@ -146,14 +146,6 @@ const editUserSchema = z.object({
 type EditUserForm = z.infer<typeof editUserSchema>
 
 // ── Máscara de moeda (R$) ───────────────────────────────────────────────────────
-function formatBRLInput(value: number | string | undefined | null): string {
-  const n = Number(value ?? 0)
-  return (isNaN(n) ? 0 : n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-function parseBRLInput(str: string): number {
-  const digits = str.replace(/\D/g, '')
-  return digits ? Number(digits) / 100 : 0
-}
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function TenantsPage() {
