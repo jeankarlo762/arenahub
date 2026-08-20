@@ -145,6 +145,21 @@ export async function sendForSignature(id: string) {
   })
 }
 
+// Dá baixa manual no contrato (ex.: assinatura física, ou fora do fluxo do
+// ZapSign). Mesmo efeito do webhook automático — usado pelo super admin
+// quando não dá pra esperar/confiar no retorno do ZapSign.
+export async function markSigned(id: string) {
+  const c = await getContract(id)
+  if (c.status === 'SIGNED') return c
+  if (c.status === 'CANCELLED') {
+    throw Object.assign(new Error('Contrato cancelado não pode ser marcado como assinado'), { statusCode: 409 })
+  }
+  return prisma.contract.update({
+    where: { id },
+    data: { status: 'SIGNED', signed: true, signedAt: new Date() },
+  })
+}
+
 // Processa o webhook do ZapSign: quando o cliente assina, dá baixa automática.
 export async function handleWebhook(payload: unknown) {
   const w = parseWebhook(payload)

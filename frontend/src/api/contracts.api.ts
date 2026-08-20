@@ -72,6 +72,12 @@ export async function sendContract(id: string): Promise<Contract> {
   return res.data
 }
 
+// Dá baixa manual no contrato (assinatura física ou fora do fluxo do ZapSign).
+export async function markContractSigned(id: string): Promise<Contract> {
+  const res = await api.post<Contract>(`/superadmin/contracts/${id}/mark-signed`)
+  return res.data
+}
+
 // Baixa o PDF gerado do contrato (rascunho/preview).
 export async function downloadContractPdf(id: string, filename: string): Promise<void> {
   const res = await api.get(`/superadmin/contracts/${id}/pdf`, { responseType: 'blob' })

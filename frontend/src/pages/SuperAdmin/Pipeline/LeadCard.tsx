@@ -50,7 +50,7 @@ export function LeadCard({ lead, onAdvance, onEdit, onArchive, onToggleFollowUp 
       style={style}
       className={cn(
         'bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-3 shadow-sm',
-        'flex flex-col gap-2 touch-none',
+        'flex flex-col gap-2 touch-none min-w-[260px] w-[260px] shrink-0',
         isDragging && 'opacity-50 z-50 shadow-lg',
       )}
     >

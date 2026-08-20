@@ -450,6 +450,11 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.send(await contractService.sendForSignature(req.params.id))
   })
 
+  // Dar baixa manual (assinatura física ou fora do fluxo do ZapSign)
+  app.post<{ Params: { id: string } }>('/contracts/:id/mark-signed', async (req, reply: FastifyReply) => {
+    return reply.send(await contractService.markSigned(req.params.id))
+  })
+
   // ---------- Integrações (ZapSign) ----------
   app.get('/integrations/zapsign', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await zapsignService.getConfig())
