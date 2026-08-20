@@ -23,6 +23,7 @@ const TENANT_MODELS = new Set<string>([
   'BarOrder',
   'BarOrderItem',
   'BarCategory',
+  'BarTransaction',
   'Client',
   'Rental',
   'RentalPayment',
@@ -122,7 +123,7 @@ const AUDITABLE_MODELS = new Set<string>([
   'Court', 'Schedule', 'Booking', 'Payment', 'Tournament', 'TournamentTeam',
   'BarProduct', 'BarOrder', 'BarOrderItem', 'BarCategory', 'BarTransaction',
   'Client', 'Rental', 'RentalPayment', 'Player', 'User', 'Tenant', 'PaymentFee',
-  'PipelineLead',
+  'PipelineLead', 'Contract', 'MasterKey',
 ])
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -132,6 +133,7 @@ const ENTITY_LABELS: Record<string, string> = {
   BarTransaction: 'Transação do bar', Client: 'Cliente', Rental: 'Locação',
   RentalPayment: 'Pagamento de locação', Player: 'Jogador', User: 'Usuário',
   Tenant: 'Arena', PaymentFee: 'Taxa de pagamento', PipelineLead: 'Lead do Pipeline',
+  Contract: 'Contrato', MasterKey: 'Chave mestra',
 }
 
 const ACTION_LABELS: Record<string, string> = {
@@ -163,14 +165,28 @@ prisma.$use(async (params, next) => {
 
   try {
     const user = getUser()
-    const tenantId = getTenantId() ?? null
     const entityLabel = ENTITY_LABELS[model] ?? model
 
     // Extract the affected record id when available
+    const r = result as { id?: string; count?: number; tenantId?: unknown } | null
     let entityId: string | null = null
-    const r = result as { id?: string; count?: number } | null
     if (r && typeof r === 'object' && 'id' in r && typeof r.id === 'string') {
       entityId = r.id
+    }
+
+    // Ações fora de um request tenant-scoped (agendadores em background,
+    // operações do super admin sobre dados de um tenant) não têm tenantId no
+    // contexto — recupera do registro afetado para a ação continuar visível
+    // na trilha de auditoria daquele tenant em vez de gravar tenantId: null.
+    let tenantId = getTenantId() ?? null
+    if (!tenantId) {
+      const argsData = params.args?.data as { tenantId?: unknown } | { tenantId?: unknown }[] | undefined
+      const argsWhere = params.args?.where as { tenantId?: unknown } | undefined
+      const fallback =
+        (typeof r?.tenantId === 'string' ? r.tenantId : undefined) ??
+        (Array.isArray(argsData) ? argsData[0]?.tenantId : argsData?.tenantId) ??
+        argsWhere?.tenantId
+      if (typeof fallback === 'string') tenantId = fallback
     }
 
     const who = user?.name ?? 'Sistema'

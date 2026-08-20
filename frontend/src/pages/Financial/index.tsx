@@ -1,6 +1,6 @@
-﻿import { useState, useEffect, useCallback } from 'react'
+﻿import { useState, useEffect, useCallback, useRef } from 'react'
 import toast from 'react-hot-toast'
-import { Download } from 'lucide-react'
+import { Download, AlertTriangle } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Card } from '../../components/ui/Card'
 import { DatePicker } from '../../components/ui/DatePicker'
@@ -17,6 +17,8 @@ import type { FinancialSummary, DailyRevenue, RevenueItem } from '../../types/fi
 import { formatCurrency } from '../../utils/format'
 import { formatDate } from '../../utils/date'
 import { CHART_COLORS, METHOD_LABELS } from '../../constants/shared'
+import { errMsg } from '../../utils/apiError'
+import { downloadCsv } from '../../utils/csv'
 
 const COLORS = CHART_COLORS
 
@@ -29,23 +31,6 @@ const SOURCE_LABELS: Record<Source, string> = {
 
 const TYPE_LABELS: Record<string, string> = {
   court: 'Quadra', bar: 'Bar', rental: 'Mensalista',
-}
-
-function csvCell(value: string | number): string {
-  return `"${String(value).replace(/"/g, '""')}"`
-}
-
-const CSV_BOM = String.fromCharCode(0xfeff)
-
-function downloadCsv(rows: (string | number)[][], filename: string) {
-  const csv = rows.map((r) => r.map(csvCell).join(',')).join('\n')
-  const blob = new Blob([CSV_BOM + csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
 }
 
 function getPeriodDates(period: QuickPeriod): { start: string; end: string } {
@@ -90,7 +75,10 @@ export default function FinancialPage() {
     }
   }
 
+  const requestIdRef = useRef(0)
+
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current
     setLoading(true)
     try {
       const params = { startDate, endDate, source }
@@ -104,16 +92,18 @@ export default function FinancialPage() {
         source === 'bar' ? barApi.getBarStats(startDate, endDate) : Promise.resolve(null),
         financialApi.getSummary({ startDate: prevStart, endDate: prevEnd, source }),
       ])
+      if (requestId !== requestIdRef.current) return
       setSummary(s)
       setPrevSummary(prev)
       setDaily(d)
       setByCourt(c)
       setByMethod(m)
       setBarStats(bs)
-    } catch {
-      toast.error('Erro ao carregar dados financeiros')
+    } catch (err) {
+      if (requestId !== requestIdRef.current) return
+      toast.error(errMsg(err) ?? 'Erro ao carregar dados financeiros')
     } finally {
-      setLoading(false)
+      if (requestId === requestIdRef.current) setLoading(false)
     }
   }, [startDate, endDate, source])
 
@@ -180,8 +170,8 @@ export default function FinancialPage() {
       )
 
       downloadCsv(rows, `financeiro-${startDate}-a-${endDate}.csv`)
-    } catch {
-      toast.error('Erro ao exportar planilha')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao exportar planilha')
     } finally {
       setExporting(false)
     }
@@ -242,7 +232,8 @@ export default function FinancialPage() {
                   <button
                     key={p}
                     onClick={() => applyQuickPeriod(p)}
-                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    disabled={loading}
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       quickPeriod === p
                         ? 'bg-orange-500 text-white'
                         : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
@@ -255,9 +246,9 @@ export default function FinancialPage() {
             </div>
 
             <div className="flex items-end gap-3 flex-wrap">
-              <DatePicker label="De" value={startDate} onChange={(e) => { setStartDate(e.target.value); setQuickPeriod('custom') }} className="w-36" />
-              <DatePicker label="Até" value={endDate} onChange={(e) => { setEndDate(e.target.value); setQuickPeriod('custom') }} className="w-36" />
-              <Button variant="secondary" onClick={load}>Filtrar</Button>
+              <DatePicker label="De" value={startDate} onChange={(e) => { setStartDate(e.target.value); setQuickPeriod('custom') }} disabled={loading} className="w-36" />
+              <DatePicker label="Até" value={endDate} onChange={(e) => { setEndDate(e.target.value); setQuickPeriod('custom') }} disabled={loading} className="w-36" />
+              <Button variant="secondary" onClick={load} disabled={loading}>Filtrar</Button>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -267,7 +258,8 @@ export default function FinancialPage() {
                   <button
                     key={val}
                     onClick={() => setSource(val)}
-                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    disabled={loading}
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       source === val
                         ? 'bg-orange-500 text-white'
                         : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
@@ -279,7 +271,7 @@ export default function FinancialPage() {
               </div>
             </div>
 
-            <Button variant="secondary" onClick={handleExport} loading={exporting} className="ml-auto">
+            <Button variant="secondary" onClick={handleExport} loading={exporting} disabled={loading} className="ml-auto">
               <Download size={15} /> Exportar Planilha
             </Button>
           </div>
@@ -417,7 +409,8 @@ export default function FinancialPage() {
                               <td className="py-2 pr-4 text-right text-gray-600 dark:text-gray-400">{formatCurrency(p.salePrice)}</td>
                               <td className="py-2 pr-4 text-right text-gray-500 dark:text-gray-400">{p.quantity}</td>
                               <td className="py-2 text-right">
-                                <span className={`font-semibold ${p.margin >= 50 ? 'text-green-600 dark:text-green-400' : p.margin >= 20 ? 'text-orange-500 dark:text-orange-400' : 'text-red-500 dark:text-red-400'}`}>
+                                <span className={`inline-flex items-center gap-1 font-semibold ${p.margin >= 50 ? 'text-green-600 dark:text-green-400' : p.margin >= 20 ? 'text-orange-500 dark:text-orange-400' : p.margin >= 0 ? 'text-red-500 dark:text-red-400' : 'text-red-700 dark:text-red-500'}`}>
+                                  {p.margin < 0 && <AlertTriangle size={12} />}
                                   {p.margin.toFixed(1)}%
                                 </span>
                               </td>

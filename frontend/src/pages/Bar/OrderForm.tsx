@@ -11,9 +11,10 @@ import { Textarea } from '../../components/ui/Textarea'
 import { ClientSearchInput } from '../../components/ClientSearchInput'
 import type { BarOrder } from '../../types/bar'
 import * as barApi from '../../api/bar.api'
+import { errMsg } from '../../utils/apiError'
 
 const schema = z.object({
-  number: z.coerce.number().int().positive('Número obrigatório'),
+  number: z.coerce.number().int().positive('Número obrigatório').max(300, 'Número deve ser até 300'),
   customerName: z.string().min(1, 'Nome do cliente obrigatório'),
   notes: z.string().optional(),
 })
@@ -75,9 +76,8 @@ export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBac
       }
       onSuccess(result)
       onClose()
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
-      toast.error(msg ?? 'Erro ao salvar comanda')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao salvar comanda')
     }
   }
 
@@ -111,6 +111,7 @@ export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBac
               label="Número da comanda *"
               type="number"
               min={1}
+              max={300}
               placeholder="ex: 5"
               error={errors.number?.message}
               {...numberReg}

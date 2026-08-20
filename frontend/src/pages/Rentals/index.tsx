@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from 'react'
+﻿import { useState, useEffect, useCallback, useRef } from 'react'
 import { Plus, Search, Pencil, Trash2, CalendarRange, Power, PowerOff, MapPin, ChevronRight } from 'lucide-react'
 import { RentalDetailModal } from './RentalDetailModal'
 import { formatCurrency } from '../../utils/format'
@@ -19,6 +19,7 @@ import * as rentalsApi from '../../api/rentals.api'
 import * as courtsApi from '../../api/courts.api'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { WEEKDAY_LABELS } from '../../constants/shared'
+import { errMsg } from '../../utils/apiError'
 
 // Sum of all slot prices for a single occurrence
 function rentalSlotRevenue(r: Rental): number {
@@ -110,7 +111,7 @@ export default function RentalsPage() {
       await rentalsApi.updateRental(rental.id, { active: !rental.active })
       toast.success(rental.active ? 'Mensalista desativado' : 'Mensalista ativado')
       load()
-    } catch { toast.error('Erro ao atualizar') }
+    } catch (err) { toast.error(errMsg(err) ?? 'Erro ao atualizar') }
   }
 
   async function handleDelete() {
@@ -121,7 +122,7 @@ export default function RentalsPage() {
       toast.success('Mensalista removido')
       setDeleteOpen(false)
       load()
-    } catch { toast.error('Erro ao remover') }
+    } catch (err) { toast.error(errMsg(err) ?? 'Erro ao remover') }
     finally { setDeleting(false) }
   }
 
@@ -337,15 +338,19 @@ function RentalReportTab() {
   const [report, setReport] = useState<RentalReport | null>(null)
   const [loading, setLoading] = useState(true)
 
+  const requestIdRef = useRef(0)
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current
     setLoading(true)
     try {
       const data = await rentalsApi.getRentalReport({ startDate, endDate })
+      if (requestId !== requestIdRef.current) return
       setReport(data)
-    } catch {
-      toast.error('Erro ao carregar relatório')
+    } catch (err) {
+      if (requestId !== requestIdRef.current) return
+      toast.error(errMsg(err) ?? 'Erro ao carregar relatório')
     } finally {
-      setLoading(false)
+      if (requestId === requestIdRef.current) setLoading(false)
     }
   }, [startDate, endDate])
 
@@ -360,9 +365,9 @@ function RentalReportTab() {
     <div className="flex flex-col gap-6">
       {/* Filters */}
       <div className="flex items-end gap-3 flex-wrap">
-        <DatePicker label="De" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-36" />
-        <DatePicker label="Até" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-36" />
-        <Button variant="secondary" onClick={load}>Filtrar</Button>
+        <DatePicker label="De" value={startDate} onChange={(e) => setStartDate(e.target.value)} disabled={loading} className="w-36" />
+        <DatePicker label="Até" value={endDate} onChange={(e) => setEndDate(e.target.value)} disabled={loading} className="w-36" />
+        <Button variant="secondary" onClick={load} disabled={loading}>Filtrar</Button>
       </div>
 
       {loading ? (

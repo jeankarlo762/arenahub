@@ -10,6 +10,7 @@ import { Textarea } from '../../components/ui/Textarea'
 import type { BarProduct } from '../../types/bar'
 import type { BarCategory } from '../../api/bar.api'
 import * as barApi from '../../api/bar.api'
+import { errMsg } from '../../utils/apiError'
 
 const schema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -62,8 +63,8 @@ export function ProductForm({ open, onClose, onSuccess, product, categories = []
       }
       onSuccess()
       onClose()
-    } catch {
-      toast.error('Erro ao salvar produto')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao salvar produto')
     }
   }
 

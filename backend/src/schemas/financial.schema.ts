@@ -14,7 +14,7 @@ export const financialFiltersSchema = financialFiltersBase.refine(
 )
 
 export const dailyRevenueSchema = financialFiltersBase.extend({
-  days: z.coerce.number().int().positive().default(30),
+  days: z.coerce.number().int().positive().max(366, 'Máximo de 366 dias').default(30),
 })
 
 export type FinancialFilters = z.infer<typeof financialFiltersSchema>

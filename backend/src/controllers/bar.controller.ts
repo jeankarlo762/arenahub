@@ -9,6 +9,8 @@ import {
   orderStatusSchema,
   addItemSchema,
   orderFiltersSchema,
+  barStatsFiltersSchema,
+  reopenOrderSchema,
 } from '../schemas/bar.schema'
 
 const createCategorySchema = z.object({
@@ -19,7 +21,10 @@ const createCategorySchema = z.object({
 export async function listProducts(request: FastifyRequest, reply: FastifyReply) {
   const { active } = (request.query as { active?: string })
   const activeOnly = active === 'true' ? true : active === 'false' ? false : undefined
-  return reply.send(await barService.listProducts(activeOnly))
+  const products = await barService.listProducts(activeOnly)
+  const isAdmin = request.user?.role === 'ADMIN' || request.user?.role === 'SUPERADMIN'
+  if (isAdmin) return reply.send(products)
+  return reply.send(products.map(({ costPrice, ...rest }) => rest))
 }
 
 export async function createProduct(request: FastifyRequest, reply: FastifyReply) {
@@ -85,7 +90,7 @@ export async function addItem(
 }
 
 export async function getBarStats(request: FastifyRequest, reply: FastifyReply) {
-  const { startDate, endDate } = request.query as { startDate?: string; endDate?: string }
+  const { startDate, endDate } = barStatsFiltersSchema.parse(request.query)
   const today = new Date().toISOString().slice(0, 10)
   return reply.send(await barService.getBarStats(startDate ?? today, endDate ?? today))
 }
@@ -123,11 +128,11 @@ export async function deleteCategory(
 }
 
 export async function reopenOrder(
-  request: FastifyRequest<{ Params: { id: string }; Body: { clearItems: boolean; newCustomerName?: string } }>,
+  request: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply,
 ) {
-  const { clearItems, newCustomerName } = request.body as { clearItems: boolean; newCustomerName?: string }
-  return reply.send(await barService.reopenOrder(request.params.id, !!clearItems, newCustomerName))
+  const { clearItems, newCustomerName } = reopenOrderSchema.parse(request.body)
+  return reply.send(await barService.reopenOrder(request.params.id, clearItems, newCustomerName))
 }
 
 export async function removeItem(

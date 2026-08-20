@@ -7,16 +7,8 @@ import { Button } from '../../components/ui/Button'
 import { formatCurrency } from '../../utils/format'
 import type { Rental, RentalPayment } from '../../types/rental'
 import * as rentalsApi from '../../api/rentals.api'
-
-const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
-
-const METHOD_LABELS: Record<string, string> = {
-  CASH: 'Dinheiro',
-  CREDIT_CARD: 'Crédito',
-  DEBIT_CARD: 'Débito',
-  PIX: 'PIX',
-  TRANSFER: 'Transferência',
-}
+import { errMsg } from '../../utils/apiError'
+import { WEEKDAY_LABELS, METHOD_LABELS } from '../../constants/shared'
 
 interface RentalDetailModalProps {
   open: boolean
@@ -36,6 +28,7 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
   const [payments, setPayments] = useState<RentalPayment[]>([])
   const [loading, setLoading] = useState(false)
   const [confirming, setConfirming] = useState<RentalPayment | null>(null)
+  const [unconfirming, setUnconfirming] = useState<RentalPayment | null>(null)
   const [toggling, setToggling] = useState<string | null>(null)
 
   const loadPayments = useCallback(async () => {
@@ -43,8 +36,8 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
     setLoading(true)
     try {
       setPayments(await rentalsApi.listRentalPayments(rental.id))
-    } catch {
-      toast.error('Erro ao carregar pagamentos')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao carregar pagamentos')
     } finally {
       setLoading(false)
     }
@@ -52,7 +45,7 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
 
   useEffect(() => {
     if (open && rental) loadPayments()
-    else { setPayments([]); setConfirming(null) }
+    else { setPayments([]); setConfirming(null); setUnconfirming(null) }
   }, [open, rental, loadPayments])
 
   async function handleConfirmPay() {
@@ -62,21 +55,22 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
       const updated = await rentalsApi.toggleRentalPayment(rental.id, confirming.id, true)
       setPayments(prev => prev.map(x => x.id === confirming.id ? { ...x, ...updated } : x))
       setConfirming(null)
-    } catch {
-      toast.error('Erro ao registrar pagamento')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao registrar pagamento')
     } finally {
       setToggling(null)
     }
   }
 
-  async function handleUnpay(p: RentalPayment) {
-    if (!rental) return
-    setToggling(p.id)
+  async function handleConfirmUnpay() {
+    if (!rental || !unconfirming) return
+    setToggling(unconfirming.id)
     try {
-      const updated = await rentalsApi.toggleRentalPayment(rental.id, p.id, false)
-      setPayments(prev => prev.map(x => x.id === p.id ? { ...x, ...updated } : x))
-    } catch {
-      toast.error('Erro ao atualizar pagamento')
+      const updated = await rentalsApi.toggleRentalPayment(rental.id, unconfirming.id, false)
+      setPayments(prev => prev.map(x => x.id === unconfirming.id ? { ...x, ...updated } : x))
+      setUnconfirming(null)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar pagamento')
     } finally {
       setToggling(null)
     }
@@ -172,6 +166,33 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
           </div>
         )}
 
+        {/* Unpay confirmation banner */}
+        {unconfirming && (
+          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-xl px-4 py-4 flex flex-col gap-3">
+            <p className="text-sm font-semibold text-red-800 dark:text-red-400">Desfazer pagamento?</p>
+            <p className="text-sm text-red-700 dark:text-red-400">
+              Parcela <strong>{formatChipLabel(unconfirming.dueDate, rental.paymentFrequency)}</strong> — <strong>{formatCurrency(Number(unconfirming.amount))}</strong> voltará para pendente.
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => setUnconfirming(null)}
+                className="flex-1"
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                onClick={handleConfirmUnpay}
+                loading={toggling === unconfirming.id}
+                className="flex-1"
+              >
+                <X size={14} /> Desfazer pagamento
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Payment chips */}
         <div>
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Pagamentos</p>
@@ -186,6 +207,7 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
                 const isPaid = p.status === 'PAID'
                 const isThisToggling = toggling === p.id
                 const isConfirming = confirming?.id === p.id
+                const isUnconfirming = unconfirming?.id === p.id
 
                 return (
                   <button
@@ -193,15 +215,17 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
                     onClick={() => {
                       if (isThisToggling) return
                       if (isPaid) {
-                        handleUnpay(p)
+                        setUnconfirming(isUnconfirming ? null : p)
                       } else {
                         setConfirming(isConfirming ? null : p)
                       }
                     }}
-                    title={isPaid ? 'Clique para desfazer' : 'Clique para confirmar pagamento'}
+                    title={isPaid ? 'Clique para desfazer o pagamento' : 'Clique para confirmar pagamento'}
                     className={`flex flex-col items-center px-3 py-2 rounded-xl text-xs font-bold border-2 transition-all select-none min-w-[60px] ${
                       isConfirming
                         ? 'bg-orange-100 dark:bg-orange-900/30 border-orange-400 text-orange-700 dark:text-orange-400 scale-105 shadow-md'
+                        : isUnconfirming
+                        ? 'bg-red-200 dark:bg-red-900/50 border-red-400 text-red-700 dark:text-red-400 scale-105 shadow-md'
                         : isPaid
                         ? 'bg-green-100 dark:bg-green-900/30 border-green-300 dark:border-green-700 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50'
                         : 'bg-red-100 dark:bg-red-900/30 border-red-300 dark:border-red-700 text-red-700 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50 hover:scale-105'

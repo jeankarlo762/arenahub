@@ -9,6 +9,8 @@ import { SearchableSelect } from '../../components/ui/SearchableSelect'
 import type { BarOrder, BarProduct } from '../../types/bar'
 import * as barApi from '../../api/bar.api'
 import { formatCurrency } from '../../utils/format'
+import { METHOD_LABELS } from '../../constants/shared'
+import { errMsg } from '../../utils/apiError'
 
 interface OrderDetailProps {
   open: boolean
@@ -28,21 +30,7 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Cancelada',
 }
 
-const PAYMENT_METHODS = [
-  { value: 'CASH', label: 'Dinheiro' },
-  { value: 'PIX', label: 'PIX' },
-  { value: 'CREDIT_CARD', label: 'Cartão de Crédito' },
-  { value: 'DEBIT_CARD', label: 'Cartão de Débito' },
-  { value: 'TRANSFER', label: 'Transferência' },
-]
-
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  CASH: 'Dinheiro',
-  PIX: 'PIX',
-  CREDIT_CARD: 'Cartão de Crédito',
-  DEBIT_CARD: 'Cartão de Débito',
-  TRANSFER: 'Transferência',
-}
+const PAYMENT_METHODS = ['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER']
 
 export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailProps) {
   const [order, setOrder] = useState<BarOrder | null>(null)
@@ -61,8 +49,8 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
     try {
       const o = await barApi.getOrder(orderId)
       setOrder(o)
-    } catch {
-      toast.error('Erro ao carregar comanda')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao carregar comanda')
     } finally {
       setLoading(false)
     }
@@ -72,7 +60,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
     if (open) {
       setLoading(true)
       loadOrder()
-      barApi.listProducts(true).then(setProducts).catch(() => {})
+      barApi.listProducts(true).then(setProducts).catch(() => toast.error('Erro ao carregar produtos'))
     }
   }, [open, loadOrder])
 
@@ -85,9 +73,8 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
       setSelectedProductId('')
       setQuantity(1)
       onRefresh()
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
-      toast.error(msg ?? 'Erro ao adicionar item')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao adicionar item')
     } finally {
       setAddingItem(false)
     }
@@ -99,8 +86,8 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
       const updated = await barApi.removeItem(orderId, itemId)
       setOrder(updated)
       onRefresh()
-    } catch {
-      toast.error('Erro ao remover item')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao remover item')
     } finally {
       setRemovingItemId(null)
     }
@@ -122,16 +109,16 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
       }
       toast.success(messages[status])
       if (status === 'CLOSED') setPayDialog(false)
-    } catch {
-      toast.error('Erro ao atualizar comanda')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar comanda')
     } finally {
       setChangingStatus(false)
       setConfirmCancel(false)
     }
   }
 
-  const canEdit = order?.status !== 'CANCELLED'
   const isOpen = order?.status === 'OPEN'
+  const canEdit = isOpen
   const isClosed = order?.status === 'CLOSED'
 
   return (
@@ -193,7 +180,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                 {order.notes && <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">{order.notes}</p>}
                 {order.paymentMethod && (
                   <p className="text-xs text-orange-600 font-medium mt-1">
-                    Pago via {PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}
+                    Pago via {METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}
                   </p>
                 )}
               </div>
@@ -219,7 +206,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                   <SearchableSelect
                     options={products.map((p) => ({
                       value: p.id,
-                      label: `${p.name} — ${formatCurrency(p.price)}`,
+                      label: `${p.name} — ${formatCurrency(p.price)}${p.stockQuantity === 0 ? ' (Esgotado)' : ''}`,
                       sub: p.category ?? undefined,
                     }))}
                     value={selectedProductId}
@@ -337,21 +324,21 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
           <div className="grid grid-cols-1 gap-2">
             {PAYMENT_METHODS.map((m) => (
               <button
-                key={m.value}
+                key={m}
                 type="button"
-                onClick={() => setSelectedPayMethod(m.value)}
+                onClick={() => setSelectedPayMethod(m)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-left transition-all ${
-                  selectedPayMethod === m.value
+                  selectedPayMethod === m
                     ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400'
                     : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
                 }`}
               >
                 <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                  selectedPayMethod === m.value ? 'border-orange-500 bg-orange-500' : 'border-gray-300 dark:border-gray-600'
+                  selectedPayMethod === m ? 'border-orange-500 bg-orange-500' : 'border-gray-300 dark:border-gray-600'
                 }`}>
-                  {selectedPayMethod === m.value && <span className="w-2 h-2 rounded-full bg-white" />}
+                  {selectedPayMethod === m && <span className="w-2 h-2 rounded-full bg-white" />}
                 </span>
-                <span className="text-sm font-medium">{m.label}</span>
+                <span className="text-sm font-medium">{METHOD_LABELS[m] ?? m}</span>
               </button>
             ))}
           </div>

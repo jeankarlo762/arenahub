@@ -24,7 +24,10 @@ export const updateOrderSchema = z.object({
 
 export const orderStatusSchema = z.object({
   status: z.enum(['OPEN', 'CLOSED', 'CANCELLED']),
-  paymentMethod: z.string().optional(),
+  paymentMethod: z.enum(['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER']).optional(),
+}).refine((d) => d.status !== 'CLOSED' || !!d.paymentMethod, {
+  message: 'Forma de pagamento é obrigatória para fechar a comanda',
+  path: ['paymentMethod'],
 })
 
 export const addItemSchema = z.object({
@@ -36,8 +39,19 @@ export const orderFiltersSchema = z.object({
   status: z.enum(['OPEN', 'CLOSED', 'CANCELLED']).optional(),
 })
 
+export const barStatsFiltersSchema = z.object({
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'startDate deve ter o formato AAAA-MM-DD').optional(),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'endDate deve ter o formato AAAA-MM-DD').optional(),
+})
+
+export const reopenOrderSchema = z.object({
+  clearItems: z.boolean().optional().default(false),
+  newCustomerName: z.string().min(1).optional(),
+})
+
 export type CreateProductInput = z.infer<typeof createProductSchema>
 export type UpdateProductInput = z.infer<typeof updateProductSchema>
 export type CreateOrderInput = z.infer<typeof createOrderSchema>
 export type UpdateOrderInput = z.infer<typeof updateOrderSchema>
 export type AddItemInput = z.infer<typeof addItemSchema>
+export type ReopenOrderInput = z.infer<typeof reopenOrderSchema>

@@ -15,6 +15,7 @@ import { OrderDetail } from '../Bar/OrderDetail'
 import { OrderForm } from '../Bar/OrderForm'
 
 const MIN_CELLS = 20
+const MAX_CELLS = 300
 
 export default function ComandasPage() {
   const [openOrders, setOpenOrders] = useState<BarOrder[]>([])
@@ -54,17 +55,27 @@ export default function ComandasPage() {
     setFormOpen(true)
   }
 
+  function hasPartialPayment(o: BarOrder): boolean {
+    return Number((o as unknown as { paidAmount?: number }).paidAmount ?? 0) > 0
+  }
+
+  const ordersToClear = openOrders.filter((o) => !hasPartialPayment(o))
+  const partialOrdersCount = openOrders.length - ordersToClear.length
+
   async function handleClearAll() {
     setClearing(true)
     try {
-      await Promise.all(openOrders.map((o) => barApi.updateOrderStatus(o.id, 'CANCELLED')))
-      toast.success('Comandas removidas')
+      const results = await Promise.allSettled(ordersToClear.map((o) => barApi.updateOrderStatus(o.id, 'CANCELLED')))
+      const failed = results.filter((r) => r.status === 'rejected').length
+      if (failed > 0) {
+        toast.error(`${failed} comanda(s) não puderam ser removidas`)
+      } else {
+        toast.success('Comandas removidas')
+      }
       setConfirmClear(false)
-      load()
-    } catch {
-      toast.error('Erro ao remover comandas')
     } finally {
       setClearing(false)
+      load()
     }
   }
 
@@ -72,7 +83,7 @@ export default function ComandasPage() {
   for (const o of openOrders) ordersByNumber.set(o.number, o)
 
   const highestNumber = openOrders.reduce((max, o) => Math.max(max, o.number), 0)
-  const cellCount = Math.max(MIN_CELLS, highestNumber)
+  const cellCount = Math.min(MAX_CELLS, Math.max(MIN_CELLS, highestNumber))
   const cells = Array.from({ length: cellCount }, (_, i) => i + 1)
 
   const searchNum = search.trim()
@@ -250,7 +261,11 @@ export default function ComandasPage() {
         onClose={() => setConfirmClear(false)}
         onConfirm={handleClearAll}
         title="Remover todas as comandas"
-        message={`Isso vai cancelar as ${openOrders.length} comanda(s) em aberto. Esta ação não pode ser desfeita.`}
+        message={
+          partialOrdersCount > 0
+            ? `Isso vai cancelar ${ordersToClear.length} comanda(s) em aberto. Esta ação não pode ser desfeita. ${partialOrdersCount} comanda(s) com pagamento parcial já registrado serão mantidas e não serão canceladas.`
+            : `Isso vai cancelar as ${ordersToClear.length} comanda(s) em aberto. Esta ação não pode ser desfeita.`
+        }
         confirmLabel={clearing ? 'Removendo...' : 'Remover todas'}
       />
     </Layout>

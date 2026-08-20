@@ -49,11 +49,6 @@ export async function updateProduct(id: string, input: UpdateProductInput) {
   return prisma.barProduct.update({ where: { id }, data: input })
 }
 
-export async function toggleProduct(id: string) {
-  const p = await getProduct(id)
-  return prisma.barProduct.update({ where: { id }, data: { active: !p.active } })
-}
-
 export async function deleteProduct(id: string) {
   await getProduct(id)
   const used = await prisma.barOrderItem.findFirst({ where: { productId: id } })
@@ -119,10 +114,23 @@ export async function updateOrder(id: string, input: UpdateOrderInput) {
   })
 }
 
+const ORDER_STATUS_TRANSITIONS: Record<string, string[]> = {
+  OPEN: ['CLOSED', 'CANCELLED'],
+  CLOSED: ['OPEN'],
+  CANCELLED: [],
+}
+
 export async function updateOrderStatus(id: string, status: string, paymentMethod?: string) {
   const order = await getOrder(id)
-  if (order.status === 'CANCELLED') {
-    throw Object.assign(new Error('Comanda cancelada não pode ser alterada'), { statusCode: 409 })
+  if (!ORDER_STATUS_TRANSITIONS[order.status]?.includes(status)) {
+    throw Object.assign(new Error(`Não é possível mudar a comanda de ${order.status} para ${status}`), { statusCode: 409 })
+  }
+
+  if (status === 'OPEN' && order.status === 'CLOSED') {
+    const alreadyOpen = await prisma.barOrder.findFirst({ where: { number: order.number, status: 'OPEN' } })
+    if (alreadyOpen) {
+      throw Object.assign(new Error(`Comanda #${order.number} já está aberta`), { statusCode: 409 })
+    }
   }
 
   // When closing (paying), create a BarTransaction for the unpaid remainder
@@ -167,6 +175,9 @@ export async function addItem(orderId: string, input: AddItemInput) {
   if (!product.active) {
     throw Object.assign(new Error('Produto inativo'), { statusCode: 409 })
   }
+  if (product.stockQuantity != null && product.stockQuantity < input.quantity) {
+    throw Object.assign(new Error('Estoque insuficiente'), { statusCode: 409 })
+  }
 
   const unitPrice = Number(product.price)
   const subtotal = unitPrice * input.quantity
@@ -185,6 +196,12 @@ export async function addItem(orderId: string, input: AddItemInput) {
       where: { id: orderId },
       data: { total: { increment: subtotal } },
     }),
+    ...(product.stockQuantity != null
+      ? [prisma.barProduct.update({
+          where: { id: input.productId },
+          data: { stockQuantity: { decrement: input.quantity } },
+        })]
+      : []),
   ])
 
   return getOrder(orderId)
@@ -207,8 +224,10 @@ export async function getTopClients() {
 }
 
 export async function getBarStats(startDate: string, endDate: string) {
-  const start = new Date(startDate + 'T00:00:00')
-  const end = new Date(endDate + 'T23:59:59')
+  // Horário de negócio fixo em -03:00 (Brasil não observa horário de verão
+  // desde 2019) — evita que a virada do dia dependa do fuso do processo Node.
+  const start = new Date(startDate + 'T00:00:00-03:00')
+  const end = new Date(endDate + 'T23:59:59-03:00')
 
   // Use BarTransaction for accurate per-payment stats
   const transactions = await prisma.barTransaction.findMany({
@@ -372,28 +391,21 @@ export async function removeItem(orderId: string, itemId: string) {
   const item = await prisma.barOrderItem.findFirst({ where: { id: itemId, orderId } })
   if (!item) throw Object.assign(new Error('Item não encontrado'), { statusCode: 404 })
 
+  const product = await prisma.barProduct.findUnique({ where: { id: item.productId } })
+
   await prisma.$transaction([
     prisma.barOrderItem.delete({ where: { id: itemId } }),
     prisma.barOrder.update({
       where: { id: orderId },
       data: { total: { decrement: Number(item.subtotal) } },
     }),
+    ...(product?.stockQuantity != null
+      ? [prisma.barProduct.update({
+          where: { id: item.productId },
+          data: { stockQuantity: { increment: item.quantity } },
+        })]
+      : []),
   ])
 
   return getOrder(orderId)
-}
-
-export async function listBarTransactions(startDate?: string, endDate?: string) {
-  const where: Record<string, unknown> = {}
-  if (startDate || endDate) {
-    where.createdAt = {
-      ...(startDate ? { gte: new Date(startDate + 'T00:00:00') } : {}),
-      ...(endDate ? { lte: new Date(endDate + 'T23:59:59') } : {}),
-    }
-  }
-  return prisma.barTransaction.findMany({
-    where,
-    include: { order: { select: { number: true, customerName: true } } },
-    orderBy: { createdAt: 'desc' },
-  })
 }

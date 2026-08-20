@@ -14,8 +14,8 @@ import { ClientSearchInput } from '../../components/ClientSearchInput'
 import type { Rental } from '../../types/rental'
 import type { Court } from '../../types/court'
 import * as rentalsApi from '../../api/rentals.api'
-
-const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+import { errMsg } from '../../utils/apiError'
+import { WEEKDAY_LABELS } from '../../constants/shared'
 
 const PLAN_OPTIONS = [
   { value: '', label: 'Selecione um plano' },
@@ -40,7 +40,11 @@ const PAYMENT_METHOD_OPTIONS = [
 
 function addMonths(dateStr: string, months: number): string {
   const d = new Date(dateStr + 'T00:00:00')
+  const originalDay = d.getDate()
   d.setMonth(d.getMonth() + months)
+  if (d.getDate() !== originalDay) {
+    d.setDate(0)
+  }
   return d.toISOString().slice(0, 10)
 }
 
@@ -56,15 +60,32 @@ const schema = z.object({
   plan: z.string().min(1, 'Selecione um plano'),
   weekdays: z.array(z.number()),
   slots: z.array(z.object({
-    startTime: z.string().min(1),
-    endTime: z.string().min(1),
+    startTime: z.string().min(1, 'Horário de início obrigatório'),
+    endTime: z.string().min(1, 'Horário de término obrigatório'),
     price: z.coerce.number().min(0).default(0),
+  }).refine((s) => !s.startTime || !s.endTime || s.endTime > s.startTime, {
+    message: 'Horário de término deve ser depois do início',
+    path: ['endTime'],
   })).min(1, 'Adicione ao menos um horário'),
   startDate: z.string().min(1, 'Data de início obrigatória'),
   endDate: z.string().optional(),
   paymentMethod: z.string().optional(),
   paymentDay: z.string().optional(),
   notes: z.string().optional(),
+}).superRefine((data, ctx) => {
+  const isDaily = data.plan === 'DAILY'
+  if (!isDaily && data.weekdays.length === 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Selecione ao menos um dia da semana', path: ['weekdays'] })
+  }
+  if (isDaily && !data.endDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Informe a data de término para mensalista diário', path: ['endDate'] })
+  }
+  if (!isDaily && data.paymentDay?.trim()) {
+    const paymentDayNum = parseInt(data.paymentDay, 10)
+    if (isNaN(paymentDayNum) || paymentDayNum < 1 || paymentDayNum > 31) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Dia de pagamento deve ser entre 1 e 31', path: ['paymentDay'] })
+    }
+  }
 })
 type FormData = z.infer<typeof schema>
 
@@ -169,25 +190,11 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
   }
 
   async function onSubmit(data: FormData) {
-    if (!isDaily && data.weekdays.length === 0) {
-      toast.error('Selecione ao menos um dia da semana')
-      return
-    }
-    if (isDaily && !data.endDate) {
-      toast.error('Informe a data de término para mensalista diário')
-      return
-    }
-
     const weekdays = isDaily ? [0, 1, 2, 3, 4, 5, 6] : data.weekdays
     const paymentFrequency = isDaily ? 'DAILY' : 'MONTHLY'
     const endDate = computedEndDate ?? (data.endDate || undefined)
     const effectivePlan = isDaily ? 'CUSTOM' : data.plan
-
     const paymentDayNum = data.paymentDay?.trim() ? parseInt(data.paymentDay, 10) : null
-    if (!isDaily && paymentDayNum != null && (isNaN(paymentDayNum) || paymentDayNum < 1 || paymentDayNum > 31)) {
-      toast.error('Dia de pagamento deve ser entre 1 e 31')
-      return
-    }
 
     try {
       const payload = {
@@ -214,8 +221,8 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
       }
       onSuccess()
       onClose()
-    } catch {
-      toast.error('Erro ao salvar mensalista')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao salvar mensalista')
     }
   }
 
@@ -241,7 +248,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
           label="Quadra *"
           options={[
             { value: '', label: 'Selecione uma quadra' },
-            ...courts.filter(c => c.active).map(c => ({ value: c.id, label: c.name })),
+            ...courts.filter(c => c.active || c.id === courtId).map(c => ({ value: c.id, label: c.active ? c.name : `${c.name} (inativa)` })),
           ]}
           error={errors.courtId?.message}
           {...register('courtId')}
@@ -302,6 +309,9 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                 )
               })}
             </div>
+            {errors.weekdays && (
+              <p className="text-xs text-red-500 dark:text-red-400 mt-1">{errors.weekdays.message}</p>
+            )}
           </div>
         )}
 
@@ -328,42 +338,49 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
             </div>
 
             {fields.map((field, i) => (
-              <div key={field.id} className="grid grid-cols-[1fr_auto_1fr_1fr_auto] gap-2 items-center">
-                <input
-                  type="time"
-                  {...register(`slots.${i}.startTime`)}
-                  className="px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 bg-white dark:bg-gray-800 dark:text-gray-100"
-                />
-                <span className="text-gray-400 dark:text-gray-500 text-sm text-center">–</span>
-                <input
-                  type="time"
-                  {...register(`slots.${i}.endTime`)}
-                  className="px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 bg-white dark:bg-gray-800 dark:text-gray-100"
-                />
-                <div className="relative">
-                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 text-xs pointer-events-none">R$</span>
+              <div key={field.id} className="flex flex-col gap-1">
+                <div className="grid grid-cols-[1fr_auto_1fr_1fr_auto] gap-2 items-center">
                   <input
-                    type="number"
-                    min={0}
-                    step={0.01}
-                    placeholder="0,00"
-                    {...register(`slots.${i}.price`)}
-                    className="w-full pl-7 pr-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 bg-white dark:bg-gray-800 dark:text-gray-100"
+                    type="time"
+                    {...register(`slots.${i}.startTime`)}
+                    className="px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 bg-white dark:bg-gray-800 dark:text-gray-100"
                   />
+                  <span className="text-gray-400 dark:text-gray-500 text-sm text-center">–</span>
+                  <input
+                    type="time"
+                    {...register(`slots.${i}.endTime`)}
+                    className="px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 bg-white dark:bg-gray-800 dark:text-gray-100"
+                  />
+                  <div className="relative">
+                    <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 text-xs pointer-events-none">R$</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.01}
+                      placeholder="0,00"
+                      {...register(`slots.${i}.price`)}
+                      className="w-full pl-7 pr-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 bg-white dark:bg-gray-800 dark:text-gray-100"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => remove(i)}
+                    disabled={fields.length === 1}
+                    className="p-1.5 text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => remove(i)}
-                  disabled={fields.length === 1}
-                  className="p-1.5 text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                >
-                  <Trash2 size={14} />
-                </button>
+                {(errors.slots?.[i]?.startTime?.message || errors.slots?.[i]?.endTime?.message) && (
+                  <p className="text-xs text-red-500 dark:text-red-400 pl-1">
+                    {errors.slots?.[i]?.endTime?.message ?? errors.slots?.[i]?.startTime?.message}
+                  </p>
+                )}
               </div>
             ))}
           </div>
-          {errors.slots && (
-            <p className="text-xs text-red-500 dark:text-red-400 mt-1">Preencha todos os horários</p>
+          {errors.slots?.root?.message && (
+            <p className="text-xs text-red-500 dark:text-red-400 mt-1">{errors.slots.root.message}</p>
           )}
         </div>
 
@@ -371,7 +388,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
         {isDaily && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Data de início *" type="date" error={errors.startDate?.message} {...register('startDate')} />
-            <Input label="Data de término *" type="date" {...register('endDate')} />
+            <Input label="Data de término *" type="date" error={errors.endDate?.message} {...register('endDate')} />
           </div>
         )}
 
@@ -407,6 +424,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                   min={1}
                   max={31}
                   placeholder="ex: 5"
+                  error={errors.paymentDay?.message}
                   {...register('paymentDay')}
                 />
               )}

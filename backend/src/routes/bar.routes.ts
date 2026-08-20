@@ -1,23 +1,23 @@
 import { FastifyInstance } from 'fastify'
 import * as barController from '../controllers/bar.controller'
-import { authenticate } from '../middlewares/auth'
+import { authenticate, requireAdmin } from '../middlewares/auth'
 
 export async function barRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
 
   // Categories
-  app.get('/categories', barController.listCategories)
-  app.post('/categories', barController.createCategory)
-  app.delete('/categories/:id', barController.deleteCategory)
+  app.get('/categories', { preHandler: requireAdmin }, barController.listCategories)
+  app.post('/categories', { preHandler: requireAdmin }, barController.createCategory)
+  app.delete<{ Params: { id: string } }>('/categories/:id', { preHandler: requireAdmin }, barController.deleteCategory)
 
   // Products
   app.get('/products', barController.listProducts)
-  app.post('/products', barController.createProduct)
-  app.put('/products/:id', barController.updateProduct)
-  app.delete('/products/:id', barController.deleteProduct)
+  app.post('/products', { preHandler: requireAdmin }, barController.createProduct)
+  app.put<{ Params: { id: string } }>('/products/:id', { preHandler: requireAdmin }, barController.updateProduct)
+  app.delete<{ Params: { id: string } }>('/products/:id', { preHandler: requireAdmin }, barController.deleteProduct)
 
   // Stats
-  app.get('/stats', barController.getBarStats)
+  app.get('/stats', { preHandler: requireAdmin }, barController.getBarStats)
   app.get('/top-clients', barController.getTopClients)
 
   // Orders

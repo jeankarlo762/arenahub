@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from 'react'
+﻿import { useState, useEffect, useCallback, useRef } from 'react'
 import toast from 'react-hot-toast'
 import { Pencil, Trash2, Package, BarChart2, Download, Medal, Tag, Plus, X, Boxes, AlertTriangle } from 'lucide-react'
 import {
@@ -17,6 +17,8 @@ import type { BarStats, BarCategory } from '../../api/bar.api'
 import * as barApi from '../../api/bar.api'
 import { formatCurrency } from '../../utils/format'
 import { formatDate } from '../../utils/date'
+import { errMsg } from '../../utils/apiError'
+import { downloadCsv } from '../../utils/csv'
 
 type Tab = 'products' | 'stock' | 'stats'
 type StatsPeriod = 'today' | 'week' | 'month' | 'custom'
@@ -33,7 +35,7 @@ function getPeriodDates(period: StatsPeriod): { start: string; end: string } {
 }
 
 function exportCSV(stats: BarStats, startDate: string, endDate: string) {
-  const rows = [
+  const rows: (string | number)[][] = [
     ['Data', 'Faturamento (R$)', 'Comandas'],
     ...stats.daily.map((d) => [d.date, d.revenue.toFixed(2), String(d.count)]),
     [],
@@ -47,14 +49,7 @@ function exportCSV(stats: BarStats, startDate: string, endDate: string) {
     ['#', 'Produto', 'Quantidade', 'Receita (R$)'],
     ...stats.topProducts.map((p, i) => [String(i + 1), p.name, String(p.quantity), p.revenue.toFixed(2)]),
   ]
-  const csv = rows.map((r) => r.join(',')).join('\n')
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `relatorio-bar-${startDate}-${endDate}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+  downloadCsv(rows, `relatorio-bar-${startDate}-${endDate}.csv`)
 }
 
 export default function BarPage() {
@@ -67,6 +62,7 @@ export default function BarPage() {
   const [newCategoryName, setNewCategoryName] = useState('')
   const [addingCategory, setAddingCategory] = useState(false)
   const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null)
+  const [confirmDeleteCategoryId, setConfirmDeleteCategoryId] = useState<string | null>(null)
 
   // Products state
   const [products, setProducts] = useState<BarProduct[]>([])
@@ -101,10 +97,20 @@ export default function BarPage() {
     finally { setProductsLoading(false) }
   }, [])
 
+  const statsRequestIdRef = useRef(0)
   const loadStats = useCallback(async () => {
+    const requestId = ++statsRequestIdRef.current
     setStatsLoading(true)
-    try { setStats(await barApi.getBarStats(statsStartDate, statsEndDate)) }
-    finally { setStatsLoading(false) }
+    try {
+      const s = await barApi.getBarStats(statsStartDate, statsEndDate)
+      if (requestId !== statsRequestIdRef.current) return
+      setStats(s)
+    } catch (err) {
+      if (requestId !== statsRequestIdRef.current) return
+      toast.error(errMsg(err) ?? 'Erro ao carregar relatório')
+    } finally {
+      if (requestId === statsRequestIdRef.current) setStatsLoading(false)
+    }
   }, [statsStartDate, statsEndDate])
 
   useEffect(() => { loadCategories() }, [loadCategories])
@@ -145,22 +151,24 @@ export default function BarPage() {
       toast.success('Categoria criada')
       loadCategories()
       loadProducts()
-    } catch {
-      toast.error('Erro ao criar categoria')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao criar categoria')
     } finally {
       setAddingCategory(false)
     }
   }
 
-  async function handleDeleteCategory(id: string) {
-    setDeletingCategoryId(id)
+  async function handleDeleteCategory() {
+    if (!confirmDeleteCategoryId) return
+    setDeletingCategoryId(confirmDeleteCategoryId)
     try {
-      await barApi.deleteCategory(id)
+      await barApi.deleteCategory(confirmDeleteCategoryId)
       toast.success('Categoria removida')
+      setConfirmDeleteCategoryId(null)
       loadCategories()
       loadProducts()
-    } catch {
-      toast.error('Erro ao remover categoria')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao remover categoria')
     } finally {
       setDeletingCategoryId(null)
     }
@@ -174,8 +182,8 @@ export default function BarPage() {
       toast.success('Produto removido')
       setDeleteProductId(null)
       loadProducts()
-    } catch {
-      toast.error('Erro ao remover produto')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao remover produto')
     } finally {
       setDeleting(false)
     }
@@ -193,8 +201,8 @@ export default function BarPage() {
       await barApi.updateProduct(id, { stockQuantity })
       setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, stockQuantity } : p)))
       toast.success('Estoque atualizado')
-    } catch {
-      toast.error('Erro ao atualizar estoque')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar estoque')
     } finally {
       setSavingStockId(null)
     }
@@ -380,16 +388,17 @@ export default function BarPage() {
                   <button
                     key={p}
                     onClick={() => applyPeriod(p)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${statsPeriod === p ? 'bg-orange-500 text-white' : 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'}`}
+                    disabled={statsLoading}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${statsPeriod === p ? 'bg-orange-500 text-white' : 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'}`}
                   >
                     {periodLabels[p]}
                   </button>
                 ))}
               </div>
               <div className="flex items-end gap-3 flex-wrap">
-                <DatePicker label="De" value={statsStartDate} onChange={(e) => { setStatsStartDate(e.target.value); setStatsPeriod('custom') }} className="w-36" />
-                <DatePicker label="Até" value={statsEndDate} onChange={(e) => { setStatsEndDate(e.target.value); setStatsPeriod('custom') }} className="w-36" />
-                <Button variant="secondary" onClick={loadStats}>Filtrar</Button>
+                <DatePicker label="De" value={statsStartDate} onChange={(e) => { setStatsStartDate(e.target.value); setStatsPeriod('custom') }} disabled={statsLoading} className="w-36" />
+                <DatePicker label="Até" value={statsEndDate} onChange={(e) => { setStatsEndDate(e.target.value); setStatsPeriod('custom') }} disabled={statsLoading} className="w-36" />
+                <Button variant="secondary" onClick={loadStats} disabled={statsLoading}>Filtrar</Button>
               </div>
             </div>
 
@@ -485,7 +494,7 @@ export default function BarPage() {
                 <div key={cat.id} className="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
                   <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{cat.name}</span>
                   <button
-                    onClick={() => handleDeleteCategory(cat.id)}
+                    onClick={() => setConfirmDeleteCategoryId(cat.id)}
                     disabled={deletingCategoryId === cat.id}
                     className="p-1 text-gray-400 dark:text-gray-500 hover:text-red-500 transition-colors disabled:opacity-50"
                   >
@@ -506,6 +515,16 @@ export default function BarPage() {
         message="Deseja remover este produto do cardápio?"
         confirmLabel="Remover"
         loading={deleting}
+      />
+
+      <ConfirmDialog
+        open={!!confirmDeleteCategoryId}
+        onClose={() => setConfirmDeleteCategoryId(null)}
+        onConfirm={handleDeleteCategory}
+        title="Remover categoria"
+        message="Deseja remover esta categoria? Os produtos vinculados a ela ficarão sem categoria."
+        confirmLabel="Remover"
+        loading={!!deletingCategoryId}
       />
     </Layout>
   )
