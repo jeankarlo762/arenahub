@@ -6,6 +6,7 @@ import { timesOverlap, timeToMinutes } from '../utils/date'
 import { sendMessage as sendWhatsApp } from '../services/baileys.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
+import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
 import {
   DEFAULT_WHATSAPP_TEMPLATE,
   DEFAULT_WHATSAPP_OWNER_TEMPLATE,
@@ -64,11 +65,16 @@ export async function publicRoutes(app: FastifyInstance) {
   app.post('/booking/:slug', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } } }, async (request, reply) => {
     const { slug } = request.params as { slug: string }
 
-    let body: z.infer<typeof publicBookingBodySchema>
-    try {
-      body = publicBookingBodySchema.parse(request.body)
-    } catch {
-      return reply.status(400).send({ message: 'Dados inválidos' })
+    const body = publicBookingBodySchema.parse(request.body)
+
+    const [dateYear, dateMonth, dateDay] = body.date.split('-').map(Number)
+    const parsedDate = new Date(body.date + 'T00:00:00')
+    if (
+      parsedDate.getFullYear() !== dateYear ||
+      parsedDate.getMonth() + 1 !== dateMonth ||
+      parsedDate.getDate() !== dateDay
+    ) {
+      return reply.status(400).send({ message: 'Data inválida' })
     }
 
     if (body.startTime >= body.endTime) {
@@ -159,24 +165,26 @@ export async function publicRoutes(app: FastifyInstance) {
             source: 'PUBLIC',
           },
         })
-      })
+      }, { isolationLevel: 'Serializable' })
 
       // Auto-cadastro do cliente na plataforma — fire-and-forget.
       // Deduplica pelo telefone (comparando só os dígitos significativos).
+      // Roda em uma transação serializable para evitar que duas reservas quase
+      // simultâneas do mesmo cliente novo criem cadastros duplicados.
       const phoneDigits = body.customerPhone.replace(/\D/g, '')
       const parts = body.customerName.trim().split(/\s+/)
       const firstName = parts[0]
-      const lastName = parts.slice(1).join(' ') || '-'
-      prisma.client.findMany({ where: { tenantId: tenant.id }, select: { phone: true } })
-        .then((clients) => {
-          const exists = clients.some(
-            (c) => c.phone && c.phone.replace(/\D/g, '').slice(-8) === phoneDigits.slice(-8),
-          )
-          if (exists) return undefined
-          return prisma.client.create({
-            data: { tenantId: tenant.id, firstName, lastName, phone: body.customerPhone },
-          })
+      const lastName = parts.slice(1).join(' ')
+      prisma.$transaction(async (tx) => {
+        const clients = await tx.client.findMany({ where: { tenantId: tenant.id }, select: { phone: true } })
+        const exists = clients.some(
+          (c) => c.phone && c.phone.replace(/\D/g, '').slice(-8) === phoneDigits.slice(-8),
+        )
+        if (exists) return
+        await tx.client.create({
+          data: { tenantId: tenant.id, firstName, lastName, phone: body.customerPhone },
         })
+      }, { isolationLevel: 'Serializable' })
         .catch((err) => console.error('[Cliente] Erro no auto-cadastro:', err))
 
       // Notificação WhatsApp — fire-and-forget, não bloqueia a resposta
@@ -265,12 +273,20 @@ export async function publicRoutes(app: FastifyInstance) {
     if (!booking) return reply.status(404).send({ message: 'Agendamento não encontrado' })
 
     if (confirm) {
+      // Só faz sentido confirmar presença enquanto o agendamento seguir válido
+      if (booking.status !== 'CONFIRMED') {
+        return reply.status(409).send({ message: `Não é possível confirmar presença: agendamento está ${booking.status}` })
+      }
       // Mantém o agendamento e registra a confirmação de presença
       await prisma.booking.update({ where: { id }, data: { presenceConfirmedAt: new Date() } })
       return reply.send({ ok: true, result: 'confirmed' })
     }
 
     // Cliente não vai comparecer: marca como NO_SHOW (libera o horário na agenda)
+    const allowed = VALID_STATUS_TRANSITIONS[booking.status] ?? []
+    if (!allowed.includes('NO_SHOW')) {
+      return reply.status(409).send({ message: `Não é possível marcar como não compareceu: agendamento está ${booking.status}` })
+    }
     await prisma.booking.update({ where: { id }, data: { status: 'NO_SHOW' } })
     return reply.send({ ok: true, result: 'no_show' })
   })

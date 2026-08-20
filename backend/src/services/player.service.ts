@@ -124,7 +124,14 @@ export async function createPlayer(input: CreatePlayerInput) {
   })
 }
 
+async function getPlayer(id: string) {
+  const player = await prisma.player.findUnique({ where: { id } })
+  if (!player) throw Object.assign(new Error('Jogador não encontrado'), { statusCode: 404 })
+  return player
+}
+
 export async function updatePlayer(id: string, input: UpdatePlayerInput) {
+  await getPlayer(id)
   return prisma.player.update({
     where: { id },
     data: {
@@ -136,5 +143,6 @@ export async function updatePlayer(id: string, input: UpdatePlayerInput) {
 }
 
 export async function deletePlayer(id: string) {
+  await getPlayer(id)
   return prisma.player.delete({ where: { id } })
 }

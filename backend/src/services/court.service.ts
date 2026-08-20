@@ -174,11 +174,11 @@ export async function getCourtAvailability(courtId: string, date: string, option
       endTime,
       available: !occupiedBy,
       price: Number(court.pricePerSlot),
-      ...(occupiedBy ? {
+      ...(occupiedBy && !options.publicMode ? {
         booking: {
           id: occupiedBy.id,
           customerName: occupiedBy.customerName,
-          ...(options.publicMode ? {} : { customerPhone: occupiedBy.customerPhone }),
+          customerPhone: occupiedBy.customerPhone,
         },
       } : {}),
     }

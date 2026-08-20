@@ -6,8 +6,8 @@ export async function listClients(search?: string) {
     where: search
       ? {
           OR: [
-            { firstName: { contains: search } },
-            { lastName: { contains: search } },
+            { firstName: { contains: search, mode: 'insensitive' } },
+            { lastName: { contains: search, mode: 'insensitive' } },
             { phone: { contains: search } },
           ],
         }
@@ -31,11 +31,11 @@ export async function listClients(search?: string) {
   ])
 
   return clients.map((client) => {
-    const nameQuery = `${client.firstName} ${client.lastName}`
-    const clientBookings = bookings.filter(
-      (b) => (client.phone && b.customerPhone === client.phone) || b.customerName.includes(nameQuery),
+    const nameQuery = `${client.firstName} ${client.lastName}`.trim()
+    const clientBookings = bookings.filter((b) =>
+      client.phone ? b.customerPhone === client.phone : b.customerName === nameQuery,
     )
-    const clientOrders = orders.filter((o) => o.customerName.includes(nameQuery))
+    const clientOrders = orders.filter((o) => o.customerName === nameQuery)
     const totalSpent =
       clientBookings.reduce((s, b) => s + Number(b.totalPrice), 0) +
       clientOrders.reduce((s, o) => s + Number(o.total), 0)
@@ -75,23 +75,18 @@ export async function deleteClient(id: string) {
 export async function getClientHistory(id: string) {
   const client = await getClient(id)
 
-  // Match bookings by phone or name
-  const nameQuery = `${client.firstName} ${client.lastName}`
+  // Match bookings by phone when available, otherwise exact name
+  const nameQuery = `${client.firstName} ${client.lastName}`.trim()
   const bookings = await prisma.booking.findMany({
-    where: {
-      OR: [
-        ...(client.phone ? [{ customerPhone: client.phone }] : []),
-        { customerName: { contains: nameQuery } },
-      ],
-    },
+    where: client.phone ? { customerPhone: client.phone } : { customerName: nameQuery },
     include: { court: { select: { name: true } } },
     orderBy: { date: 'desc' },
     take: 50,
   })
 
-  // Match bar orders by name
+  // Match bar orders by exact name (BarOrder has no phone field)
   const orders = await prisma.barOrder.findMany({
-    where: { customerName: { contains: nameQuery } },
+    where: { customerName: nameQuery },
     orderBy: { createdAt: 'desc' },
     take: 50,
   })

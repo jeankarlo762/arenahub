@@ -1,9 +1,9 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import * as clientService from '../services/client.service'
-import { createClientSchema, updateClientSchema } from '../schemas/client.schema'
+import { createClientSchema, updateClientSchema, clientFiltersSchema } from '../schemas/client.schema'
 
 export async function listClients(request: FastifyRequest, reply: FastifyReply) {
-  const { search } = request.query as { search?: string }
+  const { search } = clientFiltersSchema.parse(request.query)
   return reply.send(await clientService.listClients(search))
 }
 
