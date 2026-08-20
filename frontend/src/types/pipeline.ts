@@ -1,0 +1,119 @@
+export type PipelineStage =
+  | 'CADASTRO'
+  | 'CONTRATO'
+  | 'CONFIGURACAO'
+  | 'PRONTO'
+  | 'ENTREGA'
+  | 'ENTREGA_RECENTE'
+  | 'ATIVO'
+
+export const PIPELINE_STAGES: PipelineStage[] = [
+  'CADASTRO', 'CONTRATO', 'CONFIGURACAO', 'PRONTO', 'ENTREGA', 'ENTREGA_RECENTE', 'ATIVO',
+]
+
+export const STAGE_LABELS: Record<PipelineStage, string> = {
+  CADASTRO: 'Cadastro',
+  CONTRATO: 'Contrato',
+  CONFIGURACAO: 'Configuração',
+  PRONTO: 'Pronto',
+  ENTREGA: 'Entrega',
+  ENTREGA_RECENTE: 'Entrega recentes',
+  ATIVO: 'Ativo',
+}
+
+export interface PipelineLead {
+  id: string
+  stage: PipelineStage
+  archived: boolean
+  arenaName: string
+  contactName: string
+  email: string
+  phone: string
+  document: string | null
+  address: string | null
+  mrrValue: number | string
+  setupFee: number | string
+  notes: string | null
+  contractId: string | null
+  contract: { id: string; status: string; signUrl: string | null } | null
+  tenantId: string | null
+  tenant: { id: string; name: string; active: boolean } | null
+  scheduledDeliveryAt: string | null
+  deliveredAt: string | null
+  followUp3At: string | null
+  followUp7At: string | null
+  followUp10At: string | null
+  followUp15At: string | null
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateLeadInput {
+  arenaName: string
+  contactName: string
+  email: string
+  phone: string
+  document?: string
+  address?: string
+  mrrValue: number
+  setupFee: number
+  notes?: string
+}
+
+export type UpdateLeadInput = Partial<CreateLeadInput>
+
+export interface ImportPreviewRow {
+  firstName: string
+  lastName: string
+  phone?: string
+  warnings: string[]
+}
+
+export interface ProvisionCourtInput {
+  name: string
+  type: string
+  description?: string
+  capacity?: number | null
+  pricePerSlot: number
+  slotMinutes: number
+  imageUrl?: string
+}
+
+export interface ProvisionBusinessHour {
+  dayOfWeek: number
+  openTime: string
+  closeTime: string
+  active: boolean
+}
+
+export interface ProvisionFee {
+  method: 'CASH' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'PIX' | 'TRANSFER'
+  feePercent: number
+}
+
+export interface ProvisionBarProduct {
+  name: string
+  description?: string
+  price: number
+  costPrice: number
+  category?: string
+}
+
+export interface ProvisionClient {
+  firstName: string
+  lastName: string
+  phone?: string
+}
+
+export interface ProvisionInput {
+  adminName: string
+  adminEmail: string
+  adminPassword: string
+  courts: ProvisionCourtInput[]
+  businessHours: ProvisionBusinessHour[]
+  paymentFees: ProvisionFee[]
+  barCategories: string[]
+  barProducts: ProvisionBarProduct[]
+  clients: ProvisionClient[]
+}

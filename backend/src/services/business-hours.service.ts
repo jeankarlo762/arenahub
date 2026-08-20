@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma, Prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6]
@@ -24,9 +24,13 @@ export async function getDayHours(
 }
 
 // Lista os 7 dias (preenchendo com o padrão os que ainda não foram salvos).
-export async function getBusinessHours(): Promise<DayHours[]> {
+// `tx` opcional: quando chamado de dentro de uma transação do chamador (ex:
+// provisionamento do Pipeline), lê pelo mesmo client pra ver dados ainda não
+// commitados.
+export async function getBusinessHours(tx?: Prisma.TransactionClient): Promise<DayHours[]> {
   const tenantId = getTenantId()
-  const rows = tenantId ? await prisma.businessHours.findMany({ where: { tenantId } }) : []
+  const db = tx ?? prisma
+  const rows = tenantId ? await db.businessHours.findMany({ where: { tenantId } }) : []
   return DAYS.map((d) => {
     const row = rows.find((r) => r.dayOfWeek === d)
     return {
@@ -38,20 +42,31 @@ export async function getBusinessHours(): Promise<DayHours[]> {
   })
 }
 
-export async function setBusinessHours(hours: DayHours[]): Promise<DayHours[]> {
+// `tx` opcional: quando informado, assume que já está dentro de uma transação
+// gerenciada pelo chamador (o client de transação não tem `$transaction`
+// próprio, então as duas operações rodam sequenciais nele em vez de abrir uma
+// nova transação aninhada).
+export async function setBusinessHours(hours: DayHours[], tx?: Prisma.TransactionClient): Promise<DayHours[]> {
   const tenantId = getTenantId()
   if (!tenantId) throw Object.assign(new Error('Arena não identificada'), { statusCode: 403 })
-  await prisma.$transaction([
-    prisma.businessHours.deleteMany({ where: { tenantId } }),
-    prisma.businessHours.createMany({
-      data: hours.map((h) => ({
-        tenantId,
-        dayOfWeek: h.dayOfWeek,
-        openTime: h.openTime,
-        closeTime: h.closeTime,
-        active: h.active,
-      })),
-    }),
-  ])
-  return getBusinessHours()
+
+  const data = hours.map((h) => ({
+    tenantId,
+    dayOfWeek: h.dayOfWeek,
+    openTime: h.openTime,
+    closeTime: h.closeTime,
+    active: h.active,
+  }))
+
+  if (tx) {
+    await tx.businessHours.deleteMany({ where: { tenantId } })
+    await tx.businessHours.createMany({ data })
+  } else {
+    await prisma.$transaction([
+      prisma.businessHours.deleteMany({ where: { tenantId } }),
+      prisma.businessHours.createMany({ data }),
+    ])
+  }
+
+  return getBusinessHours(tx)
 }

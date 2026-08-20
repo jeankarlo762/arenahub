@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma, Db } from '../config/database'
 import {
   CreateProductInput,
   UpdateProductInput,
@@ -13,8 +13,8 @@ export async function listCategories() {
   return prisma.barCategory.findMany({ orderBy: { name: 'asc' } })
 }
 
-export async function createCategory(name: string) {
-  return prisma.barCategory.create({ data: { name } })
+export async function createCategory(name: string, client: Db = prisma) {
+  return client.barCategory.create({ data: { name } })
 }
 
 export async function deleteCategory(id: string) {
@@ -40,8 +40,8 @@ export async function getProduct(id: string) {
   return p
 }
 
-export async function createProduct(input: CreateProductInput) {
-  return prisma.barProduct.create({ data: { ...input } })
+export async function createProduct(input: CreateProductInput, client: Db = prisma) {
+  return client.barProduct.create({ data: { ...input } })
 }
 
 export async function updateProduct(id: string, input: UpdateProductInput) {

@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma, Db } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
 import { randomBytes } from 'crypto'
 
@@ -44,7 +44,7 @@ export function fillWhatsAppTemplate(
     .replace(/\{total\}/g, vars.total)
 }
 
-const PAYMENT_METHODS = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER']
+export const PAYMENT_METHODS = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER'] as const
 
 export async function getPaymentFees() {
   const tenantId = getTenantId()
@@ -120,15 +120,15 @@ export async function setWhatsAppConfig(data: {
   return getWhatsAppConfig()
 }
 
-export async function upsertPaymentFee(method: string, feePercent: number) {
-  if (!PAYMENT_METHODS.includes(method)) {
+export async function upsertPaymentFee(method: string, feePercent: number, client: Db = prisma) {
+  if (!(PAYMENT_METHODS as readonly string[]).includes(method)) {
     throw Object.assign(new Error('Método inválido'), { statusCode: 400 })
   }
   const tenantId = getTenantId()
   if (!tenantId) {
     throw Object.assign(new Error('Arena não identificada'), { statusCode: 403 })
   }
-  return prisma.paymentFee.upsert({
+  return client.paymentFee.upsert({
     where: { tenantId_method: { tenantId, method } },
     create: { tenantId, method, feePercent },
     update: { feePercent },

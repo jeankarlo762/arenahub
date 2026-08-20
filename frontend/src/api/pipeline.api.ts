@@ -1,0 +1,73 @@
+import api from './axios'
+import type { Contract } from './contracts.api'
+import type {
+  PipelineLead, CreateLeadInput, UpdateLeadInput, ImportPreviewRow, ProvisionInput,
+} from '../types/pipeline'
+
+export async function listLeads(includeArchived = false): Promise<PipelineLead[]> {
+  const res = await api.get<PipelineLead[]>('/superadmin/pipeline/leads', { params: { includeArchived } })
+  return res.data
+}
+
+export async function getLead(id: string): Promise<PipelineLead> {
+  const res = await api.get<PipelineLead>(`/superadmin/pipeline/leads/${id}`)
+  return res.data
+}
+
+export async function createLead(input: CreateLeadInput): Promise<PipelineLead> {
+  const res = await api.post<PipelineLead>('/superadmin/pipeline/leads', input)
+  return res.data
+}
+
+export async function updateLead(id: string, input: UpdateLeadInput): Promise<PipelineLead> {
+  const res = await api.patch<PipelineLead>(`/superadmin/pipeline/leads/${id}`, input)
+  return res.data
+}
+
+export async function deleteLead(id: string): Promise<void> {
+  await api.delete(`/superadmin/pipeline/leads/${id}`)
+}
+
+export async function archiveLead(id: string, archived = true): Promise<PipelineLead> {
+  const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/archive`, { archived })
+  return res.data
+}
+
+export async function changeStage(id: string, stage: string): Promise<PipelineLead> {
+  const res = await api.patch<PipelineLead>(`/superadmin/pipeline/leads/${id}/stage`, { stage })
+  return res.data
+}
+
+export async function createLeadContract(id: string): Promise<{ lead: PipelineLead; contract: Contract }> {
+  const res = await api.post<{ lead: PipelineLead; contract: Contract }>(`/superadmin/pipeline/leads/${id}/contract`)
+  return res.data
+}
+
+export async function scheduleDelivery(id: string, scheduledDeliveryAt: string): Promise<PipelineLead> {
+  const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/schedule-delivery`, { scheduledDeliveryAt })
+  return res.data
+}
+
+export async function markDelivered(id: string): Promise<PipelineLead> {
+  const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/mark-delivered`)
+  return res.data
+}
+
+export async function toggleFollowUp(id: string, milestone: 3 | 7 | 10 | 15, done: boolean): Promise<PipelineLead> {
+  const res = await api.patch<PipelineLead>(`/superadmin/pipeline/leads/${id}/followup`, { milestone, done })
+  return res.data
+}
+
+export async function provisionLead(id: string, input: ProvisionInput): Promise<PipelineLead> {
+  const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/provision`, input)
+  return res.data
+}
+
+export async function importPreview(file: File): Promise<ImportPreviewRow[]> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await api.post<{ rows: ImportPreviewRow[] }>('/superadmin/pipeline/import-preview', formData, {
+    headers: { 'Content-Type': undefined },
+  })
+  return res.data.rows
+}

@@ -9,6 +9,8 @@ import LoginPage from './pages/Login'
 import SuperAdminLoginPage from './pages/SuperAdmin/Login'
 import SuperAdminDashboard from './pages/SuperAdmin/Dashboard'
 import TenantsPage from './pages/SuperAdmin'
+import PipelinePage from './pages/SuperAdmin/Pipeline'
+import PipelineConfiguracaoPage from './pages/SuperAdmin/Pipeline/ConfiguracaoPage'
 import TenantUsersPage from './pages/SuperAdmin/TenantUsers'
 import FinanceiroPage from './pages/SuperAdmin/Financeiro'
 import SegurancaPage from './pages/SuperAdmin/Seguranca'
@@ -103,6 +105,8 @@ export default function App() {
         <Route path="/superadmin/login" element={<SuperAdminLoginPage />} />
         <Route path="/superadmin" element={<RequireSuperAdmin><SuperAdminDashboard /></RequireSuperAdmin>} />
         <Route path="/superadmin/tenants" element={<RequireSuperAdmin><TenantsPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/pipeline" element={<RequireSuperAdmin><PipelinePage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/pipeline/:id/configurar" element={<RequireSuperAdmin><PipelineConfiguracaoPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/usuarios" element={<RequireSuperAdmin><TenantUsersPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/financeiro" element={<RequireSuperAdmin><FinanceiroPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/auditoria" element={<RequireSuperAdmin><SuperAdminAuditoria /></RequireSuperAdmin>} />

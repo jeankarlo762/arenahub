@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
 import { generateSlots, timeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
@@ -33,8 +33,8 @@ export async function getCourt(id: string) {
   return court
 }
 
-export async function createCourt(data: CreateCourtInput) {
-  return prisma.court.create({ data })
+export async function createCourt(data: CreateCourtInput, client: Db = prisma) {
+  return client.court.create({ data })
 }
 
 export async function updateCourt(id: string, data: UpdateCourtInput) {

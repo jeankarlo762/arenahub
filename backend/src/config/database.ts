@@ -5,6 +5,11 @@ export const prisma = new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
 })
 
+// Accepted by services that can optionally run inside a caller-managed
+// interactive transaction (e.g. Pipeline provisioning) instead of the default
+// singleton client — lets those write paths participate in one atomic commit.
+export type Db = PrismaClient | Prisma.TransactionClient
+
 // Models that are owned by a tenant and must be isolated. User, Tenant and
 // PaymentFee are intentionally excluded (handled explicitly elsewhere).
 const TENANT_MODELS = new Set<string>([
@@ -117,6 +122,7 @@ const AUDITABLE_MODELS = new Set<string>([
   'Court', 'Schedule', 'Booking', 'Payment', 'Tournament', 'TournamentTeam',
   'BarProduct', 'BarOrder', 'BarOrderItem', 'BarCategory', 'BarTransaction',
   'Client', 'Rental', 'RentalPayment', 'Player', 'User', 'Tenant', 'PaymentFee',
+  'PipelineLead',
 ])
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -125,7 +131,7 @@ const ENTITY_LABELS: Record<string, string> = {
   BarOrder: 'Comanda', BarOrderItem: 'Item de comanda', BarCategory: 'Categoria do bar',
   BarTransaction: 'Transação do bar', Client: 'Cliente', Rental: 'Locação',
   RentalPayment: 'Pagamento de locação', Player: 'Jogador', User: 'Usuário',
-  Tenant: 'Arena', PaymentFee: 'Taxa de pagamento',
+  Tenant: 'Arena', PaymentFee: 'Taxa de pagamento', PipelineLead: 'Lead do Pipeline',
 }
 
 const ACTION_LABELS: Record<string, string> = {
