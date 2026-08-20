@@ -4,6 +4,7 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Spinner } from '../../components/ui/Spinner'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Copy, Check, Link, RefreshCw, ExternalLink } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../../api/axios'
@@ -24,6 +25,8 @@ export default function AutoBookingPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [confirmGenerateOpen, setConfirmGenerateOpen] = useState(false)
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false)
 
   const publicUrl = slug ? `${window.location.origin}/agendamento/${slug}` : null
 
@@ -37,7 +40,16 @@ export default function AutoBookingPage() {
       .finally(() => setLoading(false))
   }, [])
 
-  async function handleGenerate() {
+  function handleGenerateClick() {
+    if (slug) {
+      setConfirmGenerateOpen(true)
+      return
+    }
+    doGenerate()
+  }
+
+  async function doGenerate() {
+    setConfirmGenerateOpen(false)
     setSaving(true)
     try {
       const { slug: newSlug } = await setBookingSlug()
@@ -51,7 +63,7 @@ export default function AutoBookingPage() {
     }
   }
 
-  async function handleSave() {
+  function handleSaveClick() {
     const trimmed = slugInput.trim()
     if (!trimmed || trimmed.length < 3) {
       toast.error('O slug deve ter pelo menos 3 caracteres')
@@ -61,6 +73,15 @@ export default function AutoBookingPage() {
       toast.error('Apenas letras minúsculas, números e hífen')
       return
     }
+    if (slug && trimmed !== slug) {
+      setConfirmSaveOpen(true)
+      return
+    }
+    doSave(trimmed)
+  }
+
+  async function doSave(trimmed: string) {
+    setConfirmSaveOpen(false)
     setSaving(true)
     try {
       const { slug: newSlug } = await setBookingSlug(trimmed)
@@ -126,10 +147,10 @@ export default function AutoBookingPage() {
             </div>
 
             <div className="flex gap-2">
-              <Button onClick={handleSave} loading={saving} disabled={!slugInput.trim()}>
+              <Button onClick={handleSaveClick} loading={saving} disabled={!slugInput.trim()}>
                 Salvar slug
               </Button>
-              <Button variant="secondary" onClick={handleGenerate} loading={saving}>
+              <Button variant="secondary" onClick={handleGenerateClick} loading={saving}>
                 <RefreshCw size={14} />
                 Gerar automaticamente
               </Button>
@@ -176,6 +197,26 @@ export default function AutoBookingPage() {
           </Card>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmGenerateOpen}
+        onClose={() => setConfirmGenerateOpen(false)}
+        onConfirm={doGenerate}
+        loading={saving}
+        title="Gerar novo link"
+        message="Isso vai substituir o link público atual por um novo. Qualquer QR code, mensagem ou publicação com o link antigo deixará de funcionar. Deseja continuar?"
+        confirmLabel="Gerar novo link"
+      />
+
+      <ConfirmDialog
+        open={confirmSaveOpen}
+        onClose={() => setConfirmSaveOpen(false)}
+        onConfirm={() => doSave(slugInput.trim())}
+        loading={saving}
+        title="Alterar link"
+        message="Isso vai substituir o link público atual por um novo. Qualquer QR code, mensagem ou publicação com o link antigo deixará de funcionar. Deseja continuar?"
+        confirmLabel="Salvar novo link"
+      />
     </Layout>
   )
 }

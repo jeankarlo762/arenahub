@@ -1,9 +1,10 @@
 import { FastifyInstance } from 'fastify'
 import * as courtController from '../controllers/court.controller'
-import { authenticate } from '../middlewares/auth'
+import { authenticate, requireTenant } from '../middlewares/auth'
 
 export async function courtRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
+  app.addHook('preHandler', requireTenant)
 
   app.get('/', courtController.list)
   app.post('/', courtController.create)

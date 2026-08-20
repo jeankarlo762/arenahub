@@ -4,6 +4,9 @@ export const rentalSlotSchema = z.object({
   startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
   endTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
   price: z.number().min(0, 'Valor deve ser >= 0').default(0),
+}).refine((d) => d.startTime < d.endTime, {
+  message: 'Horário de início deve ser anterior ao término',
+  path: ['endTime'],
 })
 
 export const rentalPlanEnum = z.enum(['1M', '3M', '6M', '12M', 'CUSTOM'])
@@ -36,5 +39,16 @@ export const rentalFiltersSchema = z.object({
   date: z.string().optional(),
 })
 
+export const updateRentalPaymentSchema = z.object({
+  paid: z.boolean(),
+})
+
+export const rentalReportQuerySchema = z.object({
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD').optional(),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD').optional(),
+})
+
 export type CreateRentalInput = z.infer<typeof createRentalSchema>
 export type UpdateRentalInput = z.infer<typeof updateRentalSchema>
+export type UpdateRentalPaymentInput = z.infer<typeof updateRentalPaymentSchema>
+export type RentalReportQuery = z.infer<typeof rentalReportQuerySchema>

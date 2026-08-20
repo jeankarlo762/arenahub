@@ -21,7 +21,7 @@ const schema = z.object({
   date: z.string().min(1, 'Data obrigatória'),
   customerName: z.string().min(1, 'Nome obrigatório'),
   customerPhone: z.string().optional(),
-  customerEmail: z.string().optional(),
+  customerEmail: z.string().email('Email inválido').optional().or(z.literal('')),
   notes: z.string().optional(),
 })
 
@@ -142,19 +142,29 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
     )
 
     const ok = results.filter((r) => r.status === 'fulfilled').length
-    const failed = results.filter((r) => r.status === 'rejected')
+    const failedIndexes = results
+      .map((r, i) => (r.status === 'rejected' ? i : -1))
+      .filter((i) => i !== -1)
 
     if (ok > 0) {
       toast.success(ok > 1 ? `${ok} agendamentos criados` : 'Agendamento criado')
       onSuccess()
     }
-    if (failed.length > 0) {
-      const firstMsg = (failed[0] as PromiseRejectedResult).reason?.response?.data?.message
+    if (failedIndexes.length > 0) {
+      const firstMsg = (results[failedIndexes[0]] as PromiseRejectedResult).reason?.response?.data?.message
+      const failedTimes = failedIndexes.map((i) => slotsToBook[i].startTime)
       toast.error(
-        failed.length === slotsToBook.length
+        failedIndexes.length === slotsToBook.length
           ? (firstMsg ?? 'Nenhum horário pôde ser reservado')
-          : `${failed.length} horário(s) com conflito e não foram reservados`,
+          : `Conflito em ${failedTimes.join(', ')} — não foram reservados`,
       )
+      if (ok === 0 && courtId && date) {
+        setSelectedTimes(failedTimes)
+        courtsApi
+          .getCourtAvailability(courtId, date)
+          .then((av) => setSlots(av.slots ?? []))
+          .catch(() => {})
+      }
     }
     if (ok > 0) onClose()
   }
@@ -288,6 +298,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
               type="email"
               placeholder="email@gmail.com"
               className="sm:col-span-2"
+              error={errors.customerEmail?.message}
               {...register('customerEmail')}
             />
           </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { Spinner } from '../../components/ui/Spinner'
 import { TournamentDetail } from './TournamentDetail'
 import type { Tournament } from '../../types/tournament'
@@ -17,6 +18,7 @@ export default function TournamentPage() {
       const data = await tournamentsApi.getTournament(id)
       setTournament(data)
     } catch {
+      toast.error('Torneio não encontrado ou erro ao carregar')
       navigate('/tournaments')
     } finally {
       setLoading(false)

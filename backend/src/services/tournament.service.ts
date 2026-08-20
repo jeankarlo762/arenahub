@@ -35,6 +35,10 @@ export async function getTournament(id: string) {
 }
 
 export async function createTournament(input: CreateTournamentInput) {
+  if (input.courtId) {
+    const court = await prisma.court.findFirst({ where: { id: input.courtId } })
+    if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
+  }
   return prisma.tournament.create({
     data: {
       name: input.name,
@@ -55,6 +59,10 @@ export async function createTournament(input: CreateTournamentInput) {
 
 export async function updateTournament(id: string, input: UpdateTournamentInput) {
   await getTournament(id)
+  if (input.courtId) {
+    const court = await prisma.court.findFirst({ where: { id: input.courtId } })
+    if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
+  }
   return prisma.tournament.update({
     where: { id },
     data: {
@@ -77,17 +85,28 @@ export async function addTeam(tournamentId: string, input: AddTeamInput) {
     throw Object.assign(new Error('Torneio encerrado não aceita inscrições'), { statusCode: 409 })
   }
 
-  if (tournament.teams.length >= tournament.maxTeams) {
-    throw Object.assign(new Error('Número máximo de equipes atingido'), { statusCode: 409 })
-  }
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const teamCount = await tx.tournamentTeam.count({ where: { tournamentId } })
+      if (teamCount >= tournament.maxTeams) {
+        throw Object.assign(new Error('Número máximo de equipes atingido'), { statusCode: 409 })
+      }
 
-  return prisma.tournamentTeam.create({
-    data: {
-      tournamentId,
-      name: input.name,
-      players: JSON.stringify(input.players),
-    },
-  })
+      return tx.tournamentTeam.create({
+        data: {
+          tournamentId,
+          name: input.name,
+          players: JSON.stringify(input.players),
+        },
+      })
+    }, { isolationLevel: 'Serializable' })
+  } catch (err: unknown) {
+    const e = err as { code?: string; statusCode?: number }
+    if (e.code === 'P2034') {
+      throw Object.assign(new Error('Número máximo de equipes atingido'), { statusCode: 409 })
+    }
+    throw err
+  }
 }
 
 export async function removeTeam(tournamentId: string, teamId: string) {
@@ -135,6 +154,9 @@ function parsePlayers(json: string): { name: string; photo?: string }[] {
 /** Randomly seeds all participants into bracket positions (groupNumber = seed 1..N) */
 export async function performDraw(tournamentId: string, _input: DrawInput) {
   const tournament = await getTournament(tournamentId)
+  if (tournament.status === 'FINISHED' || tournament.status === 'CANCELLED') {
+    throw Object.assign(new Error('Torneio encerrado não permite sorteio'), { statusCode: 409 })
+  }
   const teams = tournament.teams
   if (teams.length === 0) {
     throw Object.assign(new Error('Nenhum participante inscrito'), { statusCode: 400 })
@@ -152,6 +174,9 @@ export async function performDraw(tournamentId: string, _input: DrawInput) {
 /** For DOUBLES: randomly pairs individual player registrations into duplas */
 export async function drawPairs(tournamentId: string) {
   const tournament = await getTournament(tournamentId)
+  if (tournament.status === 'FINISHED' || tournament.status === 'CANCELLED') {
+    throw Object.assign(new Error('Torneio encerrado não permite sorteio'), { statusCode: 409 })
+  }
   if (tournament.matchType !== 'DOUBLES') {
     throw Object.assign(new Error('Apenas para torneios de duplas'), { statusCode: 400 })
   }
@@ -200,6 +225,9 @@ export async function drawPairs(tournamentId: string) {
 /** For TEAM: randomly groups individual player registrations into teams of playersPerTeam */
 export async function drawTeamGroups(tournamentId: string, playersPerTeam: number) {
   const tournament = await getTournament(tournamentId)
+  if (tournament.status === 'FINISHED' || tournament.status === 'CANCELLED') {
+    throw Object.assign(new Error('Torneio encerrado não permite sorteio'), { statusCode: 409 })
+  }
   if (tournament.matchType !== 'TEAM') {
     throw Object.assign(new Error('Apenas para torneios de equipes'), { statusCode: 400 })
   }

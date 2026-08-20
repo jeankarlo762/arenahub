@@ -63,12 +63,12 @@ export async function listBookings(filters: {
   // Full-text search across name and phone
   if (filters.search) {
     where.OR = [
-      { customerName: { contains: filters.search } },
-      { customerPhone: { contains: filters.search } },
+      { customerName: { contains: filters.search, mode: 'insensitive' } },
+      { customerPhone: { contains: filters.search, mode: 'insensitive' } },
     ]
   } else {
-    if (filters.customerName) where.customerName = { contains: filters.customerName }
-    if (filters.customerPhone) where.customerPhone = { contains: filters.customerPhone }
+    if (filters.customerName) where.customerName = { contains: filters.customerName, mode: 'insensitive' }
+    if (filters.customerPhone) where.customerPhone = { contains: filters.customerPhone, mode: 'insensitive' }
   }
 
   // Ordenação: 'recent' (padrão) = criado mais recente primeiro;
@@ -201,52 +201,69 @@ export async function createBooking(input: CreateBookingInput) {
 export async function updateBooking(id: string, input: UpdateBookingInput) {
   const existing = await getBooking(id)
 
-  if (input.startTime !== undefined || input.endTime !== undefined || input.courtId !== undefined || input.date !== undefined) {
-    const courtId = input.courtId ?? existing.courtId
-    const dateStr = input.date ?? existing.date.toISOString().slice(0, 10)
-    const startTime = input.startTime ?? existing.startTime
-    const endTime = input.endTime ?? existing.endTime
-    const bookingDate = new Date(dateStr + 'T00:00:00')
-    const dayOfWeek = bookingDate.getDay()
+  try {
+    return await prisma.$transaction(async (tx) => {
+      if (input.startTime !== undefined || input.endTime !== undefined || input.courtId !== undefined || input.date !== undefined) {
+        const courtId = input.courtId ?? existing.courtId
+        const dateStr = input.date ?? existing.date.toISOString().slice(0, 10)
+        const startTime = input.startTime ?? existing.startTime
+        const endTime = input.endTime ?? existing.endTime
+        const bookingDate = new Date(dateStr + 'T00:00:00')
+        const dayOfWeek = bookingDate.getDay()
 
-    // Check conflict with active fixed rentals (same as createBooking)
-    const rentals = await prisma.rental.findMany({
-      where: {
-        courtId,
-        active: true,
-        startDate: { lte: bookingDate },
-        OR: [{ endDate: null }, { endDate: { gte: bookingDate } }],
-      },
-      select: { weekdays: true, slots: true },
-    })
-    const rentalConflict = rentals.some((r) => {
-      try {
-        const wds: number[] = JSON.parse(r.weekdays)
-        const rSlots: { startTime: string; endTime: string }[] = JSON.parse(r.slots)
-        return wds.includes(dayOfWeek) && rSlots.some((rs) => timesOverlap(startTime, endTime, rs.startTime, rs.endTime))
-      } catch { return false }
-    })
-    if (rentalConflict)
-      throw Object.assign(new Error('Horário reservado para locação fixa'), { statusCode: 409 })
+        if (input.courtId !== undefined) {
+          const court = await tx.court.findUnique({ where: { id: courtId } })
+          if (!court || !court.active) {
+            throw Object.assign(new Error('Quadra não encontrada ou inativa'), { statusCode: 404 })
+          }
+        }
 
-    const conflicts = await prisma.booking.findMany({
-      where: {
-        id: { not: id },
-        courtId,
-        date: bookingDate,
-        status: { in: ['CONFIRMED', 'COMPLETED'] },
-      },
-      select: { startTime: true, endTime: true },
-    })
+        // Check conflict with active fixed rentals (same as createBooking)
+        const rentals = await tx.rental.findMany({
+          where: {
+            courtId,
+            active: true,
+            startDate: { lte: bookingDate },
+            OR: [{ endDate: null }, { endDate: { gte: bookingDate } }],
+          },
+          select: { weekdays: true, slots: true },
+        })
+        const rentalConflict = rentals.some((r) => {
+          try {
+            const wds: number[] = JSON.parse(r.weekdays)
+            const rSlots: { startTime: string; endTime: string }[] = JSON.parse(r.slots)
+            return wds.includes(dayOfWeek) && rSlots.some((rs) => timesOverlap(startTime, endTime, rs.startTime, rs.endTime))
+          } catch { return false }
+        })
+        if (rentalConflict)
+          throw Object.assign(new Error('Horário reservado para locação fixa'), { statusCode: 409 })
 
-    if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime)))
+        const conflicts = await tx.booking.findMany({
+          where: {
+            id: { not: id },
+            courtId,
+            date: bookingDate,
+            status: { in: ['CONFIRMED', 'COMPLETED'] },
+          },
+          select: { startTime: true, endTime: true },
+        })
+
+        if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime)))
+          throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
+      }
+
+      return tx.booking.update({ where: { id }, data: input })
+    }, { isolationLevel: 'Serializable' })
+  } catch (err: unknown) {
+    const e = err as { code?: string; statusCode?: number }
+    if (e.code === 'P2034') {
       throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
+    }
+    throw err
   }
-
-  return prisma.booking.update({ where: { id }, data: input })
 }
 
-const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
+export const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
   CONFIRMED: ['COMPLETED', 'CANCELLED', 'NO_SHOW'],
   COMPLETED: [],
   CANCELLED: [],
@@ -262,7 +279,34 @@ export async function updateBookingStatus(id: string, status: string) {
       { statusCode: 400 },
     )
   }
-  return prisma.booking.update({ where: { id }, data: { status: status as never } })
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      // Reactivating a booking (e.g. NO_SHOW → CONFIRMED) must recheck for
+      // conflicts, since the slot may have been taken while it was inactive.
+      if (status === 'CONFIRMED') {
+        const conflicts = await tx.booking.findMany({
+          where: {
+            id: { not: id },
+            courtId: booking.courtId,
+            date: booking.date,
+            status: { in: ['CONFIRMED', 'COMPLETED'] },
+          },
+          select: { startTime: true, endTime: true },
+        })
+        if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime))) {
+          throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
+        }
+      }
+      return tx.booking.update({ where: { id }, data: { status: status as never } })
+    }, { isolationLevel: 'Serializable' })
+  } catch (err: unknown) {
+    const e = err as { code?: string; statusCode?: number }
+    if (e.code === 'P2034') {
+      throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
+    }
+    throw err
+  }
 }
 
 export async function createPayment(bookingId: string, input: CreatePaymentInput) {
@@ -298,8 +342,8 @@ export async function getBookingStats(filters: BookingReportFilters) {
   if (filters.source) nonDateWhere.source = filters.source
   if (filters.search) {
     nonDateWhere.OR = [
-      { customerName: { contains: filters.search } },
-      { customerPhone: { contains: filters.search } },
+      { customerName: { contains: filters.search, mode: 'insensitive' } },
+      { customerPhone: { contains: filters.search, mode: 'insensitive' } },
     ]
   }
 

@@ -5,6 +5,7 @@ import { ClipboardList, Globe } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { OrderForm } from '../Bar/OrderForm'
 import { OrderDetail } from '../Bar/OrderDetail'
 import { PaymentForm } from './PaymentForm'
@@ -21,6 +22,10 @@ interface BookingDetailProps {
   onSuccess: () => void
 }
 
+function getBookingEndDateTime(booking: Booking): Date {
+  return new Date(`${booking.date.slice(0, 10)}T${booking.endTime}:00`)
+}
+
 export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDetailProps) {
   const navigate = useNavigate()
   const [updatingStatus, setUpdatingStatus] = useState(false)
@@ -28,6 +33,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
   const [comandaFormOpen, setComandaFormOpen] = useState(false)
   const [comandaDetailOpen, setComandaDetailOpen] = useState(false)
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null)
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
 
   async function changeStatus(status: string) {
     setUpdatingStatus(true)
@@ -49,8 +55,10 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
   }
 
   const canCancel = booking.status === 'CONFIRMED'
-  const canComplete = booking.status === 'CONFIRMED'
+  const canRegisterPayment = booking.status === 'CONFIRMED'
   const canNoShow = booking.status === 'CONFIRMED'
+  const canFinish = booking.status === 'CONFIRMED'
+  const bookingEnded = new Date() >= getBookingEndDateTime(booking)
 
   return (
     <>
@@ -148,9 +156,21 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
 
           {booking.status === 'CONFIRMED' && (
             <div className="border-t border-gray-200 dark:border-gray-700 pt-4 flex gap-2 flex-wrap">
-              {canComplete && (
+              {canRegisterPayment && (
                 <Button size="sm" onClick={() => setPaymentFormOpen(true)}>
                   Registrar Pagamento
+                </Button>
+              )}
+              {canFinish && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={updatingStatus}
+                  disabled={!bookingEnded}
+                  title={bookingEnded ? undefined : 'Disponível após o horário de término do agendamento'}
+                  onClick={() => changeStatus('COMPLETED')}
+                >
+                  Concluir Agendamento
                 </Button>
               )}
               {canNoShow && (
@@ -159,7 +179,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
                 </Button>
               )}
               {canCancel && (
-                <Button variant="danger" size="sm" loading={updatingStatus} onClick={() => changeStatus('CANCELLED')}>
+                <Button variant="danger" size="sm" loading={updatingStatus} onClick={() => setCancelConfirmOpen(true)}>
                   Cancelar
                 </Button>
               )}
@@ -173,6 +193,16 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
         onClose={() => setPaymentFormOpen(false)}
         onSuccess={() => { setPaymentFormOpen(false); onSuccess() }}
         booking={booking}
+      />
+
+      <ConfirmDialog
+        open={cancelConfirmOpen}
+        onClose={() => setCancelConfirmOpen(false)}
+        onConfirm={() => { setCancelConfirmOpen(false); changeStatus('CANCELLED') }}
+        title="Cancelar agendamento"
+        message="Tem certeza que deseja cancelar este agendamento? Essa ação não pode ser desfeita."
+        confirmLabel="Cancelar Agendamento"
+        loading={updatingStatus}
       />
 
       {/* Step 1: Define número e cliente da comanda */}

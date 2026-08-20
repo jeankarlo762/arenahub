@@ -39,7 +39,11 @@ export function CourtOccupancyBanner({ courtId }: CourtOccupancyBannerProps) {
       if (res.data.booking) {
         const now = new Date()
         const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()
-        const endSec = timeToSeconds(res.data.booking.endTime)
+        const startSec = timeToSeconds(res.data.booking.startTime)
+        let endSec = timeToSeconds(res.data.booking.endTime)
+        // Booking crosses midnight (e.g. 23:00–01:00): if we're still on the start
+        // day, push the end time into the next day before computing the remaining time.
+        if (endSec <= startSec && nowSec >= startSec) endSec += 86400
         setRemaining(Math.max(0, endSec - nowSec))
       }
     } catch {

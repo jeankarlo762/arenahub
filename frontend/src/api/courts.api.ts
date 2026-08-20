@@ -1,5 +1,5 @@
 import api from './axios'
-import type { Court, Schedule, CourtAvailability } from '../types/court'
+import type { Court, CourtAvailability } from '../types/court'
 
 export async function listCourts(params?: { active?: boolean; type?: string }): Promise<Court[]> {
   const res = await api.get<Court[]>('/courts', { params })
@@ -29,18 +29,6 @@ export async function deactivateCourt(id: string): Promise<Court> {
 export async function activateCourt(id: string): Promise<Court> {
   const res = await api.put<Court>(`/courts/${id}`, { active: true })
   return res.data
-}
-
-export async function getCourtSchedule(id: string): Promise<Schedule[]> {
-  const res = await api.get<Schedule[]>(`/courts/${id}/schedule`)
-  return res.data
-}
-
-export async function updateCourtSchedule(
-  id: string,
-  schedules: Omit<Schedule, 'id' | 'courtId'>[],
-): Promise<void> {
-  await api.put(`/courts/${id}/schedule`, { schedules })
 }
 
 export async function getCourtAvailability(

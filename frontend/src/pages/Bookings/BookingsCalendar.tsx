@@ -141,6 +141,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
   function bookingsForDay(day: Date): Booking[] {
     const key = toInputDate(day)
     return bookings.filter((b) => {
+      if (b.status === 'CANCELLED') return false
       // b.date is an ISO string; just compare the date portion
       const bDate = b.date.slice(0, 10)
       return bDate === key
@@ -281,12 +282,13 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                       ? (colorSet?.dark ?? COURT_COLORS_DARK[0])
                       : (colorSet?.light ?? COURT_COLORS[0])
                     const isShort = height < 38
+                    const isNoShow = booking.status === 'NO_SHOW'
 
                     return (
                       <button
                         key={booking.id}
                         onClick={() => onBookingClick(booking)}
-                        className="absolute rounded-md overflow-hidden text-left transition-opacity hover:opacity-80 focus:outline-none"
+                        className={`absolute rounded-md overflow-hidden text-left transition-opacity hover:opacity-80 focus:outline-none ${isNoShow ? 'opacity-50' : ''}`}
                         style={{
                           top,
                           height,
@@ -298,7 +300,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                       >
                         <div className="px-1.5 py-0.5 h-full flex flex-col justify-center">
                           <p
-                            className="text-[11px] font-semibold leading-tight truncate"
+                            className={`text-[11px] font-semibold leading-tight truncate ${isNoShow ? 'line-through' : ''}`}
                             style={{ color: color.text }}
                           >
                             {isShort

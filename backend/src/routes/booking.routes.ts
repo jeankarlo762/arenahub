@@ -1,9 +1,10 @@
 import { FastifyInstance } from 'fastify'
 import * as bookingController from '../controllers/booking.controller'
-import { authenticate } from '../middlewares/auth'
+import { authenticate, requireTenant } from '../middlewares/auth'
 
 export async function bookingRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
+  app.addHook('preHandler', requireTenant)
 
   app.get('/notifications', bookingController.getNotifications)
   app.get('/stats', bookingController.getStats)

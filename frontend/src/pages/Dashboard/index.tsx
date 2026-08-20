@@ -206,6 +206,12 @@ function AdminDashboard() {
     ]
   }, [])
 
+  const pendingPaymentsSince = useMemo(() => {
+    const d = new Date()
+    d.setDate(d.getDate() - 90)
+    return toInputDate(d)
+  }, [])
+
   const [todayBookings, setTodayBookings] = useState<Booking[]>([])
   const [tomorrowBookings, setTomorrowBookings] = useState<Booking[]>([])
   const [summary, setSummary] = useState<FinancialSummary | null>(null)
@@ -232,7 +238,7 @@ function AdminDashboard() {
         financialApi.getDailyRevenue({ days: 7 }),
         courtsApi.listCourts({ active: true }),
         tournamentsApi.listTournaments(),
-        bookingsApi.listBookings({ status: 'CONFIRMED' }),
+        bookingsApi.listBookings({ status: 'CONFIRMED', startDate: pendingPaymentsSince }),
         barApi.listOrders('OPEN'),
         barApi.getTopClients(),
         financialApi.getSummary({ startDate: prevMonthStart, endDate: prevMonthEnd }),
@@ -263,7 +269,7 @@ function AdminDashboard() {
     } finally {
       setLoading(false)
     }
-  }, [today, tomorrow, monthStart, prevMonthStart, prevMonthEnd])
+  }, [today, tomorrow, monthStart, prevMonthStart, prevMonthEnd, pendingPaymentsSince])
 
   useEffect(() => { load() }, [load])
 

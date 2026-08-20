@@ -37,8 +37,9 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
       toast.success('Configurações salvas')
       onSuccess()
       onClose()
-    } catch {
-      toast.error('Erro ao salvar configurações')
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(msg ?? 'Erro ao salvar configurações')
     } finally {
       setSaving(false)
     }

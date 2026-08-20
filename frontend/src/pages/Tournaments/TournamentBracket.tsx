@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { Maximize2, RefreshCw, Trophy, Crown, Check } from 'lucide-react'
 import { Toaster } from 'react-hot-toast'
 import toast from 'react-hot-toast'
@@ -97,6 +97,8 @@ function useNow() {
 
 export default function TournamentBracketPage() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
+  const readOnly = searchParams.get('readonly') === '1'
   const [tournament, setTournament] = useState<Tournament | null>(null)
   const [loading, setLoading] = useState(true)
   const [lastRefresh, setLastRefresh] = useState(new Date())
@@ -123,7 +125,7 @@ export default function TournamentBracketPage() {
   }, [load])
 
   async function handleClickTeam(match: InteractiveBracketMatch, clicked: Tournament['teams'][0]) {
-    if (!id) return
+    if (!id || readOnly) return
     const newWinnerId = match.winnerId === clicked.id ? null : clicked.id
     const key = `${match.round}_${match.matchIndex}`
     setSavingKey(key)
@@ -259,6 +261,7 @@ export default function TournamentBracketPage() {
                   round={round}
                   savingKey={savingKey}
                   onClickTeam={handleClickTeam}
+                  readOnly={readOnly}
                 />
               ))}
 
@@ -309,10 +312,12 @@ function BracketRoundColumn({
   round,
   savingKey,
   onClickTeam,
+  readOnly,
 }: {
   round: BracketRound
   savingKey: string | null
   onClickTeam: (match: InteractiveBracketMatch, team: Tournament['teams'][0]) => void
+  readOnly: boolean
 }) {
   const paddingTop = SLOT_H * (Math.pow(2, round.roundIndex) - 1)
   const gap = 2 * SLOT_H * (Math.pow(2, round.roundIndex) - 1)
@@ -332,9 +337,9 @@ function BracketRoundColumn({
           return (
             <div key={mIdx} className="flex items-center">
               <div className={`w-56 rounded-2xl overflow-hidden border border-white/10 bg-white/[0.03] backdrop-blur-sm shadow-[0_10px_34px_rgba(0,0,0,.55)] transition-opacity ${isSaving ? 'opacity-60' : ''}`}>
-                <MatchSlot match={match} teamSlot="team1" onClickTeam={onClickTeam} />
+                <MatchSlot match={match} teamSlot="team1" onClickTeam={onClickTeam} readOnly={readOnly} />
                 <div className="border-t border-white/10" />
-                <MatchSlot match={match} teamSlot="team2" onClickTeam={onClickTeam} />
+                <MatchSlot match={match} teamSlot="team2" onClickTeam={onClickTeam} readOnly={readOnly} />
               </div>
               {/* Conector */}
               <div className="w-5 h-[2px] shrink-0" style={{ background: 'linear-gradient(90deg, rgba(184,0,0,.7), rgba(184,0,0,0))' }} />
@@ -350,15 +355,17 @@ function MatchSlot({
   match,
   teamSlot,
   onClickTeam,
+  readOnly,
 }: {
   match: InteractiveBracketMatch
   teamSlot: 'team1' | 'team2'
   onClickTeam: (match: InteractiveBracketMatch, team: Tournament['teams'][0]) => void
+  readOnly: boolean
 }) {
   const team = match[teamSlot]
   const isWinner = !!team && match.winnerId === team.id
   const isLoser = !!team && !!match.winnerId && match.winnerId !== team.id
-  const canClick = !!team
+  const canClick = !!team && !readOnly
 
   // Slot pendente (fase futura, sem vencedor ainda)
   if (!team) {

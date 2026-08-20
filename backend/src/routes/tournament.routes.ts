@@ -1,11 +1,12 @@
 import { FastifyInstance, RouteHandlerMethod } from 'fastify'
 import * as tournamentController from '../controllers/tournament.controller'
-import { authenticate, requireAdmin } from '../middlewares/auth'
+import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
 
 const admin = { preHandler: requireAdmin }
 
 export async function tournamentRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
+  app.addHook('preHandler', requireTenant)
 
   app.get('/', tournamentController.list)
   app.get('/ranking', tournamentController.getPlayerRanking)

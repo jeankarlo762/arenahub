@@ -51,8 +51,11 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
   const [playersPerTeam, setPlayersPerTeam] = useState('5')
   const [updatingStatus, setUpdatingStatus] = useState(false)
 
+  const [confirmDrawAction, setConfirmDrawAction] = useState<null | 'bracket' | 'pairs' | 'teams'>(null)
+
   const matchType = tournament.matchType ?? 'TEAM'
   const hasBracketDraw = tournament.teams.some((t) => t.groupNumber)
+  const hasBracketResults = parseBracketData(tournament.bracketData).length > 0
   const nextStatus = STATUS_FLOW[tournament.status]
   const canSetChampion = tournament.status === 'IN_PROGRESS' || tournament.status === 'FINISHED'
   const isEditable = tournament.status !== 'FINISHED' && tournament.status !== 'CANCELLED'
@@ -138,7 +141,28 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
   }
 
   function openBracket() {
-    window.open(`/tournaments/${tournament.id}/bracket`, '_blank', 'width=1400,height=900')
+    window.open(`/tournaments/${tournament.id}/bracket?readonly=1`, '_blank', 'width=1400,height=900')
+  }
+
+  function requestDraw(action: 'bracket' | 'pairs' | 'teams') {
+    if (hasBracketDraw || hasBracketResults) {
+      setConfirmDrawAction(action)
+      return
+    }
+    runDraw(action)
+  }
+
+  function runDraw(action: 'bracket' | 'pairs' | 'teams') {
+    if (action === 'bracket') handleDrawBracket()
+    else if (action === 'pairs') handleDrawPairs()
+    else handleDrawTeams()
+  }
+
+  function confirmDraw() {
+    if (!confirmDrawAction) return
+    const action = confirmDrawAction
+    setConfirmDrawAction(null)
+    runDraw(action)
   }
 
   return (
@@ -241,7 +265,7 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
 
               {/* Sortear Duplas / Equipes */}
               {isEditable && matchType === 'DOUBLES' && tournament.teams.length >= 2 && (
-                <Button variant="secondary" size="sm" loading={drawingPairs} onClick={handleDrawPairs}>
+                <Button variant="secondary" size="sm" loading={drawingPairs} onClick={() => requestDraw('pairs')}>
                   <Shuffle size={14} /> Sortear Duplas
                 </Button>
               )}
@@ -260,14 +284,19 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
                       className="w-12 py-1.5 text-sm text-center border-l border-gray-300 outline-none focus:border-orange-400"
                     />
                   </div>
-                  <Button variant="secondary" size="sm" loading={drawingPairs} onClick={handleDrawTeams}>
+                  <Button variant="secondary" size="sm" loading={drawingPairs} onClick={() => requestDraw('teams')}>
                     <Shuffle size={14} /> Sortear Equipes
                   </Button>
                 </div>
               )}
 
               {isEditable && (
-                <Button size="sm" onClick={() => setTeamFormOpen(true)} disabled={tournament.teams.length >= tournament.maxTeams}>
+                <Button
+                  size="sm"
+                  onClick={() => setTeamFormOpen(true)}
+                  disabled={tournament.teams.length >= tournament.maxTeams || hasBracketDraw}
+                  title={hasBracketDraw ? 'Refaça o sorteio após adicionar novos participantes' : undefined}
+                >
                   <Plus size={14} /> {addLabel}
                 </Button>
               )}
@@ -350,7 +379,7 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
             {/* Sortear Confronto */}
             {isEditable && (
               <div className="flex items-center gap-3">
-                <Button loading={drawingBracket} onClick={handleDrawBracket}>
+                <Button loading={drawingBracket} onClick={() => requestDraw('bracket')}>
                   <Shuffle size={16} />
                   {hasBracketDraw ? 'Refazer Sorteio de Confrontos' : 'Sortear Confrontos'}
                 </Button>
@@ -416,6 +445,16 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
         title="Remover"
         message="Deseja remover este registro do torneio?"
         confirmLabel="Remover"
+      />
+
+      <ConfirmDialog
+        open={!!confirmDrawAction}
+        onClose={() => setConfirmDrawAction(null)}
+        onConfirm={confirmDraw}
+        loading={drawingBracket || drawingPairs}
+        title="Refazer sorteio"
+        message="Já existe um sorteio realizado, com possíveis resultados registrados no chaveamento. Refazer o sorteio vai apagar os confrontos e resultados atuais. Deseja continuar?"
+        confirmLabel="Refazer Sorteio"
       />
     </Layout>
   )
@@ -556,6 +595,18 @@ function BracketPreview({ tournament, matchType, onRefresh }: BracketPreviewProp
     const key = `${match.round}_${match.matchIndex}`
     setSavingKey(key)
     try {
+      if (newWinnerId !== match.winnerId) {
+        let size = 1
+        while (size < tournament.teams.length) size *= 2
+        const totalRounds = Math.log2(size)
+        for (let r = match.round + 1; r < totalRounds; r++) {
+          const mIdx = Math.floor(match.matchIndex / Math.pow(2, r - match.round))
+          const hasEntry = bracketData.some((b) => b.round === r && b.matchIndex === mIdx)
+          if (hasEntry) {
+            await tournamentsApi.saveBracketMatch(tournament.id, { round: r, matchIndex: mIdx, winnerId: null })
+          }
+        }
+      }
       await tournamentsApi.saveBracketMatch(tournament.id, {
         round: match.round,
         matchIndex: match.matchIndex,

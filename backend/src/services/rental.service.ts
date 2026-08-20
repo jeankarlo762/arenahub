@@ -1,5 +1,6 @@
-import { prisma } from '../config/database'
+import { prisma, Db } from '../config/database'
 import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
+import { timesOverlap } from '../utils/date'
 
 export async function listRentals(filters: {
   courtId?: string
@@ -59,7 +60,8 @@ async function generateRentalPayments(
     endDate?: string
     paymentDay?: number | null
     paymentFrequency?: string | null
-  }
+  },
+  db: Db = prisma,
 ) {
   if (input.weekdays.length === 0) return
 
@@ -107,7 +109,7 @@ async function generateRentalPayments(
   }
 
   if (payments.length > 0) {
-    await prisma.rentalPayment.createMany({
+    await db.rentalPayment.createMany({
       data: payments.map((p) => ({
         rentalId,
         dueDate: p.dueDate,
@@ -118,36 +120,104 @@ async function generateRentalPayments(
   }
 }
 
-export async function createRental(input: CreateRentalInput) {
-  const rental = await prisma.rental.create({
-    data: {
-      courtId: input.courtId ?? null,
-      clientId: input.clientId,
-      clientName: input.clientName,
-      clientPhone: input.clientPhone ?? null,
-      weekdays: JSON.stringify(input.weekdays),
-      slots: JSON.stringify(input.slots),
-      startDate: new Date(input.startDate + 'T00:00:00'),
-      endDate: input.endDate ? new Date(input.endDate + 'T00:00:00') : null,
-      plan: input.plan ?? null,
-      paymentMethod: input.paymentMethod ?? null,
-      paymentDay: input.paymentDay ?? null,
-      paymentFrequency: input.paymentFrequency ?? 'MONTHLY',
-      notes: input.notes,
+async function assertNoRentalConflict(
+  courtId: string,
+  weekdays: number[],
+  slots: { startTime: string; endTime: string }[],
+  excludeRentalId?: string,
+) {
+  const others = await prisma.rental.findMany({
+    where: {
+      courtId,
+      active: true,
+      ...(excludeRentalId ? { id: { not: excludeRentalId } } : {}),
     },
-    include: {
-      court: { select: { id: true, name: true } },
-      client: { select: { id: true, firstName: true, lastName: true } },
-    },
+    select: { weekdays: true, slots: true },
   })
 
-  await generateRentalPayments(rental.id, input)
+  for (const other of others) {
+    let otherWeekdays: number[] = []
+    let otherSlots: { startTime: string; endTime: string }[] = []
+    try {
+      otherWeekdays = JSON.parse(other.weekdays)
+      otherSlots = JSON.parse(other.slots)
+    } catch {
+      continue
+    }
+    const sharedWeekday = weekdays.some((wd) => otherWeekdays.includes(wd))
+    if (!sharedWeekday) continue
+    const overlap = slots.some((s) =>
+      otherSlots.some((os) => timesOverlap(s.startTime, s.endTime, os.startTime, os.endTime)),
+    )
+    if (overlap) {
+      throw Object.assign(
+        new Error('Já existe uma locação ativa nesta quadra com dia/horário sobreposto'),
+        { statusCode: 409 },
+      )
+    }
+  }
+}
 
-  return rental
+export async function createRental(input: CreateRentalInput) {
+  if (input.courtId) {
+    const court = await prisma.court.findFirst({ where: { id: input.courtId } })
+    if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
+  }
+  if (input.clientId) {
+    const client = await prisma.client.findFirst({ where: { id: input.clientId } })
+    if (!client) throw Object.assign(new Error('Cliente não encontrado'), { statusCode: 404 })
+  }
+  if (input.courtId) {
+    await assertNoRentalConflict(input.courtId, input.weekdays, input.slots)
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const rental = await tx.rental.create({
+      data: {
+        courtId: input.courtId ?? null,
+        clientId: input.clientId,
+        clientName: input.clientName,
+        clientPhone: input.clientPhone ?? null,
+        weekdays: JSON.stringify(input.weekdays),
+        slots: JSON.stringify(input.slots),
+        startDate: new Date(input.startDate + 'T00:00:00'),
+        endDate: input.endDate ? new Date(input.endDate + 'T00:00:00') : null,
+        plan: input.plan ?? null,
+        paymentMethod: input.paymentMethod ?? null,
+        paymentDay: input.paymentDay ?? null,
+        paymentFrequency: input.paymentFrequency ?? 'MONTHLY',
+        notes: input.notes,
+      },
+      include: {
+        court: { select: { id: true, name: true } },
+        client: { select: { id: true, firstName: true, lastName: true } },
+      },
+    })
+
+    await generateRentalPayments(rental.id, input, tx)
+
+    return rental
+  })
 }
 
 export async function updateRental(id: string, input: UpdateRentalInput) {
-  await getRental(id)
+  const existing = await getRental(id)
+
+  if (input.courtId) {
+    const court = await prisma.court.findFirst({ where: { id: input.courtId } })
+    if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
+  }
+  if (input.clientId) {
+    const client = await prisma.client.findFirst({ where: { id: input.clientId } })
+    if (!client) throw Object.assign(new Error('Cliente não encontrado'), { statusCode: 404 })
+  }
+
+  const targetCourtId = input.courtId !== undefined ? input.courtId : existing.courtId
+  if (targetCourtId && (input.courtId !== undefined || input.weekdays || input.slots)) {
+    const weekdays = input.weekdays ?? JSON.parse(existing.weekdays)
+    const slots = input.slots ?? JSON.parse(existing.slots)
+    await assertNoRentalConflict(targetCourtId, weekdays, slots, id)
+  }
 
   const updated = await prisma.rental.update({
     where: { id },
@@ -177,19 +247,21 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
   const needsRegen = input.weekdays || input.slots || input.startDate || input.endDate !== undefined
     || input.paymentFrequency !== undefined || input.paymentDay !== undefined
   if (needsRegen) {
-    // Only delete PENDING payments — PAID payments represent real money received and must be preserved
-    await prisma.rentalPayment.deleteMany({ where: { rentalId: id, status: 'PENDING' } })
-    const full = await prisma.rental.findFirst({ where: { id } })
-    if (full) {
-      await generateRentalPayments(id, {
-        weekdays: JSON.parse(full.weekdays),
-        slots: JSON.parse(full.slots),
-        startDate: full.startDate.toISOString().slice(0, 10),
-        endDate: full.endDate?.toISOString().slice(0, 10),
-        paymentDay: full.paymentDay,
-        paymentFrequency: full.paymentFrequency,
-      })
-    }
+    await prisma.$transaction(async (tx) => {
+      // Only delete PENDING payments — PAID payments represent real money received and must be preserved
+      await tx.rentalPayment.deleteMany({ where: { rentalId: id, status: 'PENDING' } })
+      const full = await tx.rental.findFirst({ where: { id } })
+      if (full) {
+        await generateRentalPayments(id, {
+          weekdays: JSON.parse(full.weekdays),
+          slots: JSON.parse(full.slots),
+          startDate: full.startDate.toISOString().slice(0, 10),
+          endDate: full.endDate?.toISOString().slice(0, 10),
+          paymentDay: full.paymentDay,
+          paymentFrequency: full.paymentFrequency,
+        }, tx)
+      }
+    })
   }
 
   return updated
@@ -240,7 +312,7 @@ export async function toggleRentalPayment(paymentId: string, paid: boolean) {
     },
   })
 
-  // Auto-inactivate rental when all payments are paid
+  // Auto-inactivate rental when all payments are paid; reactivate when one is reverted to pending
   if (paid) {
     const all = await prisma.rentalPayment.findMany({
       where: { rentalId: updated.rentalId },
@@ -248,6 +320,11 @@ export async function toggleRentalPayment(paymentId: string, paid: boolean) {
     })
     if (all.length > 0 && all.every(p => p.status === 'PAID')) {
       await prisma.rental.update({ where: { id: updated.rentalId }, data: { active: false } })
+    }
+  } else {
+    const rental = await prisma.rental.findFirst({ where: { id: updated.rentalId }, select: { active: true } })
+    if (rental && !rental.active) {
+      await prisma.rental.update({ where: { id: updated.rentalId }, data: { active: true } })
     }
   }
 
@@ -289,15 +366,21 @@ export async function getRentalReport(startDate?: string, endDate?: string) {
     const slots: { startTime: string; endTime: string; price: number }[] = JSON.parse(rental.slots)
     const slotRevenue = slots.reduce((s, sl) => s + (sl.price || 0), 0)
 
+    const existing = rental.courtId && rental.court
+      ? courtMap.get(rental.courtId) ?? { name: rental.court.name, count: 0, revenue: 0 }
+      : null
+
     for (const wd of weekdays) {
       const occurrences = countWeekdayOccurrences(wd, rentalStart, rentalEnd)
       totalEstimatedRevenue += occurrences * slotRevenue
       weekdayCount[wd] += occurrences
+      if (existing) {
+        existing.count += occurrences
+        existing.revenue += occurrences * slotRevenue
+      }
     }
 
-    if (rental.courtId && rental.court) {
-      const existing = courtMap.get(rental.courtId) ?? { name: rental.court.name, count: 0, revenue: 0 }
-      existing.count += weekdays.length
+    if (rental.courtId && existing) {
       courtMap.set(rental.courtId, existing)
     }
   }

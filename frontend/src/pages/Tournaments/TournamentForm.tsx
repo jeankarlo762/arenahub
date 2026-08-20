@@ -13,6 +13,7 @@ import type { Tournament } from '../../types/tournament'
 import type { Court } from '../../types/court'
 import * as tournamentsApi from '../../api/tournaments.api'
 import * as courtsApi from '../../api/courts.api'
+import { resizeImageToDataUrl } from '../../utils/image'
 
 const MATCH_TYPE_OPTIONS = [
   { value: 'INDIVIDUAL', label: 'Individual', description: 'Cada participante compete individualmente' },
@@ -33,6 +34,9 @@ const schema = z.object({
   pointsFirst: z.coerce.number().int().min(0).default(3),
   pointsSecond: z.coerce.number().int().min(0).default(2),
   pointsThird: z.coerce.number().int().min(0).default(1),
+}).refine((data) => !data.startDate || !data.endDate || data.endDate >= data.startDate, {
+  message: 'Data fim deve ser igual ou posterior à data início',
+  path: ['endDate'],
 })
 
 type FormData = z.infer<typeof schema>
@@ -96,9 +100,9 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
 
   function loadImageFile(file: File) {
     if (!file.type.startsWith('image/')) { toast.error('Apenas imagens são aceitas'); return }
-    const reader = new FileReader()
-    reader.onload = (e) => setImagePreview(e.target?.result as string)
-    reader.readAsDataURL(file)
+    resizeImageToDataUrl(file)
+      .then(setImagePreview)
+      .catch(() => toast.error('Erro ao processar imagem'))
   }
 
   function handleDrop(e: React.DragEvent) {
@@ -120,8 +124,9 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
       }
       onSuccess()
       onClose()
-    } catch {
-      toast.error('Erro ao salvar torneio')
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(msg ?? 'Erro ao salvar torneio')
     }
   }
 

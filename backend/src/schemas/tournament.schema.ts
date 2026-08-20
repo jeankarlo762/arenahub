@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const createTournamentSchema = z.object({
+const createTournamentBase = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
   description: z.string().optional(),
   sport: z.string().min(1, 'Esporte obrigatório'),
@@ -16,6 +16,11 @@ export const createTournamentSchema = z.object({
   pointsThird: z.number().int().min(0).optional(),
 })
 
+export const createTournamentSchema = createTournamentBase.refine(
+  (d) => d.startDate <= d.endDate,
+  { message: 'Data de início deve ser anterior ou igual à data de término', path: ['endDate'] },
+)
+
 export const bracketMatchSchema = z.object({
   round: z.number().int().min(0),
   matchIndex: z.number().int().min(0),
@@ -30,7 +35,7 @@ export const updateTeamPositionSchema = z.object({
   finalPosition: z.number().int().min(1).nullable(),
 })
 
-export const updateTournamentSchema = createTournamentSchema.partial()
+export const updateTournamentSchema = createTournamentBase.partial()
 
 export const tournamentStatusSchema = z.object({
   status: z.enum(['DRAFT', 'OPEN', 'IN_PROGRESS', 'FINISHED', 'CANCELLED']),

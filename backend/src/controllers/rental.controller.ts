@@ -1,6 +1,12 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import * as rentalService from '../services/rental.service'
-import { createRentalSchema, updateRentalSchema, rentalFiltersSchema } from '../schemas/rental.schema'
+import {
+  createRentalSchema,
+  updateRentalSchema,
+  rentalFiltersSchema,
+  updateRentalPaymentSchema,
+  rentalReportQuerySchema,
+} from '../schemas/rental.schema'
 
 export async function listRentals(request: FastifyRequest, reply: FastifyReply) {
   const filters = rentalFiltersSchema.parse(request.query)
@@ -31,7 +37,7 @@ export async function getOverduePayments(_request: FastifyRequest, reply: Fastif
 }
 
 export async function getRentalReport(request: FastifyRequest, reply: FastifyReply) {
-  const { startDate, endDate } = request.query as { startDate?: string; endDate?: string }
+  const { startDate, endDate } = rentalReportQuerySchema.parse(request.query)
   return reply.send(await rentalService.getRentalReport(startDate, endDate))
 }
 
@@ -43,6 +49,6 @@ export async function updatePayment(
   request: FastifyRequest<{ Params: { id: string; pid: string } }>,
   reply: FastifyReply
 ) {
-  const { paid } = request.body as { paid: boolean }
+  const { paid } = updateRentalPaymentSchema.parse(request.body)
   return reply.send(await rentalService.toggleRentalPayment(request.params.pid, paid))
 }

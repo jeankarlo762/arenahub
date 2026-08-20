@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from 'react'
+﻿import { useState, useEffect, useCallback, useRef } from 'react'
 import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
@@ -23,6 +23,10 @@ import { formatDate, toInputDate } from '../../utils/date'
 
 type ViewMode = 'list' | 'calendar' | 'history' | 'report'
 
+function sanitizeCSVCell(value: string): string {
+  return /^[=+\-@]/.test(value) ? `'${value}` : value
+}
+
 function exportHistoryCSV(bookings: Booking[]) {
   const rows = [
     ['Data', 'Quadra', 'Cliente', 'Telefone', 'Início', 'Fim', 'Valor', 'Pagamento'],
@@ -37,7 +41,7 @@ function exportHistoryCSV(bookings: Booking[]) {
       b.payment?.status === 'PAID' ? 'Pago' : 'Pendente',
     ]),
   ]
-  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+  const csv = rows.map((r) => r.map((v) => `"${sanitizeCSVCell(String(v)).replace(/"/g, '""')}"`).join(',')).join('\n')
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -61,10 +65,14 @@ export default function BookingsPage() {
   const [filterCourt, setFilterCourt] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterCustomer, setFilterCustomer] = useState('')
+  const [debouncedFilterCustomer, setDebouncedFilterCustomer] = useState('')
   const [sort, setSort] = useState<'recent' | 'asc' | 'desc'>('recent')
+  const filterCustomerDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // History filters
   const [historySearch, setHistorySearch] = useState('')
+  const [debouncedHistorySearch, setDebouncedHistorySearch] = useState('')
+  const historySearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [historyCourt, setHistoryCourt] = useState('')
   const [historyStartDate, setHistoryStartDate] = useState('')
   const [historyEndDate, setHistoryEndDate] = useState('')
@@ -81,6 +89,18 @@ export default function BookingsPage() {
   const [reportStats, setReportStats] = useState<BookingStats | null>(null)
   const [reportLoading, setReportLoading] = useState(false)
 
+  useEffect(() => {
+    if (filterCustomerDebounceRef.current) clearTimeout(filterCustomerDebounceRef.current)
+    filterCustomerDebounceRef.current = setTimeout(() => setDebouncedFilterCustomer(filterCustomer), 400)
+    return () => { if (filterCustomerDebounceRef.current) clearTimeout(filterCustomerDebounceRef.current) }
+  }, [filterCustomer])
+
+  useEffect(() => {
+    if (historySearchDebounceRef.current) clearTimeout(historySearchDebounceRef.current)
+    historySearchDebounceRef.current = setTimeout(() => setDebouncedHistorySearch(historySearch), 400)
+    return () => { if (historySearchDebounceRef.current) clearTimeout(historySearchDebounceRef.current) }
+  }, [historySearch])
+
   const load = useCallback(async () => {
     setLoading(true)
     try {
@@ -88,30 +108,32 @@ export default function BookingsPage() {
       if (filterCreatedDate) params.createdDate = filterCreatedDate
       if (filterCourt) params.courtId = filterCourt
       if (filterStatus) params.status = filterStatus
-      if (filterCustomer) params.customerName = filterCustomer
+      if (debouncedFilterCustomer) params.customerName = debouncedFilterCustomer
       setBookings(await bookingsApi.listBookings(params))
     } catch {
       toast.error('Erro ao carregar agendamentos')
     } finally {
       setLoading(false)
     }
-  }, [filterCreatedDate, filterCourt, filterStatus, filterCustomer, sort])
+  }, [filterCreatedDate, filterCourt, filterStatus, debouncedFilterCustomer, sort])
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true)
     try {
       const params: Record<string, string> = { status: 'COMPLETED' }
-      if (historySearch) params.search = historySearch
+      if (debouncedHistorySearch) params.search = debouncedHistorySearch
       if (historyCourt) params.courtId = historyCourt
       if (historyStartDate) params.startDate = historyStartDate
       if (historyEndDate) params.endDate = historyEndDate
       const data = await bookingsApi.listBookings(params)
       // History shows only completed bookings that were paid
       setHistoryBookings(data.filter((b) => b.status === 'COMPLETED'))
+    } catch {
+      toast.error('Erro ao carregar histórico')
     } finally {
       setHistoryLoading(false)
     }
-  }, [historySearch, historyCourt, historyStartDate, historyEndDate])
+  }, [debouncedHistorySearch, historyCourt, historyStartDate, historyEndDate])
 
   const loadReport = useCallback(async () => {
     setReportLoading(true)

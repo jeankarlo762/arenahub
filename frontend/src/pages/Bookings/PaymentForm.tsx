@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
+import { AlertTriangle } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -35,6 +36,7 @@ export function PaymentForm({ open, onClose, onSuccess, booking }: PaymentFormPr
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -44,6 +46,10 @@ export function PaymentForm({ open, onClose, onSuccess, booking }: PaymentFormPr
       paidAt: toInputDate(new Date()),
     },
   })
+
+  const amount = Number(watch('amount'))
+  const totalPrice = Number(booking.totalPrice)
+  const amountDiverges = totalPrice > 0 && Number.isFinite(amount) && Math.abs(amount - totalPrice) / totalPrice > 0.2
 
   useEffect(() => {
     if (open) {
@@ -62,8 +68,9 @@ export function PaymentForm({ open, onClose, onSuccess, booking }: PaymentFormPr
       toast.success('Pagamento registrado')
       onSuccess()
       onClose()
-    } catch {
-      toast.error('Erro ao registrar pagamento')
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(msg ?? 'Erro ao registrar pagamento')
     }
   }
 
@@ -94,6 +101,14 @@ export function PaymentForm({ open, onClose, onSuccess, booking }: PaymentFormPr
           error={errors.amount?.message}
           {...register('amount')}
         />
+        {amountDiverges && (
+          <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg p-2.5">
+            <AlertTriangle size={14} className="text-amber-500 mt-0.5 shrink-0" />
+            <p className="text-xs text-amber-700 dark:text-amber-400">
+              O valor informado difere em mais de 20% do valor do agendamento ({formatCurrency(totalPrice)}). Confira antes de salvar.
+            </p>
+          </div>
+        )}
         <Select
           label="Método"
           options={methodOptions}

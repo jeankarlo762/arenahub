@@ -62,8 +62,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
       })
       .catch(() => {})
       .finally(() => setQuickLoading(false))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [court.id])
+  }, [open, court.id, refreshKey])
 
   useEffect(() => {
     if (!open || !date) return
