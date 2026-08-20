@@ -4,6 +4,7 @@ import { Clock, Loader2 } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import * as settingsApi from '../../api/settings.api'
 import type { DayHours } from '../../api/settings.api'
+import { errMsg, getFieldErrors } from '../../utils/apiError'
 
 const DAY_NAMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
 
@@ -37,8 +38,9 @@ export function EstablishmentTab() {
       const saved = await settingsApi.saveBusinessHours(hours)
       setHours(saved)
       toast.success('Horário de funcionamento salvo')
-    } catch {
-      toast.error('Erro ao salvar horário')
+    } catch (err) {
+      const fieldErrors = getFieldErrors(err)
+      toast.error((fieldErrors && Object.values(fieldErrors)[0]) ?? errMsg(err) ?? 'Erro ao salvar horário')
     } finally {
       setSaving(false)
     }

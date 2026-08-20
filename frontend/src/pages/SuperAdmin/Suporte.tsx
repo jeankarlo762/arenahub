@@ -5,6 +5,7 @@ import { listSupportTickets, updateTicketStatus, listAdminTicketMessages, sendAd
 import type { SupportTicket, TicketMessage } from '../../api/support.api'
 import { useAttachmentPicker } from '../../hooks/useAttachmentPicker'
 import { downloadAttachment, isImageAttachment, attachmentDataUrl } from '../../utils/attachment'
+import { errMsg, getFieldErrors } from '../../utils/apiError'
 import toast from 'react-hot-toast'
 
 const ATTACHMENT_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip'
@@ -102,8 +103,9 @@ function TicketRow({ ticket, onStatusChange }: { ticket: SupportTicket; onStatus
       clearAttachment()
       toast.success('Mensagem enviada')
       onStatusChange({ silent: true })
-    } catch {
-      toast.error('Erro ao enviar mensagem')
+    } catch (err) {
+      const fieldErrors = getFieldErrors(err)
+      toast.error((fieldErrors && Object.values(fieldErrors)[0]) ?? errMsg(err) ?? 'Erro ao enviar mensagem')
     } finally {
       setSendingReply(false)
     }
@@ -269,14 +271,22 @@ export default function SuportePage() {
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState('')
   const [loading, setLoading] = useState(true)
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({})
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true)
     try {
-      const res = await listSupportTickets({ status: statusFilter || undefined, page, pageSize: 20 })
+      const statusValues = STATUS_OPTIONS.filter((s) => s.value).map((s) => s.value)
+      const [res, ...countResults] = await Promise.all([
+        listSupportTickets({ status: statusFilter || undefined, page, pageSize: 20 }),
+        ...statusValues.map((status) => listSupportTickets({ status, page: 1, pageSize: 1 })),
+      ])
       setTickets(res.tickets)
       setTotal(res.total)
       setTotalPages(res.totalPages)
+      const counts: Record<string, number> = {}
+      statusValues.forEach((status, i) => { counts[status] = countResults[i].total })
+      setStatusCounts(counts)
     } catch {
       toast.error('Erro ao carregar tickets')
     } finally {
@@ -313,7 +323,7 @@ export default function SuportePage() {
         {/* Summary cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {STATUS_OPTIONS.filter(s => s.value).map(s => {
-            const count = tickets.filter(t => t.status === s.value).length
+            const count = statusCounts[s.value] ?? 0
             return (
               <button
                 key={s.value}

@@ -1,3 +1,7 @@
+// SVG fica de fora de propósito: como "imagem" ele seria aberto/renderizado
+// direto de um data: URI (inclusive em nova aba), e um SVG pode conter
+// <script> — melhor cair no fallback genérico (application/octet-stream),
+// que só é baixado via <a download>, nunca navegado/renderizado inline.
 const MIME_MAP: Record<string, string> = {
   pdf: 'application/pdf',
   png: 'image/png',
@@ -5,7 +9,6 @@ const MIME_MAP: Record<string, string> = {
   jpeg: 'image/jpeg',
   gif: 'image/gif',
   webp: 'image/webp',
-  svg: 'image/svg+xml',
   txt: 'text/plain',
   csv: 'text/csv',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

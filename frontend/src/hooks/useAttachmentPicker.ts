@@ -6,7 +6,8 @@ export interface PickedAttachment {
   base64: string
 }
 
-export function useAttachmentPicker(maxSizeMb = 5) {
+// Limite alinhado ao MAX_ATTACHMENT_BYTES do backend (schemas/support.schema.ts).
+export function useAttachmentPicker(maxSizeMb = 2) {
   const [attachment, setAttachment] = useState<PickedAttachment | null>(null)
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {

@@ -20,6 +20,7 @@ type Status = 'disconnected' | 'connecting' | 'connected'
 let sock: any = null
 let qrDataUrl: string | null = null
 let status: Status = 'disconnected'
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
 export function getInfo() {
   return { status, qr: qrDataUrl }
@@ -90,7 +91,11 @@ async function useDatabaseAuthState(): Promise<{
 }
 
 export async function connect(): Promise<void> {
-  if (status === 'connected') return
+  if (status === 'connected' || status === 'connecting') return
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
   status = 'connecting'
   qrDataUrl = null
 
@@ -133,13 +138,17 @@ export async function connect(): Promise<void> {
         await prisma.whatsAppAuth.deleteMany({}).catch(() => {})
       } else {
         console.log('[WhatsApp] Reconectando em 5s...')
-        setTimeout(() => connect(), 5000)
+        reconnectTimer = setTimeout(() => connect(), 5000)
       }
     }
   })
 }
 
 export async function disconnect(): Promise<void> {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
   try { await sock?.logout() } catch { /* ignore */ }
   sock = null
   status = 'disconnected'

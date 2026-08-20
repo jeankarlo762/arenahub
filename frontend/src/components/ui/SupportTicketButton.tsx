@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { LifeBuoy, X, Paperclip, Loader2, CheckCircle2 } from 'lucide-react'
 import { createSupportTicket } from '../../api/support.api'
+import { errMsg, getFieldErrors } from '../../utils/apiError'
 import toast from 'react-hot-toast'
 
 export function SupportTicketButton() {
@@ -27,8 +28,8 @@ export function SupportTicketButton() {
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Arquivo muito grande. Tamanho máximo: 5 MB')
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Arquivo muito grande. Tamanho máximo: 2 MB')
       return
     }
     const reader = new FileReader()
@@ -51,8 +52,9 @@ export function SupportTicketButton() {
         attachmentName: attachment?.name ?? null,
       })
       setSent(true)
-    } catch {
-      toast.error('Erro ao enviar ticket. Tente novamente.')
+    } catch (err) {
+      const fieldErrors = getFieldErrors(err)
+      toast.error((fieldErrors && Object.values(fieldErrors)[0]) ?? errMsg(err) ?? 'Erro ao enviar ticket. Tente novamente.')
     } finally {
       setLoading(false)
     }
@@ -144,7 +146,7 @@ export function SupportTicketButton() {
                 {/* Attachment */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                    Anexo <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional, máx. 5 MB)</span>
+                    Anexo <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional, máx. 2 MB)</span>
                   </label>
                   {attachment ? (
                     <div className="flex items-center gap-2 px-3 py-2.5 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg">

@@ -6,6 +6,7 @@ import {
   type WhatsAppInfo, type WhatsAppConfig,
 } from '../../api/whatsapp.api'
 import { formatPhone } from '../../utils/format'
+import { errMsg, getFieldErrors } from '../../utils/apiError'
 import toast from 'react-hot-toast'
 
 const STATUS_CONFIG = {
@@ -106,7 +107,10 @@ export function IntegrationsTab() {
       const saved = await saveWhatsAppConfig(config)
       setSavedConfig(saved); setConfig(saved)
       toast.success('Mensagens salvas!')
-    } catch { toast.error('Erro ao salvar') }
+    } catch (err) {
+      const fieldErrors = getFieldErrors(err)
+      toast.error((fieldErrors && Object.values(fieldErrors)[0]) ?? errMsg(err) ?? 'Erro ao salvar')
+    }
     finally { setSavingConfig(false) }
   }
 

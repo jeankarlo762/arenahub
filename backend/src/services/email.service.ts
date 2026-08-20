@@ -62,14 +62,23 @@ export interface EmailVars {
   total: string
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 export function fillEmailTemplate(template: string, vars: EmailVars): string {
   return template
-    .replace(/\{nome\}/g, vars.nome)
-    .replace(/\{arena\}/g, vars.arena)
-    .replace(/\{quadra\}/g, vars.quadra)
-    .replace(/\{data\}/g, vars.data)
-    .replace(/\{horario\}/g, vars.horario)
-    .replace(/\{total\}/g, vars.total)
+    .replace(/\{nome\}/g, escapeHtml(vars.nome))
+    .replace(/\{arena\}/g, escapeHtml(vars.arena))
+    .replace(/\{quadra\}/g, escapeHtml(vars.quadra))
+    .replace(/\{data\}/g, escapeHtml(vars.data))
+    .replace(/\{horario\}/g, escapeHtml(vars.horario))
+    .replace(/\{total\}/g, escapeHtml(vars.total))
 }
 
 // ─── Leitura da config ───────────────────────────────────────────────────────
@@ -208,8 +217,9 @@ export async function disconnectEmail() {
 }
 
 // ─── Envio ───────────────────────────────────────────────────────────────────
-async function buildTransport() {
-  const row = await getRow()
+type EmailConfigRow = Awaited<ReturnType<typeof getRow>>
+
+async function buildTransport(row: EmailConfigRow) {
   if (!row || !row.active) return null
   if (!row.senderEmail || !row.clientId || !row.clientSecretEnc || !row.refreshTokenEnc) {
     return null // não configurado / não conectado
@@ -226,10 +236,9 @@ async function buildTransport() {
   })
 }
 
-async function sendRaw(to: string, subject: string, html: string): Promise<void> {
-  const transport = await buildTransport()
+async function sendRaw(row: EmailConfigRow, to: string, subject: string, html: string): Promise<void> {
+  const transport = await buildTransport(row)
   if (!transport) return
-  const row = await getRow()
   const from = row?.senderName && row?.senderEmail
     ? `${row.senderName} <${row.senderEmail}>`
     : (row?.senderEmail ?? undefined)
@@ -237,8 +246,11 @@ async function sendRaw(to: string, subject: string, html: string): Promise<void>
 }
 
 // Envia um e-mail de teste (usado pelo botão "Enviar teste" no painel).
+// Usa os templates realmente salvos (clientSubject/clientBodyHtml), para que
+// o teste mostre o e-mail que os clientes de fato vão receber.
 export async function sendTestEmail(to: string): Promise<void> {
-  const transport = await buildTransport()
+  const row = await getRow()
+  const transport = await buildTransport(row)
   if (!transport) {
     throw Object.assign(new Error('E-mail não configurado ou não conectado'), { statusCode: 400 })
   }
@@ -246,7 +258,9 @@ export async function sendTestEmail(to: string): Promise<void> {
     nome: 'Teste', arena: 'Sua Arena', quadra: 'Quadra 1',
     data: new Date().toLocaleDateString('pt-BR'), horario: '19:00 às 20:00', total: '80,00',
   }
-  await sendRaw(to, 'Teste de e-mail — ArenaHub', fillEmailTemplate(DEFAULT_CLIENT_BODY, vars))
+  const subject = fillEmailTemplate(row?.clientSubject ?? DEFAULT_CLIENT_SUBJECT, vars)
+  const html = fillEmailTemplate(row?.clientBodyHtml ?? DEFAULT_CLIENT_BODY, vars)
+  await sendRaw(row, to, subject, html)
 }
 
 export interface BookingEmailInput {
@@ -286,7 +300,7 @@ export async function notifyNewBookingEmail(input: BookingEmailInput): Promise<v
     if (input.customerEmail) {
       const subject = fillEmailTemplate(cfg.clientSubject ?? DEFAULT_CLIENT_SUBJECT, vars)
       const html = fillEmailTemplate(cfg.clientBodyHtml ?? DEFAULT_CLIENT_BODY, vars)
-      await sendRaw(input.customerEmail, subject, html).catch((e) =>
+      await sendRaw(cfg, input.customerEmail, subject, html).catch((e) =>
         console.error('[E-mail] Falha ao notificar cliente:', e),
       )
     }
@@ -295,7 +309,7 @@ export async function notifyNewBookingEmail(input: BookingEmailInput): Promise<v
     if (tenant?.email) {
       const subject = fillEmailTemplate(cfg.ownerSubject ?? DEFAULT_OWNER_SUBJECT, vars)
       const html = fillEmailTemplate(cfg.ownerBodyHtml ?? DEFAULT_OWNER_BODY, vars)
-      await sendRaw(tenant.email, subject, html).catch((e) =>
+      await sendRaw(cfg, tenant.email, subject, html).catch((e) =>
         console.error('[E-mail] Falha ao notificar dono:', e),
       )
     }

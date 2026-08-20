@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Layout } from '../../components/layout/Layout'
 import { LifeBuoy, ChevronDown, Plus, Download, Paperclip, X, MessageSquare, Clock, CheckCircle2, XCircle, AlertCircle, Loader2, Send } from 'lucide-react'
-import { listMyTickets, createSupportTicket, listTicketMessages, sendTicketMessage } from '../../api/support.api'
+import { listMyTickets, createSupportTicket, listTicketMessages, sendTicketMessage, getMyTicket } from '../../api/support.api'
 import type { SupportTicket, TicketMessage } from '../../api/support.api'
 import { useAttachmentPicker } from '../../hooks/useAttachmentPicker'
 import { downloadAttachment, isImageAttachment, attachmentDataUrl } from '../../utils/attachment'
+import { errMsg, getFieldErrors } from '../../utils/apiError'
 import toast from 'react-hot-toast'
 
 const ATTACHMENT_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip'
@@ -46,6 +47,7 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
   const [expanded, setExpanded] = useState(false)
   const [messages, setMessages] = useState<TicketMessage[] | null>(null)
   const [loadingMessages, setLoadingMessages] = useState(false)
+  const [attachmentBase64, setAttachmentBase64] = useState<string | null>(ticket.attachmentBase64 ?? null)
   const [newMessage, setNewMessage] = useState('')
   const [sending, setSending] = useState(false)
   const { attachment, handleFileChange, clear: clearAttachment } = useAttachmentPicker()
@@ -62,6 +64,13 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
       .finally(() => setLoadingMessages(false))
   }, [expanded, messages, ticket.id])
 
+  useEffect(() => {
+    if (!expanded || !ticket.attachmentName || attachmentBase64) return
+    getMyTicket(ticket.id)
+      .then((t) => setAttachmentBase64(t.attachmentBase64))
+      .catch(() => toast.error('Erro ao carregar anexo'))
+  }, [expanded, attachmentBase64, ticket.id, ticket.attachmentName])
+
   async function handleSend() {
     if (!newMessage.trim() && !attachment) return
     setSending(true)
@@ -75,8 +84,9 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
       setNewMessage('')
       clearAttachment()
       onChanged()
-    } catch {
-      toast.error('Erro ao enviar mensagem')
+    } catch (err) {
+      const fieldErrors = getFieldErrors(err)
+      toast.error((fieldErrors && Object.values(fieldErrors)[0]) ?? errMsg(err) ?? 'Erro ao enviar mensagem')
     } finally {
       setSending(false)
     }
@@ -129,10 +139,11 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
             <div>
               <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Anexo</p>
               <button
-                onClick={() => downloadAttachment(ticket.attachmentBase64!, ticket.attachmentName!)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors"
+                onClick={() => attachmentBase64 && downloadAttachment(attachmentBase64, ticket.attachmentName!)}
+                disabled={!attachmentBase64}
+                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors disabled:opacity-50"
               >
-                <Download size={14} />
+                {attachmentBase64 ? <Download size={14} /> : <Loader2 size={14} className="animate-spin" />}
                 {ticket.attachmentName}
               </button>
             </div>
@@ -235,8 +246,9 @@ function NewTicketModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
       await createSupportTicket({ title: title.trim(), description: description.trim(), attachmentBase64: attachment?.base64, attachmentName: attachment?.name })
       toast.success('Ticket enviado!')
       onSuccess()
-    } catch {
-      toast.error('Erro ao enviar ticket.')
+    } catch (err) {
+      const fieldErrors = getFieldErrors(err)
+      toast.error((fieldErrors && Object.values(fieldErrors)[0]) ?? errMsg(err) ?? 'Erro ao enviar ticket.')
     } finally {
       setLoading(false)
     }
@@ -266,7 +278,7 @@ function NewTicketModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
             <p className="text-xs text-right text-gray-400 dark:text-gray-500 mt-1">{description.length}/5000</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Anexo <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional, máx. 5 MB)</span></label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Anexo <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional, máx. 2 MB)</span></label>
             {attachment ? (
               <div className="flex items-center gap-2 px-3 py-2.5 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg">
                 <Paperclip size={14} className="text-orange-500 shrink-0" />

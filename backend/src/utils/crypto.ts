@@ -2,12 +2,15 @@ import crypto from 'node:crypto'
 import { env } from '../config/env'
 
 // Criptografia simétrica para segredos em repouso (OAuth client secret e
-// refresh token do Gmail). Usa AES-256-GCM com uma chave derivada do
-// JWT_SECRET (já obrigatório e com no mínimo 32 chars), evitando exigir uma
-// nova variável de ambiente. O formato do ciphertext é:
+// refresh token do Gmail). Usa AES-256-GCM com uma chave derivada de
+// ENCRYPTION_KEY — dedicada, para que rotacionar o JWT_SECRET (usado para
+// assinar tokens de sessão) não invalide segredos já criptografados no banco.
+// Sem ENCRYPTION_KEY configurada, cai de volta no JWT_SECRET (compatibilidade
+// com segredos já criptografados antes desta variável existir). O formato do
+// ciphertext é:
 //   base64(iv).base64(authTag).base64(cipher)
 
-const KEY = crypto.createHash('sha256').update(env.JWT_SECRET).digest() // 32 bytes
+const KEY = crypto.createHash('sha256').update(env.ENCRYPTION_KEY ?? env.JWT_SECRET).digest() // 32 bytes
 const IV_BYTES = 12
 
 export function encryptSecret(plain: string): string {

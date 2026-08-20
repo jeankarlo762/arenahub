@@ -3,6 +3,10 @@ import * as settingsService from '../services/settings.service'
 import * as businessHoursService from '../services/business-hours.service'
 import { z } from 'zod'
 
+const paymentMethodParamSchema = z.object({
+  method: z.enum(settingsService.PAYMENT_METHODS, { errorMap: () => ({ message: 'Método de pagamento inválido' }) }),
+})
+
 const businessHoursSchema = z.object({
   hours: z
     .array(
@@ -13,7 +17,36 @@ const businessHoursSchema = z.object({
         active: z.boolean(),
       }),
     )
-    .length(7),
+    .length(7)
+    .superRefine((hours, ctx) => {
+      const seen = new Set<number>()
+      hours.forEach((h, i) => {
+        if (seen.has(h.dayOfWeek)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [i, 'dayOfWeek'],
+            message: `Dia da semana ${h.dayOfWeek} informado mais de uma vez`,
+          })
+        }
+        seen.add(h.dayOfWeek)
+        if (h.active && h.openTime >= h.closeTime) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [i, 'closeTime'],
+            message: `Horário de fechamento deve ser depois do horário de abertura (dia da semana ${h.dayOfWeek})`,
+          })
+        }
+      })
+      for (let d = 0; d <= 6; d++) {
+        if (!seen.has(d)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [],
+            message: `Faltando configuração para o dia da semana ${d}`,
+          })
+        }
+      }
+    }),
 })
 
 const feeSchema = z.object({ feePercent: z.number().min(0).max(100) })
@@ -45,6 +78,7 @@ export async function upsertPaymentFee(
   request: FastifyRequest<{ Params: { method: string } }>,
   reply: FastifyReply,
 ) {
+  const { method } = paymentMethodParamSchema.parse(request.params)
   const { feePercent } = feeSchema.parse(request.body)
-  return reply.send(await settingsService.upsertPaymentFee(request.params.method, feePercent))
+  return reply.send(await settingsService.upsertPaymentFee(method, feePercent))
 }
