@@ -32,6 +32,7 @@ export async function createProduct(data: {
   price: number
   costPrice?: number
   category?: string
+  stockQuantity?: number | null
 }): Promise<BarProduct> {
   const res = await api.post<BarProduct>('/bar/products', data)
   return res.data
@@ -43,6 +44,7 @@ export async function updateProduct(id: string, data: Partial<{
   price: number
   costPrice: number
   category: string
+  stockQuantity: number | null
 }>): Promise<BarProduct> {
   const res = await api.put<BarProduct>(`/bar/products/${id}`, data)
   return res.data

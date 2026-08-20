@@ -17,6 +17,10 @@ const schema = z.object({
   costPrice: z.coerce.number().min(0, 'Custo deve ser >= 0').default(0),
   price: z.coerce.number().positive('Preço de venda deve ser maior que zero'),
   description: z.string().optional(),
+  stockQuantity: z.string().optional().refine(
+    (v) => !v || (/^\d+$/.test(v) && Number(v) >= 0),
+    'Quantidade deve ser um número inteiro >= 0',
+  ),
 })
 
 type FormData = z.infer<typeof schema>
@@ -38,18 +42,22 @@ export function ProductForm({ open, onClose, onSuccess, product, categories = []
   useEffect(() => {
     if (open) {
       reset(product
-        ? { name: product.name, category: product.category ?? '', price: product.price, costPrice: product.costPrice ?? 0, description: product.description ?? '' }
-        : { name: '', category: '', price: undefined as unknown as number, costPrice: 0, description: '' })
+        ? {
+            name: product.name, category: product.category ?? '', price: product.price, costPrice: product.costPrice ?? 0,
+            description: product.description ?? '', stockQuantity: product.stockQuantity != null ? String(product.stockQuantity) : '',
+          }
+        : { name: '', category: '', price: undefined as unknown as number, costPrice: 0, description: '', stockQuantity: '' })
     }
   }, [open, product, reset])
 
   async function onSubmit(data: FormData) {
+    const stockQuantity = data.stockQuantity?.trim() ? Number(data.stockQuantity) : null
     try {
       if (isEdit) {
-        await barApi.updateProduct(product.id, data)
+        await barApi.updateProduct(product.id, { ...data, stockQuantity })
         toast.success('Produto atualizado')
       } else {
-        await barApi.createProduct(data)
+        await barApi.createProduct({ ...data, stockQuantity })
         toast.success('Produto cadastrado')
       }
       onSuccess()
@@ -89,6 +97,15 @@ export function ProductForm({ open, onClose, onSuccess, product, categories = []
           <Input label="Custo (R$)" type="number" step="0.01" min="0" placeholder="0,00" error={errors.costPrice?.message} {...register('costPrice')} />
           <Input label="Preço de venda (R$)" type="number" step="0.01" min="0" error={errors.price?.message} {...register('price')} />
         </div>
+        <Input
+          label="Quantidade em estoque (opcional)"
+          type="number"
+          min="0"
+          step="1"
+          placeholder="Deixe em branco para não controlar estoque"
+          error={errors.stockQuantity?.message}
+          {...register('stockQuantity')}
+        />
         <Textarea label="Descrição" {...register('description')} />
       </div>
     </Modal>

@@ -101,6 +101,7 @@ model Schedule {
 }
 
 // status: CONFIRMED | CANCELLED | COMPLETED | NO_SHOW
+// source: MANUAL (feito por um operador) | PUBLIC (feito pelo link público de agendamento)
 model Booking {
   id            String   @id @default(cuid())
   tenantId      String?
@@ -114,6 +115,7 @@ model Booking {
   endTime       String
   totalPrice     Decimal
   status         String    @default("CONFIRMED")
+  source         String    @default("MANUAL")
   notes          String?
   payment            Payment?
   reminderSentAt     DateTime? // marca quando a mensagem de confirmação de presença foi enviada
@@ -172,17 +174,18 @@ model Tournament {
 }
 
 model BarProduct {
-  id          String         @id @default(cuid())
-  tenantId    String?
-  name        String
-  description String?
-  price       Decimal
-  costPrice   Decimal        @default(0)
-  category    String?
-  active      Boolean        @default(true)
-  items       BarOrderItem[]
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id            String         @id @default(cuid())
+  tenantId      String?
+  name          String
+  description   String?
+  price         Decimal
+  costPrice     Decimal        @default(0)
+  category      String?
+  stockQuantity Int? // controle de estoque opcional — null = não controlado
+  active        Boolean        @default(true)
+  items         BarOrderItem[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@index([tenantId])
 }

@@ -7,11 +7,17 @@ import {
   createPaymentSchema,
   updatePaymentSchema,
   bookingFiltersSchema,
+  bookingReportFiltersSchema,
 } from '../schemas/booking.schema'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
   const filters = bookingFiltersSchema.parse(request.query)
   return reply.send(await bookingService.listBookings(filters))
+}
+
+export async function getStats(request: FastifyRequest, reply: FastifyReply) {
+  const filters = bookingReportFiltersSchema.parse(request.query)
+  return reply.send(await bookingService.getBookingStats(filters))
 }
 
 export async function getNotifications(request: FastifyRequest, reply: FastifyReply) {

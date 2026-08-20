@@ -6,6 +6,7 @@ export const createProductSchema = z.object({
   price: z.number().positive('Preço de venda deve ser positivo'),
   costPrice: z.number().min(0, 'Custo deve ser >= 0').default(0),
   category: z.string().optional(),
+  stockQuantity: z.number().int().min(0, 'Quantidade deve ser >= 0').optional().nullable(),
 })
 
 export const updateProductSchema = createProductSchema.partial()

@@ -51,7 +51,17 @@ export const bookingFiltersSchema = z.object({
   sort: z.enum(['recent', 'asc', 'desc']).optional(),
 })
 
+export const bookingReportFiltersSchema = z.object({
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  minValue: z.coerce.number().min(0).optional(),
+  maxValue: z.coerce.number().min(0).optional(),
+  search: z.string().optional(),
+  source: z.enum(['MANUAL', 'PUBLIC']).optional(),
+})
+
 export type CreateBookingInput = z.infer<typeof createBookingSchema>
 export type UpdateBookingInput = z.infer<typeof updateBookingSchema>
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>
 export type UpdatePaymentInput = z.infer<typeof updatePaymentSchema>
+export type BookingReportFilters = z.infer<typeof bookingReportFiltersSchema>

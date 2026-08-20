@@ -1,22 +1,64 @@
 import { ReactNode, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, KeyRound, LifeBuoy, Mail, FileText, Plug, Wallet, LogOut, Menu, X, Kanban } from 'lucide-react'
+import {
+  LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, KeyRound, LifeBuoy, Mail,
+  FileText, Plug, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, CreditCard,
+  CalendarDays, BarChart3,
+} from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
 
-const navItems = [
-  { to: '/superadmin', icon: LayoutDashboard, label: 'Dashboard', end: true },
-  { to: '/superadmin/tenants', icon: Building2, label: 'Tenants', end: false },
-  { to: '/superadmin/pipeline', icon: Kanban, label: 'Pipeline', end: false },
-  { to: '/superadmin/usuarios', icon: UsersRound, label: 'Usuários Tenants', end: false },
-  { to: '/superadmin/financeiro', icon: DollarSign, label: 'Financeiro', end: false },
-  { to: '/superadmin/auditoria', icon: ScrollText, label: 'Auditoria', end: false },
-  { to: '/superadmin/seguranca', icon: KeyRound, label: 'Segurança', end: false },
-  { to: '/superadmin/email', icon: Mail, label: 'E-mail', end: false },
-  { to: '/superadmin/contratos', icon: FileText, label: 'Contratos', end: false },
-  { to: '/superadmin/integracoes', icon: Plug, label: 'Integrações', end: false },
-  { to: '/superadmin/pagamentos', icon: Wallet, label: 'Pagamentos', end: false },
-  { to: '/superadmin/suporte', icon: LifeBuoy, label: 'Suporte', end: false },
+interface NavItem { to: string; icon: typeof LayoutDashboard; label: string; end?: boolean }
+interface NavGroup { title?: string; items: NavItem[] }
+
+const navGroups: NavGroup[] = [
+  {
+    title: 'Tenants',
+    items: [
+      { to: '/superadmin/tenants', icon: Building2, label: 'Tenants' },
+      { to: '/superadmin/usuarios', icon: UsersRound, label: 'Usuários Tenants' },
+    ],
+  },
+  {
+    title: 'Comercial',
+    items: [
+      { to: '/superadmin/pipeline', icon: Kanban, label: 'Pipeline' },
+      { to: '/superadmin/clientes', icon: UserCheck, label: 'Clientes' },
+      { to: '/superadmin/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },
+      { to: '/superadmin/comercial/configuracoes', icon: Settings, label: 'Configurações' },
+    ],
+  },
+  {
+    title: 'Integrações',
+    items: [
+      { to: '/superadmin/email', icon: Mail, label: 'E-mail' },
+      { to: '/superadmin/integracoes/google-calendar', icon: CalendarDays, label: 'Google Calendar' },
+      { to: '/superadmin/integracoes/zapsign', icon: Plug, label: 'ZapSign' },
+      { to: '/superadmin/integracoes/asaas', icon: CreditCard, label: 'Asaas' },
+    ],
+  },
+  {
+    title: 'Suporte',
+    items: [
+      { to: '/superadmin/seguranca', icon: KeyRound, label: 'Segurança' },
+      { to: '/superadmin/suporte', icon: LifeBuoy, label: 'Suporte' },
+      { to: '/superadmin/auditoria', icon: ScrollText, label: 'Auditoria' },
+    ],
+  },
+  {
+    title: 'Financeiro',
+    items: [
+      { to: '/superadmin/financeiro', icon: DollarSign, label: 'Financeiro' },
+      { to: '/superadmin/contratos', icon: FileText, label: 'Contratos' },
+      { to: '/superadmin', icon: LayoutDashboard, label: 'Dashboard', end: true },
+      { to: '/superadmin/relatorios', icon: BarChart3, label: 'Relatórios' },
+    ],
+  },
+  {
+    items: [
+      { to: '/superadmin/pagamentos', icon: Wallet, label: 'Pagamentos' },
+    ],
+  },
 ]
 
 function SidebarContent({ onClose }: { onClose?: () => void }) {
@@ -48,22 +90,34 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
       </div>
 
       <nav className="flex-1 py-4 overflow-y-auto">
-        {navItems.map(({ to, icon: Icon, label, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={onClose}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg text-sm font-medium transition-colors',
-                isActive ? 'bg-orange-500 text-white' : 'text-gray-300 hover:bg-gray-700 hover:text-white',
-              )
-            }
+        {navGroups.map((group, i) => (
+          <div
+            key={group.title ?? i}
+            className={cn(i > 0 && 'mt-4', group.title && 'pt-4 border-t border-gray-700/60')}
           >
-            <Icon size={18} className="shrink-0" />
-            <span>{label}</span>
-          </NavLink>
+            {group.title && (
+              <p className="px-6 pb-1.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
+                {group.title}
+              </p>
+            )}
+            {group.items.map(({ to, icon: Icon, label, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onClick={onClose}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg text-sm font-medium transition-colors',
+                    isActive ? 'bg-orange-500 text-white' : 'text-gray-300 hover:bg-gray-700 hover:text-white',
+                  )
+                }
+              >
+                <Icon size={18} className="shrink-0" />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
 

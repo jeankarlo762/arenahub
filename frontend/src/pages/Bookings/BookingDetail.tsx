@@ -1,7 +1,7 @@
 ﻿import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ClipboardList } from 'lucide-react'
+import { ClipboardList, Globe } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
@@ -63,7 +63,14 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
       >
         <div className="flex flex-col gap-5">
           <div className="flex items-center justify-between">
-            <Badge label={BOOKING_STATUS_LABELS[booking.status]} status={booking.status} />
+            <div className="flex items-center gap-2">
+              <Badge label={BOOKING_STATUS_LABELS[booking.status]} status={booking.status} />
+              {booking.source === 'PUBLIC' && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-full">
+                  <Globe size={11} /> Link público
+                </span>
+              )}
+            </div>
             <span className="text-xs text-gray-400 dark:text-gray-500">#{booking.id.slice(-6).toUpperCase()}</span>
           </div>
 

@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
-import { Pencil, Trash2, Package, BarChart2, Download, Medal, Tag, Plus, X } from 'lucide-react'
+import { Pencil, Trash2, Package, BarChart2, Download, Medal, Tag, Plus, X, Boxes, AlertTriangle } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
@@ -18,7 +18,7 @@ import * as barApi from '../../api/bar.api'
 import { formatCurrency } from '../../utils/format'
 import { formatDate } from '../../utils/date'
 
-type Tab = 'products' | 'stats'
+type Tab = 'products' | 'stock' | 'stats'
 type StatsPeriod = 'today' | 'week' | 'month' | 'custom'
 
 function getPeriodDates(period: StatsPeriod): { start: string; end: string } {
@@ -76,6 +76,10 @@ export default function BarPage() {
   const [deleteProductId, setDeleteProductId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
 
+  // Stock state
+  const [stockValues, setStockValues] = useState<Record<string, string>>({})
+  const [savingStockId, setSavingStockId] = useState<string | null>(null)
+
   // Stats state
   const [statsPeriod, setStatsPeriod] = useState<StatsPeriod>('week')
   const [statsStartDate, setStatsStartDate] = useState(() => {
@@ -106,6 +110,22 @@ export default function BarPage() {
   useEffect(() => { loadCategories() }, [loadCategories])
   useEffect(() => { loadProducts() }, [loadProducts])
   useEffect(() => { if (tab === 'stats') loadStats() }, [tab, loadStats])
+
+  // Preenche o valor editável de estoque só na primeira vez que cada produto
+  // aparece — não sobrescreve o que o usuário já está digitando.
+  useEffect(() => {
+    setStockValues((prev) => {
+      const next = { ...prev }
+      let changed = false
+      for (const p of products) {
+        if (!(p.id in next)) {
+          next[p.id] = p.stockQuantity != null ? String(p.stockQuantity) : ''
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [products])
 
   function applyPeriod(p: StatsPeriod) {
     setStatsPeriod(p)
@@ -161,6 +181,25 @@ export default function BarPage() {
     }
   }
 
+  async function handleSaveStock(id: string) {
+    const raw = (stockValues[id] ?? '').trim()
+    if (raw && (!/^\d+$/.test(raw) || Number(raw) < 0)) {
+      toast.error('Quantidade inválida')
+      return
+    }
+    const stockQuantity = raw ? Number(raw) : null
+    setSavingStockId(id)
+    try {
+      await barApi.updateProduct(id, { stockQuantity })
+      setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, stockQuantity } : p)))
+      toast.success('Estoque atualizado')
+    } catch {
+      toast.error('Erro ao atualizar estoque')
+    } finally {
+      setSavingStockId(null)
+    }
+  }
+
   const productsByCategory = products.reduce<Record<string, BarProduct[]>>((acc, p) => {
     const cat = p.category || 'Sem categoria'
     if (!acc[cat]) acc[cat] = []
@@ -187,6 +226,12 @@ export default function BarPage() {
               className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === 'products' ? 'border-orange-500 text-orange-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}
             >
               <Package size={15} /> Cardápio
+            </button>
+            <button
+              onClick={() => setTab('stock')}
+              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === 'stock' ? 'border-orange-500 text-orange-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}
+            >
+              <Boxes size={15} /> Estoque
             </button>
             <button
               onClick={() => setTab('stats')}
@@ -237,6 +282,11 @@ export default function BarPage() {
                           </div>
                           {product.description && <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{product.description}</p>}
                           <p className="text-base font-bold text-orange-600 mt-1">{formatCurrency(product.price)}</p>
+                          {product.stockQuantity != null && (
+                            <p className={`text-xs mt-0.5 ${product.stockQuantity === 0 ? 'text-red-500 font-medium' : 'text-gray-400 dark:text-gray-500'}`}>
+                              Estoque: {product.stockQuantity}
+                            </p>
+                          )}
                         </div>
                         <div className="flex gap-1 shrink-0">
                           <button onClick={() => { setEditingProduct(product); setProductFormOpen(true) }} className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-orange-500 transition-colors">
@@ -251,6 +301,71 @@ export default function BarPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          )
+        )}
+
+        {/* ── ESTOQUE ── */}
+        {tab === 'stock' && (
+          productsLoading ? (
+            <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+          ) : products.length === 0 ? (
+            <div className="text-center py-16 text-gray-400 dark:text-gray-500">
+              <Boxes size={48} className="mx-auto mb-3 opacity-30" />
+              <p className="text-sm">Nenhum produto cadastrado</p>
+            </div>
+          ) : (
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
+                      {['Produto', 'Categoria', 'Estoque', ''].map((h) => (
+                        <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...products].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((product) => {
+                      const qty = product.stockQuantity
+                      return (
+                        <tr key={product.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
+                          <td className="px-5 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">{product.name}</td>
+                          <td className="px-5 py-3 text-sm text-gray-500 dark:text-gray-400">{product.category || 'Sem categoria'}</td>
+                          <td className="px-5 py-3">
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={stockValues[product.id] ?? ''}
+                              onChange={(e) => setStockValues((prev) => ({ ...prev, [product.id]: e.target.value }))}
+                              onKeyDown={(e) => e.key === 'Enter' && handleSaveStock(product.id)}
+                              placeholder="Não controlado"
+                              className="w-32 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2.5 py-1.5 text-sm text-gray-900 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                            />
+                            {qty === 0 && (
+                              <span className="ml-2 inline-flex items-center gap-1 text-xs text-red-500 font-medium">
+                                <AlertTriangle size={11} /> Esgotado
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              loading={savingStockId === product.id}
+                              disabled={(stockValues[product.id] ?? '') === (qty != null ? String(qty) : '')}
+                              onClick={() => handleSaveStock(product.id)}
+                            >
+                              Salvar
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )
         )}

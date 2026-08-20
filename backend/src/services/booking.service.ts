@@ -7,6 +7,7 @@ import {
   UpdateBookingInput,
   CreatePaymentInput,
   UpdatePaymentInput,
+  BookingReportFilters,
 } from '../schemas/booking.schema'
 
 export async function getRecentBookings(tenantId: string | null) {
@@ -169,6 +170,7 @@ export async function createBooking(input: CreateBookingInput) {
           endTime: input.endTime,
           totalPrice: input.totalPrice,
           notes: input.notes,
+          source: 'MANUAL',
         },
         include: { court: { select: { id: true, name: true } } },
       })
@@ -280,6 +282,90 @@ export async function createPayment(bookingId: string, input: CreatePaymentInput
       notes: input.notes,
     },
   })
+}
+
+// Relatório de agendamentos — filtros de valor/busca/origem valem tanto para
+// o período selecionado quanto para as janelas fixas (últimos 30 dias / total
+// histórico), mas as janelas fixas ignoram o filtro de período em si.
+export async function getBookingStats(filters: BookingReportFilters) {
+  const nonDateWhere: Record<string, unknown> = { status: { not: 'CANCELLED' } }
+  if (filters.minValue !== undefined || filters.maxValue !== undefined) {
+    nonDateWhere.totalPrice = {
+      ...(filters.minValue !== undefined ? { gte: filters.minValue } : {}),
+      ...(filters.maxValue !== undefined ? { lte: filters.maxValue } : {}),
+    }
+  }
+  if (filters.source) nonDateWhere.source = filters.source
+  if (filters.search) {
+    nonDateWhere.OR = [
+      { customerName: { contains: filters.search } },
+      { customerPhone: { contains: filters.search } },
+    ]
+  }
+
+  // Período selecionado (padrão: últimos 30 dias, pra sempre ter uma janela concreta).
+  const endDate = filters.endDate ? new Date(filters.endDate + 'T23:59:59') : new Date(new Date().toISOString().slice(0, 10) + 'T23:59:59')
+  const startDate = filters.startDate
+    ? new Date(filters.startDate + 'T00:00:00')
+    : (() => { const d = new Date(endDate); d.setDate(d.getDate() - 29); d.setHours(0, 0, 0, 0); return d })()
+
+  const filteredWhere = { ...nonDateWhere, date: { gte: startDate, lte: endDate } }
+  const filtered = await prisma.booking.findMany({ where: filteredWhere, select: { totalPrice: true } })
+
+  const totalFiltered = filtered.length
+  const totalValue = filtered.reduce((s, b) => s + Number(b.totalPrice), 0)
+  const days = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400000) + 1)
+  const avgPerDay = totalFiltered / days
+  const avgPerWeek = avgPerDay * 7
+
+  // Janela fixa de 30 dias (independe do filtro de período, mas herda os demais filtros).
+  const last30End = new Date()
+  const last30Start = new Date(last30End)
+  last30Start.setDate(last30Start.getDate() - 29)
+  last30Start.setHours(0, 0, 0, 0)
+  const last30Where = { ...nonDateWhere, date: { gte: last30Start, lte: last30End } }
+
+  const [last30Count, topClientLast30Raw, rankingRaw] = await Promise.all([
+    prisma.booking.count({ where: last30Where }),
+    prisma.booking.groupBy({
+      by: ['customerName'],
+      where: last30Where,
+      _count: { id: true },
+      _sum: { totalPrice: true },
+      orderBy: { _count: { id: 'desc' } },
+      take: 1,
+    }),
+    prisma.booking.groupBy({
+      by: ['customerName'],
+      where: nonDateWhere,
+      _count: { id: true },
+      _sum: { totalPrice: true },
+      orderBy: { _count: { id: 'desc' } },
+      take: 10,
+    }),
+  ])
+
+  const topClientLast30Days = topClientLast30Raw[0]
+    ? { name: topClientLast30Raw[0].customerName, count: topClientLast30Raw[0]._count.id, total: Number(topClientLast30Raw[0]._sum.totalPrice ?? 0) }
+    : null
+
+  const ranking = rankingRaw.map((r) => ({
+    name: r.customerName,
+    count: r._count.id,
+    total: Number(r._sum.totalPrice ?? 0),
+  }))
+
+  return {
+    period: { startDate: startDate.toISOString().slice(0, 10), endDate: endDate.toISOString().slice(0, 10) },
+    totalFiltered,
+    totalValue,
+    avgPerDay,
+    avgPerWeek,
+    avgLast30Days: last30Count / 30,
+    topClientLast30Days,
+    ranking,
+    searchResult: filters.search ? { count: totalFiltered, total: totalValue } : null,
+  }
 }
 
 export async function updatePayment(bookingId: string, input: UpdatePaymentInput) {

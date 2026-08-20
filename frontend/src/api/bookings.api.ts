@@ -26,6 +26,32 @@ export async function getNotifications(): Promise<Booking[]> {
   return res.data
 }
 
+export interface BookingRankingEntry { name: string; count: number; total: number }
+
+export interface BookingStats {
+  period: { startDate: string; endDate: string }
+  totalFiltered: number
+  totalValue: number
+  avgPerDay: number
+  avgPerWeek: number
+  avgLast30Days: number
+  topClientLast30Days: BookingRankingEntry | null
+  ranking: BookingRankingEntry[]
+  searchResult: { count: number; total: number } | null
+}
+
+export async function getBookingStats(params: {
+  startDate?: string
+  endDate?: string
+  minValue?: number
+  maxValue?: number
+  search?: string
+  source?: 'MANUAL' | 'PUBLIC'
+}): Promise<BookingStats> {
+  const res = await api.get<BookingStats>('/bookings/stats', { params })
+  return res.data
+}
+
 export async function createBooking(data: CreateBookingPayload): Promise<Booking> {
   const res = await api.post<Booking>('/bookings', data)
   return res.data

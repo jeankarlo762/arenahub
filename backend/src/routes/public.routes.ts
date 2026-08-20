@@ -156,6 +156,7 @@ export async function publicRoutes(app: FastifyInstance) {
             totalPrice,
             notes: body.notes,
             status: 'CONFIRMED',
+            source: 'PUBLIC',
           },
         })
       })

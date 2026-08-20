@@ -7,6 +7,7 @@ export interface BarProduct {
   price: number
   costPrice: number
   category?: string
+  stockQuantity?: number | null
   active: boolean
   createdAt: string
   updatedAt: string

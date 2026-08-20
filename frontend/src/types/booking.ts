@@ -1,4 +1,5 @@
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW'
+export type BookingSource = 'MANUAL' | 'PUBLIC'
 export type PaymentMethod = 'CASH' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'PIX' | 'TRANSFER'
 export type PaymentStatus = 'PENDING' | 'PAID' | 'REFUNDED'
 
@@ -25,6 +26,7 @@ export interface Booking {
   endTime: string
   totalPrice: number
   status: BookingStatus
+  source: BookingSource
   notes?: string
   payment?: Payment
   createdAt: string
