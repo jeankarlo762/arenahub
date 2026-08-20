@@ -1,12 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { CheckCircle, XCircle, CalendarDays, Clock, MapPin, Loader2 } from 'lucide-react'
-import axios from 'axios'
+import toast from 'react-hot-toast'
 import { Spinner } from '../../components/ui/Spinner'
-
-const publicApi = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api',
-})
+import { publicApi } from '../../api/public.api'
 
 interface PresenceInfo {
   customerName: string
@@ -18,7 +15,7 @@ interface PresenceInfo {
   confirmed: boolean
 }
 
-type Result = 'confirmed' | 'no_show' | null
+type Result = 'confirmed' | 'no_show' | 'cancelled' | 'completed' | null
 
 function formatDate(iso: string): string {
   const [y, m, d] = iso.split('-')
@@ -30,22 +27,31 @@ export default function ConfirmPresencePage() {
   const [loading, setLoading] = useState(true)
   const [info, setInfo] = useState<PresenceInfo | null>(null)
   const [notFound, setNotFound] = useState(false)
+  const [networkError, setNetworkError] = useState(false)
+  const [retryKey, setRetryKey] = useState(0)
   const [submitting, setSubmitting] = useState<'yes' | 'no' | null>(null)
   const [result, setResult] = useState<Result>(null)
 
   const load = useCallback(async () => {
+    setLoading(true)
+    setNotFound(false)
+    setNetworkError(false)
     try {
       const res = await publicApi.get<PresenceInfo>(`/public/presence/${id}`)
       setInfo(res.data)
       // Estado já definido anteriormente
       if (res.data.status === 'NO_SHOW') setResult('no_show')
+      else if (res.data.status === 'CANCELLED') setResult('cancelled')
+      else if (res.data.status === 'COMPLETED') setResult('completed')
       else if (res.data.confirmed) setResult('confirmed')
-    } catch {
-      setNotFound(true)
+    } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response?.status
+      if (status === 404) setNotFound(true)
+      else setNetworkError(true)
     } finally {
       setLoading(false)
     }
-  }, [id])
+  }, [id, retryKey])
 
   useEffect(() => { load() }, [load])
 
@@ -55,7 +61,7 @@ export default function ConfirmPresencePage() {
       const res = await publicApi.post<{ result: Result }>(`/public/presence/${id}`, { confirm })
       setResult(res.data.result)
     } catch {
-      setResult(null)
+      toast.error('Não foi possível registrar sua resposta. Tente novamente.')
     } finally {
       setSubmitting(null)
     }
@@ -73,6 +79,18 @@ export default function ConfirmPresencePage() {
         <div className="p-6">
           {loading ? (
             <div className="flex justify-center py-10"><Spinner size="lg" className="text-orange-500" /></div>
+          ) : networkError ? (
+            <div className="text-center py-8">
+              <XCircle size={44} className="mx-auto text-gray-300 mb-3" />
+              <p className="text-gray-700 font-medium">Erro de conexão</p>
+              <p className="text-sm text-gray-400 mt-1">Não foi possível conectar ao servidor. Tente novamente em instantes.</p>
+              <button
+                onClick={() => setRetryKey((k) => k + 1)}
+                className="mt-4 px-4 py-2 bg-orange-500 text-white rounded-xl text-sm font-medium hover:bg-orange-600 transition-colors"
+              >
+                Tentar novamente
+              </button>
+            </div>
           ) : notFound ? (
             <div className="text-center py-8">
               <XCircle size={44} className="mx-auto text-gray-300 mb-3" />
@@ -109,6 +127,18 @@ export default function ConfirmPresencePage() {
                   <XCircle size={40} className="mx-auto text-gray-400 mb-2" />
                   <p className="text-gray-700 font-semibold">Agendamento cancelado</p>
                   <p className="text-sm text-gray-500 mt-1">Tudo bem! O horário foi liberado. Esperamos você numa próxima. 🙌</p>
+                </div>
+              ) : result === 'cancelled' ? (
+                <div className="text-center py-4 bg-gray-50 border border-gray-200 rounded-xl">
+                  <XCircle size={40} className="mx-auto text-gray-400 mb-2" />
+                  <p className="text-gray-700 font-semibold">Este agendamento foi cancelado</p>
+                  <p className="text-sm text-gray-500 mt-1">Não é mais possível confirmar presença para este horário.</p>
+                </div>
+              ) : result === 'completed' ? (
+                <div className="text-center py-4 bg-gray-50 border border-gray-200 rounded-xl">
+                  <CheckCircle size={40} className="mx-auto text-gray-400 mb-2" />
+                  <p className="text-gray-700 font-semibold">Este agendamento já ocorreu</p>
+                  <p className="text-sm text-gray-500 mt-1">Não é mais possível confirmar presença para este horário.</p>
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">

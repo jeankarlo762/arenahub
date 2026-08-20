@@ -12,12 +12,13 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function TermosPage() {
   const navigate = useNavigate()
+  const hasHistory = (window.history.state?.idx ?? 0) > 0
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center gap-4">
-          <button onClick={() => navigate(-1)} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors">
+          <button onClick={() => (hasHistory ? navigate(-1) : navigate('/'))} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors">
             <ArrowLeft size={16} /> Voltar
           </button>
           <div className="flex items-center gap-2 ml-2">

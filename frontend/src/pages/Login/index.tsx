@@ -41,10 +41,17 @@ export default function LoginPage() {
       }
       navigate('/', { replace: true })
     } catch (err: unknown) {
-      const status = (err as { response?: { status?: number } }).response?.status
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      // Show the server message for blocked accounts (e.g. arena desativada); generic otherwise
-      toast.error(status === 403 && msg ? msg : 'Email ou senha incorretos')
+      const response = (err as { response?: { status?: number; data?: { message?: string } } }).response
+      if (!response) {
+        toast.error('Não foi possível conectar ao servidor. Tente novamente.')
+      } else if (response.status === 403 && response.data?.message) {
+        // Blocked accounts (e.g. arena desativada) — show the server message
+        toast.error(response.data.message)
+      } else if (response.status === 401) {
+        toast.error('Email ou senha incorretos')
+      } else {
+        toast.error('Não foi possível entrar. Tente novamente em instantes.')
+      }
     }
   }
 
@@ -185,9 +192,9 @@ export default function LoginPage() {
             ArenaHub — MK Sistemas
           </p>
           <p className="mt-2 text-center text-xs text-gray-300 space-x-2">
-            <Link to="/privacidade" className="hover:text-gray-500 underline transition-colors">Política de Privacidade</Link>
+            <Link to="/privacidade" target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 underline transition-colors">Política de Privacidade</Link>
             <span>·</span>
-            <Link to="/termos" className="hover:text-gray-500 underline transition-colors">Termos de Uso</Link>
+            <Link to="/termos" target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 underline transition-colors">Termos de Uso</Link>
           </p>
         </div>
       </div>

@@ -5,12 +5,10 @@ import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import toast, { Toaster } from 'react-hot-toast'
-import axios from 'axios'
 import { formatPhone } from '../../utils/format'
+import { publicApi } from '../../api/public.api'
 
-const publicApi = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api',
-})
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface PublicCourt {
   id: string
@@ -93,7 +91,9 @@ export default function PublicBookingPage() {
   const [email, setEmail] = useState('')
   const [consentGiven, setConsentGiven] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [confirmedCount, setConfirmedCount] = useState(0)
+  const [formErrors, setFormErrors] = useState<{ name?: string; phone?: string; email?: string }>({})
+  const [confirmedTimes, setConfirmedTimes] = useState<string[]>([])
+  const [failedTimes, setFailedTimes] = useState<string[]>([])
 
   useEffect(() => {
     if (!slug) return
@@ -129,6 +129,7 @@ export default function PublicBookingPage() {
       })
       setSlots(res.data.slots ?? [])
     } catch {
+      setSlots([])
       toast.error('Erro ao carregar horários')
     } finally {
       setSlotsLoading(false)
@@ -150,11 +151,25 @@ export default function PublicBookingPage() {
   const chosenSlots = slots.filter((s) => selectedTimes.includes(s.startTime))
   const totalPrice = chosenSlots.reduce((sum, s) => sum + Number(s.price || 0), 0)
 
+  function validateForm(): boolean {
+    const errors: { name?: string; phone?: string; email?: string } = {}
+    const trimmedName = name.trim()
+    if (!trimmedName) errors.name = 'Nome é obrigatório'
+    else if (trimmedName.length > 100) errors.name = 'Nome deve ter no máximo 100 caracteres'
+
+    const phoneDigits = phone.replace(/\D/g, '')
+    if (!phoneDigits) errors.phone = 'Telefone é obrigatório'
+    else if (phoneDigits.length < 10) errors.phone = 'Telefone incompleto — informe DDD + número'
+
+    const trimmedEmail = email.trim()
+    if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) errors.email = 'E-mail inválido'
+
+    setFormErrors(errors)
+    return Object.keys(errors).length === 0
+  }
+
   async function handleSubmit() {
-    if (!name.trim() || !phone.trim()) {
-      toast.error('Nome e telefone são obrigatórios')
-      return
-    }
+    if (!validateForm()) return
     if (chosenSlots.length === 0 || !selectedCourt || !slug) return
     setSubmitting(true)
     try {
@@ -173,14 +188,17 @@ export default function PublicBookingPage() {
           }),
         ),
       )
-      const ok = results.filter((r) => r.status === 'fulfilled').length
-      const failed = results.length - ok
-      if (ok === 0) {
-        toast.error('Não foi possível confirmar os horários. Tente novamente.')
+      const confirmed = chosenSlots.filter((_, i) => results[i].status === 'fulfilled').map((s) => s.startTime)
+      const failed = chosenSlots.filter((_, i) => results[i].status === 'rejected').map((s) => s.startTime)
+      setConfirmedTimes(confirmed)
+      setFailedTimes(failed)
+      if (confirmed.length === 0) {
+        const firstRejected = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+        const reason = firstRejected?.reason as { response?: { data?: { message?: string } } } | undefined
+        toast.error(reason?.response?.data?.message || 'Não foi possível confirmar os horários. Tente novamente.')
         return
       }
-      setConfirmedCount(ok)
-      if (failed > 0) toast.error(`${failed} horário(s) não puderam ser reservados`)
+      if (failed.length > 0) toast.error(`Horário(s) não reservado(s): ${failed.join(', ')}`)
       setStep('success')
     } catch {
       toast.error('Erro ao confirmar agendamento')
@@ -189,7 +207,8 @@ export default function PublicBookingPage() {
     }
   }
 
-  const today = new Date().toISOString().slice(0, 10)
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
   if (loading) {
     return (
@@ -227,7 +246,8 @@ export default function PublicBookingPage() {
 
   function resetAll() {
     setStep('courts'); setSelectedCourt(null); setSelectedDate(''); setSlots([])
-    setSelectedTimes([]); setName(''); setPhone(''); setEmail(''); setConfirmedCount(0)
+    setSelectedTimes([]); setName(''); setPhone(''); setEmail(''); setFormErrors({})
+    setConfirmedTimes([]); setFailedTimes([])
   }
 
   const steps: Step[] = ['courts', 'date', 'slots', 'form']
@@ -478,9 +498,30 @@ export default function PublicBookingPage() {
 
             <h2 className="text-lg font-bold text-gray-800">Seus dados</h2>
             <div className="flex flex-col gap-3">
-              <Input label="Nome completo *" value={name} onChange={(e) => setName(e.target.value)} placeholder="Seu nome" />
-              <Input label="Telefone *" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder="(11) 99999-9999" inputMode="tel" />
-              <Input label="E-mail (opcional)" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="seu@email.com" type="email" />
+              <Input
+                label="Nome completo *"
+                value={name}
+                onChange={(e) => { setName(e.target.value); setFormErrors((prev) => ({ ...prev, name: undefined })) }}
+                placeholder="Seu nome"
+                error={formErrors.name}
+                maxLength={100}
+              />
+              <Input
+                label="Telefone *"
+                value={phone}
+                onChange={(e) => { setPhone(formatPhone(e.target.value)); setFormErrors((prev) => ({ ...prev, phone: undefined })) }}
+                placeholder="(11) 99999-9999"
+                inputMode="tel"
+                error={formErrors.phone}
+              />
+              <Input
+                label="E-mail (opcional)"
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); setFormErrors((prev) => ({ ...prev, email: undefined })) }}
+                placeholder="seu@email.com"
+                type="email"
+                error={formErrors.email}
+              />
             </div>
 
             {/* Consentimento LGPD */}
@@ -522,7 +563,7 @@ export default function PublicBookingPage() {
             </div>
             <div>
               <h2 className="text-xl font-bold text-gray-900 mb-2">
-                {confirmedCount > 1 ? `${confirmedCount} agendamentos confirmados!` : 'Agendamento confirmado!'}
+                {confirmedTimes.length > 1 ? `${confirmedTimes.length} agendamentos confirmados!` : 'Agendamento confirmado!'}
               </h2>
               <p className="text-gray-500 text-sm">
                 Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.
@@ -533,7 +574,10 @@ export default function PublicBookingPage() {
                 <div className="flex flex-col gap-2 text-sm">
                   <div className="flex justify-between"><span className="text-gray-500">Quadra</span><span className="font-medium text-gray-900">{selectedCourt.name}</span></div>
                   <div className="flex justify-between"><span className="text-gray-500">Data</span><span className="font-medium text-gray-900">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR')}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-gray-500 shrink-0">Horários</span><span className="font-medium text-gray-900 text-right">{chosenSlots.map((s) => s.startTime).join(', ')}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-gray-500 shrink-0">Horários confirmados</span><span className="font-medium text-gray-900 text-right">{confirmedTimes.join(', ')}</span></div>
+                  {failedTimes.length > 0 && (
+                    <div className="flex justify-between gap-3"><span className="text-red-500 shrink-0">Não confirmados</span><span className="font-medium text-red-600 text-right">{failedTimes.join(', ')}</span></div>
+                  )}
                   <div className="flex justify-between"><span className="text-gray-500">Nome</span><span className="font-medium text-gray-900">{name}</span></div>
                 </div>
               </div>
