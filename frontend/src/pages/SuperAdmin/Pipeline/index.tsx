@@ -10,18 +10,15 @@ import { PipelineBoard } from './PipelineBoard'
 import { LeadFormModal } from './LeadFormModal'
 import { ContractPanelModal } from './ContractPanelModal'
 import { ScheduleDeliveryModal } from './ScheduleDeliveryModal'
-import { PipelineLead, PipelineStage } from '../../../types/pipeline'
+import { LeadDetailDrawer } from './LeadDetailDrawer'
+import { PIPELINE_STAGES, STAGE_LABELS, PipelineLead, PipelineStage, StageConfig } from '../../../types/pipeline'
 import * as pipelineApi from '../../../api/pipeline.api'
-
-function errMsg(err: unknown): string | undefined {
-  return err && typeof err === 'object' && 'response' in err
-    ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
-    : undefined
-}
+import { errMsg } from '../../../utils/apiError'
 
 export default function PipelinePage() {
   const navigate = useNavigate()
   const [leads, setLeads] = useState<PipelineLead[]>([])
+  const [stages, setStages] = useState<StageConfig[]>([])
   const [loading, setLoading] = useState(true)
   const [showArchived, setShowArchived] = useState(false)
 
@@ -31,11 +28,18 @@ export default function PipelinePage() {
   const [deliveryLead, setDeliveryLead] = useState<PipelineLead | null>(null)
   const [deliveredConfirmLead, setDeliveredConfirmLead] = useState<PipelineLead | null>(null)
   const [markingDelivered, setMarkingDelivered] = useState(false)
+  const [detailLeadId, setDetailLeadId] = useState<string | null>(null)
+  const [regressConfirm, setRegressConfirm] = useState<{ lead: PipelineLead; target: PipelineStage } | null>(null)
+  const [regressing, setRegressing] = useState(false)
+  const [archiveConfirmLead, setArchiveConfirmLead] = useState<PipelineLead | null>(null)
+  const [archiving, setArchiving] = useState(false)
 
   async function load() {
     setLoading(true)
     try {
-      setLeads(await pipelineApi.listLeads(showArchived))
+      const [leadsRes, stagesRes] = await Promise.all([pipelineApi.listLeads(showArchived), pipelineApi.listStageConfigs()])
+      setLeads(leadsRes)
+      setStages(stagesRes)
     } catch {
       toast.error('Erro ao carregar o pipeline')
     } finally {
@@ -45,6 +49,20 @@ export default function PipelinePage() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [showArchived])
+
+  async function handleColorChange(stage: PipelineStage, color: string) {
+    const prev = stages
+    setStages((s) => {
+      const exists = s.some((c) => c.stageKey === stage)
+      return exists ? s.map((c) => (c.stageKey === stage ? { ...c, color } : c)) : [...s, { stageKey: stage, label: stage, color, isCustom: false, position: 0 }]
+    })
+    try {
+      setStages(await pipelineApi.setStageColor(stage, color))
+    } catch (err) {
+      setStages(prev)
+      toast.error(errMsg(err) ?? 'Erro ao salvar a cor')
+    }
+  }
 
   function updateLeadInList(updated: PipelineLead) {
     setLeads((prev) => {
@@ -64,6 +82,11 @@ export default function PipelinePage() {
 
   async function handleAdvance(lead: PipelineLead, target: PipelineStage) {
     if (target === lead.stage) return
+
+    if (PIPELINE_STAGES.indexOf(target) < PIPELINE_STAGES.indexOf(lead.stage)) {
+      setRegressConfirm({ lead, target })
+      return
+    }
 
     if (target === 'CONTRATO') {
       setContractLead(lead)
@@ -106,6 +129,19 @@ export default function PipelinePage() {
     await patchStage(lead.id, target)
   }
 
+  async function handleConfirmRegress() {
+    if (!regressConfirm) return
+    setRegressing(true)
+    try {
+      updateLeadInList(await pipelineApi.changeStage(regressConfirm.lead.id, regressConfirm.target))
+      setRegressConfirm(null)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Não foi possível mover o card')
+    } finally {
+      setRegressing(false)
+    }
+  }
+
   async function handleConfirmDelivered() {
     if (!deliveredConfirmLead) return
     setMarkingDelivered(true)
@@ -119,12 +155,17 @@ export default function PipelinePage() {
     }
   }
 
-  async function handleArchive(lead: PipelineLead) {
+  async function handleConfirmArchive() {
+    if (!archiveConfirmLead) return
+    setArchiving(true)
     try {
-      updateLeadInList(await pipelineApi.archiveLead(lead.id, true))
+      updateLeadInList(await pipelineApi.archiveLead(archiveConfirmLead.id, true))
       toast.success('Lead arquivado')
+      setArchiveConfirmLead(null)
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao arquivar')
+    } finally {
+      setArchiving(false)
     }
   }
 
@@ -136,23 +177,22 @@ export default function PipelinePage() {
     }
   }
 
+  // Sem try/catch aqui de proposito: em caso de erro de validacao, o
+  // LeadFormModal precisa do erro pra destacar o campo invalido — ele trata
+  // (setError por campo, ou toast generico como fallback).
   async function handleFormSubmit(data: {
     arenaName: string; contactName: string; email: string; phone: string
     document?: string; address?: string; mrrValue: number; setupFee: number; notes?: string
   }) {
-    try {
-      if (editLead) {
-        updateLeadInList(await pipelineApi.updateLead(editLead.id, data))
-        toast.success('Lead atualizado')
-      } else {
-        updateLeadInList(await pipelineApi.createLead(data))
-        toast.success('Lead criado')
-      }
-      setFormOpen(false)
-      setEditLead(null)
-    } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao salvar lead')
+    if (editLead) {
+      updateLeadInList(await pipelineApi.updateLead(editLead.id, data))
+      toast.success('Lead atualizado')
+    } else {
+      updateLeadInList(await pipelineApi.createLead(data))
+      toast.success('Lead criado')
     }
+    setFormOpen(false)
+    setEditLead(null)
   }
 
   return (
@@ -178,10 +218,13 @@ export default function PipelinePage() {
       ) : (
         <PipelineBoard
           leads={leads}
+          stages={stages}
           onAdvance={handleAdvance}
           onEdit={(lead) => { setEditLead(lead); setFormOpen(true) }}
-          onArchive={handleArchive}
+          onArchive={setArchiveConfirmLead}
           onToggleFollowUp={handleToggleFollowUp}
+          onOpenDetail={(lead) => setDetailLeadId(lead.id)}
+          onColorChange={handleColorChange}
         />
       )}
 
@@ -190,6 +233,15 @@ export default function PipelinePage() {
         lead={editLead}
         onClose={() => { setFormOpen(false); setEditLead(null) }}
         onSubmit={handleFormSubmit}
+      />
+
+      <LeadDetailDrawer
+        leadId={detailLeadId}
+        open={!!detailLeadId}
+        stages={stages}
+        onClose={() => setDetailLeadId(null)}
+        onEdit={(lead) => { setDetailLeadId(null); setEditLead(lead); setFormOpen(true) }}
+        onUpdated={updateLeadInList}
       />
 
       <ContractPanelModal
@@ -214,6 +266,26 @@ export default function PipelinePage() {
         message={`Confirmar que a entrega de "${deliveredConfirmLead?.arenaName}" foi feita agora? Isso inicia o acompanhamento de follow-up (3/7/10/15 dias).`}
         confirmLabel="Marcar como entregue"
         loading={markingDelivered}
+      />
+
+      <ConfirmDialog
+        open={!!regressConfirm}
+        onClose={() => setRegressConfirm(null)}
+        onConfirm={handleConfirmRegress}
+        title="Regredir etapa"
+        message={`Mover "${regressConfirm?.lead.arenaName}" de volta para "${regressConfirm ? STAGE_LABELS[regressConfirm.target] : ''}"? Isso regride um card que já avançou no funil.`}
+        confirmLabel="Mover mesmo assim"
+        loading={regressing}
+      />
+
+      <ConfirmDialog
+        open={!!archiveConfirmLead}
+        onClose={() => setArchiveConfirmLead(null)}
+        onConfirm={handleConfirmArchive}
+        title="Arquivar lead"
+        message={`Arquivar "${archiveConfirmLead?.arenaName}"? Ele sai da visão principal do pipeline até ser desarquivado.`}
+        confirmLabel="Arquivar"
+        loading={archiving}
       />
     </SuperAdminLayout>
   )

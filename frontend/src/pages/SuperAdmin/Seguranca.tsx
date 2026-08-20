@@ -4,7 +4,20 @@ import { KeyRound, ShieldAlert, Eye, EyeOff, Trash2, Check } from 'lucide-react'
 import * as superAdminApi from '../../api/superadmin.api'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
+import { errMsg } from '../../utils/apiError'
 import { SuperAdminLayout } from './SuperAdminLayout'
+
+const KEY_REQUIREMENTS = [
+  { label: 'Mínimo 12 caracteres', test: (k: string) => k.length >= 12 },
+  { label: 'Uma letra maiúscula', test: (k: string) => /[A-Z]/.test(k) },
+  { label: 'Uma letra minúscula', test: (k: string) => /[a-z]/.test(k) },
+  { label: 'Um número', test: (k: string) => /[0-9]/.test(k) },
+  { label: 'Um símbolo (ex: !@#$%)', test: (k: string) => /[^A-Za-z0-9]/.test(k) },
+]
+
+function keyMissingRequirements(k: string): string[] {
+  return KEY_REQUIREMENTS.filter((r) => !r.test(k)).map((r) => r.label)
+}
 
 export default function SegurancaPage() {
   const [loading, setLoading] = useState(true)
@@ -33,7 +46,8 @@ export default function SegurancaPage() {
   useEffect(() => { load() }, [])
 
   async function handleSave() {
-    if (key.length < 8) { toast.error('A senha mestra deve ter no mínimo 8 caracteres'); return }
+    const missing = keyMissingRequirements(key)
+    if (missing.length) { toast.error(`A senha mestra precisa ter: ${missing.join(', ')}`); return }
     if (key !== confirmKey) { toast.error('As senhas não coincidem'); return }
     setSaving(true)
     try {
@@ -42,8 +56,7 @@ export default function SegurancaPage() {
       setKey(''); setConfirmKey('')
       load()
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      toast.error(msg ?? 'Erro ao salvar master key')
+      toast.error(errMsg(err) ?? 'Erro ao salvar master key')
     } finally {
       setSaving(false)
     }
@@ -56,8 +69,8 @@ export default function SegurancaPage() {
       await superAdminApi.removeMasterKey()
       toast.success('Master key removida')
       load()
-    } catch {
-      toast.error('Erro ao remover master key')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao remover master key')
     } finally {
       setRemoving(false)
     }
@@ -116,13 +129,25 @@ export default function SegurancaPage() {
                   type={show ? 'text' : 'password'}
                   value={key}
                   onChange={(e) => setKey(e.target.value)}
-                  placeholder="Mínimo 8 caracteres"
+                  placeholder="Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo"
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 pr-10 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                 />
                 <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600" tabIndex={-1}>
                   {show ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
+              {key && (
+                <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                  {KEY_REQUIREMENTS.map((r) => {
+                    const ok = r.test(key)
+                    return (
+                      <li key={r.label} className={`text-xs ${ok ? 'text-green-600' : 'text-gray-400'}`}>
+                        {ok ? 'OK' : '—'} {r.label}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
             </div>
 
             <div className="flex flex-col gap-1">

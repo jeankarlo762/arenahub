@@ -4,20 +4,32 @@ import toast from 'react-hot-toast'
 import { UserCheck, Search, ExternalLink, Phone, Mail } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
-import { PipelineLead } from '../../types/pipeline'
+import { PipelineLead, StageConfig } from '../../types/pipeline'
 import * as pipelineApi from '../../api/pipeline.api'
+import { LeadDetailDrawer } from './Pipeline/LeadDetailDrawer'
+import { LeadFormModal } from './Pipeline/LeadFormModal'
 
 export default function ClientesPage() {
   const [leads, setLeads] = useState<PipelineLead[]>([])
+  const [stages, setStages] = useState<StageConfig[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [detailLeadId, setDetailLeadId] = useState<string | null>(null)
+  const [editLead, setEditLead] = useState<PipelineLead | null>(null)
 
   useEffect(() => {
-    pipelineApi.listLeads(true)
-      .then((all) => setLeads(all.filter((l) => l.stage === 'ATIVO' && !l.archived)))
+    Promise.all([pipelineApi.listLeads(true), pipelineApi.listStageConfigs()])
+      .then(([all, stageConfigs]) => {
+        setLeads(all.filter((l) => l.stage === 'ATIVO' && !l.archived))
+        setStages(stageConfigs)
+      })
       .catch(() => toast.error('Erro ao carregar clientes'))
       .finally(() => setLoading(false))
   }, [])
+
+  function updateLeadInList(updated: PipelineLead) {
+    setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+  }
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -60,7 +72,11 @@ export default function ClientesPage() {
               </thead>
               <tbody>
                 {filtered.map((lead) => (
-                  <tr key={lead.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors">
+                  <tr
+                    key={lead.id}
+                    onClick={() => setDetailLeadId(lead.id)}
+                    className="border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors cursor-pointer"
+                  >
                     <td className="px-5 py-4 text-sm font-semibold text-gray-900">{lead.arenaName}</td>
                     <td className="px-5 py-4 text-sm text-gray-600">{lead.contactName}</td>
                     <td className="px-5 py-4 text-sm text-gray-600"><span className="inline-flex items-center gap-1"><Mail size={12} className="text-gray-400" />{lead.email}</span></td>
@@ -70,7 +86,11 @@ export default function ClientesPage() {
                       <div className="flex items-center justify-between gap-2">
                         {new Date(lead.updatedAt).toLocaleDateString('pt-BR')}
                         {lead.tenantId && (
-                          <Link to="/superadmin/tenants" className="text-orange-600 hover:text-orange-700 inline-flex items-center gap-1 text-xs shrink-0">
+                          <Link
+                            to="/superadmin/tenants"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-orange-600 hover:text-orange-700 inline-flex items-center gap-1 text-xs shrink-0"
+                          >
                             Ver tenant <ExternalLink size={11} />
                           </Link>
                         )}
@@ -83,6 +103,27 @@ export default function ClientesPage() {
           </div>
         )}
       </div>
+
+      <LeadDetailDrawer
+        leadId={detailLeadId}
+        open={!!detailLeadId}
+        stages={stages}
+        onClose={() => setDetailLeadId(null)}
+        onEdit={(lead) => { setDetailLeadId(null); setEditLead(lead) }}
+        onUpdated={updateLeadInList}
+      />
+
+      <LeadFormModal
+        open={!!editLead}
+        lead={editLead}
+        onClose={() => setEditLead(null)}
+        onSubmit={async (data) => {
+          if (!editLead) return
+          updateLeadInList(await pipelineApi.updateLead(editLead.id, data))
+          toast.success('Cliente atualizado')
+          setEditLead(null)
+        }}
+      />
     </SuperAdminLayout>
   )
 }

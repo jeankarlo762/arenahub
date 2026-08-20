@@ -17,6 +17,7 @@ const METHOD_LABELS: Record<string, string> = {
   CASH: 'Dinheiro', CREDIT_CARD: 'Cartão de Crédito', DEBIT_CARD: 'Cartão de Débito', PIX: 'PIX', TRANSFER: 'Transferência',
 }
 const PAYMENT_METHODS = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER'] as const
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function errMsg(err: unknown): string | undefined {
   return err && typeof err === 'object' && 'response' in err
@@ -60,13 +61,17 @@ export default function PipelineConfiguracaoPage() {
   const [importing, setImporting] = useState(false)
 
   useEffect(() => {
-    if (!id) return
+    if (!id) {
+      toast.error('Lead inválido')
+      navigate('/superadmin/pipeline')
+      return
+    }
     pipelineApi.getLead(id).then((l) => {
       setLead(l)
       setAdminEmail(l.email)
       setAdminName(l.contactName)
     }).catch(() => toast.error('Erro ao carregar lead')).finally(() => setLoading(false))
-  }, [id])
+  }, [id, navigate])
 
   function updateHour<K extends keyof ProvisionBusinessHour>(day: number, key: K, value: ProvisionBusinessHour[K]) {
     setHours((prev) => prev.map((h) => (h.dayOfWeek === day ? { ...h, [key]: value } : h)))
@@ -138,8 +143,16 @@ export default function PipelineConfiguracaoPage() {
       toast.error('Cadastre ao menos uma quadra')
       return
     }
-    if (!adminName.trim() || !adminEmail.trim() || adminPassword.length < 6) {
-      toast.error('Preencha os dados do admin (senha com no mínimo 6 caracteres)')
+    if (!adminName.trim()) {
+      toast.error('Informe o nome do admin')
+      return
+    }
+    if (!adminEmail.trim() || !EMAIL_REGEX.test(adminEmail.trim())) {
+      toast.error('Informe um e-mail de login válido para o admin')
+      return
+    }
+    if (adminPassword.length < 6) {
+      toast.error('A senha do admin deve ter no mínimo 6 caracteres')
       return
     }
 
@@ -169,6 +182,28 @@ export default function PipelineConfiguracaoPage() {
     return (
       <SuperAdminLayout title="Configuração" subtitle="Carregando...">
         <div className="flex items-center justify-center py-16"><Spinner size="md" /></div>
+      </SuperAdminLayout>
+    )
+  }
+
+  if (lead.tenantId) {
+    return (
+      <SuperAdminLayout
+        title={`Configuração — ${lead.arenaName}`}
+        subtitle="Esta arena já foi configurada"
+        action={
+          <Link to="/superadmin/pipeline" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700">
+            <ArrowLeft size={15} /> Voltar ao pipeline
+          </Link>
+        }
+      >
+        <div className="max-w-3xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-2xl p-6 flex items-start gap-3">
+          <AlertTriangle size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="text-sm text-amber-800 dark:text-amber-300">
+            <p className="font-semibold mb-1">Esta arena já foi configurada</p>
+            <p>O provisionamento (admin, quadras, horários, taxas) já foi feito para "{lead.arenaName}". Reenviar o briefing criaria dados duplicados. Para ajustar algo, use a Gestão de Tenants.</p>
+          </div>
+        </div>
       </SuperAdminLayout>
     )
   }

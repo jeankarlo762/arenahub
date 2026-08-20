@@ -5,10 +5,14 @@ import * as paymentsApi from '../../api/payments.api'
 import type { TenantPaymentRow, SubaccountInput } from '../../api/payments.api'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
+import { isValidCPFOrCNPJ } from '../../utils/format'
+import { errMsg } from '../../utils/apiError'
 import { SuperAdminLayout } from './SuperAdminLayout'
 
 const inputCls =
   'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none'
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const STATUS: Record<string, { label: string; cls: string; icon: typeof CheckCircle2 }> = {
   ACTIVE: { label: 'Ativa', cls: 'bg-green-100 text-green-700', icon: CheckCircle2 },
@@ -52,9 +56,15 @@ export default function PagamentosPage() {
 
   async function handleCreate() {
     if (!formFor) return
-    if (!form.name || !form.email || !form.cpfCnpj || !form.mobilePhone || !form.address || !form.addressNumber || !form.province || !form.postalCode) {
-      toast.error('Preencha todos os campos obrigatórios'); return
-    }
+    if (!form.name.trim()) { toast.error('Informe o nome / razão social'); return }
+    if (!form.email.trim() || !EMAIL_REGEX.test(form.email.trim())) { toast.error('Informe um e-mail válido'); return }
+    if (!isValidCPFOrCNPJ(form.cpfCnpj)) { toast.error('CPF/CNPJ inválido'); return }
+    if (!form.mobilePhone.trim()) { toast.error('Informe o celular'); return }
+    if (form.postalCode.replace(/\D/g, '').length !== 8) { toast.error('CEP inválido'); return }
+    if (!form.address.trim()) { toast.error('Informe o endereço'); return }
+    if (!form.addressNumber.trim()) { toast.error('Informe o número'); return }
+    if (!form.province.trim()) { toast.error('Informe o bairro'); return }
+    if (!form.incomeValue || form.incomeValue <= 0) { toast.error('Informe o faturamento/renda mensal'); return }
     if (!isCnpj && !form.birthDate) { toast.error('Data de nascimento é obrigatória para CPF'); return }
     setSaving(true)
     try {
@@ -62,8 +72,7 @@ export default function PagamentosPage() {
       toast.success('Conta de pagamento criada')
       setFormFor(null); load()
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      toast.error(msg ?? 'Erro ao criar conta (verifique a API key CNPJ do Asaas em Integrações)')
+      toast.error(errMsg(err) ?? 'Erro ao criar conta (verifique a API key CNPJ do Asaas em Integrações)')
     } finally {
       setSaving(false)
     }

@@ -11,6 +11,7 @@ import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { formatCurrency, formatBRLInput, parseBRLInput } from '../../utils/format'
+import { errMsg } from '../../utils/apiError'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { ALL_MODULES, DEFAULT_MODULES_CONFIG, parseModulesConfig, type ModulesConfig } from '../../config/modules'
 
@@ -203,8 +204,8 @@ export default function TenantsPage() {
       toast.success('Tenant atualizado')
       setEditTenant(null)
       load()
-    } catch {
-      toast.error('Erro ao atualizar tenant')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar tenant')
     }
   }
 
@@ -242,10 +243,7 @@ export default function TenantsPage() {
       reset()
       await load()
     } catch (err: unknown) {
-      const msg = err && typeof err === 'object' && 'response' in err
-        ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
-        : undefined
-      toast.error(msg ?? 'Erro ao criar tenant')
+      toast.error(errMsg(err) ?? 'Erro ao criar tenant')
     }
   }
 
@@ -255,8 +253,8 @@ export default function TenantsPage() {
       await superAdminApi.deleteTenant(tenant.id)
       toast.success(`${tenant.name} excluída permanentemente`)
       load()
-    } catch {
-      toast.error('Erro ao excluir tenant')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao excluir tenant')
     } finally {
       setActionId(null)
     }
@@ -268,8 +266,8 @@ export default function TenantsPage() {
       await superAdminApi.toggleTenant(tenant.id, !tenant.active)
       toast.success(tenant.active ? 'Tenant desativado' : 'Tenant ativado')
       load()
-    } catch {
-      toast.error('Erro ao alterar status')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao alterar status')
     } finally {
       setActionId(null)
     }
@@ -738,8 +736,8 @@ function TenantUserRow({ user, onUpdated }: { user: TenantUser; onUpdated: (u: T
       toast.success('Usuário atualizado')
       onUpdated(updated)
       setEditing(false)
-    } catch {
-      toast.error('Erro ao atualizar usuário')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar usuário')
     }
   }
 
@@ -816,10 +814,16 @@ interface TenantCardProps {
 }
 
 function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: TenantCardProps) {
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmAction, setConfirmAction] = useState<'delete' | 'toggle' | null>(null)
+  const [deleteConfirmText, setDeleteConfirmText] = useState('')
   const modules = parseModulesConfig(tenant.modulesConfig)
   const adminCount    = modules.admin.length
   const operatorCount = modules.operator.length
+
+  function closeConfirm() {
+    setConfirmAction(null)
+    setDeleteConfirmText('')
+  }
 
   return (
     <div
@@ -830,7 +834,7 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
       className="relative text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-orange-300 hover:shadow-sm transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-200"
     >
       {/* Confirm delete overlay */}
-      {confirmDelete && (
+      {confirmAction === 'delete' && (
         <div
           className="absolute inset-0 z-10 bg-white/95 rounded-xl flex flex-col items-center justify-center gap-3 px-6"
           onClick={(e) => e.stopPropagation()}
@@ -841,19 +845,55 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
           {tenant.active && (
             <p className="text-xs font-medium text-red-500 text-center">Esta arena está ativa — os usuários dela perderão o acesso imediatamente.</p>
           )}
+          <div className="flex flex-col gap-1 w-full max-w-xs">
+            <label className="text-xs text-gray-500 text-center">Digite <strong>{tenant.name}</strong> para confirmar</label>
+            <input
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm text-center focus:border-red-400 focus:ring-1 focus:ring-red-200 outline-none"
+              placeholder={tenant.name}
+            />
+          </div>
           <div className="flex gap-2">
             <button
-              onClick={() => setConfirmDelete(false)}
+              onClick={closeConfirm}
               className="text-xs font-medium px-4 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
             >
               Cancelar
             </button>
             <button
-              onClick={() => { setConfirmDelete(false); onDelete?.() }}
-              disabled={busy}
+              onClick={() => { closeConfirm(); onDelete?.() }}
+              disabled={busy || deleteConfirmText !== tenant.name}
               className="text-xs font-medium px-4 py-1.5 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
             >
               {busy ? <Spinner size="sm" /> : <><Trash2 size={12} />Confirmar exclusão</>}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm deactivate overlay */}
+      {confirmAction === 'toggle' && (
+        <div
+          className="absolute inset-0 z-10 bg-white/95 rounded-xl flex flex-col items-center justify-center gap-3 px-6"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <XCircle size={20} className="text-red-500" />
+          <p className="text-sm font-semibold text-gray-800 text-center">Desativar "{tenant.name}"?</p>
+          <p className="text-xs text-gray-400 text-center">Os usuários dessa arena perdem o acesso ao sistema imediatamente.</p>
+          <div className="flex gap-2">
+            <button
+              onClick={closeConfirm}
+              className="text-xs font-medium px-4 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={() => { closeConfirm(); onToggle() }}
+              disabled={busy}
+              className="text-xs font-medium px-4 py-1.5 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
+            >
+              {busy ? <Spinner size="sm" /> : 'Confirmar desativação'}
             </button>
           </div>
         </div>
@@ -901,7 +941,7 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
           <Pencil size={12} />Editar
         </button>
         <button
-          onClick={onToggle}
+          onClick={() => (tenant.active ? setConfirmAction('toggle') : onToggle())}
           disabled={busy}
           className={`text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50 ${
             tenant.active ? 'text-red-600 bg-red-50 hover:bg-red-100' : 'text-green-600 bg-green-50 hover:bg-green-100'
@@ -911,7 +951,7 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
         </button>
         {onDelete && (
           <button
-            onClick={() => setConfirmDelete(true)}
+            onClick={() => setConfirmAction('delete')}
             disabled={busy}
             className="text-xs font-medium px-3 py-1.5 rounded-lg text-red-500 bg-red-50 hover:bg-red-100 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
           >

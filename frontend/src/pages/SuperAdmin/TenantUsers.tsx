@@ -9,6 +9,8 @@ import type { Tenant, GlobalUser } from '../../types/tenant'
 import { Spinner } from '../../components/ui/Spinner'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { errMsg } from '../../utils/apiError'
 import { SuperAdminLayout } from './SuperAdminLayout'
 
 const createSchema = z.object({
@@ -37,6 +39,7 @@ export default function TenantUsersPage() {
   const [actionId, setActionId] = useState<string | null>(null)
   const [showCreatePassword, setShowCreatePassword] = useState(false)
   const [showEditPassword, setShowEditPassword] = useState(false)
+  const [toggleConfirmUser, setToggleConfirmUser] = useState<GlobalUser | null>(null)
 
   const createForm = useForm<CreateForm>({ resolver: zodResolver(createSchema), defaultValues: { role: 'OPERATOR' } })
   const editForm = useForm<EditForm>({ resolver: zodResolver(editSchema) })
@@ -82,9 +85,7 @@ export default function TenantUsersPage() {
       createForm.reset({ role: 'OPERATOR' })
       load()
     } catch (err: unknown) {
-      const msg = err && typeof err === 'object' && 'response' in err
-        ? (err as { response?: { data?: { message?: string } } }).response?.data?.message : undefined
-      toast.error(msg ?? 'Erro ao criar usuário')
+      toast.error(errMsg(err) ?? 'Erro ao criar usuário')
     }
   }
 
@@ -102,8 +103,8 @@ export default function TenantUsersPage() {
       toast.success('Usuário atualizado')
       setEditUser(null)
       load()
-    } catch {
-      toast.error('Erro ao atualizar usuário')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar usuário')
     }
   }
 
@@ -112,11 +113,18 @@ export default function TenantUsersPage() {
     try {
       await superAdminApi.updateUser(user.id, { active: !user.active })
       load()
-    } catch {
-      toast.error('Erro ao alterar status')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao alterar status')
     } finally {
       setActionId(null)
     }
+  }
+
+  async function handleConfirmToggle() {
+    if (!toggleConfirmUser) return
+    const user = toggleConfirmUser
+    setToggleConfirmUser(null)
+    await handleToggle(user)
   }
 
   return (
@@ -192,7 +200,7 @@ export default function TenantUsersPage() {
                         <Pencil size={12} />Editar
                       </button>
                       <button
-                        onClick={() => handleToggle(user)}
+                        onClick={() => (user.active ? setToggleConfirmUser(user) : handleToggle(user))}
                         disabled={actionId === user.id}
                         className={`text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50 ${
                           user.active ? 'text-red-600 bg-red-50 hover:bg-red-100' : 'text-green-600 bg-green-50 hover:bg-green-100'
@@ -300,6 +308,16 @@ export default function TenantUsersPage() {
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={!!toggleConfirmUser}
+        onClose={() => setToggleConfirmUser(null)}
+        onConfirm={handleConfirmToggle}
+        title="Desativar usuário"
+        message={`Desativar o acesso de "${toggleConfirmUser?.name}"? ${toggleConfirmUser?.role === 'ADMIN' ? 'Este usuário é administrador da arena. ' : ''}Ele perde o login imediatamente.`}
+        confirmLabel="Desativar"
+        loading={actionId === toggleConfirmUser?.id}
+      />
     </SuperAdminLayout>
   )
 }

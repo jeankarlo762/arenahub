@@ -47,6 +47,15 @@ export interface PipelineLead {
   createdBy: string | null
   createdAt: string
   updatedAt: string
+  stageChangedAt: string
+}
+
+export interface StageConfig {
+  stageKey: string
+  label: string
+  color: string
+  isCustom: boolean
+  position: number
 }
 
 export interface CreateLeadInput {

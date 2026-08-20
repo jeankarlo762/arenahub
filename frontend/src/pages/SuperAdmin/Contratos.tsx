@@ -5,6 +5,7 @@ import * as contractsApi from '../../api/contracts.api'
 import type { Contract, ContractInput, ContractStatus } from '../../api/contracts.api'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
+import { errMsg } from '../../utils/apiError'
 import { SuperAdminLayout } from './SuperAdminLayout'
 
 const inputCls =
@@ -90,8 +91,7 @@ export default function ContratosPage() {
       }
       setShowForm(false); setEditingId(null); load()
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      toast.error(msg ?? 'Erro ao salvar')
+      toast.error(errMsg(err) ?? 'Erro ao salvar')
     } finally {
       setSaving(false)
     }
@@ -117,8 +117,7 @@ export default function ContratosPage() {
       toast.success('Contrato enviado para assinatura')
       load()
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      toast.error(msg ?? 'Erro ao enviar (verifique o token do ZapSign)')
+      toast.error(errMsg(err) ?? 'Erro ao enviar (verifique o token do ZapSign)')
     } finally {
       setBusyId(null)
     }
@@ -131,8 +130,8 @@ export default function ContratosPage() {
       await contractsApi.deleteContract(c.id)
       toast.success('Contrato excluído')
       load()
-    } catch {
-      toast.error('Erro ao excluir')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao excluir')
     } finally {
       setBusyId(null)
     }

@@ -50,6 +50,7 @@ export default function SuperAdminAuditoria() {
   const pageSize = 50
 
   const [tenants, setTenants] = useState<Tenant[]>([])
+  const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [tenantId, setTenantId] = useState('')
   const [action, setAction] = useState('')
@@ -80,6 +81,10 @@ export default function SuperAdminAuditoria() {
   useEffect(() => { load() }, [load])
   useEffect(() => { superAdminApi.listTenants().then(setTenants).catch(() => {}) }, [])
   useEffect(() => { setPage(1) }, [tenantId, action, search, startDate, endDate])
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(searchInput), 350)
+    return () => clearTimeout(t)
+  }, [searchInput])
 
   return (
     <SuperAdminLayout title="Auditoria" subtitle="Registro de todas as ações em todas as arenas">
@@ -88,8 +93,8 @@ export default function SuperAdminAuditoria() {
         <div className="relative md:col-span-2 lg:col-span-1">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Responsável ou descrição..."
             className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-gray-200 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
           />

@@ -5,6 +5,7 @@ import * as integrationsApi from '../../../api/integrations.api'
 import type { AsaasConfig } from '../../../api/integrations.api'
 import { Spinner } from '../../../components/ui/Spinner'
 import { Button } from '../../../components/ui/Button'
+import { errMsg } from '../../../utils/apiError'
 import { SuperAdminLayout } from '../SuperAdminLayout'
 
 const inputCls =
@@ -36,8 +37,7 @@ export default function IntegracoesAsaasPage() {
       setAsaas(a); setAsaasKey('')
       toast.success('Asaas salvo')
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      toast.error(msg ?? 'Erro ao salvar')
+      toast.error(errMsg(err) ?? 'Erro ao salvar')
     } finally {
       setSavingAsaas(false)
     }
@@ -49,8 +49,7 @@ export default function IntegracoesAsaasPage() {
       await integrationsApi.testAsaas()
       toast.success('Conexão com o Asaas OK')
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      toast.error(msg ?? 'Falha na conexão (verifique a API key)')
+      toast.error(errMsg(err) ?? 'Falha na conexão (verifique a API key)')
     } finally {
       setTestingAsaas(false)
     }

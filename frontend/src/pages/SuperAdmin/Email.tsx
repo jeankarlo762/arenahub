@@ -6,6 +6,7 @@ import * as emailApi from '../../api/email.api'
 import type { EmailConfig } from '../../api/email.api'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
+import { errMsg } from '../../utils/apiError'
 import { SuperAdminLayout } from './SuperAdminLayout'
 
 const inputCls =
@@ -86,8 +87,7 @@ export default function EmailPage() {
       setClientSecret('')
       toast.success('Configuração salva')
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      toast.error(msg ?? 'Erro ao salvar')
+      toast.error(errMsg(err) ?? 'Erro ao salvar')
     } finally {
       setSaving(false)
     }
@@ -105,8 +105,7 @@ export default function EmailPage() {
       const { url } = await emailApi.getGoogleAuthUrl()
       window.location.href = url
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      toast.error(msg ?? 'Erro ao iniciar conexão')
+      toast.error(errMsg(err) ?? 'Erro ao iniciar conexão')
       setConnecting(false)
     }
   }
@@ -129,8 +128,7 @@ export default function EmailPage() {
       await emailApi.sendTestEmail(testTo.trim())
       toast.success('E-mail de teste enviado')
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      toast.error(msg ?? 'Falha ao enviar teste')
+      toast.error(errMsg(err) ?? 'Falha ao enviar teste')
     } finally {
       setTesting(false)
     }

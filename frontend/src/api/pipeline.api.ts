@@ -1,7 +1,7 @@
 import api from './axios'
 import type { Contract } from './contracts.api'
 import type {
-  PipelineLead, CreateLeadInput, UpdateLeadInput, ImportPreviewRow, ProvisionInput,
+  PipelineLead, CreateLeadInput, UpdateLeadInput, ImportPreviewRow, ProvisionInput, StageConfig,
 } from '../types/pipeline'
 
 export async function listLeads(includeArchived = false): Promise<PipelineLead[]> {
@@ -60,6 +60,16 @@ export async function toggleFollowUp(id: string, milestone: 3 | 7 | 10 | 15, don
 
 export async function provisionLead(id: string, input: ProvisionInput): Promise<PipelineLead> {
   const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/provision`, input)
+  return res.data
+}
+
+export async function listStageConfigs(): Promise<StageConfig[]> {
+  const res = await api.get<StageConfig[]>('/superadmin/pipeline/stages')
+  return res.data
+}
+
+export async function setStageColor(stageKey: string, color: string): Promise<StageConfig[]> {
+  const res = await api.patch<StageConfig[]>(`/superadmin/pipeline/stages/${stageKey}/color`, { color })
   return res.data
 }
 

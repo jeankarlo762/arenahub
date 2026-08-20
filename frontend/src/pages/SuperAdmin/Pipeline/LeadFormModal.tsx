@@ -3,6 +3,7 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Loader2 } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
@@ -12,6 +13,7 @@ import {
   formatPhone, formatCPFCNPJ, isValidCPFOrCNPJ, formatCEP, fetchAddressByCEP,
   formatBRLInput, parseBRLInput,
 } from '../../../utils/format'
+import { errMsg, getFieldErrors } from '../../../utils/apiError'
 
 const schema = z.object({
   arenaName: z.string().min(1, 'Nome da arena obrigatório'),
@@ -32,7 +34,10 @@ export function LeadFormModal({ open, lead, onClose, onSubmit }: {
   onClose: () => void
   onSubmit: (data: FormData) => Promise<void>
 }) {
-  const form = useForm<FormData>({ resolver: zodResolver(schema), defaultValues: { mrrValue: 0, setupFee: 0 } })
+  const form = useForm<FormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { arenaName: '', contactName: '', email: '', phone: '', document: '', address: '', mrrValue: 0, setupFee: 0, notes: '' },
+  })
   const [cep, setCep] = useState('')
   const [cepLoading, setCepLoading] = useState(false)
 
@@ -52,6 +57,22 @@ export function LeadFormModal({ open, lead, onClose, onSubmit }: {
     } : { arenaName: '', contactName: '', email: '', phone: '', document: '', address: '', mrrValue: 0, setupFee: 0, notes: '' })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lead])
+
+  async function submit(data: FormData) {
+    try {
+      await onSubmit(data)
+    } catch (err) {
+      const fieldErrors = getFieldErrors(err)
+      if (fieldErrors) {
+        for (const [field, message] of Object.entries(fieldErrors)) {
+          if (field in schema.shape) form.setError(field as keyof FormData, { message })
+        }
+        toast.error('Corrija os campos destacados')
+      } else {
+        toast.error(errMsg(err) ?? 'Erro ao salvar lead')
+      }
+    }
+  }
 
   async function handleCepChange(value: string) {
     const masked = formatCEP(value)
@@ -78,7 +99,7 @@ export function LeadFormModal({ open, lead, onClose, onSubmit }: {
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button onClick={form.handleSubmit(onSubmit)} loading={form.formState.isSubmitting}>Salvar</Button>
+          <Button onClick={form.handleSubmit(submit)} loading={form.formState.isSubmitting}>Salvar</Button>
         </>
       }
     >

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
@@ -19,6 +19,10 @@ export function ScheduleDeliveryModal({ open, lead, onClose, onUpdated }: {
 }) {
   const [value, setValue] = useState('')
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (open) setValue('')
+  }, [open, lead?.id])
 
   if (!lead) return null
 
