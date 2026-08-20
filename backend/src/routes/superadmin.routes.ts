@@ -10,6 +10,7 @@ import * as asaasService from '../services/asaas.service'
 import * as supportService from '../services/support.service'
 import { sendTicketMessageSchema } from '../schemas/support.schema'
 import { getUser } from '../config/tenant-context'
+import * as tenantService from '../services/tenant.service'
 
 const createTenantSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -21,6 +22,8 @@ const createTenantSchema = z.object({
   adminName: z.string().min(1, 'Nome do admin obrigatório'),
   adminEmail: z.string().email('Email do admin inválido'),
   adminPassword: z.string().min(6, 'Senha mínima 6 caracteres'),
+  // Login temporário: se enviado, a arena é excluída automaticamente após esta data.
+  expiresAt: z.string().datetime().optional().nullable(),
 })
 
 const createTenantUserSchema = z.object({
@@ -45,91 +48,32 @@ export async function superAdminRoutes(app: FastifyInstance) {
 
   app.post('/tenants', async (req: FastifyRequest, reply: FastifyReply) => {
     const input = createTenantSchema.parse(req.body)
-    const passwordHash = await hashPassword(input.adminPassword)
-
-    const existingTenant = await prisma.tenant.findUnique({ where: { email: input.email } })
-
-    // An inactive arena holding this email doesn't block a new signup — the
-    // slot is reactivated with the freshly submitted data instead of leaving
-    // the SuperAdmin stuck deleting the old row first just to reuse the email.
-    if (existingTenant) {
-      if (existingTenant.active) {
-        return reply.status(409).send({ error: true, message: 'Email da arena já cadastrado', code: 'CONFLICT' })
-      }
-
-      const existingUser = await prisma.user.findUnique({ where: { email: input.adminEmail } })
-      if (existingUser && existingUser.tenantId !== existingTenant.id) {
-        return reply.status(409).send({ error: true, message: 'Email do admin já está em uso', code: 'CONFLICT' })
-      }
-
-      const tenant = await prisma.tenant.update({
-        where: { id: existingTenant.id },
-        data: {
-          name: input.name,
-          phone: input.phone,
-          mrrValue: input.mrrValue,
-          setupFee: input.setupFee,
-          modulesConfig: input.modulesConfig ?? null,
-          active: true,
-        },
-      })
-
-      if (existingUser) {
-        await prisma.user.update({
-          where: { id: existingUser.id },
-          data: { name: input.adminName, passwordHash, role: 'ADMIN', active: true },
-        })
-      } else {
-        await prisma.user.create({
-          data: { name: input.adminName, email: input.adminEmail, passwordHash, role: 'ADMIN', tenantId: tenant.id },
-        })
-      }
-
-      return reply.status(200).send({ ...tenant, reactivated: true })
-    }
-
-    const existingUser = await prisma.user.findUnique({ where: { email: input.adminEmail } })
-    if (existingUser) {
-      return reply.status(409).send({ error: true, message: 'Email do admin já está em uso', code: 'CONFLICT' })
-    }
-
-    const tenant = await prisma.tenant.create({
-      data: {
-        name: input.name,
-        email: input.email,
-        phone: input.phone,
-        mrrValue: input.mrrValue,
-        setupFee: input.setupFee,
-        modulesConfig: input.modulesConfig ?? null,
-      },
+    const { tenant, reactivated } = await tenantService.createOrReactivateTenant({
+      ...input,
+      expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
     })
-
-    await prisma.user.create({
-      data: {
-        name: input.adminName,
-        email: input.adminEmail,
-        passwordHash,
-        role: 'ADMIN',
-        tenantId: tenant.id,
-      },
-    })
-
-    return reply.status(201).send(tenant)
+    return reply.status(reactivated ? 200 : 201).send({ ...tenant, reactivated })
   })
 
   app.patch<{ Params: { id: string } }>('/tenants/:id', async (req, reply: FastifyReply) => {
-    const data = z.object({
+    const input = z.object({
       active: z.boolean().optional(),
       name: z.string().min(1).optional(),
       phone: z.string().optional(),
       mrrValue: z.coerce.number().min(0).optional(),
       setupFee: z.coerce.number().min(0).optional(),
       modulesConfig: z.string().nullable().optional(),
+      // Login temporário: enviar null remove a expiração (torna a arena permanente).
+      expiresAt: z.string().datetime().nullable().optional(),
     }).parse(req.body)
 
+    const { expiresAt, ...rest } = input
     const tenant = await prisma.tenant.update({
       where: { id: req.params.id },
-      data,
+      data: {
+        ...rest,
+        ...(expiresAt !== undefined ? { trialExpiresAt: expiresAt ? new Date(expiresAt) : null } : {}),
+      },
     })
     return reply.send(tenant)
   })
@@ -149,33 +93,7 @@ export async function superAdminRoutes(app: FastifyInstance) {
   })
 
   app.delete<{ Params: { id: string } }>('/tenants/:id', async (req, reply: FastifyReply) => {
-    const tenantId = req.params.id
-    await prisma.$transaction([
-      prisma.barOrderItem.deleteMany({ where: { tenantId } }),
-      prisma.barTransaction.deleteMany({ where: { tenantId } }),
-      prisma.barOrder.deleteMany({ where: { tenantId } }),
-      prisma.barProduct.deleteMany({ where: { tenantId } }),
-      prisma.barCategory.deleteMany({ where: { tenantId } }),
-      prisma.payment.deleteMany({ where: { tenantId } }),
-      prisma.booking.deleteMany({ where: { tenantId } }),
-      prisma.tournamentTeam.deleteMany({ where: { tenantId } }),
-      prisma.tournament.deleteMany({ where: { tenantId } }),
-      prisma.rentalPayment.deleteMany({ where: { tenantId } }),
-      prisma.rental.deleteMany({ where: { tenantId } }),
-      prisma.schedule.deleteMany({ where: { tenantId } }),
-      prisma.court.deleteMany({ where: { tenantId } }),
-      prisma.paymentFee.deleteMany({ where: { tenantId } }),
-      prisma.client.deleteMany({ where: { tenantId } }),
-      prisma.player.deleteMany({ where: { tenantId } }),
-      prisma.auditLog.deleteMany({ where: { tenantId } }),
-      prisma.supportTicketMessage.deleteMany({ where: { ticket: { tenantId } } }),
-      prisma.supportTicket.deleteMany({ where: { tenantId } }),
-      prisma.businessHours.deleteMany({ where: { tenantId } }),
-      prisma.tenantPaymentAccount.deleteMany({ where: { tenantId } }),
-      prisma.user.deleteMany({ where: { tenantId } }),
-      prisma.tenantBranding.deleteMany({ where: { tenantId } }),
-      prisma.tenant.delete({ where: { id: tenantId } }),
-    ])
+    await tenantService.deleteTenantCompletely(req.params.id)
     return reply.status(204).send()
   })
 

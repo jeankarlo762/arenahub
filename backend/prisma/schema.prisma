@@ -17,7 +17,11 @@ model Tenant {
   active        Boolean  @default(true)
   bookingSlug   String?  @unique
   modulesConfig String?  // JSON: { "admin": [...], "operator": [...] }
+  // Login temporário (super admin): quando definido, o agendador de expiração
+  // exclui a arena por completo assim que este instante é ultrapassado.
+  trialExpiresAt DateTime?
   users         User[]
+  pipelineLead  PipelineLead?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
@@ -502,10 +506,49 @@ model Contract {
   createdBy      String? // userId do super admin
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  pipelineLead   PipelineLead?
 
   @@index([status])
   @@index([zapsignToken])
   @@index([createdAt])
+}
+
+// Lead comercial em processo de onboarding, do primeiro contato até virar um
+// Tenant ativo. stage: CADASTRO | CONTRATO | CONFIGURACAO | PRONTO | ENTREGA |
+// ENTREGA_RECENTE | ATIVO. `archived` esconde leads perdidos do board sem
+// apagar dados (não usamos uma 8ª etapa "Cancelado" pra isso).
+model PipelineLead {
+  id                  String    @id @default(cuid())
+  stage               String    @default("CADASTRO")
+  archived            Boolean   @default(false)
+
+  arenaName           String
+  contactName         String
+  email               String
+  phone               String
+  document            String? // CPF/CNPJ
+  address             String?
+  mrrValue            Decimal   @default(0)
+  setupFee            Decimal   @default(0)
+  notes               String?
+
+  contractId          String?   @unique
+  contract            Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  tenantId            String?   @unique
+  tenant              Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  scheduledDeliveryAt DateTime?
+  deliveredAt         DateTime?
+  followUp3At         DateTime?
+  followUp7At         DateTime?
+  followUp10At        DateTime?
+  followUp15At        DateTime?
+
+  createdBy           String? // userId do super admin
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([stage])
 }
 
 // Trilha de auditoria — registra toda criação/edição/exclusão feita no sistema.

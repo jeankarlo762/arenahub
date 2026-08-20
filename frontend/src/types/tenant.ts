@@ -7,6 +7,7 @@ export interface Tenant {
   setupFee: number
   active: boolean
   modulesConfig?: string | null
+  trialExpiresAt?: string | null
   createdAt: string
   updatedAt: string
   _count?: { users: number }
@@ -22,6 +23,7 @@ export interface CreateTenantInput {
   adminName: string
   adminEmail: string
   adminPassword: string
+  expiresAt?: string | null
 }
 
 export interface TenantUser {

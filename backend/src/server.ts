@@ -10,6 +10,7 @@ import { prisma } from './config/database'
 import { tenantStore, createStore } from './config/tenant-context'
 import { initSeedIfNeeded } from './seed'
 import { startReminderScheduler } from './services/reminder.service'
+import { startTenantExpiryScheduler } from './services/tenant-expiry.service'
 
 // bodyLimit raised to 8MB so base64 image payloads (player/team photos) fit.
 // trustProxy: 1 — confia apenas no primeiro proxy (a borda do Railway) para
@@ -63,6 +64,7 @@ async function start() {
     await app.listen({ port: env.PORT, host: '0.0.0.0' })
     console.log(`Server running on http://localhost:${env.PORT}`)
     startReminderScheduler()
+    startTenantExpiryScheduler()
   } catch (err) {
     app.log.error(err)
     await prisma.$disconnect()

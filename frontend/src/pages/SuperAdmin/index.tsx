@@ -3,12 +3,13 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { Building2, CheckCircle, XCircle, Plus, Search, Pencil, Users, Shield, User as UserIcon, Mail, Trash2, Eye, EyeOff } from 'lucide-react'
+import { Building2, CheckCircle, XCircle, Plus, Search, Pencil, Users, Shield, User as UserIcon, Mail, Trash2, Eye, EyeOff, Clock, Timer } from 'lucide-react'
 import * as superAdminApi from '../../api/superadmin.api'
 import type { Tenant, TenantUser } from '../../types/tenant'
 import { Spinner } from '../../components/ui/Spinner'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
+import { Input } from '../../components/ui/Input'
 import { formatCurrency } from '../../utils/format'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { ALL_MODULES, DEFAULT_MODULES_CONFIG, parseModulesConfig, type ModulesConfig } from '../../config/modules'
@@ -86,6 +87,35 @@ function ModulePicker({ value, onChange }: ModulePickerProps) {
   )
 }
 
+// ── Login temporário ────────────────────────────────────────────────────────────
+// Duração oferecida ao criar/estender um acesso temporário. Ao expirar, o
+// agendador do backend exclui a arena por completo (dados + usuários).
+const TEMP_DURATION_OPTIONS = [
+  { label: '1 hora', hours: 1 },
+  { label: '6 horas', hours: 6 },
+  { label: '12 horas', hours: 12 },
+  { label: '1 dia', hours: 24 },
+  { label: '3 dias', hours: 72 },
+  { label: '7 dias', hours: 168 },
+  { label: '15 dias', hours: 360 },
+  { label: '30 dias', hours: 720 },
+]
+
+function hoursFromNowIso(hours: number): string {
+  return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString()
+}
+
+function formatExpiryLabel(iso: string): string {
+  const diffMs = new Date(iso).getTime() - Date.now()
+  if (diffMs <= 0) return 'expirando...'
+  const diffMin = Math.round(diffMs / 60000)
+  if (diffMin < 60) return `expira em ${diffMin} min`
+  const diffH = Math.round(diffMin / 60)
+  if (diffH < 24) return `expira em ${diffH}h`
+  const diffD = Math.round(diffH / 24)
+  return `expira em ${diffD}d`
+}
+
 // ── Zod schemas ───────────────────────────────────────────────────────────────
 const schema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -106,6 +136,14 @@ const editSchema = z.object({
   setupFee: z.coerce.number().min(0, 'Valor inválido'),
 })
 type EditForm = z.infer<typeof editSchema>
+
+const editUserSchema = z.object({
+  name: z.string().min(1, 'Nome obrigatório'),
+  role: z.enum(['ADMIN', 'OPERATOR']),
+  active: z.boolean(),
+  password: z.string().optional().refine((v) => !v || v.length >= 6, 'Mínimo 6 caracteres'),
+})
+type EditUserForm = z.infer<typeof editUserSchema>
 
 // ── Máscara de moeda (R$) ───────────────────────────────────────────────────────
 function formatBRLInput(value: number | string | undefined | null): string {
@@ -132,6 +170,15 @@ export default function TenantsPage() {
   // Modules state for edit form
   const [editModules, setEditModules] = useState<ModulesConfig>(DEFAULT_MODULES_CONFIG)
 
+  // Login temporário — create form
+  const [createTemporary, setCreateTemporary] = useState(false)
+  const [createExpiryHours, setCreateExpiryHours] = useState(24)
+
+  // Login temporário — edit form. `undefined` = não alterar, `null` = tornar
+  // permanente (remove expiração), string ISO = nova expiração.
+  const [editExpiresAt, setEditExpiresAt] = useState<string | null | undefined>(undefined)
+  const [editExtendHours, setEditExtendHours] = useState(24)
+
   // Users popup (per tenant)
   const [usersTenant, setUsersTenant] = useState<Tenant | null>(null)
   const [tenantUsers, setTenantUsers] = useState<TenantUser[]>([])
@@ -144,10 +191,13 @@ export default function TenantsPage() {
 
   const editForm = useForm<EditForm>({ resolver: zodResolver(editSchema) })
 
-  function openEdit(tenant: Tenant) {
+  async function openEdit(tenant: Tenant) {
     setEditTenant(tenant)
     setEditModules(parseModulesConfig(tenant.modulesConfig))
+    setEditExpiresAt(undefined)
+    setEditExtendHours(24)
     editForm.reset({ name: tenant.name, phone: tenant.phone ?? '', mrrValue: tenant.mrrValue, setupFee: tenant.setupFee })
+    await loadTenantUsers(tenant)
   }
 
   async function onEdit(data: EditForm) {
@@ -156,6 +206,7 @@ export default function TenantsPage() {
       await superAdminApi.updateTenant(editTenant.id, {
         ...data,
         modulesConfig: JSON.stringify(editModules),
+        ...(editExpiresAt !== undefined ? { expiresAt: editExpiresAt } : {}),
       })
       toast.success('Tenant atualizado')
       setEditTenant(null)
@@ -188,11 +239,14 @@ export default function TenantsPage() {
       const result = await superAdminApi.createTenant({
         ...data,
         modulesConfig: JSON.stringify(createModules),
+        expiresAt: createTemporary ? hoursFromNowIso(createExpiryHours) : null,
       })
       const reactivated = (result as Tenant & { reactivated?: boolean }).reactivated
       toast.success(reactivated ? 'Arena reativada com os novos dados' : 'Tenant criado — login do admin já está ativo')
       setOpenModal(false)
       setCreateModules(DEFAULT_MODULES_CONFIG)
+      setCreateTemporary(false)
+      setCreateExpiryHours(24)
       reset()
       await load()
     } catch (err: unknown) {
@@ -229,8 +283,7 @@ export default function TenantsPage() {
     }
   }
 
-  async function openUsers(tenant: Tenant) {
-    setUsersTenant(tenant)
+  async function loadTenantUsers(tenant: Tenant) {
     setTenantUsers([])
     setUsersLoading(true)
     try {
@@ -240,6 +293,15 @@ export default function TenantsPage() {
     } finally {
       setUsersLoading(false)
     }
+  }
+
+  async function openUsers(tenant: Tenant) {
+    setUsersTenant(tenant)
+    await loadTenantUsers(tenant)
+  }
+
+  function handleUserUpdated(updated: TenantUser) {
+    setTenantUsers((prev) => prev.map((u) => (u.id === updated.id ? { ...u, ...updated } : u)))
   }
 
   const total = tenants.length
@@ -337,12 +399,12 @@ export default function TenantsPage() {
       {/* ── Create modal ── */}
       <Modal
         open={openModal}
-        onClose={() => { setOpenModal(false); reset(); setCreateModules(DEFAULT_MODULES_CONFIG) }}
+        onClose={() => { setOpenModal(false); reset(); setCreateModules(DEFAULT_MODULES_CONFIG); setCreateTemporary(false); setCreateExpiryHours(24) }}
         title="Novo Tenant"
         size="lg"
         footer={
           <>
-            <Button variant="secondary" onClick={() => { setOpenModal(false); reset(); setCreateModules(DEFAULT_MODULES_CONFIG) }}>Cancelar</Button>
+            <Button variant="secondary" onClick={() => { setOpenModal(false); reset(); setCreateModules(DEFAULT_MODULES_CONFIG); setCreateTemporary(false); setCreateExpiryHours(24) }}>Cancelar</Button>
             <Button onClick={handleSubmit(onSubmit)} loading={isSubmitting}>Criar Tenant</Button>
           </>
         }
@@ -441,6 +503,37 @@ export default function TenantsPage() {
               </div>
             </div>
           </div>
+
+          {/* Login temporário */}
+          <div className="border-t pt-4">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                className="w-4 h-4 accent-orange-500"
+                checked={createTemporary}
+                onChange={(e) => setCreateTemporary(e.target.checked)}
+              />
+              <Timer size={15} className="text-orange-500" />
+              Login temporário
+            </label>
+            <p className="text-xs text-gray-400 mt-1 mb-3">
+              Ao expirar, esta arena e todos os seus dados são excluídos automaticamente da plataforma.
+            </p>
+            {createTemporary && (
+              <div className="flex flex-col gap-1 max-w-xs">
+                <label className="text-sm font-medium text-gray-700">Duração do acesso</label>
+                <select
+                  value={createExpiryHours}
+                  onChange={(e) => setCreateExpiryHours(Number(e.target.value))}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                >
+                  {TEMP_DURATION_OPTIONS.map((opt) => (
+                    <option key={opt.hours} value={opt.hours}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
         </div>
       </Modal>
 
@@ -513,6 +606,92 @@ export default function TenantsPage() {
           <div className="border-t pt-4">
             <ModulePicker value={editModules} onChange={setEditModules} />
           </div>
+
+          {/* Login temporário */}
+          <div className="border-t pt-4">
+            <p className="text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-1.5"><Timer size={13} />Login temporário</p>
+            {(() => {
+              const effective = editExpiresAt === undefined ? (editTenant?.trialExpiresAt ?? null) : editExpiresAt
+              return effective ? (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center gap-2 rounded-lg bg-orange-50 border border-orange-200 px-3 py-2">
+                    <Clock size={15} className="text-orange-600 shrink-0" />
+                    <p className="text-sm text-orange-800">
+                      Acesso expira em <strong>{new Date(effective).toLocaleString('pt-BR')}</strong> ({formatExpiryLabel(effective)}) — a arena será excluída automaticamente.
+                    </p>
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-medium text-gray-600">Estender por</label>
+                      <select
+                        value={editExtendHours}
+                        onChange={(e) => setEditExtendHours(Number(e.target.value))}
+                        className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm bg-white outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200"
+                      >
+                        {TEMP_DURATION_OPTIONS.map((opt) => (
+                          <option key={opt.hours} value={opt.hours}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditExpiresAt(hoursFromNowIso(editExtendHours))}
+                      className="text-xs font-medium px-3 py-1.5 rounded-lg bg-orange-100 text-orange-700 hover:bg-orange-200 transition-colors"
+                    >
+                      Estender a partir de agora
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditExpiresAt(null)}
+                      className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
+                    >
+                      Tornar permanente
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-end gap-2">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-gray-600">Definir acesso temporário</label>
+                    <select
+                      value={editExtendHours}
+                      onChange={(e) => setEditExtendHours(Number(e.target.value))}
+                      className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm bg-white outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200"
+                    >
+                      {TEMP_DURATION_OPTIONS.map((opt) => (
+                        <option key={opt.hours} value={opt.hours}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditExpiresAt(hoursFromNowIso(editExtendHours))}
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-orange-100 text-orange-700 hover:bg-orange-200 transition-colors"
+                  >
+                    Aplicar
+                  </button>
+                </div>
+              )
+            })()}
+          </div>
+
+          <div className="border-t pt-4">
+            <p className="text-xs font-semibold text-gray-500 uppercase mb-3">Usuários da Arena</p>
+            {usersLoading ? (
+              <div className="flex items-center justify-center py-6 gap-3">
+                <Spinner size="sm" />
+                <span className="text-sm text-gray-400">Carregando usuários...</span>
+              </div>
+            ) : tenantUsers.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-4">Nenhum usuário cadastrado nesta arena</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {tenantUsers.map((u) => (
+                  <TenantUserRow key={u.id} user={u} onUpdated={handleUserUpdated} />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </Modal>
 
@@ -537,27 +716,100 @@ export default function TenantsPage() {
         ) : (
           <div className="flex flex-col gap-2">
             {tenantUsers.map((u) => (
-              <div key={u.id} className="flex items-center gap-3 rounded-xl border border-gray-200 px-4 py-3">
-                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
-                  {u.role === 'ADMIN' ? <Shield size={15} className="text-blue-600" /> : <UserIcon size={15} className="text-gray-500" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-gray-900 truncate">{u.name}</p>
-                  <p className="text-xs text-gray-400 flex items-center gap-1 truncate"><Mail size={11} /> {u.email}</p>
-                </div>
-                <span className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${u.role === 'ADMIN' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
-                  {u.role === 'ADMIN' ? 'Admin' : 'Operador'}
-                </span>
-                <span className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${u.active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${u.active ? 'bg-green-500' : 'bg-red-400'}`} />
-                  {u.active ? 'Ativo' : 'Inativo'}
-                </span>
-              </div>
+              <TenantUserRow key={u.id} user={u} onUpdated={handleUserUpdated} />
             ))}
           </div>
         )}
       </Modal>
     </SuperAdminLayout>
+  )
+}
+
+// ── TenantUserRow (view + inline edit) ─────────────────────────────────────────
+function TenantUserRow({ user, onUpdated }: { user: TenantUser; onUpdated: (u: TenantUser) => void }) {
+  const [editing, setEditing] = useState(false)
+  const form = useForm<EditUserForm>({ resolver: zodResolver(editUserSchema) })
+
+  function startEdit() {
+    form.reset({ name: user.name, role: user.role, active: user.active, password: '' })
+    setEditing(true)
+  }
+
+  async function onSave(data: EditUserForm) {
+    try {
+      const updated = await superAdminApi.updateUser(user.id, {
+        name: data.name,
+        role: data.role,
+        active: data.active,
+        ...(data.password ? { password: data.password } : {}),
+      })
+      toast.success('Usuário atualizado')
+      onUpdated(updated)
+      setEditing(false)
+    } catch {
+      toast.error('Erro ao atualizar usuário')
+    }
+  }
+
+  if (editing) {
+    return (
+      <div className="rounded-xl border border-orange-200 bg-orange-50/40 px-4 py-3 flex flex-col gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-gray-600">Nome</label>
+            <input {...form.register('name')} className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200" />
+            {form.formState.errors.name && <p className="text-xs text-red-500">{form.formState.errors.name.message}</p>}
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-gray-600">Função</label>
+            <select {...form.register('role')} className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm bg-white outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200">
+              <option value="OPERATOR">Operador</option>
+              <option value="ADMIN">Admin</option>
+            </select>
+          </div>
+        </div>
+        <Input label="Nova senha (opcional)" type="password" placeholder="Deixe em branco para manter" {...form.register('password')} error={form.formState.errors.password?.message} />
+        <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+          <input type="checkbox" className="w-4 h-4 accent-orange-500" {...form.register('active')} />
+          Usuário ativo
+        </label>
+        <div className="flex justify-end gap-2">
+          <button onClick={() => setEditing(false)} className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">
+            Cancelar
+          </button>
+          <button
+            onClick={form.handleSubmit(onSave)}
+            disabled={form.formState.isSubmitting}
+            className="text-xs font-medium px-3 py-1.5 rounded-lg bg-orange-500 text-white hover:bg-orange-600 transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
+          >
+            {form.formState.isSubmitting && <Spinner size="sm" />}
+            Salvar
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-gray-200 px-4 py-3">
+      <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
+        {user.role === 'ADMIN' ? <Shield size={15} className="text-blue-600" /> : <UserIcon size={15} className="text-gray-500" />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-gray-900 truncate">{user.name}</p>
+        <p className="text-xs text-gray-400 flex items-center gap-1 truncate"><Mail size={11} /> {user.email}</p>
+      </div>
+      <span className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${user.role === 'ADMIN' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+        {user.role === 'ADMIN' ? 'Admin' : 'Operador'}
+      </span>
+      <span className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${user.active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
+        <span className={`w-1.5 h-1.5 rounded-full ${user.active ? 'bg-green-500' : 'bg-red-400'}`} />
+        {user.active ? 'Ativo' : 'Inativo'}
+      </span>
+      <button onClick={startEdit} className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-orange-600 hover:bg-orange-50 transition-colors" title="Editar usuário">
+        <Pencil size={14} />
+      </button>
+    </div>
   )
 }
 
@@ -625,6 +877,13 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
           {tenant.active ? 'Ativo' : 'Inativo'}
         </span>
       </div>
+
+      {tenant.trialExpiresAt && (
+        <div className="flex items-center gap-1.5 mt-2 text-xs font-medium text-orange-700 bg-orange-50 border border-orange-200 rounded-md px-2 py-1 w-fit">
+          <Clock size={12} />
+          Login temporário — {formatExpiryLabel(tenant.trialExpiresAt)}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-xs text-gray-500">
         <span className="inline-flex items-center gap-1"><Users size={12} /> {tenant._count?.users ?? 0} usuário(s)</span>
