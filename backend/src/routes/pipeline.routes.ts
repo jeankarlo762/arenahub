@@ -7,6 +7,7 @@ import { authenticate, requireSuperAdmin } from '../middlewares/auth'
 import * as pipelineService from '../services/pipeline.service'
 import * as contractService from '../services/contract.service'
 import * as provisioningService from '../services/pipeline-provisioning.service'
+import * as stageConfigService from '../services/pipeline-stage-config.service'
 import {
   createLeadSchema,
   updateLeadSchema,
@@ -14,6 +15,9 @@ import {
   scheduleDeliverySchema,
   followUpSchema,
   provisionSchema,
+  createStageConfigSchema,
+  updateStageColorSchema,
+  reorderStageConfigSchema,
 } from '../schemas/pipeline.schema'
 
 const MAX_IMPORT_ROWS = 5000
@@ -149,6 +153,30 @@ export async function pipelineRoutes(app: FastifyInstance) {
   app.patch<{ Params: { id: string } }>('/leads/:id/followup', async (req, reply: FastifyReply) => {
     const { milestone, done } = followUpSchema.parse(req.body)
     return reply.send(await pipelineService.toggleFollowUp(req.params.id, milestone, done))
+  })
+
+  // ---------- Configuração das colunas do Pipeline ----------
+  app.get('/stages', async (_req, reply: FastifyReply) => {
+    return reply.send(await stageConfigService.listStageConfigs())
+  })
+
+  app.post('/stages', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { label, color } = createStageConfigSchema.parse(req.body)
+    return reply.status(201).send(await stageConfigService.createCustomStage(label, color))
+  })
+
+  app.patch<{ Params: { key: string } }>('/stages/:key/color', async (req, reply: FastifyReply) => {
+    const { color } = updateStageColorSchema.parse(req.body)
+    return reply.send(await stageConfigService.setBuiltInColor(req.params.key, color))
+  })
+
+  app.delete<{ Params: { key: string } }>('/stages/:key', async (req, reply: FastifyReply) => {
+    return reply.send(await stageConfigService.deleteCustomStage(req.params.key))
+  })
+
+  app.post('/stages/reorder', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { stageKeys } = reorderStageConfigSchema.parse(req.body)
+    return reply.send(await stageConfigService.reorderCustomStages(stageKeys))
   })
 
   // ---------- Configuração (provisionamento) ----------

@@ -1,5 +1,6 @@
 import { prisma } from '../config/database'
 import { CreateLeadInput, UpdateLeadInput, PipelineStage } from '../schemas/pipeline.schema'
+import { isKnownStage } from './pipeline-stage-config.service'
 
 const FOLLOWUP_FIELD: Record<number, 'followUp3At' | 'followUp7At' | 'followUp10At' | 'followUp15At'> = {
   3: 'followUp3At',
@@ -59,7 +60,7 @@ export async function deleteLead(id: string) {
  * transição não é permitida, pra ser chamada tanto pelo PATCH de etapa quanto
  * (indiretamente, já satisfeita) pelo fim do provisionamento.
  */
-function assertStageTransition(lead: { tenantId: string | null; contract: { status: string } | null }, target: PipelineStage) {
+function assertStageTransition(lead: { tenantId: string | null; contract: { status: string } | null }, target: string) {
   if (target === 'CONFIGURACAO' && lead.contract?.status !== 'SIGNED') {
     throw Object.assign(new Error('O contrato precisa estar assinado antes de ir para Configuração'), { statusCode: 400 })
   }
@@ -68,10 +69,13 @@ function assertStageTransition(lead: { tenantId: string | null; contract: { stat
   }
 }
 
-export async function changeStage(id: string, stage: PipelineStage) {
+export async function changeStage(id: string, stage: string) {
   const lead = await getLead(id)
+  if (!(await isKnownStage(stage))) {
+    throw Object.assign(new Error('Etapa inválida'), { statusCode: 400 })
+  }
   assertStageTransition(lead, stage)
-  return prisma.pipelineLead.update({ where: { id }, data: { stage } })
+  return prisma.pipelineLead.update({ where: { id }, data: { stage, stageChangedAt: new Date() } })
 }
 
 // Vincula um contrato (criado via /superadmin/contracts) ao lead. Só empurra
@@ -79,16 +83,22 @@ export async function changeStage(id: string, stage: PipelineStage) {
 // mover um lead que já avançou mais.
 export async function linkContract(id: string, contractId: string) {
   const lead = await getLead(id)
-  const data: { contractId: string; stage?: PipelineStage } = { contractId }
-  if (lead.stage === 'CADASTRO') data.stage = 'CONTRATO'
+  const data: { contractId: string; stage?: PipelineStage; stageChangedAt?: Date } = { contractId }
+  if (lead.stage === 'CADASTRO') {
+    data.stage = 'CONTRATO'
+    data.stageChangedAt = new Date()
+  }
   return prisma.pipelineLead.update({ where: { id }, data })
 }
 
 export async function scheduleDelivery(id: string, scheduledDeliveryAt: Date) {
   const lead = await getLead(id)
   if (!lead.tenantId) throw Object.assign(new Error('Configure a arena antes de agendar a entrega'), { statusCode: 400 })
-  const data: { scheduledDeliveryAt: Date; stage?: PipelineStage } = { scheduledDeliveryAt }
-  if (lead.stage === 'CONFIGURACAO' || lead.stage === 'PRONTO') data.stage = 'ENTREGA'
+  const data: { scheduledDeliveryAt: Date; stage?: PipelineStage; stageChangedAt?: Date } = { scheduledDeliveryAt }
+  if (lead.stage === 'CONFIGURACAO' || lead.stage === 'PRONTO') {
+    data.stage = 'ENTREGA'
+    data.stageChangedAt = new Date()
+  }
   return prisma.pipelineLead.update({ where: { id }, data })
 }
 
@@ -97,7 +107,7 @@ export async function markDelivered(id: string) {
   if (!lead.tenantId) throw Object.assign(new Error('Configure a arena antes de marcar como entregue'), { statusCode: 400 })
   return prisma.pipelineLead.update({
     where: { id },
-    data: { deliveredAt: lead.deliveredAt ?? new Date(), stage: 'ENTREGA_RECENTE' },
+    data: { deliveredAt: lead.deliveredAt ?? new Date(), stage: 'ENTREGA_RECENTE', stageChangedAt: new Date() },
   })
 }
 

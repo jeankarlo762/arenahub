@@ -20,7 +20,11 @@ export const createLeadSchema = z.object({
   contactName: z.string().min(1, 'Nome do contato obrigatório'),
   email: z.string().email('Email inválido'),
   phone: z.string().min(1, 'Telefone obrigatório'),
-  document: z.string().optional(),
+  document: z.string().optional().refine((v) => {
+    if (!v) return true
+    const digits = v.replace(/\D/g, '')
+    return digits.length === 11 || digits.length === 14
+  }, 'CPF/CNPJ deve ter 11 (CPF) ou 14 (CNPJ) dígitos'),
   address: z.string().optional(),
   mrrValue: z.coerce.number().min(0).default(0),
   setupFee: z.coerce.number().min(0).default(0),
@@ -29,8 +33,26 @@ export const createLeadSchema = z.object({
 
 export const updateLeadSchema = createLeadSchema.partial()
 
+// Aceita tanto as 7 etapas fixas quanto chaves de etapas customizadas
+// (CUSTOM_...) — a validação de que a chave realmente existe é feita no
+// service (não dá pra expressar "existe na tabela" num enum estático do Zod).
 export const stageChangeSchema = z.object({
-  stage: pipelineStageSchema,
+  stage: z.string().min(1),
+})
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
+
+export const createStageConfigSchema = z.object({
+  label: z.string().min(1, 'Nome da etapa obrigatório').max(40),
+  color: z.string().regex(HEX_COLOR, 'Cor inválida').default('#ef4444'),
+})
+
+export const updateStageColorSchema = z.object({
+  color: z.string().regex(HEX_COLOR, 'Cor inválida'),
+})
+
+export const reorderStageConfigSchema = z.object({
+  stageKeys: z.array(z.string()).min(1),
 })
 
 export const scheduleDeliverySchema = z.object({

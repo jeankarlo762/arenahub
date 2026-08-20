@@ -523,6 +523,7 @@ model Contract {
 model PipelineLead {
   id                  String    @id @default(cuid())
   stage               String    @default("CADASTRO")
+  stageChangedAt      DateTime  @default(now()) // quando `stage` mudou pela última vez — base do "tempo na etapa"
   archived            Boolean   @default(false)
 
   arenaName           String
@@ -552,6 +553,21 @@ model PipelineLead {
   updatedAt           DateTime  @updatedAt
 
   @@index([stage])
+}
+
+// Configuração visual/estrutural das colunas do Pipeline.
+// - Etapas fixas (CADASTRO..ATIVO): só a cor é configurável aqui — nome,
+//   ordem e automações continuam fixos no código.
+// - Etapas customizadas (isCustom=true, stageKey = "CUSTOM_<cuid>"): colunas
+//   extras sem automação, criadas/reordenadas/removidas livremente.
+model PipelineStageConfig {
+  id        String   @id @default(cuid())
+  stageKey  String   @unique
+  label     String // usado só pelas customizadas — etapas fixas usam o nome do código
+  color     String   @default("#ef4444")
+  isCustom  Boolean  @default(false)
+  position  Int      @default(0) // ordena as customizadas entre si
+  createdAt DateTime @default(now())
 }
 
 // Trilha de auditoria — registra toda criação/edição/exclusão feita no sistema.
