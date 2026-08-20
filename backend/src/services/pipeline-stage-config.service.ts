@@ -57,18 +57,20 @@ export async function setBuiltInColor(stageKey: string, color: string) {
 }
 
 export async function createCustomStage(label: string, color: string) {
-  const last = await prisma.pipelineStageConfig.findFirst({
-    where: { isCustom: true },
-    orderBy: { position: 'desc' },
-  })
-  await prisma.pipelineStageConfig.create({
-    data: {
-      stageKey: `CUSTOM_${randomUUID()}`,
-      label,
-      color,
-      isCustom: true,
-      position: (last?.position ?? -1) + 1,
-    },
+  await prisma.$transaction(async (tx) => {
+    const last = await tx.pipelineStageConfig.findFirst({
+      where: { isCustom: true },
+      orderBy: { position: 'desc' },
+    })
+    await tx.pipelineStageConfig.create({
+      data: {
+        stageKey: `CUSTOM_${randomUUID()}`,
+        label,
+        color,
+        isCustom: true,
+        position: (last?.position ?? -1) + 1,
+      },
+    })
   })
   return listStageConfigs()
 }
@@ -78,14 +80,16 @@ export async function deleteCustomStage(stageKey: string) {
   if (!config || !config.isCustom) {
     throw Object.assign(new Error('Etapa customizada não encontrada'), { statusCode: 404 })
   }
-  const inUse = await prisma.pipelineLead.count({ where: { stage: stageKey } })
-  if (inUse > 0) {
-    throw Object.assign(
-      new Error(`Existem ${inUse} lead(s) nesta etapa — mova-os antes de excluir`),
-      { statusCode: 409 },
-    )
-  }
-  await prisma.pipelineStageConfig.delete({ where: { stageKey } })
+  await prisma.$transaction(async (tx) => {
+    const inUse = await tx.pipelineLead.count({ where: { stage: stageKey } })
+    if (inUse > 0) {
+      throw Object.assign(
+        new Error(`Existem ${inUse} lead(s) nesta etapa — mova-os antes de excluir`),
+        { statusCode: 409 },
+      )
+    }
+    await tx.pipelineStageConfig.delete({ where: { stageKey } })
+  })
   return listStageConfigs()
 }
 

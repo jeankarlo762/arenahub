@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { prisma } from '../config/database'
 import { env } from '../config/env'
 import { encryptSecret, decryptSecret } from '../utils/crypto'
@@ -35,7 +36,32 @@ export async function getConfig() {
     configured: !!row?.apiTokenEnc || !!env.ZAPSIGN_API_TOKEN,
     sandbox: row?.sandbox ?? false,
     active: row?.active ?? true,
+    // Segredo do path do webhook: precisa ser colado na URL configurada no
+    // painel do ZapSign (…/api/zapsign/webhook/<webhookSecret>) pra que o
+    // endpoint aceite os eventos recebidos.
+    webhookSecret: await ensureWebhookSecret(),
   }
+}
+
+// Segredo aleatório que autentica o remetente do webhook (a URL configurada
+// no ZapSign precisa incluí-lo). Gerado uma única vez e guardado criptografado.
+async function ensureWebhookSecret(): Promise<string> {
+  const row = await getRow()
+  if (row?.webhookSecretEnc) return decryptSecret(row.webhookSecretEnc)
+  const secret = crypto.randomBytes(24).toString('hex')
+  await prisma.zapSignConfig.upsert({
+    where: { id: CONFIG_ID },
+    create: { id: CONFIG_ID, webhookSecretEnc: encryptSecret(secret) },
+    update: { webhookSecretEnc: encryptSecret(secret) },
+  })
+  return secret
+}
+
+// Usado pela rota do webhook para validar o segredo recebido na URL.
+export async function getWebhookSecret(): Promise<string | null> {
+  const row = await getRow()
+  if (!row?.webhookSecretEnc) return null
+  return decryptSecret(row.webhookSecretEnc)
 }
 
 export async function setConfig(data: { apiToken?: string; sandbox?: boolean; active?: boolean }) {
@@ -79,6 +105,9 @@ export async function createDocument(input: CreateDocInput): Promise<CreateDocRe
     throw Object.assign(new Error('ZapSign não configurado (defina o token na aba Integrações)'), { statusCode: 400 })
   }
   const baseUrl = await getBaseUrl()
+  // Garante que o segredo do webhook já exista antes do primeiro documento
+  // ser enviado — sem ele, o webhook de assinatura chegaria e seria rejeitado.
+  await ensureWebhookSecret()
 
   const signer: Record<string, unknown> = {
     name: input.signerName,

@@ -37,6 +37,13 @@ export async function provisionTenant(leadId: string, input: ProvisionInput) {
   }
 
   await tenantStore.run({ tenantId, user: getUser() ?? null }, async () => {
+    // Idempotência em reexecuções: se uma tentativa anterior já commitou a
+    // transação abaixo (quadras/produtos/clientes) mas falhou antes do
+    // changeStage final, uma quadra já existe pro tenant — pula a recriação
+    // (que não é idempotente) e só garante o avanço de etapa no final.
+    const alreadyProvisioned = await prisma.court.count({ where: { tenantId } })
+    if (alreadyProvisioned > 0) return
+
     try {
       await prisma.$transaction(async (tx) => {
         for (const court of input.courts) {

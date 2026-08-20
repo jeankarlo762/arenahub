@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma, Db } from '../config/database'
 import { generateContractPdf, ContractPdfInput } from './contract-pdf.service'
 import { createDocument, parseWebhook } from './zapsign.service'
 
@@ -37,8 +37,8 @@ export async function getContract(id: string) {
   return c
 }
 
-export async function createContract(input: ContractInput, createdBy?: string) {
-  return prisma.contract.create({
+export async function createContract(input: ContractInput, createdBy?: string, client: Db = prisma) {
+  return client.contract.create({
     data: {
       clientName: input.clientName,
       clientDocument: input.clientDocument ?? null,
@@ -88,7 +88,14 @@ export async function updateContract(id: string, input: Partial<ContractInput>) 
 }
 
 export async function deleteContract(id: string) {
-  await getContract(id)
+  const existing = await getContract(id)
+  // Documento legal enviado/assinado não pode ser apagado — só cancelar.
+  if (existing.status !== 'DRAFT') {
+    throw Object.assign(
+      new Error('Contrato enviado/assinado não pode ser excluído — cancele-o em vez disso'),
+      { statusCode: 409 },
+    )
+  }
   return prisma.contract.delete({ where: { id } })
 }
 
@@ -165,11 +172,12 @@ export async function handleWebhook(payload: unknown) {
   const w = parseWebhook(payload)
   if (!w.isSigned) return { handled: false }
 
-  const contract = w.token
+  let contract = w.token
     ? await prisma.contract.findFirst({ where: { zapsignToken: w.token } })
-    : w.externalId
-      ? await prisma.contract.findFirst({ where: { id: w.externalId } })
-      : null
+    : null
+  if (!contract && w.externalId) {
+    contract = await prisma.contract.findFirst({ where: { id: w.externalId } })
+  }
 
   if (!contract) return { handled: false }
   if (contract.signed) return { handled: true }

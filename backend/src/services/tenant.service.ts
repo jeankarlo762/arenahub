@@ -35,29 +35,33 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
       throw Object.assign(new Error('Email do admin já está em uso'), { statusCode: 409, code: 'CONFLICT' })
     }
 
-    const tenant = await prisma.tenant.update({
-      where: { id: existingTenant.id },
-      data: {
-        name: input.name,
-        phone: input.phone,
-        mrrValue: input.mrrValue,
-        setupFee: input.setupFee,
-        modulesConfig: input.modulesConfig ?? null,
-        active: true,
-        trialExpiresAt: input.expiresAt ?? null,
-      },
-    })
+    const tenant = await prisma.$transaction(async (tx) => {
+      const updated = await tx.tenant.update({
+        where: { id: existingTenant.id },
+        data: {
+          name: input.name,
+          phone: input.phone,
+          mrrValue: input.mrrValue,
+          setupFee: input.setupFee,
+          modulesConfig: input.modulesConfig ?? null,
+          active: true,
+          trialExpiresAt: input.expiresAt ?? null,
+        },
+      })
 
-    if (existingUser) {
-      await prisma.user.update({
-        where: { id: existingUser.id },
-        data: { name: input.adminName, passwordHash, role: 'ADMIN', active: true },
-      })
-    } else {
-      await prisma.user.create({
-        data: { name: input.adminName, email: input.adminEmail, passwordHash, role: 'ADMIN', tenantId: tenant.id },
-      })
-    }
+      if (existingUser) {
+        await tx.user.update({
+          where: { id: existingUser.id },
+          data: { name: input.adminName, passwordHash, role: 'ADMIN', active: true },
+        })
+      } else {
+        await tx.user.create({
+          data: { name: input.adminName, email: input.adminEmail, passwordHash, role: 'ADMIN', tenantId: updated.id },
+        })
+      }
+
+      return updated
+    })
 
     return { tenant, reactivated: true }
   }

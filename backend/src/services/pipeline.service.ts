@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma, Db } from '../config/database'
 import { CreateLeadInput, UpdateLeadInput, PipelineStage } from '../schemas/pipeline.schema'
 import { isKnownStage } from './pipeline-stage-config.service'
 
@@ -60,7 +60,13 @@ export async function deleteLead(id: string) {
  * transição não é permitida, pra ser chamada tanto pelo PATCH de etapa quanto
  * (indiretamente, já satisfeita) pelo fim do provisionamento.
  */
-function assertStageTransition(lead: { tenantId: string | null; contract: { status: string } | null }, target: string) {
+function assertStageTransition(
+  lead: { tenantId: string | null; contractId: string | null; contract: { status: string } | null },
+  target: string,
+) {
+  if (target === 'CONTRATO' && !lead.contractId) {
+    throw Object.assign(new Error('Vincule um contrato ao lead antes de avançar para Contrato'), { statusCode: 400 })
+  }
   if (target === 'CONFIGURACAO' && lead.contract?.status !== 'SIGNED') {
     throw Object.assign(new Error('O contrato precisa estar assinado antes de ir para Configuração'), { statusCode: 400 })
   }
@@ -81,14 +87,14 @@ export async function changeStage(id: string, stage: string) {
 // Vincula um contrato (criado via /superadmin/contracts) ao lead. Só empurra
 // a etapa pra CONTRATO na primeira vez — reeditar o contrato depois não deve
 // mover um lead que já avançou mais.
-export async function linkContract(id: string, contractId: string) {
+export async function linkContract(id: string, contractId: string, client: Db = prisma) {
   const lead = await getLead(id)
   const data: { contractId: string; stage?: PipelineStage; stageChangedAt?: Date } = { contractId }
   if (lead.stage === 'CADASTRO') {
     data.stage = 'CONTRATO'
     data.stageChangedAt = new Date()
   }
-  return prisma.pipelineLead.update({ where: { id }, data })
+  return client.pipelineLead.update({ where: { id }, data })
 }
 
 export async function scheduleDelivery(id: string, scheduledDeliveryAt: Date) {

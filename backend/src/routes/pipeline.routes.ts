@@ -4,6 +4,7 @@ import multipart from '@fastify/multipart'
 import ExcelJS from 'exceljs'
 import { parse as parseCsv } from 'csv-parse/sync'
 import { authenticate, requireSuperAdmin } from '../middlewares/auth'
+import { prisma } from '../config/database'
 import * as pipelineService from '../services/pipeline.service'
 import * as contractService from '../services/contract.service'
 import * as provisioningService from '../services/pipeline-provisioning.service'
@@ -46,16 +47,17 @@ interface ParsedRow {
   warnings: string[]
 }
 
-function rowsFromAoa(aoa: unknown[][]): ParsedRow[] {
-  if (aoa.length === 0) return []
+function rowsFromAoa(aoa: unknown[][]): { rows: ParsedRow[]; totalRows: number; truncated: boolean } {
+  if (aoa.length === 0) return { rows: [], totalRows: 0, truncated: false }
   const [headerRow, ...dataRows] = aoa
   const columns = headerRow.map((h) => {
     const key = String(h ?? '').trim().toLowerCase()
     return HEADER_ALIASES[key]
   })
 
-  return dataRows
-    .filter((row) => row.some((cell) => String(cell ?? '').trim() !== ''))
+  const nonEmptyRows = dataRows.filter((row) => row.some((cell) => String(cell ?? '').trim() !== ''))
+
+  const rows = nonEmptyRows
     .slice(0, MAX_IMPORT_ROWS)
     .map((row) => {
       const rec: Partial<Record<'firstName' | 'lastName' | 'phone', string>> = {}
@@ -79,6 +81,8 @@ function rowsFromAoa(aoa: unknown[][]): ParsedRow[] {
 
       return { firstName, lastName: lastName || '—', phone: rec.phone, warnings }
     })
+
+  return { rows, totalRows: nonEmptyRows.length, truncated: nonEmptyRows.length > MAX_IMPORT_ROWS }
 }
 
 export async function pipelineRoutes(app: FastifyInstance) {
@@ -128,15 +132,18 @@ export async function pipelineRoutes(app: FastifyInstance) {
     if (lead.contractId) {
       return reply.status(409).send({ error: true, message: 'Lead já tem um contrato vinculado', code: 'CONFLICT' })
     }
-    const contract = await contractService.createContract({
-      clientName: lead.contactName,
-      clientDocument: lead.document,
-      clientEmail: lead.email,
-      clientPhone: lead.phone,
-      clientAddress: lead.address,
-      monthlyValue: Number(lead.mrrValue),
-    }, req.user.id)
-    const updated = await pipelineService.linkContract(req.params.id, contract.id)
+    const { contract, updated } = await prisma.$transaction(async (tx) => {
+      const contract = await contractService.createContract({
+        clientName: lead.contactName,
+        clientDocument: lead.document,
+        clientEmail: lead.email,
+        clientPhone: lead.phone,
+        clientAddress: lead.address,
+        monthlyValue: Number(lead.mrrValue),
+      }, req.user.id, tx)
+      const updated = await pipelineService.linkContract(req.params.id, contract.id, tx)
+      return { contract, updated }
+    })
     return reply.status(201).send({ lead: updated, contract })
   })
 
@@ -194,23 +201,26 @@ export async function pipelineRoutes(app: FastifyInstance) {
     const buffer = await file.toBuffer()
     const isCsv = /\.csv$/i.test(file.filename) || file.mimetype === 'text/csv'
 
-    let aoa: unknown[][]
-    if (isCsv) {
-      aoa = parseCsv(buffer, { skip_empty_lines: true, bom: true }) as unknown[][]
-    } else {
-      const workbook = new ExcelJS.Workbook()
-      await workbook.xlsx.load(buffer as unknown as ArrayBuffer)
-      const sheet = workbook.worksheets[0]
-      if (!sheet) {
-        return reply.status(400).send({ error: true, message: 'Planilha vazia', code: 'BAD_REQUEST' })
+    let aoa: unknown[][] = []
+    try {
+      if (isCsv) {
+        aoa = parseCsv(buffer, { skip_empty_lines: true, bom: true }) as unknown[][]
+      } else {
+        const workbook = new ExcelJS.Workbook()
+        await workbook.xlsx.load(buffer as unknown as ArrayBuffer)
+        const sheet = workbook.worksheets[0]
+        if (!sheet) {
+          return reply.status(400).send({ error: true, message: 'Planilha vazia', code: 'BAD_REQUEST' })
+        }
+        sheet.eachRow((row) => {
+          // ExcelJS row.values is 1-indexed with a leading empty slot.
+          aoa.push((row.values as unknown[]).slice(1).map((v) => (v && typeof v === 'object' && 'text' in (v as object) ? (v as { text: string }).text : v)))
+        })
       }
-      aoa = []
-      sheet.eachRow((row) => {
-        // ExcelJS row.values is 1-indexed with a leading empty slot.
-        aoa.push((row.values as unknown[]).slice(1).map((v) => (v && typeof v === 'object' && 'text' in (v as object) ? (v as { text: string }).text : v)))
-      })
+    } catch {
+      return reply.status(400).send({ error: true, message: 'Arquivo inválido — envie um .csv ou .xlsx', code: 'BAD_REQUEST' })
     }
 
-    return reply.send({ rows: rowsFromAoa(aoa) })
+    return reply.send(rowsFromAoa(aoa))
   })
 }
