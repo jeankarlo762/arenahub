@@ -8,7 +8,7 @@ export default function Testimonials() {
       <div className="max-w-6xl mx-auto px-4 md:px-6">
         <AnimatedSection className="text-center mb-16">
           <span
-            className="text-xs text-[#B80000] uppercase tracking-widest"
+            className="text-xs text-brand-red uppercase tracking-widest"
             style={{ fontFamily: '"JetBrains Mono", monospace' }}
           >
             // DEPOIMENTOS
@@ -18,7 +18,7 @@ export default function Testimonials() {
             style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
           >
             Quem já usa<br />
-            <span className="text-[#B80000]">fala por nós.</span>
+            <span className="text-brand-red">fala por nós.</span>
           </h2>
         </AnimatedSection>
 
@@ -26,12 +26,12 @@ export default function Testimonials() {
           {TESTIMONIALS.map((t, i) => (
             <AnimatedSection key={i} delay={i * 0.08}>
               <div className="flex flex-col gap-5 p-6 rounded-xl border border-white/8 bg-white/[0.02] h-full">
-                <Quote size={18} className="text-[#B80000]" />
+                <Quote size={18} className="text-brand-red" />
                 <p className="text-white text-sm leading-relaxed flex-1 italic">{t.text}</p>
                 <div className="flex items-center gap-3 pt-4 border-t border-white/8">
-                  <div className="w-9 h-9 rounded-full bg-[#B80000]/15 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-brand-red/15 flex items-center justify-center shrink-0">
                     <span
-                      className="text-sm font-black italic text-[#B80000]"
+                      className="text-sm font-black italic text-brand-red"
                       style={{ fontFamily: '"Archivo", sans-serif' }}
                     >
                       {t.name.charAt(0)}

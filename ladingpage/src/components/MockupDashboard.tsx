@@ -49,7 +49,7 @@ export default function MockupDashboard() {
                 {stat.label}
               </p>
               <p className="text-base font-semibold text-white leading-none">{stat.value}</p>
-              <p className="text-xs text-[#B80000] mt-1">{stat.trend}</p>
+              <p className="text-xs text-brand-red mt-1">{stat.trend}</p>
             </div>
           ))}
         </div>
@@ -58,7 +58,7 @@ export default function MockupDashboard() {
         <div className="rounded-lg border border-white/8 overflow-hidden" style={{ background: '#0A0A0A' }}>
           <div className="px-3 py-2 border-b border-white/8 flex items-center justify-between">
             <span className="text-xs font-semibold text-white/70">Agenda de hoje</span>
-            <span className="text-[10px] text-[#B80000] uppercase tracking-wider" style={{ fontFamily: '"JetBrains Mono", monospace' }}>
+            <span className="text-[10px] text-brand-red uppercase tracking-wider" style={{ fontFamily: '"JetBrains Mono", monospace' }}>
               Sábado
             </span>
           </div>

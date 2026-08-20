@@ -12,9 +12,9 @@ export default function Footer() {
 
   return (
     <footer className="relative border-t border-white/8" style={{ background: '#0A0A0A' }}>
-      {/* Diagonal amber accent bottom */}
+      {/* Diagonal brand red accent bottom */}
       <div
-        className="absolute bottom-0 right-0 left-0 h-px bg-[#B80000] opacity-20"
+        className="absolute bottom-0 right-0 left-0 h-px bg-brand-red opacity-20"
         style={{ transform: 'skewX(-9deg)' }}
       />
 
@@ -68,7 +68,7 @@ export default function Footer() {
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 text-sm text-white hover:text-white transition-colors"
               >
-                <span className="text-[#B80000] text-xs font-bold">IG</span>
+                <span className="text-brand-red text-xs font-bold">IG</span>
                 {LINKS.instagram}
               </a>
             </div>
@@ -81,7 +81,7 @@ export default function Footer() {
           </p>
           <div className="flex items-center gap-1 text-xs text-white">
             <span>Feito com</span>
-            <span className="text-[#B80000]">♥</span>
+            <span className="text-brand-red">♥</span>
             <span>pela MK Sistemas</span>
           </div>
         </div>

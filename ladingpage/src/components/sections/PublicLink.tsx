@@ -18,7 +18,7 @@ export default function PublicLink() {
           <div>
             <AnimatedSection>
               <span
-                className="text-xs text-[#B80000] uppercase tracking-widest"
+                className="text-xs text-brand-red uppercase tracking-widest"
                 style={{ fontFamily: '"JetBrains Mono", monospace' }}
               >
                 // AGENDAMENTO AUTOMÁTICO
@@ -31,7 +31,7 @@ export default function PublicLink() {
                 style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
               >
                 Seu cliente<br />
-                <span className="text-[#B80000]">reserva sozinho.</span>
+                <span className="text-brand-red">reserva sozinho.</span>
               </h2>
             </AnimatedSection>
 
@@ -45,7 +45,7 @@ export default function PublicLink() {
               {benefits.map((b, i) => (
                 <AnimatedSection key={i} delay={0.28 + i * 0.07}>
                   <div className="flex items-start gap-3">
-                    <CheckCircle size={16} className="text-[#B80000] shrink-0 mt-0.5" />
+                    <CheckCircle size={16} className="text-brand-red shrink-0 mt-0.5" />
                     <p className="text-white text-sm">{b}</p>
                   </div>
                 </AnimatedSection>

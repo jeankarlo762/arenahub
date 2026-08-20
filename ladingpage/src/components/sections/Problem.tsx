@@ -9,7 +9,7 @@ export default function Problem() {
         <div className="max-w-2xl mx-auto text-center md:text-left md:mx-0">
           <AnimatedSection>
             <span
-              className="text-xs text-[#B80000] uppercase tracking-widest"
+              className="text-xs text-brand-red uppercase tracking-widest"
               style={{ fontFamily: '"JetBrains Mono", monospace' }}
             >
               // HOJE

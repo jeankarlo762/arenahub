@@ -26,7 +26,7 @@ export default function About() {
               style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
             >
               Sobre a<br />
-              <span className="text-[#B80000]">MK Sistemas</span>
+              <span className="text-brand-red">MK Sistemas</span>
             </h2>
           </AnimatedSection>
 
@@ -44,7 +44,7 @@ export default function About() {
               href="https://www.instagram.com/mksistemas.com.br/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm text-[#B80000] hover:text-[#DEB966] transition-colors"
+              className="inline-flex items-center gap-2 text-sm text-brand-red hover:text-[#DEB966] transition-colors"
             >
               Conheça a MK Sistemas
               <ArrowRight size={14} />

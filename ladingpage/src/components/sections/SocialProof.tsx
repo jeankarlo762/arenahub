@@ -3,7 +3,7 @@ import { SOCIAL_PROOF } from '../../content';
 
 export default function SocialProof() {
   return (
-    <section className="py-16 relative overflow-hidden" style={{ background: '#B80000' }}>
+    <section className="py-16 relative overflow-hidden" style={{ background: 'var(--color-brand-red)' }}>
       {/* Diagonal texture */}
       <div
         className="absolute inset-0 opacity-[0.07] pointer-events-none"

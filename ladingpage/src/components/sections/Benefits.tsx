@@ -10,7 +10,7 @@ export default function Benefits() {
       <div className="max-w-6xl mx-auto px-4 md:px-6">
         <AnimatedSection className="text-center mb-16">
           <span
-            className="text-xs text-[#B80000] uppercase tracking-widest"
+            className="text-xs text-brand-red uppercase tracking-widest"
             style={{ fontFamily: '"JetBrains Mono", monospace' }}
           >
             // RESULTADO
@@ -20,7 +20,7 @@ export default function Benefits() {
             style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
           >
             O que muda no<br />
-            <span className="text-[#B80000]">seu negócio.</span>
+            <span className="text-brand-red">seu negócio.</span>
           </h2>
         </AnimatedSection>
 
@@ -37,12 +37,12 @@ export default function Benefits() {
                   >
                     <div className="flex items-end gap-3 mb-1">
                       <span
-                        className="text-5xl font-black italic text-[#B80000] leading-none"
+                        className="text-5xl font-black italic text-brand-red leading-none"
                         style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.04em' }}
                       >
                         {benefit.stat}
                       </span>
-                      {Icon && <Icon size={22} className="text-[#B80000]/60 mb-1" />}
+                      {Icon && <Icon size={22} className="text-brand-red/60 mb-1" />}
                     </div>
                     <span
                       className="text-[10px] text-white uppercase tracking-widest"
@@ -52,7 +52,7 @@ export default function Benefits() {
                     </span>
                   </div>
 
-                  {/* Divider with amber accent */}
+                  {/* Divider with brand red accent */}
                   <div className="h-px w-full" style={{ background: 'rgba(242,183,5,0.2)' }} />
 
                   {/* Bottom: title + description */}

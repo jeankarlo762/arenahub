@@ -4,9 +4,7 @@
 // ============================================================
 
 export const LINKS = {
-  whatsapp: 'https://wa.me/5548991221256',
-  form: '[URL_DO_FORM]',
-  companySite: '[URL_SITE_EMPRESA]',
+  whatsapp: 'https://wa.me/5548991221256?text=Ol%C3%A1!%20Tenho%20interesse%20no%20ArenaHub.',
   contact: 'contato@mksistemas.com.br',
   instagram: '@mksistemas.com.br',
 };

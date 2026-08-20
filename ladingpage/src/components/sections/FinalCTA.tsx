@@ -4,7 +4,7 @@ import { LINKS } from '../../content';
 
 export default function FinalCTA() {
   return (
-    <section className="relative overflow-hidden py-24" style={{ background: '#B80000' }}>
+    <section className="relative overflow-hidden py-24" style={{ background: 'var(--color-brand-red)' }}>
       {/* Diagonal texture */}
       <div
         className="absolute inset-0 opacity-10 pointer-events-none"

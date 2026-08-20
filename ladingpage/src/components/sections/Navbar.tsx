@@ -51,7 +51,7 @@ export default function Navbar() {
           href={LINKS.whatsapp}
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden md:inline-flex items-center gap-2 bg-[#B80000] text-white font-semibold text-sm px-4 py-2 rounded hover:bg-[#8F0000] transition-colors"
+          className="hidden md:inline-flex items-center gap-2 bg-brand-red text-white font-semibold text-sm px-4 py-2 rounded hover:bg-[#8F0000] transition-colors"
         >
           <MessageCircle size={15} />
           Tenho interesse
@@ -85,7 +85,7 @@ export default function Navbar() {
               href={LINKS.whatsapp}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center justify-center gap-2 bg-[#B80000] text-white font-semibold text-sm px-4 py-3 rounded text-center"
+              className="mt-3 inline-flex items-center justify-center gap-2 bg-brand-red text-white font-semibold text-sm px-4 py-3 rounded text-center"
               onClick={() => setOpen(false)}
             >
               <MessageCircle size={15} />
