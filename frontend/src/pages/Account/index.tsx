@@ -32,7 +32,7 @@ export default function AccountPage() {
         const parts = (u.name ?? '').trim().split(/\s+/)
         setFirstName(parts[0] ?? '')
         setLastName(parts.slice(1).join(' '))
-        setPhone(u.phone ?? '')
+        setPhone(formatPhone(u.phone ?? ''))
         setEmail(u.email)
         setRole(u.role)
       })

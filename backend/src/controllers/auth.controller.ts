@@ -3,13 +3,25 @@ import { z } from 'zod'
 import * as authService from '../services/auth.service'
 import { loginSchema, refreshSchema } from '../schemas/auth.schema'
 
+// Telefone é normalizado para um formato canônico (só dígitos) tanto ao
+// salvar (updateMe) quanto ao consultar (forgotPassword/verifyResetCode),
+// para que a recuperação de senha sempre encontre o usuário independente
+// de como o telefone foi digitado (com/sem máscara, espaços, traços).
+const normalizePhone = (v: string) => v.replace(/\D/g, '')
+const requiredPhoneSchema = z.string()
+  .min(1, 'Telefone obrigatório')
+  .transform(normalizePhone)
+  .refine((v) => v.length >= 10 && v.length <= 13, { message: 'Telefone inválido. Informe o DDD + número' })
+
 const updateMeSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
-  phone: z.string().optional().or(z.literal('')),
+  phone: z.string().optional().or(z.literal(''))
+    .transform((v) => (v ? normalizePhone(v) : ''))
+    .refine((v) => !v || (v.length >= 10 && v.length <= 13), { message: 'Telefone inválido. Informe o DDD + número' }),
 })
-const forgotPasswordSchema = z.object({ phone: z.string().min(10) })
-const verifyResetCodeSchema = z.object({ phone: z.string().min(10), code: z.string().length(6) })
-const resetPasswordSchema = z.object({ resetToken: z.string().min(1), password: z.string().min(6) })
+const forgotPasswordSchema = z.object({ phone: requiredPhoneSchema })
+const verifyResetCodeSchema = z.object({ phone: requiredPhoneSchema, code: z.string().length(6, 'Código deve ter 6 dígitos') })
+const resetPasswordSchema = z.object({ resetToken: z.string().min(1, 'Token obrigatório'), password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres') })
 
 export async function login(request: FastifyRequest, reply: FastifyReply) {
   const input = loginSchema.parse(request.body)
@@ -38,7 +50,7 @@ export async function updateMe(request: FastifyRequest, reply: FastifyReply) {
   const input = updateMeSchema.parse(request.body)
   const result = await authService.updateMe(request.user.id, {
     name: input.name.trim(),
-    phone: input.phone?.trim() || null,
+    phone: input.phone || null,
   })
   return reply.send(result)
 }

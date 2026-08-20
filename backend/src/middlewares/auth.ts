@@ -27,9 +27,19 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
   try {
     const payload = verifyAccessToken(token)
 
+    // The password-reset token (role: 'RESET') is only meant to authorize a
+    // single call to POST /reset-password, not general API access.
+    if (payload.role === 'RESET') {
+      reply.status(401).send({ error: true, message: 'Token inválido ou expirado', code: 'TOKEN_EXPIRED' })
+      return
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, name: true, email: true, role: true, active: true, tenantId: true },
+      select: {
+        id: true, name: true, email: true, role: true, active: true, tenantId: true,
+        tenant: { select: { active: true } },
+      },
     })
 
     if (!user || !user.active) {
@@ -40,6 +50,13 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
     // Non-superadmin users must belong to a tenant. Fail closed otherwise.
     if (user.role !== 'SUPERADMIN' && !user.tenantId) {
       reply.status(403).send({ error: true, message: 'Usuário sem arena vinculada', code: 'NO_TENANT' })
+      return
+    }
+
+    // Block access as soon as the user's arena is deactivated, even for
+    // sessions/tokens issued before the deactivation happened.
+    if (user.role !== 'SUPERADMIN' && user.tenant?.active === false) {
+      reply.status(403).send({ error: true, message: 'Arena desativada. Acesso bloqueado — contate o suporte.', code: 'TENANT_INACTIVE' })
       return
     }
 
@@ -60,6 +77,16 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
 export async function requireAdmin(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (request.user?.role !== 'ADMIN' && request.user?.role !== 'SUPERADMIN') {
     return reply.status(403).send({ error: true, message: 'Permissão insuficiente', code: 'FORBIDDEN' })
+  }
+}
+
+// Bloqueia rotas de CRUD de tenant para o super admin (tenantId null) — sem
+// isso o middleware de isolamento do Prisma pula o filtro tenantId por
+// completo e mistura dados de todas as arenas. O super admin deve usar as
+// rotas dedicadas em superadmin.routes.ts.
+export async function requireTenant(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  if (!request.user?.tenantId) {
+    return reply.status(403).send({ error: true, message: 'Rota exclusiva de usuários vinculados a uma arena', code: 'FORBIDDEN' })
   }
 }
 

@@ -33,9 +33,9 @@ export function signRefreshToken(payload: TokenPayload): string {
 }
 
 export function verifyAccessToken(token: string): TokenPayload {
-  return validatePayload(jwt.verify(token, jwtConfig.secret))
+  return validatePayload(jwt.verify(token, jwtConfig.secret, { algorithms: ['HS256'] }))
 }
 
 export function verifyRefreshToken(token: string): TokenPayload {
-  return validatePayload(jwt.verify(token, jwtConfig.refreshSecret))
+  return validatePayload(jwt.verify(token, jwtConfig.refreshSecret, { algorithms: ['HS256'] }))
 }

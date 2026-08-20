@@ -64,6 +64,8 @@ model User {
   tenant       Tenant?  @relation(fields: [tenantId], references: [id])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([tenantId])
 }
 
 model Court {
@@ -446,11 +448,12 @@ model EmailConfig {
 // Configuração GLOBAL de integrações externas (super admin). Por enquanto,
 // o ZapSign (assinatura eletrônica). O token é gravado CRIPTOGRAFADO.
 model ZapSignConfig {
-  id          String   @id @default("default")
-  apiTokenEnc String? // token da API do ZapSign — criptografado
-  sandbox     Boolean  @default(false)
-  active      Boolean  @default(true)
-  updatedAt   DateTime @updatedAt
+  id               String   @id @default("default")
+  apiTokenEnc      String? // token da API do ZapSign — criptografado
+  webhookSecretEnc String? // segredo do path do webhook — criptografado (autentica o remetente)
+  sandbox          Boolean  @default(false)
+  active           Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
 }
 
 // Conta de pagamento (subconta Asaas) de cada arena. A MK (conta raiz CNPJ)

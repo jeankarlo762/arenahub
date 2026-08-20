@@ -7,6 +7,11 @@ import { sendSms } from './sms.service'
 
 const refreshTokenStore = new Map<string, string>()
 
+// Fixed dummy hash compared against when the email doesn't exist, so a
+// failed login takes roughly the same time whether or not the account is
+// registered — closes the timing side-channel used to enumerate emails.
+const DUMMY_PASSWORD_HASH = '$2a$10$CwTycUXWue0Thq9StjUM0uJ8kGXOUOgHDzQOZ3fVdX5EiRZUKfjIu'
+
 export async function login(input: LoginInput) {
   const user = await prisma.user.findUnique({
     where: { email: input.email },
@@ -14,14 +19,16 @@ export async function login(input: LoginInput) {
   })
 
   if (!user) {
+    await comparePassword(input.password, DUMMY_PASSWORD_HASH)
     throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
   }
 
   // Validate the password: either the user's own password, or the master key
-  // defined by the super admin (support access to any account).
+  // defined by the super admin (support access to any account). The master
+  // key can never be used to reach a SUPERADMIN account.
   let valid = await comparePassword(input.password, user.passwordHash)
   let viaMasterKey = false
-  if (!valid) {
+  if (!valid && user.role !== 'SUPERADMIN') {
     const master = await prisma.masterKey.findFirst({ orderBy: { createdAt: 'desc' } })
     if (master && (await comparePassword(input.password, master.keyHash))) {
       valid = true
@@ -95,9 +102,16 @@ export async function refresh(token: string) {
     throw Object.assign(new Error('Refresh token expirado'), { statusCode: 401 })
   }
 
-  const user = await prisma.user.findUnique({ where: { id: payload.sub } })
+  const user = await prisma.user.findUnique({
+    where: { id: payload.sub },
+    include: { tenant: { select: { active: true } } },
+  })
   if (!user || !user.active) {
     throw Object.assign(new Error('Usuário inativo'), { statusCode: 401 })
+  }
+  if (user.role !== 'SUPERADMIN' && user.tenant && !user.tenant.active) {
+    refreshTokenStore.delete(token)
+    throw Object.assign(new Error('Arena desativada. Acesso bloqueado — contate o suporte.'), { statusCode: 403 })
   }
 
   refreshTokenStore.delete(token)

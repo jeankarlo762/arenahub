@@ -5,16 +5,16 @@ import { hashPassword } from '../utils/password'
 import { authenticate, requireAdmin } from '../middlewares/auth'
 
 const createUserSchema = z.object({
-  name: z.string().min(1),
-  email: z.string().email(),
-  password: z.string().min(6),
-  role: z.enum(['ADMIN', 'OPERATOR']).default('OPERATOR'),
+  name: z.string().min(1, 'Nome obrigatório'),
+  email: z.string().email('Email inválido').transform((v) => v.toLowerCase().trim()),
+  password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres'),
+  role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).default('OPERATOR'),
 })
 
 const updateUserSchema = z.object({
   active: z.boolean().optional(),
-  name: z.string().optional(),
-  role: z.enum(['ADMIN', 'OPERATOR']).optional(),
+  name: z.string().min(1, 'Nome não pode ser vazio').optional(),
+  role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).optional(),
 })
 
 export async function userRoutes(app: FastifyInstance) {
@@ -30,6 +30,14 @@ export async function userRoutes(app: FastifyInstance) {
   })
 
   app.post('/', { preHandler: [requireAdmin] }, async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!req.user.tenantId) {
+      reply.status(400).send({
+        error: true,
+        message: 'Esta rota exige um usuário vinculado a uma arena; use /api/superadmin/tenants/:id/users',
+        code: 'BAD_REQUEST',
+      })
+      return
+    }
     const input = createUserSchema.parse(req.body)
     // Email is globally unique (used for login), so check across all tenants.
     const existing = await prisma.user.findUnique({ where: { email: input.email } })
@@ -50,9 +58,9 @@ export async function userRoutes(app: FastifyInstance) {
     // Ownership guard: only users in the caller's tenant can be edited.
     const target = await prisma.user.findUnique({
       where: { id: req.params.id },
-      select: { tenantId: true },
+      select: { tenantId: true, role: true },
     })
-    if (!target || target.tenantId !== req.user.tenantId) {
+    if (!target || target.role === 'SUPERADMIN' || target.tenantId !== req.user.tenantId) {
       reply.status(404).send({ error: true, message: 'Usuário não encontrado', code: 'NOT_FOUND' })
       return
     }

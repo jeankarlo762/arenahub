@@ -11,16 +11,18 @@ import * as supportService from '../services/support.service'
 import { sendTicketMessageSchema } from '../schemas/support.schema'
 import { getUser } from '../config/tenant-context'
 import * as tenantService from '../services/tenant.service'
+import { queryAuditLogs, type AuditQueryFilters } from '../services/audit.service'
+import { env } from '../config/env'
 
 const createTenantSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
-  email: z.string().email('Email inválido'),
+  email: z.string().email('Email inválido').transform((v) => v.toLowerCase().trim()),
   phone: z.string().optional(),
   mrrValue: z.coerce.number().min(0).default(0),
   setupFee: z.coerce.number().min(0).default(0),
   modulesConfig: z.string().optional().nullable(),
   adminName: z.string().min(1, 'Nome do admin obrigatório'),
-  adminEmail: z.string().email('Email do admin inválido'),
+  adminEmail: z.string().email('Email do admin inválido').transform((v) => v.toLowerCase().trim()),
   adminPassword: z.string().min(6, 'Senha mínima 6 caracteres'),
   // Login temporário: se enviado, a arena é excluída automaticamente após esta data.
   expiresAt: z.string().datetime().optional().nullable(),
@@ -28,9 +30,9 @@ const createTenantSchema = z.object({
 
 const createTenantUserSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
-  email: z.string().email('Email inválido'),
+  email: z.string().email('Email inválido').transform((v) => v.toLowerCase().trim()),
   password: z.string().min(6, 'Senha mínima 6 caracteres'),
-  role: z.enum(['ADMIN', 'OPERATOR']).default('OPERATOR'),
+  role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).default('OPERATOR'),
 })
 
 export async function superAdminRoutes(app: FastifyInstance) {
@@ -67,6 +69,11 @@ export async function superAdminRoutes(app: FastifyInstance) {
       expiresAt: z.string().datetime().nullable().optional(),
     }).parse(req.body)
 
+    const existing = await prisma.tenant.findUnique({ where: { id: req.params.id } })
+    if (!existing) {
+      return reply.status(404).send({ error: true, message: 'Arena não encontrada', code: 'NOT_FOUND' })
+    }
+
     const { expiresAt, ...rest } = input
     const tenant = await prisma.tenant.update({
       where: { id: req.params.id },
@@ -79,7 +86,7 @@ export async function superAdminRoutes(app: FastifyInstance) {
   })
 
   app.post<{ Params: { id: string } }>('/tenants/:id/booking-slug', async (req, reply: FastifyReply) => {
-    const { slug } = req.body as { slug?: string }
+    const { slug } = z.object({ slug: z.string().optional() }).parse(req.body)
     const finalSlug = (slug ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-') || null
     try {
       const tenant = await prisma.tenant.update({
@@ -87,8 +94,15 @@ export async function superAdminRoutes(app: FastifyInstance) {
         data: { bookingSlug: finalSlug },
       })
       return reply.send(tenant)
-    } catch {
-      return reply.status(409).send({ message: 'Slug já está em uso por outra arena' })
+    } catch (err) {
+      const e = err as { code?: string }
+      if (e.code === 'P2002') {
+        return reply.status(409).send({ error: true, message: 'Slug já está em uso por outra arena', code: 'CONFLICT' })
+      }
+      if (e.code === 'P2025') {
+        return reply.status(404).send({ error: true, message: 'Arena não encontrada', code: 'NOT_FOUND' })
+      }
+      throw err
     }
   })
 
@@ -159,10 +173,10 @@ export async function superAdminRoutes(app: FastifyInstance) {
   // Edit any tenant user
   app.patch<{ Params: { id: string } }>('/users/:id', async (req, reply: FastifyReply) => {
     const input = z.object({
-      name: z.string().min(1).optional(),
-      role: z.enum(['ADMIN', 'OPERATOR']).optional(),
+      name: z.string().min(1, 'Nome não pode ser vazio').optional(),
+      role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).optional(),
       active: z.boolean().optional(),
-      password: z.string().min(6).optional(),
+      password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres').optional(),
     }).parse(req.body)
 
     const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { role: true } })
@@ -185,8 +199,13 @@ export async function superAdminRoutes(app: FastifyInstance) {
   })
 
   // ---------- Financeiro ----------
+  const financialQuerySchema = z.object({
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inicial inválida (use o formato AAAA-MM-DD)').optional(),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data final inválida (use o formato AAAA-MM-DD)').optional(),
+  })
+
   app.get<{ Querystring: { startDate?: string; endDate?: string } }>('/financial', async (req, reply: FastifyReply) => {
-    const { startDate, endDate } = req.query
+    const { startDate, endDate } = financialQuerySchema.parse(req.query)
 
     const tenants = await prisma.tenant.findMany({ orderBy: { createdAt: 'desc' } })
 
@@ -282,6 +301,11 @@ export async function superAdminRoutes(app: FastifyInstance) {
       status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']).optional(),
     }).parse(req.body)
 
+    const existing = await prisma.supportTicket.findUnique({ where: { id: req.params.id } })
+    if (!existing) {
+      return reply.status(404).send({ error: true, message: 'Ticket não encontrado', code: 'NOT_FOUND' })
+    }
+
     const ticket = await prisma.supportTicket.update({
       where: { id: req.params.id },
       data: input,
@@ -290,12 +314,23 @@ export async function superAdminRoutes(app: FastifyInstance) {
   })
 
   app.get<{ Params: { id: string } }>('/support/tickets/:id/messages', async (req, reply: FastifyReply) => {
-    return reply.send(await supportService.listTicketMessages(req.params.id))
+    const ticket = await prisma.supportTicket.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, replyText: true, repliedAt: true, updatedAt: true },
+    })
+    if (!ticket) {
+      return reply.status(404).send({ error: true, message: 'Ticket não encontrado', code: 'NOT_FOUND' })
+    }
+    return reply.send(await supportService.listTicketMessages(ticket.id, ticket))
   })
 
   app.post<{ Params: { id: string } }>('/support/tickets/:id/messages', async (req, reply: FastifyReply) => {
+    const ticket = await prisma.supportTicket.findUnique({ where: { id: req.params.id }, select: { id: true } })
+    if (!ticket) {
+      return reply.status(404).send({ error: true, message: 'Ticket não encontrado', code: 'NOT_FOUND' })
+    }
     const input = sendTicketMessageSchema.parse(req.body)
-    const message = await supportService.addTicketMessage(req.params.id, {
+    const message = await supportService.addTicketMessage(ticket.id, {
       authorType: 'SUPPORT',
       authorName: getUser()?.name ?? 'Equipe ArenaHub',
       body: input.body,
@@ -306,35 +341,8 @@ export async function superAdminRoutes(app: FastifyInstance) {
   })
 
   // ---------- Auditoria global (todas as arenas) ----------
-  app.get('/audit', async (req: FastifyRequest<{ Querystring: {
-    page?: string; pageSize?: string; tenantId?: string; entity?: string; action?: string; search?: string; startDate?: string; endDate?: string
-  } }>, reply: FastifyReply) => {
-    const q = req.query
-    const page = Math.max(1, parseInt(q.page ?? '1', 10) || 1)
-    const pageSize = Math.min(100, Math.max(1, parseInt(q.pageSize ?? '50', 10) || 50))
-
-    const where: Record<string, unknown> = {}
-    if (q.tenantId) where.tenantId = q.tenantId
-    if (q.entity) where.entity = q.entity
-    if (q.action) where.action = q.action
-    if (q.search) {
-      where.OR = [
-        { userName: { contains: q.search } },
-        { userEmail: { contains: q.search } },
-        { summary: { contains: q.search } },
-      ]
-    }
-    if (q.startDate || q.endDate) {
-      where.createdAt = {
-        ...(q.startDate ? { gte: new Date(q.startDate + 'T00:00:00') } : {}),
-        ...(q.endDate ? { lte: new Date(q.endDate + 'T23:59:59') } : {}),
-      }
-    }
-
-    const [total, logs] = await Promise.all([
-      prisma.auditLog.count({ where }),
-      prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
-    ])
+  app.get('/audit', async (req: FastifyRequest<{ Querystring: AuditQueryFilters }>, reply: FastifyReply) => {
+    const { logs, total, page, pageSize, totalPages } = await queryAuditLogs(req.query)
 
     // Resolve tenant names for display
     const tenantIds = [...new Set(logs.map((l) => l.tenantId).filter((x): x is string => !!x))]
@@ -348,7 +356,7 @@ export async function superAdminRoutes(app: FastifyInstance) {
       total,
       page,
       pageSize,
-      totalPages: Math.ceil(total / pageSize),
+      totalPages,
     })
   })
 
@@ -374,9 +382,11 @@ export async function superAdminRoutes(app: FastifyInstance) {
   })
 
   // Gera a URL de consentimento do Google. O redirect_uri aponta para o callback
-  // público do backend e é derivado do host da requisição.
+  // público do backend — usa BACKEND_URL quando configurada, em vez de confiar
+  // no header Host da requisição.
   app.post('/email/auth-url', async (req: FastifyRequest, reply: FastifyReply) => {
-    const redirectUri = `${req.protocol}://${req.headers.host}/api/email/oauth/callback`
+    const base = env.BACKEND_URL ? env.BACKEND_URL.replace(/\/$/, '') : `${req.protocol}://${req.headers.host}`
+    const redirectUri = `${base}/api/email/oauth/callback`
     return reply.send(await emailService.getGoogleAuthUrl(redirectUri))
   })
 

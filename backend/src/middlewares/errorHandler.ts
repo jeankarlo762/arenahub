@@ -7,11 +7,14 @@ export function errorHandler(
   reply: FastifyReply,
 ): void {
   if (error instanceof ZodError) {
+    const fieldErrors = error.flatten().fieldErrors
+    const [field, messages] = Object.entries(fieldErrors).find(([, m]) => m && m.length > 0) ?? []
+    const message = field && messages?.[0] ? `${field}: ${messages[0]}` : 'Dados inválidos'
     reply.status(400).send({
       error: true,
-      message: 'Dados inválidos',
+      message,
       code: 'VALIDATION_ERROR',
-      details: error.flatten().fieldErrors,
+      details: fieldErrors,
     })
     return
   }

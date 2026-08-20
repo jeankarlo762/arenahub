@@ -43,12 +43,12 @@ app.register(rateLimit, {
 })
 
 // CORS: se CORS_ORIGINS estiver definido, restringe às origens listadas;
-// caso contrário libera (dev). A API usa token Bearer, não cookies.
+// caso contrário libera (dev — em produção env.ts exige a variável). A API
+// usa token Bearer, não cookies, então credentials não é necessário.
 const allowedOrigins = env.CORS_ORIGINS
   ? env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
   : null
 app.register(cors, {
-  credentials: true,
   origin: allowedOrigins ?? true,
 })
 
