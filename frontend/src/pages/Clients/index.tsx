@@ -116,7 +116,10 @@ export default function ClientsPage() {
       }
       setFormOpen(false)
       load()
-    } catch { toast.error('Erro ao salvar cliente') }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
+      toast.error(msg ?? 'Erro ao salvar cliente')
+    }
   }
 
   async function handleDelete() {
@@ -127,7 +130,10 @@ export default function ClientsPage() {
       toast.success('Cliente removido')
       setDeleteOpen(false)
       load()
-    } catch { toast.error('Erro ao remover cliente') }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
+      toast.error(msg ?? 'Erro ao remover cliente')
+    }
     finally { setDeleting(false) }
   }
 

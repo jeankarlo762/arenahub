@@ -72,6 +72,11 @@ export async function listMyTickets(): Promise<SupportTicket[]> {
   return res.data
 }
 
+export async function getMyTicket(id: string): Promise<SupportTicket> {
+  const res = await api.get<SupportTicket>(`/support/tickets/${id}`)
+  return res.data
+}
+
 export async function listTicketMessages(ticketId: string): Promise<TicketMessage[]> {
   const res = await api.get<TicketMessage[]>(`/support/tickets/${ticketId}/messages`)
   return res.data

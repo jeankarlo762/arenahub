@@ -33,6 +33,7 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true)
 
   const [courtsSummary, setCourtsSummary] = useState<FinancialSummary | null>(null)
+  const [rentalsSummary, setRentalsSummary] = useState<FinancialSummary | null>(null)
   const [barStats, setBarStats] = useState<BarStats | null>(null)
   const [rentalReport, setRentalReport] = useState<RentalReport | null>(null)
   const [tournaments, setTournaments] = useState<Tournament[]>([])
@@ -41,14 +42,16 @@ export default function ReportsPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [cs, bs, rr, ts, d] = await Promise.all([
+      const [cs, rs, bs, rr, ts, d] = await Promise.all([
         financialApi.getSummary({ startDate, endDate, source: 'courts' }),
+        financialApi.getSummary({ startDate, endDate, source: 'rentals' }),
         barApi.getBarStats(startDate, endDate),
         rentalsApi.getRentalReport({ startDate, endDate }),
         tournamentsApi.listTournaments(),
         financialApi.getDailyRevenue({ startDate, endDate, source: 'all' }),
       ])
       setCourtsSummary(cs)
+      setRentalsSummary(rs)
       setBarStats(bs)
       setRentalReport(rr)
       setTournaments(ts)
@@ -68,7 +71,8 @@ export default function ReportsPage() {
   const courtsReceived = courtsSummary?.received ?? 0
   const barRevenue = barStats?.revenue ?? 0
   const rentalsEstimated = rentalReport?.estimatedRevenue ?? 0
-  const totalGeral = courtsReceived + barRevenue + rentalsEstimated
+  const rentalsReceived = rentalsSummary?.received ?? 0
+  const totalGeral = courtsReceived + barRevenue + rentalsReceived
 
   return (
     <Layout title="Relatório Geral">
@@ -104,9 +108,9 @@ export default function ReportsPage() {
                   <p className="text-xs text-gray-400 dark:text-gray-500">{rentalReport?.activeCount ?? 0} mensalistas ativos</p>
                 </Card>
                 <Card className="border-orange-200 dark:border-orange-700 bg-orange-50/40 dark:bg-orange-900/20">
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Total Geral</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Total Geral (recebido)</p>
                   <p className="text-2xl font-bold text-green-700 dark:text-green-400">{formatCurrency(totalGeral)}</p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500">Quadras + Bar + Mensalistas</p>
+                  <p className="text-xs text-gray-400 dark:text-gray-500">Quadras + Bar + Mensalistas pagos no período</p>
                 </Card>
               </div>
             </section>

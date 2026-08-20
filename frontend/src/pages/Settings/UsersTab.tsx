@@ -1,17 +1,23 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Plus } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import { Table } from '../../components/ui/Table'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { UserForm } from './UserForm'
 import api from '../../api/axios'
 import type { User } from '../../types/auth'
 import { formatDateTime } from '../../utils/date'
+import { useAuthStore } from '../../store/auth.store'
 
 export function UsersTab() {
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
+  const [deactivateTarget, setDeactivateTarget] = useState<User | null>(null)
+  const [toggling, setToggling] = useState(false)
+  const currentUser = useAuthStore((s) => s.user)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -25,13 +31,28 @@ export function UsersTab() {
 
   useEffect(() => { load() }, [load])
 
-  async function toggleActive(user: User) {
+  async function setActive(user: User, active: boolean) {
+    setToggling(true)
     try {
-      await api.patch(`/users/${user.id}`, { active: !user.active })
+      await api.patch(`/users/${user.id}`, { active })
+      toast.success(active ? 'Usuário ativado' : 'Usuário desativado')
+      setDeactivateTarget(null)
       load()
-    } catch {
-      // ignore
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message
+      toast.error(msg ?? 'Erro ao atualizar usuário')
+    } finally {
+      setToggling(false)
     }
+  }
+
+  function toggleActive(user: User) {
+    if (!user.active) { setActive(user, true); return }
+    if (user.id === currentUser?.id) {
+      toast.error('Você não pode desativar sua própria conta')
+      return
+    }
+    setDeactivateTarget(user)
   }
 
   const columns = [
@@ -72,6 +93,15 @@ export function UsersTab() {
       </div>
       <Table columns={columns} data={users} keyExtractor={(u) => u.id} loading={loading} />
       <UserForm open={formOpen} onClose={() => setFormOpen(false)} onSuccess={load} />
+      <ConfirmDialog
+        open={!!deactivateTarget}
+        onClose={() => setDeactivateTarget(null)}
+        onConfirm={() => deactivateTarget && setActive(deactivateTarget, false)}
+        title="Desativar usuário"
+        message={`Deseja desativar "${deactivateTarget?.name}"? O usuário não poderá mais acessar o sistema.`}
+        confirmLabel="Desativar"
+        loading={toggling}
+      />
     </div>
   )
 }

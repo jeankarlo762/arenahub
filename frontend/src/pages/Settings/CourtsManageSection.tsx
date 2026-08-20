@@ -68,10 +68,10 @@ export function CourtsManageSection({ onChange }: { onChange?: () => void }) {
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-5 flex items-center justify-between gap-4">
+    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 flex items-center justify-between gap-4">
       <div>
-        <p className="text-sm font-semibold text-gray-900">Gerenciar quadras</p>
-        <p className="text-xs text-gray-500 mt-0.5">Crie, edite, configure horários e ative/desative suas quadras.</p>
+        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Gerenciar quadras</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Crie, edite, configure horários e ative/desative suas quadras.</p>
       </div>
       <Button variant="secondary" onClick={() => setManageOpen(true)}>
         <Settings2 size={16} /> Configurar Quadras

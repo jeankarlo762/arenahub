@@ -85,6 +85,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
   async function savePrice(court: Court) {
     const edit = priceEdits[court.id]
     if (!edit) return
+    if (edit.pricePerSlot.trim() === '') { toast.error('Informe um preço válido'); return }
     const price = Number(edit.pricePerSlot)
     const minutes = Number(edit.slotMinutes)
     if (isNaN(price) || price < 0) { toast.error('Preço inválido'); return }
@@ -108,11 +109,11 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
     <div className="flex flex-col gap-3">
       {/* Cabeçalho com botão de atualizar */}
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-gray-900">Preços e duração das quadras</p>
+        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Preços e duração das quadras</p>
         <button
           onClick={load}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-orange-600 border border-gray-200 hover:border-orange-300 rounded-lg px-3 py-1.5 transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-orange-600 dark:hover:text-orange-400 border border-gray-200 dark:border-gray-600 hover:border-orange-300 dark:hover:border-orange-600 rounded-lg px-3 py-1.5 transition-colors disabled:opacity-50"
         >
           <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Atualizar
         </button>
@@ -121,7 +122,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
       {loading ? (
         <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
       ) : courts.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-10">Nenhuma quadra cadastrada ainda.</p>
+        <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-10">Nenhuma quadra cadastrada ainda.</p>
       ) : (
         <div className="flex flex-col gap-2">
           {courts.map((court) => {
@@ -136,7 +137,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
         return (
           <div
             key={court.id}
-            className={`bg-white rounded-xl border transition-all ${isExpanded ? 'border-orange-200 shadow-sm' : 'border-gray-200'}`}
+            className={`bg-white dark:bg-gray-900 rounded-xl border transition-all ${isExpanded ? 'border-orange-200 dark:border-orange-800 shadow-sm' : 'border-gray-200 dark:border-gray-700'}`}
           >
             <button
               type="button"
@@ -155,7 +156,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                         if (e.key === 'Enter') saveName()
                         if (e.key === 'Escape') cancelNameEdit()
                       }}
-                      className="flex-1 min-w-0 rounded-lg border border-orange-400 ring-1 ring-orange-200 px-3 py-1.5 text-sm font-medium text-gray-900 outline-none"
+                      className="flex-1 min-w-0 rounded-lg border border-orange-400 dark:border-orange-600 ring-1 ring-orange-200 dark:ring-orange-800 px-3 py-1.5 text-sm font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 outline-none"
                     />
                     <button
                       onClick={saveName}
@@ -166,7 +167,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                     </button>
                     <button
                       onClick={cancelNameEdit}
-                      className="p-1.5 rounded-lg border border-gray-200 text-gray-400 hover:text-gray-600 transition-colors"
+                      className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-600 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
                     >
                       <X size={14} />
                     </button>
@@ -174,9 +175,9 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                 ) : (
                   <>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-gray-900 truncate">{court.name}</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">{court.name}</span>
                       {!court.active && (
-                        <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full shrink-0">Inativa</span>
+                        <span className="text-xs text-red-500 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full shrink-0">Inativa</span>
                       )}
                     </div>
                   </>
@@ -185,44 +186,44 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
 
               {!isNameEditing && (
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{court.type}</span>
-                  <span className="text-xs text-gray-500">{formatCurrency(Number(court.pricePerSlot))} · {court.slotMinutes} min</span>
+                  <span className="text-xs text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full">{court.type}</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{formatCurrency(Number(court.pricePerSlot))} · {court.slotMinutes} min</span>
                   <button
                     onClick={(e) => startNameEdit(court, e)}
-                    className="p-1.5 rounded-lg border border-gray-200 text-gray-400 hover:text-orange-500 hover:border-orange-300 transition-colors"
+                    className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-600 text-gray-400 dark:text-gray-500 hover:text-orange-500 dark:hover:text-orange-400 hover:border-orange-300 dark:hover:border-orange-600 transition-colors"
                     title="Editar nome da quadra"
                   >
                     <Pencil size={14} />
                   </button>
                   {isExpanded ? (
-                    <ChevronDown size={16} className="text-gray-400" />
+                    <ChevronDown size={16} className="text-gray-400 dark:text-gray-500" />
                   ) : (
-                    <ChevronRight size={16} className="text-gray-400" />
+                    <ChevronRight size={16} className="text-gray-400 dark:text-gray-500" />
                   )}
                 </div>
               )}
             </button>
 
             {isExpanded && (
-              <div className="border-t border-gray-100 px-5 py-4 flex flex-col gap-4">
-                <p className="text-sm font-medium text-gray-700">Preço e duração do slot</p>
+              <div className="border-t border-gray-100 dark:border-gray-800 px-5 py-4 flex flex-col gap-4">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Preço e duração do slot</p>
                 <div className="grid grid-cols-[1fr_1fr_auto] gap-4 items-end">
                   <div>
-                    <label className="text-xs font-medium text-gray-600 block mb-1">Valor por slot (R$)</label>
+                    <label className="text-xs font-medium text-gray-600 dark:text-gray-400 block mb-1">Valor por slot (R$)</label>
                     <div className="flex items-center gap-1">
-                      <span className="text-xs text-gray-400">R$</span>
+                      <span className="text-xs text-gray-400 dark:text-gray-500">R$</span>
                       <input
                         type="number"
                         min={0}
                         step={0.01}
                         value={edit.pricePerSlot}
                         onChange={(e) => setPriceField(court.id, 'pricePerSlot', e.target.value)}
-                        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                        className="w-full rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-gray-600 block mb-1">Duração do slot</label>
+                    <label className="text-xs font-medium text-gray-600 dark:text-gray-400 block mb-1">Duração do slot</label>
                     <div className="flex items-center gap-1">
                       <input
                         type="number"
@@ -230,9 +231,9 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                         step={15}
                         value={edit.slotMinutes}
                         onChange={(e) => setPriceField(court.id, 'slotMinutes', e.target.value)}
-                        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                        className="w-full rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none"
                       />
-                      <span className="text-xs text-gray-400 whitespace-nowrap">min</span>
+                      <span className="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">min</span>
                     </div>
                   </div>
                   <Button

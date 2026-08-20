@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect } from 'react'
 import { CalendarDays, ClipboardList, DollarSign, Phone, User, X } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { Modal } from '../../components/ui/Modal'
 import { Spinner } from '../../components/ui/Spinner'
 import type { Client } from '../../types/client'
@@ -46,7 +47,10 @@ export function ClientDetailModal({ client, open, onClose }: Props) {
     setLoading(true)
     clientsApi.getClientHistory(client.id)
       .then(setHistory)
-      .catch(() => setHistory(null))
+      .catch(() => {
+        setHistory(null)
+        toast.error('Erro ao carregar histórico do cliente')
+      })
       .finally(() => setLoading(false))
   }, [open, client.id])
 

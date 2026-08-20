@@ -7,14 +7,15 @@ import { CourtsManageSection } from './CourtsManageSection'
 import { PaymentFeesTab } from './PaymentFeesTab'
 import { IntegrationsTab } from './IntegrationsTab'
 import { EstablishmentTab } from './EstablishmentTab'
-import { useAuthStore } from '../../store/auth.store'
 
+// A rota /settings já é RequireAdmin (ver App.tsx), então todas as abas
+// abaixo são, na prática, admin-only — sem distinção por aba.
 const ALL_TABS = [
-  { key: 'establishment', label: 'Estabelecimento', icon: Store, adminOnly: true },
+  { key: 'establishment', label: 'Estabelecimento', icon: Store },
   { key: 'courts', label: 'Quadras', icon: MapPin },
   { key: 'financial', label: 'Financeiro', icon: DollarSign },
-  { key: 'users', label: 'Usuários', icon: Users, adminOnly: true },
-  { key: 'integrations', label: 'Integrações', icon: Plug, adminOnly: true },
+  { key: 'users', label: 'Usuários', icon: Users },
+  { key: 'integrations', label: 'Integrações', icon: Plug },
 ] as const
 
 type Tab = (typeof ALL_TABS)[number]['key']
@@ -22,15 +23,12 @@ type Tab = (typeof ALL_TABS)[number]['key']
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<Tab>('courts')
   const [courtsReload, setCourtsReload] = useState(0)
-  const { user } = useAuthStore()
-
-  const visibleTabs = ALL_TABS.filter((t) => !('adminOnly' in t && t.adminOnly) || user?.role === 'ADMIN')
 
   return (
     <Layout title="Configurações">
       <div className="flex flex-col gap-6">
         <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700">
-          {visibleTabs.map((t) => (
+          {ALL_TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
@@ -45,7 +43,7 @@ export default function SettingsPage() {
           ))}
         </div>
 
-        {activeTab === 'establishment' && user?.role === 'ADMIN' && <EstablishmentTab />}
+        {activeTab === 'establishment' && <EstablishmentTab />}
         {activeTab === 'courts' && (
           <div className="flex flex-col gap-4">
             <CourtsManageSection onChange={() => setCourtsReload((n) => n + 1)} />
@@ -53,8 +51,8 @@ export default function SettingsPage() {
           </div>
         )}
         {activeTab === 'financial' && <PaymentFeesTab />}
-        {activeTab === 'users' && user?.role === 'ADMIN' && <UsersTab />}
-        {activeTab === 'integrations' && user?.role === 'ADMIN' && <IntegrationsTab />}
+        {activeTab === 'users' && <UsersTab />}
+        {activeTab === 'integrations' && <IntegrationsTab />}
       </div>
     </Layout>
   )
