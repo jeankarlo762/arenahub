@@ -1,4 +1,6 @@
-import { prisma, Db } from '../config/database'
+import { prisma, Db, Prisma } from '../config/database'
+import { findOrCreateClientByPhone } from './client.service'
+import { getTenantId } from '../config/tenant-context'
 import {
   CreateProductInput,
   UpdateProductInput,
@@ -40,13 +42,40 @@ export async function getProduct(id: string) {
   return p
 }
 
+// Resolves a legacy `category` string to a real BarCategory row, creating it
+// on first use. Runs against the same client the caller is using (tx-aware)
+// so it participates in the caller's transaction when one is in flight.
+async function resolveCategoryId(name: string, client: Db): Promise<string> {
+  const trimmed = name.trim()
+  const existing = await client.barCategory.findFirst({ where: { name: trimmed } })
+  if (existing) return existing.id
+  try {
+    const created = await client.barCategory.create({ data: { name: trimmed } })
+    return created.id
+  } catch (err) {
+    // Another concurrent request created the same category in the meantime.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      const raceWinner = await client.barCategory.findFirst({ where: { name: trimmed } })
+      if (raceWinner) return raceWinner.id
+    }
+    throw err
+  }
+}
+
 export async function createProduct(input: CreateProductInput, client: Db = prisma) {
-  return client.barProduct.create({ data: { ...input } })
+  const categoryId = input.category ? await resolveCategoryId(input.category, client) : undefined
+  return client.barProduct.create({
+    data: { ...input, ...(categoryId ? { categoryId } : {}) },
+  })
 }
 
 export async function updateProduct(id: string, input: UpdateProductInput) {
   await getProduct(id)
-  return prisma.barProduct.update({ where: { id }, data: input })
+  const categoryId = input.category ? await resolveCategoryId(input.category, prisma) : undefined
+  return prisma.barProduct.update({
+    where: { id },
+    data: { ...input, ...(categoryId ? { categoryId } : {}) },
+  })
 }
 
 export async function deleteProduct(id: string) {
@@ -92,14 +121,49 @@ export async function createOrder(input: CreateOrderInput) {
   if (exists) {
     throw Object.assign(new Error(`Comanda #${input.number} já está aberta`), { statusCode: 409 })
   }
-  return prisma.barOrder.create({
-    data: {
-      number: input.number,
-      customerName: input.customerName,
-      notes: input.notes,
-    },
-    include: { items: { include: { product: true } } },
-  })
+
+  // Vincula o cliente pelo telefone, se informado (best-effort): um erro
+  // aqui não pode impedir a abertura da comanda, só segue sem clientId.
+  let clientId: string | null = null
+  if (input.customerPhone) {
+    try {
+      clientId = await findOrCreateClientByPhone(getTenantId() ?? null, input.customerPhone, input.customerName)
+    } catch (err) {
+      console.error('[BarOrder] Erro ao vincular cliente pelo telefone:', err)
+    }
+  }
+
+  // The check above is only a friendly pre-check — it can't stop a race
+  // between two concurrent requests, and @@unique([tenantId, number]) is the
+  // real guard. On a collision (P2002), retry with the next number instead
+  // of failing the whole request.
+  const MAX_ATTEMPTS = 5
+  let lastErr: unknown
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    try {
+      return await prisma.barOrder.create({
+        data: {
+          number: input.number + attempt,
+          customerName: input.customerName,
+          clientId,
+          notes: input.notes,
+        },
+        include: { items: { include: { product: true } } },
+      })
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        lastErr = err
+        continue
+      }
+      throw err
+    }
+  }
+
+  throw Object.assign(
+    new Error(`Não foi possível abrir a comanda: número #${input.number} e os seguintes já estão em uso`),
+    { statusCode: 409, cause: lastErr },
+  )
 }
 
 export async function updateOrder(id: string, input: UpdateOrderInput) {
@@ -135,11 +199,9 @@ export async function updateOrderStatus(id: string, status: string, paymentMetho
 
   // When closing (paying), create a BarTransaction for the unpaid remainder
   if (status === 'CLOSED' && paymentMethod) {
-    const alreadyPaid = Number(order.paidAmount)
-    const total = Number(order.total)
-    const payingNow = total - alreadyPaid
+    const payingNow = order.total.minus(order.paidAmount)
 
-    if (payingNow > 0) {
+    if (payingNow.greaterThan(0)) {
       const tenantId = (order as { tenantId?: string }).tenantId ?? null
       await prisma.barTransaction.create({
         data: {
@@ -179,8 +241,8 @@ export async function addItem(orderId: string, input: AddItemInput) {
     throw Object.assign(new Error('Estoque insuficiente'), { statusCode: 409 })
   }
 
-  const unitPrice = Number(product.price)
-  const subtotal = unitPrice * input.quantity
+  const unitPrice = product.price
+  const subtotal = unitPrice.times(input.quantity)
 
   await prisma.$transaction([
     prisma.barOrderItem.create({
@@ -362,7 +424,7 @@ export async function reopenOrder(id: string, clearItems: boolean, newCustomerNa
   })
 
   if (!clearItems && order.items.length > 0) {
-    const totalAmount = order.items.reduce((sum, item) => sum + Number(item.subtotal), 0)
+    const totalAmount = order.items.reduce((sum, item) => sum.plus(item.subtotal), new Prisma.Decimal(0))
     await prisma.$transaction([
       ...order.items.map((item) =>
         prisma.barOrderItem.create({
@@ -397,7 +459,7 @@ export async function removeItem(orderId: string, itemId: string) {
     prisma.barOrderItem.delete({ where: { id: itemId } }),
     prisma.barOrder.update({
       where: { id: orderId },
-      data: { total: { decrement: Number(item.subtotal) } },
+      data: { total: { decrement: item.subtotal } },
     }),
     ...(product?.stockQuantity != null
       ? [prisma.barProduct.update({

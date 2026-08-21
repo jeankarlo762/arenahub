@@ -1,4 +1,5 @@
-import { prisma } from '../config/database'
+import { prisma, Prisma } from '../config/database'
+import { isPaginationRequested, resolvePagination, PaginationParams } from '../utils/pagination'
 
 interface DateRange {
   startDate?: string
@@ -30,9 +31,16 @@ async function getCourtsSummary(startDate?: string, endDate?: string) {
     where: { status: 'PENDING', ...(dateFilter ? { createdAt: dateFilter } : {}) },
     select: { amount: true },
   })
-  const received = paidPayments.reduce((sum, p) => sum + Number(p.amount), 0)
-  const pending = pendingPayments.reduce((sum, p) => sum + Number(p.amount), 0)
-  return { total: received + pending, received, pending, paymentCount: paidPayments.length + pendingPayments.length }
+  const receivedDec = paidPayments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0))
+  const pendingDec = pendingPayments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0))
+  const received = receivedDec.toNumber()
+  const pending = pendingDec.toNumber()
+  return {
+    total: receivedDec.plus(pendingDec).toNumber(),
+    received,
+    pending,
+    paymentCount: paidPayments.length + pendingPayments.length,
+  }
 }
 
 async function getRentalRevenueSummary(startDate?: string, endDate?: string) {
@@ -45,9 +53,16 @@ async function getRentalRevenueSummary(startDate?: string, endDate?: string) {
     where: { status: 'PENDING', ...(dateFilter ? { dueDate: dateFilter } : {}) },
     select: { amount: true },
   })
-  const received = paidPayments.reduce((s, p) => s + Number(p.amount), 0)
-  const pending = pendingPayments.reduce((s, p) => s + Number(p.amount), 0)
-  return { total: received + pending, received, pending, paymentCount: paidPayments.length + pendingPayments.length }
+  const receivedDec = paidPayments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0))
+  const pendingDec = pendingPayments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0))
+  const received = receivedDec.toNumber()
+  const pending = pendingDec.toNumber()
+  return {
+    total: receivedDec.plus(pendingDec).toNumber(),
+    received,
+    pending,
+    paymentCount: paidPayments.length + pendingPayments.length,
+  }
 }
 
 async function getBarRevenueSummary(startDate?: string, endDate?: string) {
@@ -56,7 +71,7 @@ async function getBarRevenueSummary(startDate?: string, endDate?: string) {
     where: { status: 'CLOSED', ...(dateFilter ? { createdAt: dateFilter } : {}) },
     select: { total: true },
   })
-  const revenue = orders.reduce((sum, o) => sum + Number(o.total), 0)
+  const revenue = orders.reduce((sum, o) => sum.plus(o.total), new Prisma.Decimal(0)).toNumber()
   return { total: revenue, received: revenue, pending: 0, paymentCount: orders.length }
 }
 
@@ -82,9 +97,9 @@ export async function getSummary({ startDate, endDate, source = 'courts' }: Date
       getRentalRevenueSummary(startDate, endDate),
     ])
     return {
-      total: courts.total + bar.total + rentals.total,
-      received: courts.received + bar.received + rentals.received,
-      pending: courts.pending + rentals.pending,
+      total: new Prisma.Decimal(courts.total).plus(bar.total).plus(rentals.total).toNumber(),
+      received: new Prisma.Decimal(courts.received).plus(bar.received).plus(rentals.received).toNumber(),
+      pending: new Prisma.Decimal(courts.pending).plus(rentals.pending).toNumber(),
       paymentCount: courts.paymentCount + bar.paymentCount + rentals.paymentCount,
       bookingCount,
     }
@@ -103,10 +118,10 @@ export async function getDailyRevenue({ startDate, endDate, days = 30, source = 
     ? new Date(startDate + 'T00:00:00-03:00')
     : new Date(end.getTime() - days * 24 * 60 * 60 * 1000)
 
-  const dailyMap = new Map<string, number>()
+  const dailyMap = new Map<string, Prisma.Decimal>()
   const cursor = new Date(start)
   while (cursor <= end) {
-    dailyMap.set(cursor.toISOString().slice(0, 10), 0)
+    dailyMap.set(cursor.toISOString().slice(0, 10), new Prisma.Decimal(0))
     cursor.setDate(cursor.getDate() + 1)
   }
 
@@ -118,7 +133,7 @@ export async function getDailyRevenue({ startDate, endDate, days = 30, source = 
     for (const p of payments) {
       if (!p.paidAt) continue
       const key = p.paidAt.toISOString().slice(0, 10)
-      dailyMap.set(key, (dailyMap.get(key) ?? 0) + Number(p.amount))
+      dailyMap.set(key, (dailyMap.get(key) ?? new Prisma.Decimal(0)).plus(p.amount))
     }
   }
 
@@ -129,7 +144,7 @@ export async function getDailyRevenue({ startDate, endDate, days = 30, source = 
     })
     for (const o of orders) {
       const key = o.createdAt.toISOString().slice(0, 10)
-      dailyMap.set(key, (dailyMap.get(key) ?? 0) + Number(o.total))
+      dailyMap.set(key, (dailyMap.get(key) ?? new Prisma.Decimal(0)).plus(o.total))
     }
   }
 
@@ -141,31 +156,46 @@ export async function getDailyRevenue({ startDate, endDate, days = 30, source = 
     for (const p of rentalPayments) {
       if (!p.paidAt) continue
       const key = p.paidAt.toISOString().slice(0, 10)
-      dailyMap.set(key, (dailyMap.get(key) ?? 0) + Number(p.amount))
+      dailyMap.set(key, (dailyMap.get(key) ?? new Prisma.Decimal(0)).plus(p.amount))
     }
   }
 
-  return Array.from(dailyMap.entries()).map(([date, revenue]) => ({ date, revenue }))
+  return Array.from(dailyMap.entries()).map(([date, revenue]) => ({ date, revenue: revenue.toNumber() }))
 }
 
-export async function getRevenueByCourt({ startDate, endDate }: DateRange) {
+export async function getRevenueByCourt({ startDate, endDate, page, pageSize }: DateRange & PaginationParams) {
   const dateFilter = buildDateFilter(startDate, endDate)
   const payments = await prisma.payment.findMany({
     where: { status: 'PAID', ...(dateFilter ? { paidAt: dateFilter } : {}) },
     include: { booking: { include: { court: { select: { id: true, name: true } } } } },
   })
-  const courtMap = new Map<string, { name: string; revenue: number; count: number }>()
+  const courtMap = new Map<string, { name: string; revenue: Prisma.Decimal; count: number }>()
   for (const p of payments) {
     const court = p.booking.court
-    const existing = courtMap.get(court.id) ?? { name: court.name, revenue: 0, count: 0 }
-    existing.revenue += Number(p.amount)
+    const existing = courtMap.get(court.id) ?? { name: court.name, revenue: new Prisma.Decimal(0), count: 0 }
+    existing.revenue = existing.revenue.plus(p.amount)
     existing.count += 1
     courtMap.set(court.id, existing)
   }
-  return Array.from(courtMap.entries()).map(([id, data]) => ({ id, ...data }))
+  const results = Array.from(courtMap.entries()).map(([id, data]) => ({
+    id,
+    name: data.name,
+    revenue: data.revenue.toNumber(),
+    count: data.count,
+  }))
+
+  if (!isPaginationRequested({ page, pageSize })) return results
+
+  const resolved = resolvePagination({ page, pageSize })
+  return {
+    items: results.slice(resolved.skip, resolved.skip + resolved.take),
+    total: results.length,
+    page: resolved.page,
+    pageSize: resolved.pageSize,
+  }
 }
 
-export async function getTransactions({ startDate, endDate, source = 'all' }: DateRange) {
+export async function getTransactions({ startDate, endDate, source = 'all', page, pageSize }: DateRange & PaginationParams) {
   const dateFilter = buildDateFilter(startDate, endDate)
   const transactions: Array<{
     id: string; date: string; type: 'court' | 'bar' | 'rental'; customerName: string;
@@ -235,16 +265,26 @@ export async function getTransactions({ startDate, endDate, source = 'all' }: Da
   }
 
   // Sort all by date desc
-  return transactions.sort((a, b) => b.date.localeCompare(a.date))
+  const sorted = transactions.sort((a, b) => b.date.localeCompare(a.date))
+
+  if (!isPaginationRequested({ page, pageSize })) return sorted
+
+  const resolved = resolvePagination({ page, pageSize })
+  return {
+    items: sorted.slice(resolved.skip, resolved.skip + resolved.take),
+    total: sorted.length,
+    page: resolved.page,
+    pageSize: resolved.pageSize,
+  }
 }
 
 export async function getRevenueByMethod({ startDate, endDate, source = 'courts' }: DateRange) {
   const dateFilter = buildDateFilter(startDate, endDate)
-  const methodMap = new Map<string, { revenue: number; count: number }>()
-  const add = (method: string, amount: number, count = 1) => {
+  const methodMap = new Map<string, { revenue: Prisma.Decimal; count: number }>()
+  const add = (method: string, amount: Prisma.Decimal, count = 1) => {
     const key = method || 'UNKNOWN'
-    const existing = methodMap.get(key) ?? { revenue: 0, count: 0 }
-    existing.revenue += amount
+    const existing = methodMap.get(key) ?? { revenue: new Prisma.Decimal(0), count: 0 }
+    existing.revenue = existing.revenue.plus(amount)
     existing.count += count
     methodMap.set(key, existing)
   }
@@ -255,7 +295,7 @@ export async function getRevenueByMethod({ startDate, endDate, source = 'courts'
       where: { status: 'PAID', ...(dateFilter ? { paidAt: dateFilter } : {}) },
       select: { amount: true, method: true },
     })
-    for (const p of payments) add(p.method, Number(p.amount))
+    for (const p of payments) add(p.method, p.amount)
   }
 
   // Bar payments (per-transaction model)
@@ -264,7 +304,7 @@ export async function getRevenueByMethod({ startDate, endDate, source = 'courts'
       where: dateFilter ? { createdAt: dateFilter } : {},
       select: { amount: true, paymentMethod: true },
     })
-    for (const t of barTx) add(t.paymentMethod, Number(t.amount))
+    for (const t of barTx) add(t.paymentMethod, t.amount)
   }
 
   // Rentals — only count PAID RentalPayment records, grouped by rental.paymentMethod
@@ -274,9 +314,9 @@ export async function getRevenueByMethod({ startDate, endDate, source = 'courts'
       include: { rental: { select: { paymentMethod: true } } },
     })
     for (const p of rentalPayments) {
-      add(p.rental.paymentMethod ?? 'UNKNOWN', Number(p.amount))
+      add(p.rental.paymentMethod ?? 'UNKNOWN', p.amount)
     }
   }
 
-  return Array.from(methodMap.entries()).map(([method, data]) => ({ method, ...data }))
+  return Array.from(methodMap.entries()).map(([method, data]) => ({ method, revenue: data.revenue.toNumber(), count: data.count }))
 }

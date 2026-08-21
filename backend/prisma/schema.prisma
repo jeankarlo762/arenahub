@@ -215,8 +215,16 @@ model BarOrder {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  @@unique([tenantId, number])
+  // "number" e o numero da MESA (grid fixo, ex.: ate 300), reutilizado
+  // indefinidamente ao longo do tempo — nao e um ticket sequencial unico.
+  // Nao da pra expressar "unico soh entre comandas OPEN" num unique
+  // declarativo do Prisma (precisaria de indice parcial via SQL manual,
+  // fora do padrao atual do projeto de so usar `db push`). A garantia de
+  // "nao abrir 2 comandas com o mesmo numero de mesa ao mesmo tempo" fica
+  // a nivel de aplicacao em createOrder (checa OPEN existente + retry em
+  // caso de corrida) — ver bar.service.ts.
   @@index([tenantId])
+  @@index([tenantId, number])
   @@index([tenantId, status])
   @@index([clientId])
 }
