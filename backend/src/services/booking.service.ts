@@ -2,6 +2,8 @@ import { prisma } from '../config/database'
 import { timesOverlap } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { notifyNewBookingEmail } from './email.service'
+import { findOrCreateClientByPhone } from './client.service'
+import { getTenantId } from '../config/tenant-context'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 import {
   CreateBookingInput,
@@ -113,6 +115,15 @@ export async function getBooking(id: string) {
 }
 
 export async function createBooking(input: CreateBookingInput) {
+  // Vincula o cliente pelo telefone (best-effort): um erro aqui não pode
+  // derrubar a criação do agendamento, só segue sem clientId vinculado.
+  let clientId: string | null = null
+  try {
+    clientId = await findOrCreateClientByPhone(getTenantId() ?? null, input.customerPhone, input.customerName)
+  } catch (err) {
+    console.error('[Booking] Erro ao vincular cliente pelo telefone:', err)
+  }
+
   try {
     const booking = await prisma.$transaction(async (tx) => {
       const court = await tx.court.findUnique({ where: { id: input.courtId } })
@@ -171,6 +182,7 @@ export async function createBooking(input: CreateBookingInput) {
       return tx.booking.create({
         data: {
           courtId: input.courtId,
+          clientId,
           customerName: input.customerName,
           customerPhone: input.customerPhone ?? '',
           customerEmail: input.customerEmail || null,

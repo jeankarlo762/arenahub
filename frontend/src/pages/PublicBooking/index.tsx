@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import toast, { Toaster } from 'react-hot-toast'
 import { formatPhone } from '../../utils/format'
-import { publicApi } from '../../api/public.api'
+import { publicApi, createBookingBatch } from '../../api/public.api'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -173,35 +173,35 @@ export default function PublicBookingPage() {
     if (chosenSlots.length === 0 || !selectedCourt || !slug) return
     setSubmitting(true)
     try {
-      // One booking per selected slot — same behaviour as the internal form
-      const results = await Promise.allSettled(
-        chosenSlots.map((slot) =>
-          publicApi.post(`/public/booking/${slug}`, {
-            courtId: selectedCourt.id,
-            date: selectedDate,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-            customerName: name.trim(),
-            customerPhone: phone,
-            customerEmail: email.trim() || undefined,
-            totalPrice: slot.price,
-          }),
-        ),
+      // Uma única chamada cobrindo todos os horários selecionados — o
+      // backend valida/cria cada um e manda uma notificação consolidada.
+      const results = await createBookingBatch(
+        slug,
+        chosenSlots.map((slot) => ({
+          courtId: selectedCourt.id,
+          date: selectedDate,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          customerName: name.trim(),
+          customerPhone: phone,
+          customerEmail: email.trim() || undefined,
+          totalPrice: slot.price,
+        })),
       )
-      const confirmed = chosenSlots.filter((_, i) => results[i].status === 'fulfilled').map((s) => s.startTime)
-      const failed = chosenSlots.filter((_, i) => results[i].status === 'rejected').map((s) => s.startTime)
+      const confirmed = results.filter((r) => r.ok).map((r) => r.startTime)
+      const failed = results.filter((r) => !r.ok).map((r) => r.startTime)
       setConfirmedTimes(confirmed)
       setFailedTimes(failed)
       if (confirmed.length === 0) {
-        const firstRejected = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
-        const reason = firstRejected?.reason as { response?: { data?: { message?: string } } } | undefined
-        toast.error(reason?.response?.data?.message || 'Não foi possível confirmar os horários. Tente novamente.')
+        const firstFailed = results.find((r) => !r.ok)
+        toast.error(firstFailed?.message || 'Não foi possível confirmar os horários. Tente novamente.')
         return
       }
       if (failed.length > 0) toast.error(`Horário(s) não reservado(s): ${failed.join(', ')}`)
       setStep('success')
-    } catch {
-      toast.error('Erro ao confirmar agendamento')
+    } catch (err) {
+      const reason = err as { response?: { data?: { message?: string } } }
+      toast.error(reason?.response?.data?.message || 'Erro ao confirmar agendamento')
     } finally {
       setSubmitting(false)
     }

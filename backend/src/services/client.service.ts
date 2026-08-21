@@ -1,6 +1,23 @@
 import { prisma } from '../config/database'
 import { CreateClientInput, UpdateClientInput } from '../schemas/client.schema'
 
+// Normaliza telefone para dígitos apenas — mesmo padrão usado em
+// auth.controller.ts (User.phone) pra ter uma forma "canônica" independente
+// de máscara/formatação (espaços, parênteses, traços).
+function normalizePhone(phone: string): string {
+  return phone.replace(/\D/g, '')
+}
+
+// Divide "Fulano de Tal" em firstName/lastName — mesmo padrão do
+// auto-cadastro em public.routes.ts. Quando não dá pra separar (nome vazio
+// ou com uma palavra só), tudo vai pro firstName.
+function splitCustomerName(name: string | null | undefined): { firstName: string; lastName: string } {
+  const trimmed = (name ?? '').trim()
+  if (!trimmed) return { firstName: 'Cliente', lastName: '' }
+  const [firstName, ...rest] = trimmed.split(/\s+/)
+  return { firstName, lastName: rest.join(' ') }
+}
+
 export interface ListClientsParams {
   search?: string
   page?: number
@@ -16,8 +33,10 @@ export interface PaginatedResult<T> {
 
 type ClientRecord = Awaited<ReturnType<typeof prisma.client.findMany>>[number]
 
-// Bookings/orders link to clients by name+phone (no clientId FK), so stats
-// are computed in bulk here instead of N+1 calls to getClientHistory.
+// clientId (see findOrCreateClientByPhone below) is only populated going
+// forward and only best-effort, so historical bookings/orders still can't be
+// relied on to carry it — stats keep matching by name+phone here, computed
+// in bulk instead of N+1 calls to getClientHistory.
 async function attachStats(clients: ClientRecord[]) {
   if (clients.length === 0) return []
 
@@ -114,6 +133,46 @@ export async function deleteClient(id: string) {
   if (activeRentals > 0)
     throw Object.assign(new Error('Cliente possui locações ativas e não pode ser excluído'), { statusCode: 409 })
   return prisma.client.delete({ where: { id } })
+}
+
+/**
+ * Casa (ou cria) um Client pelo telefone, pra vincular Booking/BarOrder ao
+ * cliente via clientId (sem isso o histórico só existe por comparação de
+ * nome/telefone em texto, como attachStats/getClientHistory fazem acima).
+ *
+ * Busca exata por {tenantId, phone} — telefone normalizado (só dígitos,
+ * mesmo padrão de auth.controller.ts) pra não depender de como foi digitado.
+ * Se não achar, cria um Client novo com esse telefone e o nome informado
+ * (dividido em firstName/lastName; tudo em firstName quando não dá pra
+ * separar) e retorna o id do cliente novo.
+ *
+ * Retorna `null` quando o telefone vier vazio/nulo — sem telefone não tem
+ * como casar nem faz sentido criar um cadastro novo (é a própria chave de
+ * matching). Chamadores devem tratar isso como best-effort: um erro aqui
+ * nunca deve impedir a criação do Booking/BarOrder em si.
+ */
+export async function findOrCreateClientByPhone(
+  tenantId: string | null | undefined,
+  phone: string | null | undefined,
+  name: string | null | undefined,
+): Promise<string | null> {
+  const normalizedPhone = phone ? normalizePhone(phone) : ''
+  if (!normalizedPhone) return null
+
+  const tid = tenantId ?? null
+
+  const existing = await prisma.client.findFirst({
+    where: { tenantId: tid, phone: normalizedPhone },
+    select: { id: true },
+  })
+  if (existing) return existing.id
+
+  const { firstName, lastName } = splitCustomerName(name)
+  const created = await prisma.client.create({
+    data: { tenantId: tid, firstName, lastName, phone: normalizedPhone },
+    select: { id: true },
+  })
+  return created.id
 }
 
 export async function getClientHistory(id: string) {

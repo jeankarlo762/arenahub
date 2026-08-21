@@ -70,6 +70,7 @@ export async function getOrder(id: string): Promise<BarOrder> {
 export async function createOrder(data: {
   number: number
   customerName: string
+  customerPhone?: string
   notes?: string
 }): Promise<BarOrder> {
   const res = await api.post<BarOrder>('/bar/orders', data)

@@ -14,6 +14,9 @@ export const updateProductSchema = createProductSchema.partial()
 export const createOrderSchema = z.object({
   number: z.number().int().positive('Número obrigatório'),
   customerName: z.string().min(1, 'Nome do cliente obrigatório'),
+  // Opcional: quando informado, a comanda é vinculada a um Client existente
+  // (ou um novo é criado) casando pelo telefone — ver client.service.ts.
+  customerPhone: z.string().max(20, 'Telefone muito longo').optional(),
   notes: z.string().optional(),
 })
 

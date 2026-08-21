@@ -12,10 +12,14 @@ import { ClientSearchInput } from '../../components/ClientSearchInput'
 import type { BarOrder } from '../../types/bar'
 import * as barApi from '../../api/bar.api'
 import { errMsg } from '../../utils/apiError'
+import { formatPhone } from '../../utils/format'
 
 const schema = z.object({
   number: z.coerce.number().int().positive('Número obrigatório').max(300, 'Número deve ser até 300'),
   customerName: z.string().min(1, 'Nome do cliente obrigatório'),
+  // Opcional — quando informado, a comanda é vinculada a um Client existente
+  // (ou um novo é criado) casando pelo telefone.
+  customerPhone: z.string().optional(),
   notes: z.string().optional(),
 })
 type FormData = z.infer<typeof schema>
@@ -40,12 +44,13 @@ export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBac
   const [checkingNumber, setCheckingNumber] = useState(false)
 
   const numberReg = register('number')
+  const phoneReg = register('customerPhone')
 
   useEffect(() => {
     if (open) {
       reset(order
-        ? { number: order.number, customerName: order.customerName, notes: order.notes ?? '' }
-        : { number: presetNumber, customerName: '', notes: '' })
+        ? { number: order.number, customerName: order.customerName, customerPhone: '', notes: order.notes ?? '' }
+        : { number: presetNumber, customerName: '', customerPhone: '', notes: '' })
       setConflictOrder(null)
     }
   }, [open, order, presetNumber, reset])
@@ -71,7 +76,12 @@ export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBac
         result = await barApi.updateOrder(order.id, { customerName: data.customerName, notes: data.notes })
         toast.success('Comanda atualizada')
       } else {
-        result = await barApi.createOrder({ number: data.number, customerName: data.customerName, notes: data.notes })
+        result = await barApi.createOrder({
+          number: data.number,
+          customerName: data.customerName,
+          customerPhone: data.customerPhone || undefined,
+          notes: data.notes,
+        })
         toast.success(`Comanda #${result.number} aberta`)
       }
       onSuccess(result)
@@ -124,6 +134,15 @@ export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBac
             onChange={(name, _id) => setValue('customerName', name, { shouldValidate: true })}
             error={errors.customerName?.message}
           />
+          {!isEdit && (
+            <Input
+              label="Telefone (opcional)"
+              placeholder="(11) 99999-9999"
+              inputMode="tel"
+              {...phoneReg}
+              onChange={(e) => setValue('customerPhone', formatPhone(e.target.value))}
+            />
+          )}
           <Textarea label="Observações" {...register('notes')} placeholder="Observações opcionais..." />
         </div>
       </Modal>
