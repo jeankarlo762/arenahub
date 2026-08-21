@@ -42,13 +42,13 @@ function ModulePicker({ value, onChange }: ModulePickerProps) {
 
   return (
     <div>
-      <p className="text-xs font-semibold text-gray-500 uppercase mb-3">Módulos disponíveis</p>
-      <div className="border border-gray-200 rounded-xl overflow-hidden">
+      <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">Módulos disponíveis</p>
+      <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
         {/* Header */}
-        <div className="grid grid-cols-[1fr_90px_90px] bg-gray-50 border-b border-gray-200 px-4 py-2">
-          <p className="text-xs font-semibold text-gray-500">Sessão</p>
-          <p className="text-xs font-semibold text-gray-500 text-center">Admin</p>
-          <p className="text-xs font-semibold text-gray-500 text-center">Operador</p>
+        <div className="grid grid-cols-[1fr_90px_90px] bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-2">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Sessão</p>
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 text-center">Admin</p>
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 text-center">Operador</p>
         </div>
         {/* Rows */}
         {ALL_MODULES.map((mod) => {
@@ -57,9 +57,9 @@ function ModulePicker({ value, onChange }: ModulePickerProps) {
           return (
             <div
               key={mod.key}
-              className="grid grid-cols-[1fr_90px_90px] items-center px-4 py-2.5 border-b last:border-0 border-gray-100 hover:bg-gray-50/60 transition-colors"
+              className="grid grid-cols-[1fr_90px_90px] items-center px-4 py-2.5 border-b last:border-0 border-gray-100 dark:border-gray-800 hover:bg-gray-50/60 dark:hover:bg-gray-800/60 transition-colors"
             >
-              <p className="text-sm text-gray-700">{mod.label}</p>
+              <p className="text-sm text-gray-700 dark:text-gray-300">{mod.label}</p>
               <div className="flex justify-center">
                 <input
                   type="checkbox"
@@ -81,7 +81,7 @@ function ModulePicker({ value, onChange }: ModulePickerProps) {
           )
         })}
       </div>
-      <p className="text-xs text-gray-400 mt-1.5">
+      <p className="text-xs text-gray-400 dark:text-gray-500 mt-1.5">
         O operador só pode ter acesso a módulos também habilitados para o admin.
       </p>
     </div>
@@ -310,17 +310,17 @@ export default function TenantsPage() {
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
         {[
-          { label: 'Total de Tenants', value: total,    icon: Building2,    color: 'text-blue-600 bg-blue-50' },
-          { label: 'Tenants Ativos',   value: active,   icon: CheckCircle,  color: 'text-green-600 bg-green-50' },
-          { label: 'Tenants Inativos', value: inactive, icon: XCircle,      color: 'text-red-500 bg-red-50' },
+          { label: 'Total de Tenants', value: total,    icon: Building2,    color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20' },
+          { label: 'Tenants Ativos',   value: active,   icon: CheckCircle,  color: 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20' },
+          { label: 'Tenants Inativos', value: inactive, icon: XCircle,      color: 'text-red-500 dark:text-red-400 bg-red-50 dark:bg-red-900/20' },
         ].map((stat) => (
-          <div key={stat.label} className="bg-white rounded-xl border border-gray-200 p-5 flex items-center gap-4">
+          <div key={stat.label} className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 flex items-center gap-4">
             <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${stat.color}`}>
               <stat.icon size={20} />
             </div>
             <div>
-              <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
-              <p className="text-xs text-gray-500">{stat.label}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{stat.value}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{stat.label}</p>
             </div>
           </div>
         ))}
@@ -328,22 +328,22 @@ export default function TenantsPage() {
 
       {/* Search */}
       <div className="relative mb-4">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Pesquisar arena por nome ou email..."
-          className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-gray-200 bg-white focus:border-orange-400 focus:ring-2 focus:ring-orange-100 outline-none"
+          className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30 outline-none"
         />
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 gap-3 bg-white rounded-xl border border-gray-200">
+        <div className="flex items-center justify-center py-16 gap-3 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
           <Spinner size="md" />
-          <span className="text-sm text-gray-400">Carregando tenants...</span>
+          <span className="text-sm text-gray-400 dark:text-gray-500">Carregando tenants...</span>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 bg-white rounded-xl border border-gray-200">
+        <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
           <Building2 size={40} className="opacity-30" />
           <p className="text-sm">{search ? 'Nenhuma arena encontrada' : 'Nenhum tenant cadastrado ainda'}</p>
           {!search && <Button variant="secondary" onClick={() => setOpenModal(true)}>Criar primeiro tenant</Button>}
@@ -352,13 +352,13 @@ export default function TenantsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <section>
             <div className="flex items-center gap-2 mb-3">
-              <CheckCircle size={16} className="text-green-600" />
-              <h2 className="text-sm font-semibold text-gray-700">Ativos</h2>
-              <span className="text-xs font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full">{activeTenants.length}</span>
+              <CheckCircle size={16} className="text-green-600 dark:text-green-400" />
+              <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Ativos</h2>
+              <span className="text-xs font-medium text-green-700 dark:text-green-400 bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded-full">{activeTenants.length}</span>
             </div>
             <div className="flex flex-col gap-3">
               {activeTenants.length === 0
-                ? <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl px-4 py-6 text-center">Nenhuma arena ativa</p>
+                ? <p className="text-sm text-gray-400 dark:text-gray-500 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-6 text-center">Nenhuma arena ativa</p>
                 : activeTenants.map((tenant) => (
                     <TenantCard key={tenant.id} tenant={tenant} busy={actionId === tenant.id}
                       onOpenUsers={() => openUsers(tenant)} onEdit={() => openEdit(tenant)} onToggle={() => handleToggle(tenant)} onDelete={() => handleDelete(tenant)} />
@@ -369,13 +369,13 @@ export default function TenantsPage() {
 
           <section>
             <div className="flex items-center gap-2 mb-3">
-              <XCircle size={16} className="text-red-500" />
-              <h2 className="text-sm font-semibold text-gray-700">Inativos</h2>
-              <span className="text-xs font-medium text-red-600 bg-red-100 px-2 py-0.5 rounded-full">{inactiveTenants.length}</span>
+              <XCircle size={16} className="text-red-500 dark:text-red-400" />
+              <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Inativos</h2>
+              <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-100 dark:bg-red-900/30 px-2 py-0.5 rounded-full">{inactiveTenants.length}</span>
             </div>
             <div className="flex flex-col gap-3">
               {inactiveTenants.length === 0
-                ? <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl px-4 py-6 text-center">Nenhuma arena inativa</p>
+                ? <p className="text-sm text-gray-400 dark:text-gray-500 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-6 text-center">Nenhuma arena inativa</p>
                 : inactiveTenants.map((tenant) => (
                     <TenantCard key={tenant.id} tenant={tenant} busy={actionId === tenant.id}
                       onOpenUsers={() => openUsers(tenant)} onEdit={() => openEdit(tenant)} onToggle={() => handleToggle(tenant)} onDelete={() => handleDelete(tenant)} />
@@ -402,26 +402,26 @@ export default function TenantsPage() {
         <div className="flex flex-col gap-5">
           {/* Arena data */}
           <div>
-            <p className="text-xs font-semibold text-gray-500 uppercase mb-3">Dados da Arena</p>
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">Dados da Arena</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-sm font-medium text-gray-700">Nome da Arena</label>
-                <input {...register('name')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="Arena XYZ" />
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Nome da Arena</label>
+                <input {...register('name')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="Arena XYZ" />
                 {errors.name && <p className="text-xs text-red-500">{errors.name.message}</p>}
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700">Email da Arena</label>
-                <input {...register('email')} type="email" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="arena@email.com" />
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Email da Arena</label>
+                <input {...register('email')} type="email" className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="arena@email.com" />
                 {errors.email && <p className="text-xs text-red-500">{errors.email.message}</p>}
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700">Telefone (opcional)</label>
-                <input {...register('phone')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="(11) 99999-9999" />
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Telefone (opcional)</label>
+                <input {...register('phone')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="(11) 99999-9999" />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700">Valor MRR (mensal)</label>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor MRR (mensal)</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">R$</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 dark:text-gray-500">R$</span>
                   <Controller
                     control={control}
                     name="mrrValue"
@@ -430,7 +430,7 @@ export default function TenantsPage() {
                         inputMode="numeric"
                         value={formatBRLInput(field.value)}
                         onChange={(e) => field.onChange(parseBRLInput(e.target.value))}
-                        className="w-full rounded-lg border border-gray-300 pl-9 pr-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 pl-9 pr-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                         placeholder="0,00"
                       />
                     )}
@@ -439,9 +439,9 @@ export default function TenantsPage() {
                 {errors.mrrValue && <p className="text-xs text-red-500">{errors.mrrValue.message}</p>}
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700">Valor de Implantação</label>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor de Implantação</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">R$</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 dark:text-gray-500">R$</span>
                   <Controller
                     control={control}
                     name="setupFee"
@@ -450,7 +450,7 @@ export default function TenantsPage() {
                         inputMode="numeric"
                         value={formatBRLInput(field.value)}
                         onChange={(e) => field.onChange(parseBRLInput(e.target.value))}
-                        className="w-full rounded-lg border border-gray-300 pl-9 pr-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 pl-9 pr-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                         placeholder="0,00"
                       />
                     )}
@@ -462,30 +462,30 @@ export default function TenantsPage() {
           </div>
 
           {/* Modules */}
-          <div className="border-t pt-4">
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
             <ModulePicker value={createModules} onChange={setCreateModules} />
           </div>
 
           {/* Admin user */}
-          <div className="border-t pt-4">
-            <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Admin da Arena</p>
-            <p className="text-xs text-gray-400 mb-3">Este será o login de acesso da arena ao sistema</p>
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1">Admin da Arena</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">Este será o login de acesso da arena ao sistema</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-sm font-medium text-gray-700">Nome do Administrador</label>
-                <input {...register('adminName')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="João Silva" />
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Nome do Administrador</label>
+                <input {...register('adminName')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="João Silva" />
                 {errors.adminName && <p className="text-xs text-red-500">{errors.adminName.message}</p>}
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700">Email de Login</label>
-                <input {...register('adminEmail')} type="email" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="admin@arena.com" />
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Email de Login</label>
+                <input {...register('adminEmail')} type="email" className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="admin@arena.com" />
                 {errors.adminEmail && <p className="text-xs text-red-500">{errors.adminEmail.message}</p>}
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700">Senha de Login</label>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Senha de Login</label>
                 <div className="relative">
-                  <input {...register('adminPassword')} type={showAdminPassword ? 'text' : 'password'} className="w-full rounded-lg border border-gray-300 pl-3 pr-10 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="••••••" />
-                  <button type="button" tabIndex={-1} onClick={() => setShowAdminPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                  <input {...register('adminPassword')} type={showAdminPassword ? 'text' : 'password'} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 pl-3 pr-10 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="••••••" />
+                  <button type="button" tabIndex={-1} onClick={() => setShowAdminPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
                     {showAdminPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
@@ -495,8 +495,8 @@ export default function TenantsPage() {
           </div>
 
           {/* Login temporário */}
-          <div className="border-t pt-4">
-            <label className="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
               <input
                 type="checkbox"
                 className="w-4 h-4 accent-orange-500"
@@ -506,16 +506,16 @@ export default function TenantsPage() {
               <Timer size={15} className="text-orange-500" />
               Login temporário
             </label>
-            <p className="text-xs text-gray-400 mt-1 mb-3">
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 mb-3">
               Ao expirar, esta arena e todos os seus dados são excluídos automaticamente da plataforma.
             </p>
             {createTemporary && (
               <div className="flex flex-col gap-1 max-w-xs">
-                <label className="text-sm font-medium text-gray-700">Duração do acesso</label>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Duração do acesso</label>
                 <select
                   value={createExpiryHours}
                   onChange={(e) => setCreateExpiryHours(Number(e.target.value))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                 >
                   {TEMP_DURATION_OPTIONS.map((opt) => (
                     <option key={opt.hours} value={opt.hours}>{opt.label}</option>
@@ -543,18 +543,18 @@ export default function TenantsPage() {
         <div className="flex flex-col gap-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1 sm:col-span-2">
-              <label className="text-sm font-medium text-gray-700">Nome da Arena</label>
-              <input {...editForm.register('name')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" />
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Nome da Arena</label>
+              <input {...editForm.register('name')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" />
               {editForm.formState.errors.name && <p className="text-xs text-red-500">{editForm.formState.errors.name.message}</p>}
             </div>
             <div className="flex flex-col gap-1 sm:col-span-2">
-              <label className="text-sm font-medium text-gray-700">Telefone</label>
-              <input {...editForm.register('phone')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="(11) 99999-9999" />
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Telefone</label>
+              <input {...editForm.register('phone')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="(11) 99999-9999" />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium text-gray-700">Valor MRR (mensal)</label>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor MRR (mensal)</label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">R$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 dark:text-gray-500">R$</span>
                 <Controller
                   control={editForm.control}
                   name="mrrValue"
@@ -563,7 +563,7 @@ export default function TenantsPage() {
                       inputMode="numeric"
                       value={formatBRLInput(field.value)}
                       onChange={(e) => field.onChange(parseBRLInput(e.target.value))}
-                      className="w-full rounded-lg border border-gray-300 pl-9 pr-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                      className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 pl-9 pr-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                       placeholder="0,00"
                     />
                   )}
@@ -572,9 +572,9 @@ export default function TenantsPage() {
               {editForm.formState.errors.mrrValue && <p className="text-xs text-red-500">{editForm.formState.errors.mrrValue.message}</p>}
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium text-gray-700">Valor de Implantação</label>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor de Implantação</label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">R$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 dark:text-gray-500">R$</span>
                 <Controller
                   control={editForm.control}
                   name="setupFee"
@@ -583,7 +583,7 @@ export default function TenantsPage() {
                       inputMode="numeric"
                       value={formatBRLInput(field.value)}
                       onChange={(e) => field.onChange(parseBRLInput(e.target.value))}
-                      className="w-full rounded-lg border border-gray-300 pl-9 pr-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                      className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 pl-9 pr-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                       placeholder="0,00"
                     />
                   )}
@@ -593,30 +593,30 @@ export default function TenantsPage() {
             </div>
           </div>
 
-          <div className="border-t pt-4">
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
             <ModulePicker value={editModules} onChange={setEditModules} />
           </div>
 
           {/* Login temporário */}
-          <div className="border-t pt-4">
-            <p className="text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-1.5"><Timer size={13} />Login temporário</p>
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3 flex items-center gap-1.5"><Timer size={13} />Login temporário</p>
             {(() => {
               const effective = editExpiresAt === undefined ? (editTenant?.trialExpiresAt ?? null) : editExpiresAt
               return effective ? (
                 <div className="flex flex-col gap-3">
-                  <div className="flex items-center gap-2 rounded-lg bg-orange-50 border border-orange-200 px-3 py-2">
-                    <Clock size={15} className="text-orange-600 shrink-0" />
-                    <p className="text-sm text-orange-800">
+                  <div className="flex items-center gap-2 rounded-lg bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-800/60 px-3 py-2">
+                    <Clock size={15} className="text-orange-600 dark:text-orange-400 shrink-0" />
+                    <p className="text-sm text-orange-800 dark:text-orange-300">
                       Acesso expira em <strong>{new Date(effective).toLocaleString('pt-BR')}</strong> ({formatExpiryLabel(effective)}) — a arena será excluída automaticamente.
                     </p>
                   </div>
                   <div className="flex items-end gap-2">
                     <div className="flex flex-col gap-1">
-                      <label className="text-xs font-medium text-gray-600">Estender por</label>
+                      <label className="text-xs font-medium text-gray-600 dark:text-gray-400">Estender por</label>
                       <select
                         value={editExtendHours}
                         onChange={(e) => setEditExtendHours(Number(e.target.value))}
-                        className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm bg-white outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200"
+                        className="rounded-lg border border-gray-300 dark:border-gray-600 px-2.5 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200"
                       >
                         {TEMP_DURATION_OPTIONS.map((opt) => (
                           <option key={opt.hours} value={opt.hours}>{opt.label}</option>
@@ -626,14 +626,14 @@ export default function TenantsPage() {
                     <button
                       type="button"
                       onClick={() => setEditExpiresAt(hoursFromNowIso(editExtendHours))}
-                      className="text-xs font-medium px-3 py-1.5 rounded-lg bg-orange-100 text-orange-700 hover:bg-orange-200 transition-colors"
+                      className="text-xs font-medium px-3 py-1.5 rounded-lg bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 hover:bg-orange-200 dark:hover:bg-orange-900/50 transition-colors"
                     >
                       Estender a partir de agora
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditExpiresAt(null)}
-                      className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
+                      className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                     >
                       Tornar permanente
                     </button>
@@ -642,11 +642,11 @@ export default function TenantsPage() {
               ) : (
                 <div className="flex items-end gap-2">
                   <div className="flex flex-col gap-1">
-                    <label className="text-xs font-medium text-gray-600">Definir acesso temporário</label>
+                    <label className="text-xs font-medium text-gray-600 dark:text-gray-400">Definir acesso temporário</label>
                     <select
                       value={editExtendHours}
                       onChange={(e) => setEditExtendHours(Number(e.target.value))}
-                      className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm bg-white outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200"
+                      className="rounded-lg border border-gray-300 dark:border-gray-600 px-2.5 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200"
                     >
                       {TEMP_DURATION_OPTIONS.map((opt) => (
                         <option key={opt.hours} value={opt.hours}>{opt.label}</option>
@@ -656,7 +656,7 @@ export default function TenantsPage() {
                   <button
                     type="button"
                     onClick={() => setEditExpiresAt(hoursFromNowIso(editExtendHours))}
-                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-orange-100 text-orange-700 hover:bg-orange-200 transition-colors"
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 hover:bg-orange-200 dark:hover:bg-orange-900/50 transition-colors"
                   >
                     Aplicar
                   </button>
@@ -665,15 +665,15 @@ export default function TenantsPage() {
             })()}
           </div>
 
-          <div className="border-t pt-4">
-            <p className="text-xs font-semibold text-gray-500 uppercase mb-3">Usuários da Arena</p>
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">Usuários da Arena</p>
             {usersLoading ? (
               <div className="flex items-center justify-center py-6 gap-3">
                 <Spinner size="sm" />
-                <span className="text-sm text-gray-400">Carregando usuários...</span>
+                <span className="text-sm text-gray-400 dark:text-gray-500">Carregando usuários...</span>
               </div>
             ) : tenantUsers.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-4">Nenhum usuário cadastrado nesta arena</p>
+              <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-4">Nenhum usuário cadastrado nesta arena</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {tenantUsers.map((u) => (
@@ -696,10 +696,10 @@ export default function TenantsPage() {
         {usersLoading ? (
           <div className="flex items-center justify-center py-10 gap-3">
             <Spinner size="md" />
-            <span className="text-sm text-gray-400">Carregando usuários...</span>
+            <span className="text-sm text-gray-400 dark:text-gray-500">Carregando usuários...</span>
           </div>
         ) : tenantUsers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 gap-3 text-gray-400">
+          <div className="flex flex-col items-center justify-center py-10 gap-3 text-gray-400 dark:text-gray-500">
             <Users size={36} className="opacity-30" />
             <p className="text-sm">Nenhum usuário cadastrado nesta arena</p>
           </div>
@@ -743,28 +743,28 @@ function TenantUserRow({ user, onUpdated }: { user: TenantUser; onUpdated: (u: T
 
   if (editing) {
     return (
-      <div className="rounded-xl border border-orange-200 bg-orange-50/40 px-4 py-3 flex flex-col gap-3">
+      <div className="rounded-xl border border-orange-200 dark:border-orange-800/60 bg-orange-50/40 dark:bg-orange-900/10 px-4 py-3 flex flex-col gap-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-gray-600">Nome</label>
-            <input {...form.register('name')} className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200" />
+            <label className="text-xs font-medium text-gray-600 dark:text-gray-400">Nome</label>
+            <input {...form.register('name')} className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-2.5 py-1.5 text-sm outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200" />
             {form.formState.errors.name && <p className="text-xs text-red-500">{form.formState.errors.name.message}</p>}
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-gray-600">Função</label>
-            <select {...form.register('role')} className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm bg-white outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200">
+            <label className="text-xs font-medium text-gray-600 dark:text-gray-400">Função</label>
+            <select {...form.register('role')} className="rounded-lg border border-gray-300 dark:border-gray-600 px-2.5 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200">
               <option value="OPERATOR">Operador</option>
               <option value="ADMIN">Admin</option>
             </select>
           </div>
         </div>
         <Input label="Nova senha (opcional)" type="password" placeholder="Deixe em branco para manter" {...form.register('password')} error={form.formState.errors.password?.message} />
-        <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+        <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer">
           <input type="checkbox" className="w-4 h-4 accent-orange-500" {...form.register('active')} />
           Usuário ativo
         </label>
         <div className="flex justify-end gap-2">
-          <button onClick={() => setEditing(false)} className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">
+          <button onClick={() => setEditing(false)} className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
             Cancelar
           </button>
           <button
@@ -781,22 +781,22 @@ function TenantUserRow({ user, onUpdated }: { user: TenantUser; onUpdated: (u: T
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-gray-200 px-4 py-3">
-      <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
-        {user.role === 'ADMIN' ? <Shield size={15} className="text-blue-600" /> : <UserIcon size={15} className="text-gray-500" />}
+    <div className="flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 px-4 py-3">
+      <div className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
+        {user.role === 'ADMIN' ? <Shield size={15} className="text-blue-600 dark:text-blue-400" /> : <UserIcon size={15} className="text-gray-500 dark:text-gray-400" />}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-gray-900 truncate">{user.name}</p>
-        <p className="text-xs text-gray-400 flex items-center gap-1 truncate"><Mail size={11} /> {user.email}</p>
+        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{user.name}</p>
+        <p className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1 truncate"><Mail size={11} /> {user.email}</p>
       </div>
-      <span className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${user.role === 'ADMIN' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+      <span className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${user.role === 'ADMIN' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'}`}>
         {user.role === 'ADMIN' ? 'Admin' : 'Operador'}
       </span>
-      <span className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${user.active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
+      <span className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${user.active ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'}`}>
         <span className={`w-1.5 h-1.5 rounded-full ${user.active ? 'bg-green-500' : 'bg-red-400'}`} />
         {user.active ? 'Ativo' : 'Inativo'}
       </span>
-      <button onClick={startEdit} className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-orange-600 hover:bg-orange-50 transition-colors" title="Editar usuário">
+      <button onClick={startEdit} className="shrink-0 p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors" title="Editar usuário">
         <Pencil size={14} />
       </button>
     </div>
@@ -831,33 +831,33 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
       tabIndex={0}
       onClick={onOpenUsers}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenUsers() } }}
-      className="relative text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-orange-300 hover:shadow-sm transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-200"
+      className="relative text-left bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 hover:border-orange-300 dark:hover:border-orange-700 hover:shadow-sm transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-200"
     >
       {/* Confirm delete overlay */}
       {confirmAction === 'delete' && (
         <div
-          className="absolute inset-0 z-10 bg-white/95 rounded-xl flex flex-col items-center justify-center gap-3 px-6"
+          className="absolute inset-0 z-10 bg-white/95 dark:bg-gray-900/95 rounded-xl flex flex-col items-center justify-center gap-3 px-6"
           onClick={(e) => e.stopPropagation()}
         >
           <Trash2 size={20} className="text-red-500" />
-          <p className="text-sm font-semibold text-gray-800 text-center">Excluir "{tenant.name}"?</p>
-          <p className="text-xs text-gray-400 text-center">Todos os dados da arena serão removidos permanentemente.</p>
+          <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 text-center">Excluir "{tenant.name}"?</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500 text-center">Todos os dados da arena serão removidos permanentemente.</p>
           {tenant.active && (
             <p className="text-xs font-medium text-red-500 text-center">Esta arena está ativa — os usuários dela perderão o acesso imediatamente.</p>
           )}
           <div className="flex flex-col gap-1 w-full max-w-xs">
-            <label className="text-xs text-gray-500 text-center">Digite <strong>{tenant.name}</strong> para confirmar</label>
+            <label className="text-xs text-gray-500 dark:text-gray-400 text-center">Digite <strong>{tenant.name}</strong> para confirmar</label>
             <input
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm text-center focus:border-red-400 focus:ring-1 focus:ring-red-200 outline-none"
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-2.5 py-1.5 text-sm text-center focus:border-red-400 focus:ring-1 focus:ring-red-200 outline-none"
               placeholder={tenant.name}
             />
           </div>
           <div className="flex gap-2">
             <button
               onClick={closeConfirm}
-              className="text-xs font-medium px-4 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
+              className="text-xs font-medium px-4 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             >
               Cancelar
             </button>
@@ -875,16 +875,16 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
       {/* Confirm deactivate overlay */}
       {confirmAction === 'toggle' && (
         <div
-          className="absolute inset-0 z-10 bg-white/95 rounded-xl flex flex-col items-center justify-center gap-3 px-6"
+          className="absolute inset-0 z-10 bg-white/95 dark:bg-gray-900/95 rounded-xl flex flex-col items-center justify-center gap-3 px-6"
           onClick={(e) => e.stopPropagation()}
         >
           <XCircle size={20} className="text-red-500" />
-          <p className="text-sm font-semibold text-gray-800 text-center">Desativar "{tenant.name}"?</p>
-          <p className="text-xs text-gray-400 text-center">Os usuários dessa arena perdem o acesso ao sistema imediatamente.</p>
+          <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 text-center">Desativar "{tenant.name}"?</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500 text-center">Os usuários dessa arena perdem o acesso ao sistema imediatamente.</p>
           <div className="flex gap-2">
             <button
               onClick={closeConfirm}
-              className="text-xs font-medium px-4 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
+              className="text-xs font-medium px-4 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             >
               Cancelar
             </button>
@@ -901,42 +901,42 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-gray-900 truncate">{tenant.name}</p>
-          <p className="text-xs text-gray-400 truncate">{tenant.email}</p>
+          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{tenant.name}</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{tenant.email}</p>
         </div>
-        <span className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${tenant.active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
+        <span className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${tenant.active ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'}`}>
           <span className={`w-1.5 h-1.5 rounded-full ${tenant.active ? 'bg-green-500' : 'bg-red-400'}`} />
           {tenant.active ? 'Ativo' : 'Inativo'}
         </span>
       </div>
 
       {tenant.trialExpiresAt && (
-        <div className="flex items-center gap-1.5 mt-2 text-xs font-medium text-orange-700 bg-orange-50 border border-orange-200 rounded-md px-2 py-1 w-fit">
+        <div className="flex items-center gap-1.5 mt-2 text-xs font-medium text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800/60 rounded-md px-2 py-1 w-fit">
           <Clock size={12} />
           Login temporário — {formatExpiryLabel(tenant.trialExpiresAt)}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-xs text-gray-500">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-xs text-gray-500 dark:text-gray-400">
         <span className="inline-flex items-center gap-1"><Users size={12} /> {tenant._count?.users ?? 0} usuário(s)</span>
-        <span className="font-medium text-green-600">{formatCurrency(tenant.mrrValue)}/mês</span>
+        <span className="font-medium text-green-600 dark:text-green-400">{formatCurrency(tenant.mrrValue)}/mês</span>
         <span>{new Date(tenant.createdAt).toLocaleDateString('pt-BR')}</span>
       </div>
 
       {/* Módulos summary */}
       <div className="flex items-center gap-2 mt-2">
-        <span className="text-xs text-gray-400 bg-gray-50 border border-gray-100 rounded-md px-2 py-0.5">
+        <span className="text-xs text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-md px-2 py-0.5">
           Admin: {adminCount} módulo{adminCount !== 1 ? 's' : ''}
         </span>
-        <span className="text-xs text-gray-400 bg-gray-50 border border-gray-100 rounded-md px-2 py-0.5">
+        <span className="text-xs text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-md px-2 py-0.5">
           Operador: {operatorCount} módulo{operatorCount !== 1 ? 's' : ''}
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100" onClick={(e) => e.stopPropagation()}>
+      <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-gray-800" onClick={(e) => e.stopPropagation()}>
         <button
           onClick={onEdit}
-          className="text-xs font-medium px-3 py-1.5 rounded-lg text-gray-600 bg-gray-50 hover:bg-gray-100 transition-colors inline-flex items-center gap-1"
+          className="text-xs font-medium px-3 py-1.5 rounded-lg text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors inline-flex items-center gap-1"
         >
           <Pencil size={12} />Editar
         </button>
@@ -944,7 +944,7 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
           onClick={() => (tenant.active ? setConfirmAction('toggle') : onToggle())}
           disabled={busy}
           className={`text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50 ${
-            tenant.active ? 'text-red-600 bg-red-50 hover:bg-red-100' : 'text-green-600 bg-green-50 hover:bg-green-100'
+            tenant.active ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/30' : 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/30'
           }`}
         >
           {busy ? <Spinner size="sm" /> : tenant.active ? 'Desativar' : 'Ativar'}
@@ -953,7 +953,7 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
           <button
             onClick={() => setConfirmAction('delete')}
             disabled={busy}
-            className="text-xs font-medium px-3 py-1.5 rounded-lg text-red-500 bg-red-50 hover:bg-red-100 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
+            className="text-xs font-medium px-3 py-1.5 rounded-lg text-red-500 dark:text-red-400 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
           >
             <Trash2 size={12} />Excluir
           </button>

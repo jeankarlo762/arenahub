@@ -40,23 +40,23 @@ export default function ClientesPage() {
   return (
     <SuperAdminLayout title="Clientes" subtitle="Leads do Pipeline que já viraram cliente ativo">
       <div className="relative mb-4">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Pesquisar por arena, contato ou email..."
-          className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-gray-200 bg-white focus:border-orange-400 focus:ring-2 focus:ring-orange-100 outline-none"
+          className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30 outline-none"
         />
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16 gap-3">
             <Spinner size="md" />
-            <span className="text-sm text-gray-400">Carregando clientes...</span>
+            <span className="text-sm text-gray-400 dark:text-gray-500">Carregando clientes...</span>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400">
+          <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500">
             <UserCheck size={40} className="opacity-30" />
             <p className="text-sm">{search ? 'Nenhum cliente encontrado' : 'Nenhum lead chegou na etapa Ativo ainda'}</p>
           </div>
@@ -64,9 +64,9 @@ export default function ClientesPage() {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-100 bg-gray-50">
+                <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
                   {['Arena', 'Contato', 'Email', 'Telefone', 'Tenant', 'Ativo desde'].map((h) => (
-                    <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
+                    <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -75,14 +75,14 @@ export default function ClientesPage() {
                   <tr
                     key={lead.id}
                     onClick={() => setDetailLeadId(lead.id)}
-                    className="border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors cursor-pointer"
+                    className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                   >
-                    <td className="px-5 py-4 text-sm font-semibold text-gray-900">{lead.arenaName}</td>
-                    <td className="px-5 py-4 text-sm text-gray-600">{lead.contactName}</td>
-                    <td className="px-5 py-4 text-sm text-gray-600"><span className="inline-flex items-center gap-1"><Mail size={12} className="text-gray-400" />{lead.email}</span></td>
-                    <td className="px-5 py-4 text-sm text-gray-600"><span className="inline-flex items-center gap-1"><Phone size={12} className="text-gray-400" />{lead.phone}</span></td>
-                    <td className="px-5 py-4 text-sm text-gray-600">{lead.tenant?.name ?? '—'}</td>
-                    <td className="px-5 py-4 text-sm text-gray-500">
+                    <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">{lead.arenaName}</td>
+                    <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">{lead.contactName}</td>
+                    <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400"><span className="inline-flex items-center gap-1"><Mail size={12} className="text-gray-400 dark:text-gray-500" />{lead.email}</span></td>
+                    <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400"><span className="inline-flex items-center gap-1"><Phone size={12} className="text-gray-400 dark:text-gray-500" />{lead.phone}</span></td>
+                    <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">{lead.tenant?.name ?? '—'}</td>
+                    <td className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">
                       <div className="flex items-center justify-between gap-2">
                         {new Date(lead.updatedAt).toLocaleDateString('pt-BR')}
                         {lead.tenantId && (

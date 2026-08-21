@@ -9,13 +9,13 @@ import { errMsg } from '../../utils/apiError'
 import { SuperAdminLayout } from './SuperAdminLayout'
 
 const inputCls =
-  'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none'
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none'
 
 const STATUS: Record<ContractStatus, { label: string; cls: string }> = {
-  DRAFT: { label: 'Rascunho', cls: 'bg-gray-100 text-gray-600' },
-  SENT: { label: 'Enviado — aguardando', cls: 'bg-blue-50 text-blue-700' },
-  SIGNED: { label: 'Assinado', cls: 'bg-green-50 text-green-700' },
-  CANCELLED: { label: 'Cancelado', cls: 'bg-red-50 text-red-600' },
+  DRAFT: { label: 'Rascunho', cls: 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400' },
+  SENT: { label: 'Enviado — aguardando', cls: 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400' },
+  SIGNED: { label: 'Assinado', cls: 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' },
+  CANCELLED: { label: 'Cancelado', cls: 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400' },
 }
 
 const EMPTY: ContractInput = {
@@ -149,10 +149,10 @@ export default function ContratosPage() {
     >
       {/* Formulário */}
       {showForm && (
-        <div className="bg-white rounded-xl border border-gray-200 p-5 mb-6 max-w-3xl">
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 mb-6 max-w-3xl">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-gray-900">{editingId ? 'Editar contrato' : 'Novo contrato'}</h2>
-            <button onClick={() => setShowForm(false)} className="text-gray-400 hover:text-gray-600" aria-label="Fechar"><X size={18} /></button>
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{editingId ? 'Editar contrato' : 'Novo contrato'}</h2>
+            <button onClick={() => setShowForm(false)} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300" aria-label="Fechar"><X size={18} /></button>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Nome / Razão social *"><input className={inputCls} value={form.clientName} onChange={(e) => set('clientName', e.target.value)} /></Field>
@@ -163,7 +163,7 @@ export default function ContratosPage() {
             <Field label="Título do contrato" full><input className={inputCls} value={form.title ?? ''} onChange={(e) => set('title', e.target.value)} /></Field>
             <Field label="Valor mensal">
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none">R$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 dark:text-gray-500 pointer-events-none">R$</span>
                 <input inputMode="numeric" className={`${inputCls} pl-9`} value={formatMoneyInput(form.monthlyValue ?? 0)} onChange={(e) => set('monthlyValue', parseMoneyInput(e.target.value))} />
               </div>
             </Field>
@@ -182,12 +182,12 @@ export default function ContratosPage() {
 
       {/* Lista */}
       {loading ? (
-        <div className="flex items-center justify-center py-16 gap-3"><Spinner size="md" /><span className="text-sm text-gray-400">Carregando...</span></div>
+        <div className="flex items-center justify-center py-16 gap-3"><Spinner size="md" /><span className="text-sm text-gray-400 dark:text-gray-500">Carregando...</span></div>
       ) : contracts.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
-          <FileText size={40} className="mx-auto text-gray-300 mb-3" />
-          <p className="text-sm font-medium text-gray-700">Nenhum contrato ainda</p>
-          <p className="text-xs text-gray-400 mt-1">Clique em "Novo contrato" para gerar o primeiro.</p>
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <FileText size={40} className="mx-auto text-gray-300 dark:text-gray-600 mb-3" />
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Nenhum contrato ainda</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Clique em "Novo contrato" para gerar o primeiro.</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -195,17 +195,17 @@ export default function ContratosPage() {
             const st = STATUS[c.status]
             const busy = busyId === c.id
             return (
-              <div key={c.id} className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+              <div key={c.id} className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-semibold text-gray-900 truncate">{c.clientName}</p>
+                    <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{c.clientName}</p>
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${st.cls}`}>{st.label}</span>
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${c.signed ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${c.signed ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'}`}>
                       {c.signed ? <CheckCircle2 size={12} /> : <Clock size={12} />}
                       Assinado: {c.signed ? 'Sim' : 'Não'}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 mt-0.5">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                     {c.clientDocument ? `${c.clientDocument} · ` : ''}{money(c.monthlyValue)}/mês
                     {c.clientEmail ? ` · ${c.clientEmail}` : ''}
                   </p>
@@ -219,10 +219,10 @@ export default function ContratosPage() {
                     <Button size="sm" onClick={() => handleSend(c)} loading={busy}><Send size={14} /> Enviar p/ assinar</Button>
                   )}
                   {c.status === 'DRAFT' && (
-                    <button onClick={() => openEdit(c)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500" aria-label="Editar"><Pencil size={15} /></button>
+                    <button onClick={() => openEdit(c)} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400" aria-label="Editar"><Pencil size={15} /></button>
                   )}
                   {c.status !== 'SIGNED' && (
-                    <button onClick={() => handleDelete(c)} className="p-2 rounded-lg hover:bg-red-50 text-red-500" aria-label="Excluir"><Trash2 size={15} /></button>
+                    <button onClick={() => handleDelete(c)} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 dark:text-red-400" aria-label="Excluir"><Trash2 size={15} /></button>
                   )}
                 </div>
               </div>
@@ -237,7 +237,7 @@ export default function ContratosPage() {
 function Field({ label, full, children }: { label: string; full?: boolean; children: React.ReactNode }) {
   return (
     <div className={`flex flex-col gap-1 ${full ? 'sm:col-span-2' : ''}`}>
-      <label className="text-sm font-medium text-gray-700">{label}</label>
+      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</label>
       {children}
     </div>
   )

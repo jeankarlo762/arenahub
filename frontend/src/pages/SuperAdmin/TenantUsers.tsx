@@ -135,58 +135,58 @@ export default function TenantUsersPage() {
     >
       {/* Search */}
       <div className="relative mb-4">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Pesquisar pelo nome do tenant (ou usuário/email)..."
-          className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-gray-200 bg-white focus:border-orange-400 focus:ring-2 focus:ring-orange-100 outline-none"
+          className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30 outline-none"
         />
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16 gap-3">
             <Spinner size="md" />
-            <span className="text-sm text-gray-400">Carregando usuários...</span>
+            <span className="text-sm text-gray-400 dark:text-gray-500">Carregando usuários...</span>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400">
+          <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500">
             <UserRound size={40} className="opacity-30" />
             <p className="text-sm">{search ? 'Nenhum usuário encontrado' : 'Nenhum usuário cadastrado ainda'}</p>
           </div>
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="border-b border-gray-100 bg-gray-50">
+              <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
                 {['Arena', 'Usuário', 'Email', 'Função', 'Status', 'Ações'].map((h) => (
-                  <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
+                  <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {filtered.map((user) => (
-                <tr key={user.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors">
+                <tr key={user.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                   <td className="px-5 py-4">
-                    <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-orange-50 text-orange-700">{user.tenantName}</span>
+                    <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300">{user.tenantName}</span>
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
-                        <UserIcon size={14} className="text-gray-500" />
+                      <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                        <UserIcon size={14} className="text-gray-500 dark:text-gray-400" />
                       </div>
-                      <span className="text-sm font-semibold text-gray-900">{user.name}</span>
+                      <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{user.name}</span>
                     </div>
                   </td>
-                  <td className="px-5 py-4 text-sm text-gray-600">{user.email}</td>
+                  <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">{user.email}</td>
                   <td className="px-5 py-4">
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${user.role === 'ADMIN' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${user.role === 'ADMIN' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'}`}>
                       {user.role === 'ADMIN' ? <Shield size={11} /> : <UserIcon size={11} />}
                       {user.role === 'ADMIN' ? 'Admin' : 'Operador'}
                     </span>
                   </td>
                   <td className="px-5 py-4">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${user.active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${user.active ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${user.active ? 'bg-green-500' : 'bg-red-400'}`} />
                       {user.active ? 'Ativo' : 'Inativo'}
                     </span>
@@ -195,7 +195,7 @@ export default function TenantUsersPage() {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => openEdit(user)}
-                        className="text-xs font-medium px-3 py-1.5 rounded-lg text-gray-600 bg-gray-50 hover:bg-gray-100 transition-colors inline-flex items-center gap-1"
+                        className="text-xs font-medium px-3 py-1.5 rounded-lg text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors inline-flex items-center gap-1"
                       >
                         <Pencil size={12} />Editar
                       </button>
@@ -203,7 +203,7 @@ export default function TenantUsersPage() {
                         onClick={() => (user.active ? setToggleConfirmUser(user) : handleToggle(user))}
                         disabled={actionId === user.id}
                         className={`text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50 ${
-                          user.active ? 'text-red-600 bg-red-50 hover:bg-red-100' : 'text-green-600 bg-green-50 hover:bg-green-100'
+                          user.active ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/30' : 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 hover:bg-green-100 dark:hover:bg-green-900/30'
                         }`}
                       >
                         {actionId === user.id ? <Spinner size="sm" /> : user.active ? 'Desativar' : 'Ativar'}
@@ -232,36 +232,36 @@ export default function TenantUsersPage() {
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">Arena</label>
-            <select {...createForm.register('tenantId')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none bg-white">
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Arena</label>
+            <select {...createForm.register('tenantId')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
               <option value="">Selecione...</option>
               {tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             {createForm.formState.errors.tenantId && <p className="text-xs text-red-500">{createForm.formState.errors.tenantId.message}</p>}
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">Nome</label>
-            <input {...createForm.register('name')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="Maria Silva" />
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Nome</label>
+            <input {...createForm.register('name')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="Maria Silva" />
             {createForm.formState.errors.name && <p className="text-xs text-red-500">{createForm.formState.errors.name.message}</p>}
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">Email de Login</label>
-            <input {...createForm.register('email')} type="email" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="usuario@arena.com" />
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Email de Login</label>
+            <input {...createForm.register('email')} type="email" className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="usuario@arena.com" />
             {createForm.formState.errors.email && <p className="text-xs text-red-500">{createForm.formState.errors.email.message}</p>}
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">Senha de Login</label>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Senha de Login</label>
             <div className="relative">
-              <input {...createForm.register('password')} type={showCreatePassword ? 'text' : 'password'} className="w-full rounded-lg border border-gray-300 pl-3 pr-10 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="••••••" />
-              <button type="button" tabIndex={-1} onClick={() => setShowCreatePassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+              <input {...createForm.register('password')} type={showCreatePassword ? 'text' : 'password'} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 pl-3 pr-10 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="••••••" />
+              <button type="button" tabIndex={-1} onClick={() => setShowCreatePassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
                 {showCreatePassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
             {createForm.formState.errors.password && <p className="text-xs text-red-500">{createForm.formState.errors.password.message}</p>}
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">Função</label>
-            <select {...createForm.register('role')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none bg-white">
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Função</label>
+            <select {...createForm.register('role')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
               <option value="OPERATOR">Operador</option>
               <option value="ADMIN">Admin</option>
             </select>
@@ -283,24 +283,24 @@ export default function TenantUsersPage() {
         }
       >
         <div className="flex flex-col gap-4">
-          <p className="text-xs text-gray-400">Arena: <span className="font-medium text-gray-600">{editUser?.tenantName}</span> · {editUser?.email}</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500">Arena: <span className="font-medium text-gray-600 dark:text-gray-400">{editUser?.tenantName}</span> · {editUser?.email}</p>
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">Nome</label>
-            <input {...editForm.register('name')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" />
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Nome</label>
+            <input {...editForm.register('name')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" />
             {editForm.formState.errors.name && <p className="text-xs text-red-500">{editForm.formState.errors.name.message}</p>}
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">Função</label>
-            <select {...editForm.register('role')} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none bg-white">
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Função</label>
+            <select {...editForm.register('role')} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
               <option value="OPERATOR">Operador</option>
               <option value="ADMIN">Admin</option>
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">Nova Senha (opcional)</label>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Nova Senha (opcional)</label>
             <div className="relative">
-              <input {...editForm.register('password')} type={showEditPassword ? 'text' : 'password'} className="w-full rounded-lg border border-gray-300 pl-3 pr-10 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="Deixe em branco para manter" />
-              <button type="button" tabIndex={-1} onClick={() => setShowEditPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+              <input {...editForm.register('password')} type={showEditPassword ? 'text' : 'password'} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 pl-3 pr-10 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none" placeholder="Deixe em branco para manter" />
+              <button type="button" tabIndex={-1} onClick={() => setShowEditPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
                 {showEditPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>

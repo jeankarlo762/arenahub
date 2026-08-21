@@ -81,14 +81,14 @@ export default function SegurancaPage() {
       {loading ? (
         <div className="flex items-center justify-center py-16 gap-3">
           <Spinner size="md" />
-          <span className="text-sm text-gray-400">Carregando...</span>
+          <span className="text-sm text-gray-400 dark:text-gray-500">Carregando...</span>
         </div>
       ) : (
         <div className="flex flex-col gap-6 max-w-2xl">
           {/* Aviso */}
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
-            <ShieldAlert size={20} className="text-amber-600 shrink-0 mt-0.5" />
-            <div className="text-sm text-amber-800">
+          <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800/60 rounded-xl p-4 flex items-start gap-3">
+            <ShieldAlert size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-sm text-amber-800 dark:text-amber-300">
               <p className="font-semibold mb-1">Acesso poderoso — use com cuidado</p>
               <p>
                 A master key é uma senha única que permite entrar em <strong>qualquer conta</strong> do sistema
@@ -99,16 +99,16 @@ export default function SegurancaPage() {
           </div>
 
           {/* Status */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5 flex items-center gap-4">
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${configured ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 flex items-center gap-4">
+            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${configured ? 'bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500'}`}>
               <KeyRound size={20} />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-gray-900">
+              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                 {configured ? 'Master key configurada' : 'Nenhuma master key configurada'}
               </p>
               {configured && updatedAt && (
-                <p className="text-xs text-gray-400">Atualizada em {new Date(updatedAt).toLocaleString('pt-BR')}</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">Atualizada em {new Date(updatedAt).toLocaleString('pt-BR')}</p>
               )}
             </div>
             {configured && (
@@ -119,20 +119,20 @@ export default function SegurancaPage() {
           </div>
 
           {/* Form */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5 flex flex-col gap-4">
-            <h2 className="text-sm font-semibold text-gray-900">{configured ? 'Atualizar master key' : 'Definir master key'}</h2>
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 flex flex-col gap-4">
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{configured ? 'Atualizar master key' : 'Definir master key'}</h2>
 
             <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium text-gray-700">Senha mestra</label>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Senha mestra</label>
               <div className="relative">
                 <input
                   type={show ? 'text' : 'password'}
                   value={key}
                   onChange={(e) => setKey(e.target.value)}
                   placeholder="Mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 pr-10 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 pr-10 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                 />
-                <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600" tabIndex={-1}>
+                <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300" tabIndex={-1}>
                   {show ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
@@ -141,7 +141,7 @@ export default function SegurancaPage() {
                   {KEY_REQUIREMENTS.map((r) => {
                     const ok = r.test(key)
                     return (
-                      <li key={r.label} className={`text-xs ${ok ? 'text-green-600' : 'text-gray-400'}`}>
+                      <li key={r.label} className={`text-xs ${ok ? 'text-green-600 dark:text-green-400' : 'text-gray-400 dark:text-gray-500'}`}>
                         {ok ? 'OK' : '—'} {r.label}
                       </li>
                     )
@@ -151,13 +151,13 @@ export default function SegurancaPage() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium text-gray-700">Confirmar senha mestra</label>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Confirmar senha mestra</label>
               <input
                 type={show ? 'text' : 'password'}
                 value={confirmKey}
                 onChange={(e) => setConfirmKey(e.target.value)}
                 placeholder="Repita a senha"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
               />
             </div>
 
