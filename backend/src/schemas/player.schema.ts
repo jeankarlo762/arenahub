@@ -8,5 +8,11 @@ export const createPlayerSchema = z.object({
 
 export const updatePlayerSchema = createPlayerSchema.partial()
 
+export const playerFiltersSchema = z.object({
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
+})
+
 export type CreatePlayerInput = z.infer<typeof createPlayerSchema>
 export type UpdatePlayerInput = z.infer<typeof updatePlayerSchema>
+export type PlayerFilters = z.infer<typeof playerFiltersSchema>

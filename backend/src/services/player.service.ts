@@ -62,12 +62,30 @@ export interface PlayerWithStats {
   registered: boolean
 }
 
+export interface ListPlayersParams {
+  page?: number
+  pageSize?: number
+}
+
+export interface PaginatedResult<T> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+}
+
 /**
  * Returns the unified players list: every registered player merged with their
  * tournament stats, plus any tournament participant not yet registered.
  * Sorted by points desc, then tournaments desc, then name.
+ *
+ * Sem `page`/`pageSize`, retorna o array completo (comportamento legado). Com
+ * qualquer um dos dois, pagina em memória — a fusão registrado/não-registrado
+ * e a ordenação exigem o conjunto completo antes de recortar a página.
  */
-export async function listPlayers(): Promise<PlayerWithStats[]> {
+export async function listPlayers(
+  params: ListPlayersParams = {},
+): Promise<PlayerWithStats[] | PaginatedResult<PlayerWithStats>> {
   const [players, ranking] = await Promise.all([
     prisma.player.findMany({ orderBy: { name: 'asc' } }),
     buildRankingMap(),
@@ -107,11 +125,27 @@ export async function listPlayers(): Promise<PlayerWithStats[]> {
     })
   }
 
-  return result.sort((a, b) =>
+  const sorted = result.sort((a, b) =>
     b.points - a.points ||
     b.tournamentCount - a.tournamentCount ||
     a.name.localeCompare(b.name),
   )
+
+  const { page, pageSize } = params
+  if (page === undefined && pageSize === undefined) {
+    return sorted
+  }
+
+  const currentPage = page ?? 1
+  const currentPageSize = pageSize ?? 20
+  const start = (currentPage - 1) * currentPageSize
+
+  return {
+    items: sorted.slice(start, start + currentPageSize),
+    total: sorted.length,
+    page: currentPage,
+    pageSize: currentPageSize,
+  }
 }
 
 export async function createPlayer(input: CreatePlayerInput) {

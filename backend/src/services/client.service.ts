@@ -1,24 +1,26 @@
 import { prisma } from '../config/database'
 import { CreateClientInput, UpdateClientInput } from '../schemas/client.schema'
 
-export async function listClients(search?: string) {
-  const clients = await prisma.client.findMany({
-    where: search
-      ? {
-          OR: [
-            { firstName: { contains: search, mode: 'insensitive' } },
-            { lastName: { contains: search, mode: 'insensitive' } },
-            { phone: { contains: search } },
-          ],
-        }
-      : undefined,
-    orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
-  })
+export interface ListClientsParams {
+  search?: string
+  page?: number
+  pageSize?: number
+}
 
+export interface PaginatedResult<T> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+type ClientRecord = Awaited<ReturnType<typeof prisma.client.findMany>>[number]
+
+// Bookings/orders link to clients by name+phone (no clientId FK), so stats
+// are computed in bulk here instead of N+1 calls to getClientHistory.
+async function attachStats(clients: ClientRecord[]) {
   if (clients.length === 0) return []
 
-  // Bookings/orders link to clients by name+phone (no clientId FK), so stats
-  // are computed in bulk here instead of N+1 calls to getClientHistory.
   const [bookings, orders] = await Promise.all([
     prisma.booking.findMany({
       where: { status: { not: 'CANCELLED' } },
@@ -47,6 +49,48 @@ export async function listClients(search?: string) {
       totalOrders: clientOrders.length,
     }
   })
+}
+
+export async function listClients(params: ListClientsParams = {}) {
+  const { search, page, pageSize } = params
+
+  const where = search
+    ? {
+        OR: [
+          { firstName: { contains: search, mode: 'insensitive' as const } },
+          { lastName: { contains: search, mode: 'insensitive' as const } },
+          { phone: { contains: search } },
+        ],
+      }
+    : undefined
+  const orderBy = [{ firstName: 'asc' as const }, { lastName: 'asc' as const }]
+
+  // Sem `page`/`pageSize` na query: mantém o comportamento legado (array
+  // completo, sem paginar) para não quebrar o frontend existente.
+  if (page === undefined && pageSize === undefined) {
+    const clients = await prisma.client.findMany({ where, orderBy })
+    return attachStats(clients)
+  }
+
+  const currentPage = page ?? 1
+  const currentPageSize = pageSize ?? 20
+
+  const [total, clients] = await Promise.all([
+    prisma.client.count({ where }),
+    prisma.client.findMany({
+      where,
+      orderBy,
+      skip: (currentPage - 1) * currentPageSize,
+      take: currentPageSize,
+    }),
+  ])
+
+  return {
+    items: await attachStats(clients),
+    total,
+    page: currentPage,
+    pageSize: currentPageSize,
+  }
 }
 
 export async function getClient(id: string) {

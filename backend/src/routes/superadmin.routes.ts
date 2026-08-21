@@ -35,17 +35,42 @@ const createTenantUserSchema = z.object({
   role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).default('OPERATOR'),
 })
 
+// Paginação opcional: quando nenhum dos dois params é enviado, os endpoints que a
+// usam mantêm o comportamento atual (array completo, sem paginar) — compatibilidade
+// com o frontend, que ainda não consome o formato paginado.
+const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
+})
+
 export async function superAdminRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
   app.addHook('preHandler', requireSuperAdmin)
 
   // ---------- Tenants ----------
-  app.get('/tenants', async (_req: FastifyRequest, reply: FastifyReply) => {
-    const tenants = await prisma.tenant.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: { _count: { select: { users: true } } },
-    })
-    return reply.send(tenants)
+  app.get('/tenants', async (req: FastifyRequest<{ Querystring: { page?: string; pageSize?: string } }>, reply: FastifyReply) => {
+    const { page, pageSize } = paginationQuerySchema.parse(req.query)
+
+    if (page === undefined && pageSize === undefined) {
+      const tenants = await prisma.tenant.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: { _count: { select: { users: true } } },
+      })
+      return reply.send(tenants)
+    }
+
+    const finalPage = page ?? 1
+    const finalPageSize = pageSize ?? 20
+    const [total, tenants] = await prisma.$transaction([
+      prisma.tenant.count(),
+      prisma.tenant.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: { _count: { select: { users: true } } },
+        skip: (finalPage - 1) * finalPageSize,
+        take: finalPageSize,
+      }),
+    ])
+    return reply.send({ items: tenants, total, page: finalPage, pageSize: finalPageSize })
   })
 
   app.post('/tenants', async (req: FastifyRequest, reply: FastifyReply) => {
@@ -112,35 +137,80 @@ export async function superAdminRoutes(app: FastifyInstance) {
   })
 
   // ---------- Users (across all tenants) ----------
-  app.get('/users', async (_req: FastifyRequest, reply: FastifyReply) => {
-    const users = await prisma.user.findMany({
-      where: { role: { not: 'SUPERADMIN' } },
-      select: {
-        id: true, name: true, email: true, role: true, active: true, createdAt: true,
-        tenant: { select: { id: true, name: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    })
-    return reply.send(users.map((u) => ({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      role: u.role,
-      active: u.active,
-      createdAt: u.createdAt,
-      tenantId: u.tenant?.id ?? null,
-      tenantName: u.tenant?.name ?? '—',
-    })))
+  const userSelect = {
+    id: true, name: true, email: true, role: true, active: true, createdAt: true,
+    tenant: { select: { id: true, name: true } },
+  } as const
+  const mapUser = (u: {
+    id: string; name: string; email: string; role: string; active: boolean; createdAt: Date
+    tenant: { id: string; name: string } | null
+  }) => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    active: u.active,
+    createdAt: u.createdAt,
+    tenantId: u.tenant?.id ?? null,
+    tenantName: u.tenant?.name ?? '—',
+  })
+
+  app.get('/users', async (req: FastifyRequest<{ Querystring: { page?: string; pageSize?: string } }>, reply: FastifyReply) => {
+    const { page, pageSize } = paginationQuerySchema.parse(req.query)
+    const where = { role: { not: 'SUPERADMIN' as const } }
+
+    if (page === undefined && pageSize === undefined) {
+      const users = await prisma.user.findMany({
+        where,
+        select: userSelect,
+        orderBy: { createdAt: 'desc' },
+      })
+      return reply.send(users.map(mapUser))
+    }
+
+    const finalPage = page ?? 1
+    const finalPageSize = pageSize ?? 20
+    const [total, users] = await prisma.$transaction([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        select: userSelect,
+        orderBy: { createdAt: 'desc' },
+        skip: (finalPage - 1) * finalPageSize,
+        take: finalPageSize,
+      }),
+    ])
+    return reply.send({ items: users.map(mapUser), total, page: finalPage, pageSize: finalPageSize })
   })
 
   // Users of a specific tenant
-  app.get<{ Params: { id: string } }>('/tenants/:id/users', async (req, reply: FastifyReply) => {
-    const users = await prisma.user.findMany({
-      where: { tenantId: req.params.id },
-      select: { id: true, name: true, email: true, role: true, active: true, createdAt: true },
-      orderBy: { createdAt: 'desc' },
-    })
-    return reply.send(users)
+  app.get<{ Params: { id: string }; Querystring: { page?: string; pageSize?: string } }>('/tenants/:id/users', async (req, reply: FastifyReply) => {
+    const { page, pageSize } = paginationQuerySchema.parse(req.query)
+    const where = { tenantId: req.params.id }
+    const select = { id: true, name: true, email: true, role: true, active: true, createdAt: true } as const
+
+    if (page === undefined && pageSize === undefined) {
+      const users = await prisma.user.findMany({
+        where,
+        select,
+        orderBy: { createdAt: 'desc' },
+      })
+      return reply.send(users)
+    }
+
+    const finalPage = page ?? 1
+    const finalPageSize = pageSize ?? 20
+    const [total, users] = await prisma.$transaction([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        select,
+        orderBy: { createdAt: 'desc' },
+        skip: (finalPage - 1) * finalPageSize,
+        take: finalPageSize,
+      }),
+    ])
+    return reply.send({ items: users, total, page: finalPage, pageSize: finalPageSize })
   })
 
   app.post<{ Params: { id: string } }>('/tenants/:id/users', async (req, reply: FastifyReply) => {

@@ -1,6 +1,8 @@
-import { FastifyInstance } from 'fastify'
+import { FastifyInstance, RouteHandlerMethod } from 'fastify'
 import * as clientController from '../controllers/client.controller'
-import { authenticate, requireTenant } from '../middlewares/auth'
+import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
+
+const admin = { preHandler: requireAdmin }
 
 export async function clientRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
@@ -8,7 +10,7 @@ export async function clientRoutes(app: FastifyInstance) {
   app.get('/clients', clientController.listClients)
   app.get('/clients/:id', clientController.getClient)
   app.get('/clients/:id/history', clientController.getClientHistory)
-  app.post('/clients', clientController.createClient)
-  app.put('/clients/:id', clientController.updateClient)
-  app.delete('/clients/:id', clientController.deleteClient)
+  app.post('/clients', admin, clientController.createClient as RouteHandlerMethod)
+  app.put('/clients/:id', admin, clientController.updateClient as RouteHandlerMethod)
+  app.delete('/clients/:id', admin, clientController.deleteClient as RouteHandlerMethod)
 }

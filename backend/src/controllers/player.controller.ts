@@ -1,9 +1,10 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import * as playerService from '../services/player.service'
-import { createPlayerSchema, updatePlayerSchema } from '../schemas/player.schema'
+import { createPlayerSchema, updatePlayerSchema, playerFiltersSchema } from '../schemas/player.schema'
 
-export async function listPlayers(_request: FastifyRequest, reply: FastifyReply) {
-  return reply.send(await playerService.listPlayers())
+export async function listPlayers(request: FastifyRequest, reply: FastifyReply) {
+  const { page, pageSize } = playerFiltersSchema.parse(request.query)
+  return reply.send(await playerService.listPlayers({ page, pageSize }))
 }
 
 export async function createPlayer(request: FastifyRequest, reply: FastifyReply) {

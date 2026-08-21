@@ -3,8 +3,8 @@ import * as clientService from '../services/client.service'
 import { createClientSchema, updateClientSchema, clientFiltersSchema } from '../schemas/client.schema'
 
 export async function listClients(request: FastifyRequest, reply: FastifyReply) {
-  const { search } = clientFiltersSchema.parse(request.query)
-  return reply.send(await clientService.listClients(search))
+  const { search, page, pageSize } = clientFiltersSchema.parse(request.query)
+  return reply.send(await clientService.listClients({ search, page, pageSize }))
 }
 
 export async function getClient(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
