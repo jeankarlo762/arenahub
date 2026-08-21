@@ -13,42 +13,59 @@ import { Boom } from '@hapi/boom'
 import QRCode from 'qrcode'
 import pino from 'pino'
 import { prisma } from '../config/database'
+import { createSystemAlert } from './system-alert.service'
 
 type Status = 'disconnected' | 'connecting' | 'connected'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let sock: any = null
-let qrDataUrl: string | null = null
-let status: Status = 'disconnected'
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+interface TenantWaState {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  sock: any
+  qrDataUrl: string | null
+  status: Status
+  reconnectTimer: ReturnType<typeof setTimeout> | null
+}
 
-export function getInfo() {
-  return { status, qr: qrDataUrl }
+// Uma conexão de WhatsApp por tenant (arena), isoladas entre si.
+const tenants = new Map<string, TenantWaState>()
+
+function getState(tenantId: string): TenantWaState {
+  let s = tenants.get(tenantId)
+  if (!s) {
+    s = { sock: null, qrDataUrl: null, status: 'disconnected', reconnectTimer: null }
+    tenants.set(tenantId, s)
+  }
+  return s
+}
+
+export function getInfo(tenantId: string) {
+  const s = getState(tenantId)
+  return { status: s.status, qr: s.qrDataUrl }
 }
 
 // ── Auth state persistido no PostgreSQL ──────────────────────────────
 // Substitui o useMultiFileAuthState (que grava em disco) para que a sessão
 // sobreviva a reinícios do servidor no Railway (filesystem efêmero).
-async function useDatabaseAuthState(): Promise<{
+// Cada tenant tem sua própria linha (tenantId + id) para isolar as sessões.
+async function useDatabaseAuthState(tenantId: string): Promise<{
   state: AuthenticationState
   saveCreds: () => Promise<void>
 }> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async function readData(id: string): Promise<any | null> {
-    const row = await prisma.whatsAppAuth.findUnique({ where: { id } })
+    const row = await prisma.whatsAppAuth.findUnique({ where: { tenantId_id: { tenantId, id } } })
     return row ? JSON.parse(row.value, BufferJSON.reviver) : null
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async function writeData(id: string, value: any): Promise<void> {
     const str = JSON.stringify(value, BufferJSON.replacer)
     await prisma.whatsAppAuth.upsert({
-      where: { id },
-      create: { id, value: str },
+      where: { tenantId_id: { tenantId, id } },
+      create: { tenantId, id, value: str },
       update: { value: str },
     })
   }
   async function removeData(id: string): Promise<void> {
-    await prisma.whatsAppAuth.deleteMany({ where: { id } })
+    await prisma.whatsAppAuth.deleteMany({ where: { tenantId, id } })
   }
 
   const creds: AuthenticationCreds = (await readData('creds')) || initAuthCreds()
@@ -90,25 +107,27 @@ async function useDatabaseAuthState(): Promise<{
   }
 }
 
-export async function connect(): Promise<void> {
-  if (status === 'connected' || status === 'connecting') return
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer)
-    reconnectTimer = null
+export async function connect(tenantId: string): Promise<void> {
+  const s = getState(tenantId)
+  if (s.status === 'connected' || s.status === 'connecting') return
+  if (s.reconnectTimer) {
+    clearTimeout(s.reconnectTimer)
+    s.reconnectTimer = null
   }
-  status = 'connecting'
-  qrDataUrl = null
+  s.status = 'connecting'
+  s.qrDataUrl = null
 
-  const { state, saveCreds } = await useDatabaseAuthState()
+  const { state, saveCreds } = await useDatabaseAuthState(tenantId)
   const { version } = await fetchLatestBaileysVersion()
 
-  sock = makeWASocket({
+  const sock = makeWASocket({
     version,
     auth: state,
     logger: pino({ level: 'silent' }),
     browser: Browsers.ubuntu('ArenaHub'),
     connectTimeoutMs: 30_000,
   })
+  s.sock = sock
 
   sock.ev.on('creds.update', saveCreds)
 
@@ -116,44 +135,45 @@ export async function connect(): Promise<void> {
     const { connection, lastDisconnect, qr } = update
 
     if (qr) {
-      qrDataUrl = await QRCode.toDataURL(qr)
+      s.qrDataUrl = await QRCode.toDataURL(qr)
     }
 
     if (connection === 'open') {
-      qrDataUrl = null
-      status = 'connected'
-      console.log('[WhatsApp] Conectado!')
+      s.qrDataUrl = null
+      s.status = 'connected'
+      console.log(`[WhatsApp] Conectado! (tenant=${tenantId})`)
     }
 
     if (connection === 'close') {
       const code = (lastDisconnect?.error as Boom)?.output?.statusCode
       const loggedOut = code === DisconnectReason.loggedOut
-      status = 'disconnected'
-      qrDataUrl = null
-      sock = null
-      console.log(`[WhatsApp] Desconectado (código ${code})`)
+      s.status = 'disconnected'
+      s.qrDataUrl = null
+      s.sock = null
+      console.log(`[WhatsApp] Desconectado (tenant=${tenantId}, código ${code})`)
 
       if (loggedOut) {
         // Sessão invalidada pelo WhatsApp — limpa credenciais para novo QR
-        await prisma.whatsAppAuth.deleteMany({}).catch(() => {})
+        await prisma.whatsAppAuth.deleteMany({ where: { tenantId } }).catch(() => {})
       } else {
-        console.log('[WhatsApp] Reconectando em 5s...')
-        reconnectTimer = setTimeout(() => connect(), 5000)
+        console.log(`[WhatsApp] Reconectando em 5s... (tenant=${tenantId})`)
+        s.reconnectTimer = setTimeout(() => connect(tenantId), 5000)
       }
     }
   })
 }
 
-export async function disconnect(): Promise<void> {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer)
-    reconnectTimer = null
+export async function disconnect(tenantId: string): Promise<void> {
+  const s = getState(tenantId)
+  if (s.reconnectTimer) {
+    clearTimeout(s.reconnectTimer)
+    s.reconnectTimer = null
   }
-  try { await sock?.logout() } catch { /* ignore */ }
-  sock = null
-  status = 'disconnected'
-  qrDataUrl = null
-  await prisma.whatsAppAuth.deleteMany({}).catch(() => {})
+  try { await s.sock?.logout() } catch { /* ignore */ }
+  s.sock = null
+  s.status = 'disconnected'
+  s.qrDataUrl = null
+  await prisma.whatsAppAuth.deleteMany({ where: { tenantId } }).catch(() => {})
 }
 
 // Gera as variações possíveis de um telefone brasileiro (com e sem o 9º dígito).
@@ -171,7 +191,8 @@ function brazilCandidates(raw: string): string[] {
 }
 
 // Descobre o JID real no WhatsApp, tratando o 9º dígito automaticamente.
-async function resolveJid(raw: string): Promise<string | null> {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function resolveJid(sock: any, raw: string): Promise<string | null> {
   const candidates = brazilCandidates(raw)
   for (const c of candidates) {
     try {
@@ -184,28 +205,45 @@ async function resolveJid(raw: string): Promise<string | null> {
   return null
 }
 
-export async function sendMessage(to: string, text: string): Promise<void> {
-  if (!sock || status !== 'connected') {
-    console.warn(`[WhatsApp] Mensagem não enviada: WhatsApp não conectado (status=${status})`)
+export async function sendMessage(tenantId: string, to: string, text: string): Promise<void> {
+  const s = getState(tenantId)
+  if (!s.sock || s.status !== 'connected') {
+    console.warn(`[WhatsApp] Mensagem não enviada: WhatsApp não conectado (tenant=${tenantId}, status=${s.status})`)
+    await createSystemAlert({
+      tenantId,
+      channel: 'WHATSAPP',
+      context: 'envio-mensagem',
+      recipient: to,
+      error: `WhatsApp não conectado (status=${s.status})`,
+    })
     return
   }
   try {
-    const jid = await resolveJid(to)
+    const jid = await resolveJid(s.sock, to)
     if (!jid) {
-      console.warn(`[WhatsApp] Número ${to} não encontrado no WhatsApp — mensagem não enviada`)
+      console.warn(`[WhatsApp] Número ${to} não encontrado no WhatsApp — mensagem não enviada (tenant=${tenantId})`)
       return
     }
-    await sock.sendMessage(jid, { text })
-    console.log(`[WhatsApp] Mensagem enviada para ${jid}`)
+    await s.sock.sendMessage(jid, { text })
+    console.log(`[WhatsApp] Mensagem enviada para ${jid} (tenant=${tenantId})`)
   } catch (err) {
-    console.error(`[WhatsApp] Erro ao enviar mensagem para ${to}:`, err)
+    console.error(`[WhatsApp] Erro ao enviar mensagem para ${to} (tenant=${tenantId}):`, err)
+    await createSystemAlert({
+      tenantId,
+      channel: 'WHATSAPP',
+      context: 'envio-mensagem',
+      recipient: to,
+      error: err instanceof Error ? err.message : String(err),
+    })
   }
 }
 
-// Auto-conecta na inicialização se já existe sessão salva no banco
+// Auto-conecta na inicialização os tenants que já têm sessão salva no banco
 prisma.whatsAppAuth
-  .findUnique({ where: { id: 'creds' } })
-  .then((row) => {
-    if (row) connect().catch((err: unknown) => console.error('[WhatsApp] Erro na inicialização:', err))
+  .findMany({ where: { id: 'creds' }, select: { tenantId: true }, distinct: ['tenantId'] })
+  .then((rows) => {
+    for (const row of rows) {
+      connect(row.tenantId).catch((err: unknown) => console.error(`[WhatsApp] Erro na inicialização (tenant=${row.tenantId}):`, err))
+    }
   })
   .catch(() => { /* tabela ainda não migrada — ignora */ })

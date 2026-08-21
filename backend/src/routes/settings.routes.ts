@@ -1,6 +1,7 @@
-import { FastifyInstance, RouteHandlerMethod } from 'fastify'
+import { FastifyInstance, FastifyRequest, RouteHandlerMethod } from 'fastify'
 import * as settingsController from '../controllers/settings.controller'
 import { authenticate, requireAdmin } from '../middlewares/auth'
+import { prisma } from '../config/database'
 
 const admin = { preHandler: requireAdmin }
 
@@ -14,4 +15,34 @@ export async function settingsRoutes(app: FastifyInstance) {
 
   app.get('/business-hours', settingsController.getBusinessHours)
   app.put('/business-hours', admin, settingsController.setBusinessHours as RouteHandlerMethod)
+
+  // Alertas de falha de envio (WhatsApp/e-mail) — SystemAlert não é um
+  // TENANT_MODEL (middleware de isolamento não filtra sozinho), então o
+  // escopo por tenant é explícito aqui. SUPERADMIN (sem tenantId) vê todos.
+  app.get('/alerts', admin, async (request, reply) => {
+    const where = request.user.tenantId
+      ? { tenantId: request.user.tenantId, resolved: false }
+      : { resolved: false }
+    const alerts = await prisma.systemAlert.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    })
+    return reply.send(alerts)
+  })
+
+  app.patch(
+    '/alerts/:id/resolve',
+    admin,
+    async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+      const { id } = request.params
+      const where = request.user.tenantId ? { id, tenantId: request.user.tenantId } : { id }
+      const alert = await prisma.systemAlert.findFirst({ where })
+      if (!alert) {
+        return reply.status(404).send({ error: true, message: 'Alerta não encontrado', code: 'NOT_FOUND' })
+      }
+      const updated = await prisma.systemAlert.update({ where: { id: alert.id }, data: { resolved: true } })
+      return reply.send(updated)
+    },
+  )
 }

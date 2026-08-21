@@ -209,11 +209,11 @@ export async function publicRoutes(app: FastifyInstance) {
           }
           // Confirmação ao cliente
           const confirmation = fillWhatsAppTemplate(branding?.whatsappTemplate ?? DEFAULT_WHATSAPP_TEMPLATE, vars)
-          await sendWhatsApp(body.customerPhone, confirmation)
+          await sendWhatsApp(tenant.id, body.customerPhone, confirmation)
           // Aviso ao dono da arena (se configurado)
           if (branding?.whatsappOwnerNumber) {
             const ownerMsg = fillWhatsAppTemplate(branding.whatsappOwnerTemplate ?? DEFAULT_WHATSAPP_OWNER_TEMPLATE, vars)
-            await sendWhatsApp(branding.whatsappOwnerNumber, ownerMsg)
+            await sendWhatsApp(tenant.id, branding.whatsappOwnerNumber, ownerMsg)
           }
         })
         .catch((err) => console.error('[WhatsApp] Erro ao notificar agendamento:', err))

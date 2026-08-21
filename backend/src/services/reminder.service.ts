@@ -62,7 +62,11 @@ async function runReminderCheck(): Promise<void> {
         ? message.replace(/\{link\}/g, link)
         : `${message}\n\nConfirme sua presença: ${link}`
 
-      await sendWhatsApp(b.customerPhone, message)
+      // Booking sem tenantId válido (não deveria acontecer, mas é nullable no
+      // schema) — pula só o envio, mas ainda marca como processado abaixo.
+      if (b.tenantId) {
+        await sendWhatsApp(b.tenantId, b.customerPhone, message)
+      }
       await prisma.booking.update({ where: { id: b.id }, data: { reminderSentAt: new Date() } })
     } catch (err) {
       console.error('[Lembrete] Erro ao enviar lembrete:', err)

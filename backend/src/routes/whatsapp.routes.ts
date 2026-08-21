@@ -14,17 +14,26 @@ const whatsAppConfigSchema = z.object({
 export async function whatsappRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
 
-  app.get('/status', { preHandler: requireAdmin }, async (_, reply) => {
-    return reply.send(baileys.getInfo())
+  app.get('/status', { preHandler: requireAdmin }, async (request, reply) => {
+    if (!request.user.tenantId) {
+      return reply.status(400).send({ error: true, message: 'Esta ação exige um usuário vinculado a uma arena', code: 'TENANT_REQUIRED' })
+    }
+    return reply.send(baileys.getInfo(request.user.tenantId))
   })
 
-  app.post('/connect', { preHandler: requireAdmin }, async (_, reply) => {
-    await baileys.connect()
+  app.post('/connect', { preHandler: requireAdmin }, async (request, reply) => {
+    if (!request.user.tenantId) {
+      return reply.status(400).send({ error: true, message: 'Esta ação exige um usuário vinculado a uma arena', code: 'TENANT_REQUIRED' })
+    }
+    await baileys.connect(request.user.tenantId)
     return reply.send({ ok: true })
   })
 
-  app.post('/disconnect', { preHandler: requireAdmin }, async (_, reply) => {
-    await baileys.disconnect()
+  app.post('/disconnect', { preHandler: requireAdmin }, async (request, reply) => {
+    if (!request.user.tenantId) {
+      return reply.status(400).send({ error: true, message: 'Esta ação exige um usuário vinculado a uma arena', code: 'TENANT_REQUIRED' })
+    }
+    await baileys.disconnect(request.user.tenantId)
     return reply.send({ ok: true })
   })
 

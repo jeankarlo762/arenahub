@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken'
 import { prisma } from '../config/database'
 import { jwtConfig } from '../config/jwt'
 import { encryptSecret, decryptSecret } from '../utils/crypto'
+import { createSystemAlert } from './system-alert.service'
 
 // ─── Config global (linha única id="default") ────────────────────────────────
 const CONFIG_ID = 'default'
@@ -300,20 +301,41 @@ export async function notifyNewBookingEmail(input: BookingEmailInput): Promise<v
     if (input.customerEmail) {
       const subject = fillEmailTemplate(cfg.clientSubject ?? DEFAULT_CLIENT_SUBJECT, vars)
       const html = fillEmailTemplate(cfg.clientBodyHtml ?? DEFAULT_CLIENT_BODY, vars)
-      await sendRaw(cfg, input.customerEmail, subject, html).catch((e) =>
-        console.error('[E-mail] Falha ao notificar cliente:', e),
-      )
+      await sendRaw(cfg, input.customerEmail, subject, html).catch((e) => {
+        console.error('[E-mail] Falha ao notificar cliente:', e)
+        void createSystemAlert({
+          tenantId: input.tenantId,
+          channel: 'EMAIL',
+          context: 'notificacao-agendamento-cliente',
+          recipient: input.customerEmail,
+          error: e instanceof Error ? e.message : String(e),
+        })
+      })
     }
 
     // Dono da arena
     if (tenant?.email) {
       const subject = fillEmailTemplate(cfg.ownerSubject ?? DEFAULT_OWNER_SUBJECT, vars)
       const html = fillEmailTemplate(cfg.ownerBodyHtml ?? DEFAULT_OWNER_BODY, vars)
-      await sendRaw(cfg, tenant.email, subject, html).catch((e) =>
-        console.error('[E-mail] Falha ao notificar dono:', e),
-      )
+      await sendRaw(cfg, tenant.email, subject, html).catch((e) => {
+        console.error('[E-mail] Falha ao notificar dono:', e)
+        void createSystemAlert({
+          tenantId: input.tenantId,
+          channel: 'EMAIL',
+          context: 'notificacao-agendamento-dono',
+          recipient: tenant.email,
+          error: e instanceof Error ? e.message : String(e),
+        })
+      })
     }
   } catch (err) {
     console.error('[E-mail] Erro ao enviar notificação de agendamento:', err)
+    void createSystemAlert({
+      tenantId: input.tenantId,
+      channel: 'EMAIL',
+      context: 'notificacao-agendamento',
+      recipient: null,
+      error: err instanceof Error ? err.message : String(err),
+    })
   }
 }
