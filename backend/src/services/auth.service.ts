@@ -23,56 +23,74 @@ export async function login(input: LoginInput) {
     throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
   }
 
-  // Validate the password: either the user's own password, or the master key
-  // defined by the super admin (support access to any account). The master
-  // key can never be used to reach a SUPERADMIN account.
-  let valid = await comparePassword(input.password, user.passwordHash)
-  let viaMasterKey = false
-  if (!valid && user.role !== 'SUPERADMIN') {
-    const master = await prisma.masterKey.findFirst({ orderBy: { createdAt: 'desc' } })
-    if (master && (await comparePassword(input.password, master.keyHash))) {
-      valid = true
-      viaMasterKey = true
-    }
-  }
+  const valid = await comparePassword(input.password, user.passwordHash)
   if (!valid) {
     throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
   }
 
-  // Normal logins respect account/tenant status. The master key bypasses these
-  // checks so the super admin can always reach an account for support.
-  if (!viaMasterKey) {
-    if (!user.active) {
-      throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
-    }
-    // Block access when the user's arena (tenant) is deactivated.
-    if (user.role !== 'SUPERADMIN' && user.tenant && !user.tenant.active) {
-      throw Object.assign(
-        new Error('Arena desativada. Acesso bloqueado — contate o suporte.'),
-        { statusCode: 403 },
-      )
-    }
+  if (!user.active) {
+    throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
+  }
+  // Block access when the user's arena (tenant) is deactivated.
+  if (user.role !== 'SUPERADMIN' && user.tenant && !user.tenant.active) {
+    throw Object.assign(
+      new Error('Arena desativada. Acesso bloqueado — contate o suporte.'),
+      { statusCode: 403 },
+    )
+  }
+
+  const payload: TokenPayload = { sub: user.id, email: user.email, role: user.role }
+  const accessToken = signAccessToken(payload)
+  const refreshToken = signRefreshToken(payload)
+
+  refreshTokenStore.set(refreshToken, user.id)
+
+  return {
+    accessToken,
+    refreshToken,
+    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+  }
+}
+
+// Suporte: entra em qualquer conta usando a master key definida pelo super
+// admin, em vez da senha do próprio usuário. Nunca funciona para alcançar
+// uma conta SUPERADMIN, ignora o status active/tenant.active (acesso de
+// suporte deve sempre funcionar) e sempre deixa rastro em AuditLog.
+export async function loginWithMasterKey(email: string, masterKey: string) {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: { tenant: { select: { active: true } } },
+  })
+
+  if (!user || user.role === 'SUPERADMIN') {
+    // Compara contra o hash dummy mesmo quando o usuário não existe (ou é
+    // SUPERADMIN) para não vazar essa informação por timing.
+    await comparePassword(masterKey, DUMMY_PASSWORD_HASH)
+    throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
+  }
+
+  const master = await prisma.masterKey.findFirst({ orderBy: { createdAt: 'desc' } })
+  if (!master || !(await comparePassword(masterKey, master.keyHash))) {
+    throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
   }
 
   // Master-key access is sensitive — always leave an audit trail.
-  if (viaMasterKey) {
-    try {
-      await prisma.auditLog.create({
-        data: {
-          tenantId: user.tenantId,
-          userId: user.id,
-          userName: user.name,
-          userEmail: user.email,
-          userRole: user.role,
-          action: 'MASTER_KEY_LOGIN',
-          entity: 'Auth',
-          entityId: user.id,
-          summary: `Acesso via master key à conta de ${user.name} (${user.email})`,
-        },
-      })
-    } catch {
-      // Never block login if the audit write fails
-    }
+  try {
+    await prisma.auditLog.create({
+      data: {
+        tenantId: user.tenantId,
+        userId: user.id,
+        userName: user.name,
+        userEmail: user.email,
+        userRole: user.role,
+        action: 'MASTER_KEY_LOGIN',
+        entity: 'Auth',
+        entityId: user.id,
+        summary: `Acesso via master key à conta de ${user.name} (${user.email})`,
+      },
+    })
+  } catch {
+    // Never block login if the audit write fails
   }
 
   const payload: TokenPayload = { sub: user.id, email: user.email, role: user.role }

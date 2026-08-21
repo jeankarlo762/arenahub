@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import * as authService from '../services/auth.service'
-import { loginSchema, refreshSchema } from '../schemas/auth.schema'
+import { loginSchema, refreshSchema, masterKeyLoginSchema } from '../schemas/auth.schema'
 
 // Telefone é normalizado para um formato canônico (só dígitos) tanto ao
 // salvar (updateMe) quanto ao consultar (forgotPassword/verifyResetCode),
@@ -26,6 +26,12 @@ const resetPasswordSchema = z.object({ resetToken: z.string().min(1, 'Token obri
 export async function login(request: FastifyRequest, reply: FastifyReply) {
   const input = loginSchema.parse(request.body)
   const result = await authService.login(input)
+  return reply.send(result)
+}
+
+export async function masterKeyLogin(request: FastifyRequest, reply: FastifyReply) {
+  const { email, masterKey } = masterKeyLoginSchema.parse(request.body)
+  const result = await authService.loginWithMasterKey(email, masterKey)
   return reply.send(result)
 }
 

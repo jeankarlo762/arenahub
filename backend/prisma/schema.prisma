@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -109,6 +109,8 @@ model Booking {
   tenantId      String?
   courtId       String
   court         Court    @relation(fields: [courtId], references: [id])
+  clientId      String?
+  client        Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
   customerName  String
   customerPhone String
   customerEmail String?
@@ -182,7 +184,9 @@ model BarProduct {
   description   String?
   price         Decimal
   costPrice     Decimal        @default(0)
-  category      String?
+  category      String? // legado — mantido por compatibilidade, preferir categoryId
+  categoryId    String?
+  categoryRef   BarCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   stockQuantity Int? // controle de estoque opcional — null = não controlado
   active        Boolean        @default(true)
   items         BarOrderItem[]
@@ -190,6 +194,7 @@ model BarProduct {
   updatedAt     DateTime       @updatedAt
 
   @@index([tenantId])
+  @@index([categoryId])
 }
 
 // status: OPEN | CLOSED | CANCELLED
@@ -198,6 +203,8 @@ model BarOrder {
   tenantId      String?
   number        Int
   customerName  String
+  clientId      String?
+  client        Client?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
   status        String           @default("OPEN")
   total         Decimal          @default(0)
   paidAmount    Decimal          @default(0)
@@ -208,9 +215,10 @@ model BarOrder {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
+  @@unique([tenantId, number])
   @@index([tenantId])
-  @@index([tenantId, number])
   @@index([tenantId, status])
+  @@index([clientId])
 }
 
 model BarTransaction {
@@ -250,14 +258,16 @@ model PaymentFee {
 }
 
 model Client {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   tenantId  String?
   firstName String
   lastName  String
   phone     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   rentals   Rental[]
+  bookings  Booking[]
+  barOrders BarOrder[]
 
   @@index([tenantId])
 }
@@ -340,10 +350,11 @@ model TournamentTeam {
 }
 
 model BarCategory {
-  id        String   @id @default(cuid())
+  id        String       @id @default(cuid())
   tenantId  String?
   name      String
-  createdAt DateTime @default(now())
+  products  BarProduct[]
+  createdAt DateTime     @default(now())
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -418,8 +429,28 @@ model SupportTicketMessage {
 // reinícios do servidor (Railway tem filesystem efêmero). Guarda creds e
 // chaves de sinalização como JSON serializado (BufferJSON).
 model WhatsAppAuth {
-  id    String @id
-  value String
+  tenantId String
+  id       String
+  value    String
+
+  @@id([tenantId, id])
+}
+
+// Registro de falha ao notificar o cliente/dono via WhatsApp ou e-mail —
+// hoje essas falhas só apareciam no log do servidor, sem avisar o admin.
+model SystemAlert {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  channel   String // WHATSAPP | EMAIL
+  context   String // ex.: "booking-confirmation", "reminder", "reserva-dono"
+  recipient String?
+  message   String?
+  error     String?
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([tenantId, resolved])
 }
 
 // Configuração GLOBAL de envio de e-mail via Gmail (OAuth2), definida pelo
@@ -544,6 +575,11 @@ model PipelineLead {
   tenantId            String?   @unique
   tenant              Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
 
+  // Token opaco pro link publico de briefing (mesmo padrao de Tenant.bookingSlug)
+  // — gerado sob demanda quando a equipe MK envia o link pro lead.
+  briefingToken       String?   @unique
+  briefingResponses   BriefingResponse[]
+
   scheduledDeliveryAt DateTime?
   deliveredAt         DateTime?
   followUp3At         DateTime?
@@ -571,6 +607,57 @@ model PipelineStageConfig {
   isCustom  Boolean  @default(false)
   position  Int      @default(0) // ordena as customizadas entre si
   createdAt DateTime @default(now())
+}
+
+// Formulário de briefing customizável pela equipe MK, preenchido pelo
+// próprio lead via link público. type: CADASTRO | TECNICO — só um template
+// ativo por type de cada vez (o service garante isso, não o schema).
+model BriefingTemplate {
+  id        String          @id @default(cuid())
+  type      String
+  name      String
+  active    Boolean         @default(true)
+  fields    BriefingField[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([type, active])
+}
+
+// fieldType: TEXT | TEXTAREA | NUMBER | SELECT | MULTISELECT | BOOLEAN | DATE
+// — mais 4 tipos especiais só para templates TECNICO, que viram um bloco
+// estruturado (não texto livre) porque alimentam o provisionamento real do
+// tenant: COURTS_LIST | BUSINESS_HOURS | PAYMENT_FEES | BAR_PRODUCTS.
+// options: JSON string, usado só por SELECT/MULTISELECT.
+model BriefingField {
+  id         String           @id @default(cuid())
+  templateId String
+  template   BriefingTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  position   Int              @default(0)
+  label      String
+  helpText   String?
+  fieldType  String
+  options    String?
+  required   Boolean          @default(false)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@index([templateId])
+}
+
+// Respostas que o lead deu a um BriefingTemplate, via link público.
+// answers: JSON string { [fieldId]: valor }. `type` é denormalizado do
+// template (sobrevive à exclusão/edição do template original).
+model BriefingResponse {
+  id          String       @id @default(cuid())
+  leadId      String
+  lead        PipelineLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  templateId  String
+  type        String
+  answers     String
+  submittedAt DateTime     @default(now())
+
+  @@index([leadId])
 }
 
 // Trilha de auditoria — registra toda criação/edição/exclusão feita no sistema.

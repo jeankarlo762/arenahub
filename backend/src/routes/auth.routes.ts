@@ -7,6 +7,7 @@ const strictLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } }
 
 export async function authRoutes(app: FastifyInstance) {
   app.post('/login', strictLimit, authController.login)
+  app.post('/masterkey', strictLimit, authController.masterKeyLogin)
   app.post('/refresh', strictLimit, authController.refresh)
   app.post('/logout', authController.logout)
   app.get('/me', { preHandler: [authenticate] }, authController.getMe)
