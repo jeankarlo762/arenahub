@@ -75,7 +75,7 @@ export default function Hero() {
               {...fadeUp(0.45)}
             >
               {[
-                'Implantação inclusa',
+                'Implantação sob consulta',
                 'Mensalidade sem fidelidade',
                 'Suporte incluso',
               ].map((item) => (

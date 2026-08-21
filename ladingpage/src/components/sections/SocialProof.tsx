@@ -21,7 +21,7 @@ export default function SocialProof() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
         >
-          // NÚMEROS REAIS
+          // NO DIA A DIA
         </motion.p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-0 divide-y md:divide-y-0 md:divide-x divide-[#0A0A0A]/15">

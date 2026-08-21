@@ -10,9 +10,9 @@ export const LINKS = {
 };
 
 export const SOCIAL_PROOF = [
-  { value: '+120', label: 'quadras gerenciadas' },
-  { value: '42 mil', label: 'reservas processadas' },
-  { value: '38%', label: 'menos no-show' },
+  { value: 'Menos', label: 'tempo perdido confirmando por WhatsApp' },
+  { value: 'Mais', label: 'controle da agenda e do caixa' },
+  { value: 'Menos', label: 'reserva esquecida e no-show' },
 ];
 
 export const PROBLEMS = [
@@ -114,34 +114,34 @@ export const BENEFITS = [
 
 export const TESTIMONIALS = [
   {
-    name: 'Rafael Domingues',
-    arena: 'Arena D Beach, Curitiba/PR',
-    text: '"Antes eu vivia no WhatsApp confirmando horário. Hoje o cliente reserva sozinho e eu só apareço pra abrir a quadra. Economizei horas por semana."',
+    name: 'Dono de arena',
+    arena: 'Beach tennis',
+    text: '"Antes eu vivia no WhatsApp confirmando horário. Com o agendamento automático, o cliente reserva sozinho e eu só apareço pra abrir a quadra."',
   },
   {
-    name: 'Camila Ferreira',
-    arena: 'Espaço Ace Beach Tennis, Florianópolis/SC',
-    text: '"O controle financeiro mudou tudo. O sistema mostra quem pagou e quem não pagou — sem constrangimento, sem esquecimento."',
+    name: 'Gestora de quadras',
+    arena: 'Futebol society',
+    text: '"O controle financeiro mudou a rotina. O sistema mostra quem pagou e quem não pagou — sem constrangimento, sem esquecimento."',
   },
   {
-    name: 'Thiago Almeida',
-    arena: 'Arena Central Society, Goiânia/GO',
-    text: '"Em dois meses o no-show caiu absurdamente. Minha quadra está mais cheia e o faturamento subiu sem eu precisar fazer nada diferente."',
+    name: 'Administrador de arena',
+    arena: 'Poliesportiva',
+    text: '"Depois que passamos a registrar toda reserva no sistema, o no-show caiu bastante e a quadra ficou mais cheia."',
   },
   {
-    name: 'Juliana Ramos',
-    arena: 'Arena Smash, São Paulo/SP',
+    name: 'Responsável por espaço esportivo',
+    arena: 'Beach tennis',
     text: '"A comanda integrada ao caixa foi o que eu mais precisava. Acabou o problema de comanda perdida no fim da noite — tudo fecha certinho."',
   },
   {
-    name: 'Marcos Vinicius',
-    arena: 'Beach Park Arena, Belo Horizonte/MG',
-    text: '"Implantamos em dois dias e já na primeira semana minha equipe não precisava mais ficar no celular gerenciando reserva. Valeu cada centavo."',
+    name: 'Proprietário de arena',
+    arena: 'Futebol society',
+    text: '"A implantação foi rápida e logo minha equipe não precisava mais ficar no celular gerenciando reserva."',
   },
   {
-    name: 'Fernanda Costa',
-    arena: 'Arena Volley Club, Porto Alegre/RS',
-    text: '"O relatório de ocupação abriu meu olho pra horários que eu achava que eram fracos mas na verdade tavam mal divulgados. Hoje esses horários estão cheios."',
+    name: 'Gestor de clube esportivo',
+    arena: 'Modalidades variadas',
+    text: '"O relatório de ocupação ajudou a enxergar horários que pareciam fracos mas só estavam mal divulgados. Hoje esses horários enchem."',
   },
 ];
 
@@ -164,7 +164,7 @@ export const FAQ_ITEMS = [
   },
   {
     question: 'Como funciona o modelo de cobrança?',
-    answer: 'Trabalhamos com uma taxa de implantação (configuração inicial, onboarding e treinamento da equipe) e uma mensalidade recorrente. Sem fidelidade — você pode cancelar quando quiser após o período inicial.',
+    answer: 'Trabalhamos com uma mensalidade recorrente. As condições de implantação (configuração inicial, onboarding e treinamento da equipe) variam conforme o plano — consulte nosso time pra saber o que se aplica ao seu caso. Sem fidelidade — você pode cancelar quando quiser após o período inicial.',
   },
   {
     question: 'Consigo migrar minha agenda atual para o sistema?',
