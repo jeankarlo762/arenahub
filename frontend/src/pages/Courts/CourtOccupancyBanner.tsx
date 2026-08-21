@@ -1,16 +1,13 @@
-﻿import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { Clock, User } from 'lucide-react'
-import api from '../../api/axios'
-
-interface CurrentBooking {
-  id: string
-  customerName: string
-  startTime: string
-  endTime: string
-}
+import type { CurrentBooking } from '../../types/court'
 
 interface CourtOccupancyBannerProps {
-  courtId: string
+  booking: CurrentBooking | null
+  // Called when the countdown for the current booking hits zero, so the
+  // parent can re-check occupancy right away instead of waiting for the
+  // next scheduled poll.
+  onExpire?: () => void
 }
 
 function timeToSeconds(t: string): number {
@@ -28,35 +25,24 @@ function formatCountdown(seconds: number): string {
   return `${s}s`
 }
 
-export function CourtOccupancyBanner({ courtId }: CourtOccupancyBannerProps) {
-  const [booking, setBooking] = useState<CurrentBooking | null>(null)
+export function CourtOccupancyBanner({ booking, onExpire }: CourtOccupancyBannerProps) {
   const [remaining, setRemaining] = useState(0)
 
-  const fetchBooking = useCallback(async () => {
-    try {
-      const res = await api.get<{ booking: CurrentBooking | null }>(`/courts/${courtId}/current-booking`)
-      setBooking(res.data.booking)
-      if (res.data.booking) {
-        const now = new Date()
-        const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()
-        const startSec = timeToSeconds(res.data.booking.startTime)
-        let endSec = timeToSeconds(res.data.booking.endTime)
-        // Booking crosses midnight (e.g. 23:00–01:00): if we're still on the start
-        // day, push the end time into the next day before computing the remaining time.
-        if (endSec <= startSec && nowSec >= startSec) endSec += 86400
-        setRemaining(Math.max(0, endSec - nowSec))
-      }
-    } catch {
-      setBooking(null)
-    }
-  }, [courtId])
-
-  // Fetch on mount and every 60 seconds
+  // Recompute the countdown whenever the booking prop changes (new poll result).
   useEffect(() => {
-    fetchBooking()
-    const pollId = setInterval(fetchBooking, 60_000)
-    return () => clearInterval(pollId)
-  }, [fetchBooking])
+    if (!booking) {
+      setRemaining(0)
+      return
+    }
+    const now = new Date()
+    const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()
+    const startSec = timeToSeconds(booking.startTime)
+    let endSec = timeToSeconds(booking.endTime)
+    // Booking crosses midnight (e.g. 23:00–01:00): if we're still on the start
+    // day, push the end time into the next day before computing the remaining time.
+    if (endSec <= startSec && nowSec >= startSec) endSec += 86400
+    setRemaining(Math.max(0, endSec - nowSec))
+  }, [booking])
 
   // Countdown tick every second
   useEffect(() => {
@@ -65,14 +51,14 @@ export function CourtOccupancyBanner({ courtId }: CourtOccupancyBannerProps) {
       setRemaining((prev) => {
         if (prev <= 1) {
           // Rebuscar para ver se ainda está ocupada
-          fetchBooking()
+          onExpire?.()
           return 0
         }
         return prev - 1
       })
     }, 1_000)
     return () => clearInterval(tickId)
-  }, [booking, fetchBooking])
+  }, [booking, onExpire])
 
   if (!booking) return null
 

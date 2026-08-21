@@ -2,20 +2,29 @@ import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
 import { generateSlots, timeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
+import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 
-export async function listCourts(filters: { active?: string; type?: string }) {
+export async function listCourts(filters: { active?: string; type?: string; page?: number; pageSize?: number }) {
   const where: Record<string, unknown> = {}
   if (filters.active !== undefined) where.active = filters.active === 'true'
   if (filters.type) where.type = filters.type
 
-  return prisma.court.findMany({
-    where,
-    include: {
-      schedules: true,
-      _count: { select: { bookings: true } },
-    },
-    orderBy: { name: 'asc' },
-  })
+  const include = {
+    schedules: true,
+    _count: { select: { bookings: true } },
+  }
+  const orderBy = { name: 'asc' as const }
+
+  if (!isPaginationRequested(filters)) {
+    return prisma.court.findMany({ where, include, orderBy })
+  }
+
+  const { page, pageSize, skip, take } = resolvePagination(filters)
+  const [items, total] = await prisma.$transaction([
+    prisma.court.findMany({ where, include, orderBy, skip, take }),
+    prisma.court.count({ where }),
+  ])
+  return { items, total, page, pageSize }
 }
 
 export async function getCourt(id: string) {
@@ -64,9 +73,10 @@ export async function updateCourtSchedule(courtId: string, input: UpdateSchedule
   ])
 }
 
-export async function getCurrentBooking(courtId: string) {
-  await getCourt(courtId)
-
+// Shared by getCurrentBooking (single court) and getCourtsOccupancy (all courts):
+// "now" as a YYYY-MM-DD/HH:MM pair plus the [00:00, 23:59:59] window for today,
+// used to find the booking currently in progress.
+function currentBookingWindow() {
   const now = new Date()
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, '0')
@@ -74,8 +84,24 @@ export async function getCurrentBooking(courtId: string) {
   const today = `${y}-${m}-${d}`
   const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
 
-  const startOfDay = new Date(`${today}T00:00:00`)
-  const endOfDay = new Date(`${today}T23:59:59`)
+  return {
+    currentTime,
+    startOfDay: new Date(`${today}T00:00:00`),
+    endOfDay: new Date(`${today}T23:59:59`),
+  }
+}
+
+const currentBookingSelect = {
+  id: true,
+  customerName: true,
+  startTime: true,
+  endTime: true,
+} as const
+
+export async function getCurrentBooking(courtId: string) {
+  await getCourt(courtId)
+
+  const { currentTime, startOfDay, endOfDay } = currentBookingWindow()
 
   const booking = await prisma.booking.findFirst({
     where: {
@@ -85,15 +111,39 @@ export async function getCurrentBooking(courtId: string) {
       startTime: { lte: currentTime },
       endTime: { gt: currentTime },
     },
-    select: {
-      id: true,
-      customerName: true,
-      startTime: true,
-      endTime: true,
-    },
+    select: currentBookingSelect,
   })
 
   return { booking, currentTime }
+}
+
+// Batched version of getCurrentBooking for every court of the tenant — used by
+// the courts list page so it can poll occupancy with a single request instead
+// of one per card.
+export async function getCourtsOccupancy() {
+  const { currentTime, startOfDay, endOfDay } = currentBookingWindow()
+
+  const [courts, bookings] = await Promise.all([
+    prisma.court.findMany({ select: { id: true } }),
+    prisma.booking.findMany({
+      where: {
+        date: { gte: startOfDay, lte: endOfDay },
+        status: 'CONFIRMED',
+        startTime: { lte: currentTime },
+        endTime: { gt: currentTime },
+      },
+      select: { ...currentBookingSelect, courtId: true },
+    }),
+  ])
+
+  const bookingByCourtId = new Map(
+    bookings.map(({ courtId, ...booking }) => [courtId, booking]),
+  )
+
+  return courts.map((court) => ({
+    courtId: court.id,
+    booking: bookingByCourtId.get(court.id) ?? null,
+  }))
 }
 
 export async function getCourtAvailability(courtId: string, date: string, options: { publicMode?: boolean } = {}) {

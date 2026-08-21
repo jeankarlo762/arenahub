@@ -45,3 +45,15 @@ export interface CourtAvailability {
   pricePerSlot?: number
   slots: AvailabilitySlot[]
 }
+
+export interface CurrentBooking {
+  id: string
+  customerName: string
+  startTime: string
+  endTime: string
+}
+
+export interface CourtOccupancy {
+  courtId: string
+  booking: CurrentBooking | null
+}

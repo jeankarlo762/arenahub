@@ -7,6 +7,7 @@ export async function courtRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireTenant)
 
   app.get('/', courtController.list)
+  app.get('/occupancy', courtController.getOccupancy)
   app.post('/', courtController.create)
   app.get('/:id', courtController.getById)
   app.put('/:id', courtController.update)

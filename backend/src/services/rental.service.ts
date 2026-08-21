@@ -1,12 +1,15 @@
 import { prisma, Db } from '../config/database'
 import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
 import { timesOverlap } from '../utils/date'
+import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 
 export async function listRentals(filters: {
   courtId?: string
   clientId?: string
   active?: string
   date?: string
+  page?: number
+  pageSize?: number
 }) {
   const where: Record<string, unknown> = {}
   if (filters.courtId) where.courtId = filters.courtId
@@ -19,14 +22,22 @@ export async function listRentals(filters: {
     where.OR = [{ endDate: null }, { endDate: { gte: d } }]
   }
 
-  return prisma.rental.findMany({
-    where,
-    include: {
-      court: { select: { id: true, name: true } },
-      client: { select: { id: true, firstName: true, lastName: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-  })
+  const include = {
+    court: { select: { id: true, name: true } },
+    client: { select: { id: true, firstName: true, lastName: true } },
+  }
+  const orderBy = { createdAt: 'desc' as const }
+
+  if (!isPaginationRequested(filters)) {
+    return prisma.rental.findMany({ where, include, orderBy })
+  }
+
+  const { page, pageSize, skip, take } = resolvePagination(filters)
+  const [items, total] = await prisma.$transaction([
+    prisma.rental.findMany({ where, include, orderBy, skip, take }),
+    prisma.rental.count({ where }),
+  ])
+  return { items, total, page, pageSize }
 }
 
 export async function getRental(id: string) {

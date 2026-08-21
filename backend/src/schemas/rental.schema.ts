@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paginationParamsSchema } from '../utils/pagination'
 
 export const rentalSlotSchema = z.object({
   startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
@@ -37,7 +38,7 @@ export const rentalFiltersSchema = z.object({
   clientId: z.string().optional(),
   active: z.enum(['true', 'false']).optional(),
   date: z.string().optional(),
-})
+}).merge(paginationParamsSchema)
 
 export const updateRentalPaymentSchema = z.object({
   paid: z.boolean(),

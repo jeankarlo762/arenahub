@@ -2,6 +2,7 @@ import { prisma } from '../config/database'
 import { timesOverlap } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { notifyNewBookingEmail } from './email.service'
+import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 import {
   CreateBookingInput,
   UpdateBookingInput,
@@ -35,6 +36,8 @@ export async function listBookings(filters: {
   status?: string
   search?: string
   sort?: 'recent' | 'asc' | 'desc'
+  page?: number
+  pageSize?: number
 }) {
   const where: Record<string, unknown> = {}
 
@@ -79,12 +82,18 @@ export async function listBookings(filters: {
     desc: [{ date: 'desc' as const }, { startTime: 'desc' as const }],
   }
   const orderBy = orderByMap[filters.sort ?? 'recent']
+  const include = { court: { select: { id: true, name: true } }, payment: true }
 
-  return prisma.booking.findMany({
-    where,
-    include: { court: { select: { id: true, name: true } }, payment: true },
-    orderBy,
-  })
+  if (!isPaginationRequested(filters)) {
+    return prisma.booking.findMany({ where, include, orderBy })
+  }
+
+  const { page, pageSize, skip, take } = resolvePagination(filters)
+  const [items, total] = await prisma.$transaction([
+    prisma.booking.findMany({ where, include, orderBy, skip, take }),
+    prisma.booking.count({ where }),
+  ])
+  return { items, total, page, pageSize }
 }
 
 export async function getBooking(id: string) {

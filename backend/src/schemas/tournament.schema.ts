@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paginationParamsSchema } from '../utils/pagination'
 
 const createTournamentBase = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -37,6 +38,8 @@ export const updateTeamPositionSchema = z.object({
 
 export const updateTournamentSchema = createTournamentBase.partial()
 
+export const tournamentFiltersSchema = paginationParamsSchema
+
 export const tournamentStatusSchema = z.object({
   status: z.enum(['DRAFT', 'OPEN', 'IN_PROGRESS', 'FINISHED', 'CANCELLED']),
 })
@@ -65,6 +68,7 @@ export const drawTeamGroupsSchema = z.object({
 
 export type CreateTournamentInput = z.infer<typeof createTournamentSchema>
 export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>
+export type TournamentFilters = z.infer<typeof tournamentFiltersSchema>
 export type AddTeamInput = z.infer<typeof addTeamSchema>
 export type DrawInput = z.infer<typeof drawSchema>
 export type SetChampionInput = z.infer<typeof setChampionSchema>

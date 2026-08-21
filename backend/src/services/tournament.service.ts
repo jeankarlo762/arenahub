@@ -1,4 +1,5 @@
 import { prisma } from '../config/database'
+import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 import {
   CreateTournamentInput,
   UpdateTournamentInput,
@@ -6,16 +7,26 @@ import {
   DrawInput,
   SetChampionInput,
   SaveBracketInput,
+  TournamentFilters,
 } from '../schemas/tournament.schema'
 
-export async function listTournaments() {
-  return prisma.tournament.findMany({
-    include: {
-      _count: { select: { teams: true } },
-      court: { select: { id: true, name: true, type: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-  })
+export async function listTournaments(pagination: TournamentFilters = {}) {
+  const include = {
+    _count: { select: { teams: true } },
+    court: { select: { id: true, name: true, type: true } },
+  }
+  const orderBy = { createdAt: 'desc' as const }
+
+  if (!isPaginationRequested(pagination)) {
+    return prisma.tournament.findMany({ include, orderBy })
+  }
+
+  const { page, pageSize, skip, take } = resolvePagination(pagination)
+  const [items, total] = await prisma.$transaction([
+    prisma.tournament.findMany({ include, orderBy, skip, take }),
+    prisma.tournament.count(),
+  ])
+  return { items, total, page, pageSize }
 }
 
 export async function getTournament(id: string) {

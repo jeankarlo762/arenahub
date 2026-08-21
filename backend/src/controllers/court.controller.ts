@@ -44,6 +44,10 @@ export async function getCurrentBooking(
   return reply.send(await courtService.getCurrentBooking(request.params.id))
 }
 
+export async function getOccupancy(_request: FastifyRequest, reply: FastifyReply) {
+  return reply.send(await courtService.getCourtsOccupancy())
+}
+
 export async function getAvailability(
   request: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply,

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paginationParamsSchema } from '../utils/pagination'
 
 const createBookingBase = z.object({
   courtId: z.string().min(1, 'Quadra obrigatória'),
@@ -49,7 +50,7 @@ export const bookingFiltersSchema = z.object({
   status: z.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']).optional(),
   // recent = criado mais recente primeiro (padrão); asc/desc = pela data do agendamento
   sort: z.enum(['recent', 'asc', 'desc']).optional(),
-})
+}).merge(paginationParamsSchema)
 
 export const bookingReportFiltersSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),

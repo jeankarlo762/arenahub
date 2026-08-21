@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paginationParamsSchema } from '../utils/pagination'
 
 export const createCourtSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -35,7 +36,7 @@ export const availabilityQuerySchema = z.object({
 export const courtFiltersSchema = z.object({
   active: z.enum(['true', 'false']).optional(),
   type: z.string().optional(),
-})
+}).merge(paginationParamsSchema)
 
 export type CreateCourtInput = z.infer<typeof createCourtSchema>
 export type UpdateCourtInput = z.infer<typeof updateCourtSchema>

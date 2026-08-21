@@ -10,10 +10,12 @@ import {
   drawTeamGroupsSchema,
   saveBracketSchema,
   updateTeamPositionSchema,
+  tournamentFiltersSchema,
 } from '../schemas/tournament.schema'
 
-export async function list(_request: FastifyRequest, reply: FastifyReply) {
-  return reply.send(await tournamentService.listTournaments())
+export async function list(request: FastifyRequest, reply: FastifyReply) {
+  const filters = tournamentFiltersSchema.parse(request.query)
+  return reply.send(await tournamentService.listTournaments(filters))
 }
 
 export async function getById(
