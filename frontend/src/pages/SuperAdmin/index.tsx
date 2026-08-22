@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { Building2, CheckCircle, XCircle, Plus, Search, Pencil, Users, Shield, User as UserIcon, Mail, Trash2, Eye, EyeOff, Clock, Timer } from 'lucide-react'
+import { Building2, CheckCircle, XCircle, Plus, Search, Pencil, Users, Shield, User as UserIcon, Mail, Trash2, Eye, EyeOff, Clock, Timer, ArrowRight } from 'lucide-react'
 import * as superAdminApi from '../../api/superadmin.api'
 import type { Tenant, TenantUser } from '../../types/tenant'
 import { Spinner } from '../../components/ui/Spinner'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
 import { formatCurrency, formatBRLInput, parseBRLInput } from '../../utils/format'
 import { errMsg } from '../../utils/apiError'
 import { SuperAdminLayout } from './SuperAdminLayout'
@@ -137,14 +137,6 @@ const editSchema = z.object({
   setupFee: z.coerce.number().min(0, 'Valor inválido'),
 })
 type EditForm = z.infer<typeof editSchema>
-
-const editUserSchema = z.object({
-  name: z.string().min(1, 'Nome obrigatório'),
-  role: z.enum(['ADMIN', 'OPERATOR']),
-  active: z.boolean(),
-  password: z.string().optional().refine((v) => !v || v.length >= 6, 'Mínimo 6 caracteres'),
-})
-type EditUserForm = z.infer<typeof editUserSchema>
 
 // ── Máscara de moeda (R$) ───────────────────────────────────────────────────────
 
@@ -288,10 +280,6 @@ export default function TenantsPage() {
   async function openUsers(tenant: Tenant) {
     setUsersTenant(tenant)
     await loadTenantUsers(tenant)
-  }
-
-  function handleUserUpdated(updated: TenantUser) {
-    setTenantUsers((prev) => prev.map((u) => (u.id === updated.id ? { ...u, ...updated } : u)))
   }
 
   const total = tenants.length
@@ -666,7 +654,10 @@ export default function TenantsPage() {
           </div>
 
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">Usuários da Arena</p>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Usuários da Arena</p>
+              {editTenant && <ManageUsersLink tenantName={editTenant.name} />}
+            </div>
             {usersLoading ? (
               <div className="flex items-center justify-center py-6 gap-3">
                 <Spinner size="sm" />
@@ -677,7 +668,7 @@ export default function TenantsPage() {
             ) : (
               <div className="flex flex-col gap-2">
                 {tenantUsers.map((u) => (
-                  <TenantUserRow key={u.id} user={u} onUpdated={handleUserUpdated} />
+                  <TenantUserRow key={u.id} user={u} />
                 ))}
               </div>
             )}
@@ -693,6 +684,9 @@ export default function TenantsPage() {
         size="md"
         footer={<Button variant="secondary" onClick={() => setUsersTenant(null)}>Fechar</Button>}
       >
+        <div className="flex justify-end mb-3">
+          {usersTenant && <ManageUsersLink tenantName={usersTenant.name} />}
+        </div>
         {usersLoading ? (
           <div className="flex items-center justify-center py-10 gap-3">
             <Spinner size="md" />
@@ -706,7 +700,7 @@ export default function TenantsPage() {
         ) : (
           <div className="flex flex-col gap-2">
             {tenantUsers.map((u) => (
-              <TenantUserRow key={u.id} user={u} onUpdated={handleUserUpdated} />
+              <TenantUserRow key={u.id} user={u} />
             ))}
           </div>
         )}
@@ -715,71 +709,25 @@ export default function TenantsPage() {
   )
 }
 
-// ── TenantUserRow (view + inline edit) ─────────────────────────────────────────
-function TenantUserRow({ user, onUpdated }: { user: TenantUser; onUpdated: (u: TenantUser) => void }) {
-  const [editing, setEditing] = useState(false)
-  const form = useForm<EditUserForm>({ resolver: zodResolver(editUserSchema) })
+// ── ManageUsersLink ──────────────────────────────────────────────────────────
+// Points to the canonical, full-featured user management screen, pre-filtered
+// to this tenant. Editing/activation of tenant users lives there only.
+function ManageUsersLink({ tenantName }: { tenantName: string }) {
+  return (
+    <Link
+      to={`/superadmin/usuarios?tenant=${encodeURIComponent(tenantName)}`}
+      className="text-xs font-medium px-3 py-1.5 rounded-lg text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors inline-flex items-center gap-1 shrink-0"
+    >
+      Gerenciar usuários<ArrowRight size={12} />
+    </Link>
+  )
+}
 
-  function startEdit() {
-    form.reset({ name: user.name, role: user.role, active: user.active, password: '' })
-    setEditing(true)
-  }
-
-  async function onSave(data: EditUserForm) {
-    try {
-      const updated = await superAdminApi.updateUser(user.id, {
-        name: data.name,
-        role: data.role,
-        active: data.active,
-        ...(data.password ? { password: data.password } : {}),
-      })
-      toast.success('Usuário atualizado')
-      onUpdated(updated)
-      setEditing(false)
-    } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao atualizar usuário')
-    }
-  }
-
-  if (editing) {
-    return (
-      <div className="rounded-xl border border-orange-200 dark:border-orange-800/60 bg-orange-50/40 dark:bg-orange-900/10 px-4 py-3 flex flex-col gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-gray-600 dark:text-gray-400">Nome</label>
-            <input {...form.register('name')} className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-2.5 py-1.5 text-sm outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200" />
-            {form.formState.errors.name && <p className="text-xs text-red-500">{form.formState.errors.name.message}</p>}
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-gray-600 dark:text-gray-400">Função</label>
-            <select {...form.register('role')} className="rounded-lg border border-gray-300 dark:border-gray-600 px-2.5 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200">
-              <option value="OPERATOR">Operador</option>
-              <option value="ADMIN">Admin</option>
-            </select>
-          </div>
-        </div>
-        <Input label="Nova senha (opcional)" type="password" placeholder="Deixe em branco para manter" {...form.register('password')} error={form.formState.errors.password?.message} />
-        <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer">
-          <input type="checkbox" className="w-4 h-4 accent-orange-500" {...form.register('active')} />
-          Usuário ativo
-        </label>
-        <div className="flex justify-end gap-2">
-          <button onClick={() => setEditing(false)} className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
-            Cancelar
-          </button>
-          <button
-            onClick={form.handleSubmit(onSave)}
-            disabled={form.formState.isSubmitting}
-            className="text-xs font-medium px-3 py-1.5 rounded-lg bg-orange-500 text-white hover:bg-orange-600 transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
-          >
-            {form.formState.isSubmitting && <Spinner size="sm" />}
-            Salvar
-          </button>
-        </div>
-      </div>
-    )
-  }
-
+// ── TenantUserRow (read-only summary) ───────────────────────────────────────
+// Editing, activation and creation of tenant users all live on the canonical
+// screen at /superadmin/usuarios (see ManageUsersLink above) to avoid the
+// duplicated logic that used to exist here.
+function TenantUserRow({ user }: { user: TenantUser }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 px-4 py-3">
       <div className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
@@ -796,9 +744,6 @@ function TenantUserRow({ user, onUpdated }: { user: TenantUser; onUpdated: (u: T
         <span className={`w-1.5 h-1.5 rounded-full ${user.active ? 'bg-green-500' : 'bg-red-400'}`} />
         {user.active ? 'Ativo' : 'Inativo'}
       </span>
-      <button onClick={startEdit} className="shrink-0 p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors" title="Editar usuário">
-        <Pencil size={14} />
-      </button>
     </div>
   )
 }

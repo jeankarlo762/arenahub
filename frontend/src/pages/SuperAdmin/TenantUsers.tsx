@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -30,10 +31,11 @@ const editSchema = z.object({
 type EditForm = z.infer<typeof editSchema>
 
 export default function TenantUsersPage() {
+  const [searchParams] = useSearchParams()
   const [tenants, setTenants] = useState<Tenant[]>([])
   const [users, setUsers] = useState<GlobalUser[]>([])
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('tenant') ?? '')
   const [openCreate, setOpenCreate] = useState(false)
   const [editUser, setEditUser] = useState<GlobalUser | null>(null)
   const [actionId, setActionId] = useState<string | null>(null)
@@ -58,6 +60,13 @@ export default function TenantUsersPage() {
   }
 
   useEffect(() => { load() }, [])
+
+  // Keep the search field in sync with ?tenant= when navigating here (e.g. from
+  // the "Gerenciar usuários" link on a tenant) even if the page was already mounted.
+  useEffect(() => {
+    const tenantParam = searchParams.get('tenant')
+    if (tenantParam) setSearch(tenantParam)
+  }, [searchParams])
 
   // Show ALL users by default; filter by tenant name (or user name/email) on
   // search. Always grouped/ordered by tenant first (orphans without arena last).
