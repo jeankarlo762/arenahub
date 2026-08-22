@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, Pencil } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import { Table } from '../../components/ui/Table'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { UserForm } from './UserForm'
+import { EditUserForm } from './EditUserForm'
 import api from '../../api/axios'
 import type { User } from '../../types/auth'
 import { formatDateTime } from '../../utils/date'
@@ -15,6 +16,7 @@ export function UsersTab() {
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState<User | null>(null)
   const [deactivateTarget, setDeactivateTarget] = useState<User | null>(null)
   const [toggling, setToggling] = useState(false)
   const currentUser = useAuthStore((s) => s.user)
@@ -55,6 +57,11 @@ export function UsersTab() {
     setDeactivateTarget(user)
   }
 
+  // Único ADMIN ativo restante: trava o campo de perfil na edição pra não deixar
+  // a arena sem nenhum administrador.
+  const activeAdminCount = users.filter((u) => u.role === 'ADMIN' && u.active).length
+  const isLastActiveAdmin = (u: User) => u.role === 'ADMIN' && u.active && activeAdminCount <= 1
+
   const columns = [
     { key: 'name', header: 'Nome', cell: (u: User) => <span className="font-medium">{u.name}</span> },
     { key: 'email', header: 'Email', cell: (u: User) => u.email },
@@ -77,9 +84,14 @@ export function UsersTab() {
       key: 'actions',
       header: '',
       cell: (u: User) => (
-        <Button variant="ghost" size="sm" onClick={() => toggleActive(u)}>
-          {u.active ? 'Desativar' : 'Ativar'}
-        </Button>
+        <div className="flex items-center gap-1 justify-end">
+          <Button variant="ghost" size="sm" onClick={() => setEditTarget(u)}>
+            <Pencil size={14} /> Editar
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => toggleActive(u)}>
+            {u.active ? 'Desativar' : 'Ativar'}
+          </Button>
+        </div>
       ),
     },
   ]
@@ -93,6 +105,12 @@ export function UsersTab() {
       </div>
       <Table columns={columns} data={users} keyExtractor={(u) => u.id} loading={loading} />
       <UserForm open={formOpen} onClose={() => setFormOpen(false)} onSuccess={load} />
+      <EditUserForm
+        user={editTarget}
+        lockRole={editTarget ? isLastActiveAdmin(editTarget) : false}
+        onClose={() => setEditTarget(null)}
+        onSuccess={load}
+      />
       <ConfirmDialog
         open={!!deactivateTarget}
         onClose={() => setDeactivateTarget(null)}

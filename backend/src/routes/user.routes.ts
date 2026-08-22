@@ -15,6 +15,7 @@ const updateUserSchema = z.object({
   active: z.boolean().optional(),
   name: z.string().min(1, 'Nome não pode ser vazio').optional(),
   role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).optional(),
+  password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres').optional(),
 })
 
 export async function userRoutes(app: FastifyInstance) {
@@ -64,9 +65,13 @@ export async function userRoutes(app: FastifyInstance) {
       reply.status(404).send({ error: true, message: 'Usuário não encontrado', code: 'NOT_FOUND' })
       return
     }
+    const { password, ...rest } = input
+    const data: Record<string, unknown> = { ...rest }
+    if (password) data.passwordHash = await hashPassword(password)
+
     const user = await prisma.user.update({
       where: { id: req.params.id },
-      data: input,
+      data,
       select: { id: true, name: true, email: true, role: true, active: true },
     })
     return reply.send(user)
