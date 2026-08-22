@@ -194,18 +194,33 @@ prisma.$use(async (params, next) => {
     const countSuffix = r && typeof r === 'object' && typeof r.count === 'number' ? ` (${r.count} registro(s))` : ''
     const summary = `${who} ${verb} ${entityLabel}${countSuffix}`
 
-    await prisma.auditLog.create({
-      data: {
-        tenantId,
-        userId: user?.id ?? null,
-        userName: user?.name ?? null,
-        userEmail: user?.email ?? null,
-        userRole: user?.role ?? null,
-        action: auditAction,
-        entity: model,
-        entityId,
-        summary,
+    // Usa `next(...)` em vez de `prisma.auditLog.create(...)` — dentro de uma
+    // transação interativa ($transaction(async (tx) => ...)), a operação
+    // original roda através de `tx`, que segura a conexão/lock da transação.
+    // Gravar via `prisma.auditLog.create` chamaria o client GLOBAL (fora da
+    // tx), competindo pela mesma conexão/lock enquanto a transação ainda
+    // está aberta — em SQLite isso trava até estourar o timeout da
+    // transação; em Postgres o AuditLog gravado assim sobrevive mesmo se a
+    // transação principal der rollback (fica órfão/inconsistente). `next`
+    // reaproveita o mesmo client (tx ou global) que disparou a operação.
+    await next({
+      model: 'AuditLog',
+      action: 'create',
+      args: {
+        data: {
+          tenantId,
+          userId: user?.id ?? null,
+          userName: user?.name ?? null,
+          userEmail: user?.email ?? null,
+          userRole: user?.role ?? null,
+          action: auditAction,
+          entity: model,
+          entityId,
+          summary,
+        },
       },
+      dataPath: [],
+      runInTransaction: params.runInTransaction,
     })
   } catch {
     // Never let an audit failure break the real operation

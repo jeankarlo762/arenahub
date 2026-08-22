@@ -9,13 +9,18 @@ const FOLLOWUP_FIELD: Record<number, 'followUp3At' | 'followUp7At' | 'followUp10
   15: 'followUp15At',
 }
 
+// Todo update de PipelineLead precisa incluir isso — sem, o frontend perde
+// contract/tenant do lead na resposta (fica achando que nao ha contrato
+// vinculado ate a proxima leitura completa via getLead/listLeads).
+const LEAD_RELATIONS_INCLUDE = {
+  contract: { select: { id: true, status: true, signUrl: true } },
+  tenant: { select: { id: true, name: true, active: true } },
+} as const
+
 export async function listLeads(includeArchived = false) {
   return prisma.pipelineLead.findMany({
     where: includeArchived ? {} : { archived: false },
-    include: {
-      contract: { select: { id: true, status: true, signUrl: true } },
-      tenant: { select: { id: true, name: true, active: true } },
-    },
+    include: LEAD_RELATIONS_INCLUDE,
     orderBy: { createdAt: 'desc' },
   })
 }
@@ -23,27 +28,24 @@ export async function listLeads(includeArchived = false) {
 export async function getLead(id: string) {
   const lead = await prisma.pipelineLead.findUnique({
     where: { id },
-    include: {
-      contract: { select: { id: true, status: true, signUrl: true } },
-      tenant: { select: { id: true, name: true, active: true } },
-    },
+    include: LEAD_RELATIONS_INCLUDE,
   })
   if (!lead) throw Object.assign(new Error('Lead não encontrado'), { statusCode: 404 })
   return lead
 }
 
 export async function createLead(input: CreateLeadInput, createdBy?: string) {
-  return prisma.pipelineLead.create({ data: { ...input, createdBy } })
+  return prisma.pipelineLead.create({ data: { ...input, createdBy }, include: LEAD_RELATIONS_INCLUDE })
 }
 
 export async function updateLead(id: string, input: UpdateLeadInput) {
   await getLead(id)
-  return prisma.pipelineLead.update({ where: { id }, data: input })
+  return prisma.pipelineLead.update({ where: { id }, data: input, include: LEAD_RELATIONS_INCLUDE })
 }
 
 export async function archiveLead(id: string, archived: boolean) {
   await getLead(id)
-  return prisma.pipelineLead.update({ where: { id }, data: { archived } })
+  return prisma.pipelineLead.update({ where: { id }, data: { archived }, include: LEAD_RELATIONS_INCLUDE })
 }
 
 export async function deleteLead(id: string) {
@@ -81,7 +83,11 @@ export async function changeStage(id: string, stage: string) {
     throw Object.assign(new Error('Etapa inválida'), { statusCode: 400 })
   }
   assertStageTransition(lead, stage)
-  return prisma.pipelineLead.update({ where: { id }, data: { stage, stageChangedAt: new Date() } })
+  return prisma.pipelineLead.update({
+    where: { id },
+    data: { stage, stageChangedAt: new Date() },
+    include: LEAD_RELATIONS_INCLUDE,
+  })
 }
 
 // Vincula um contrato (criado via /superadmin/contracts) ao lead. Só empurra
@@ -94,7 +100,7 @@ export async function linkContract(id: string, contractId: string, client: Db = 
     data.stage = 'CONTRATO'
     data.stageChangedAt = new Date()
   }
-  return client.pipelineLead.update({ where: { id }, data })
+  return client.pipelineLead.update({ where: { id }, data, include: LEAD_RELATIONS_INCLUDE })
 }
 
 export async function scheduleDelivery(id: string, scheduledDeliveryAt: Date) {
@@ -105,7 +111,7 @@ export async function scheduleDelivery(id: string, scheduledDeliveryAt: Date) {
     data.stage = 'ENTREGA'
     data.stageChangedAt = new Date()
   }
-  return prisma.pipelineLead.update({ where: { id }, data })
+  return prisma.pipelineLead.update({ where: { id }, data, include: LEAD_RELATIONS_INCLUDE })
 }
 
 export async function markDelivered(id: string) {
@@ -114,6 +120,7 @@ export async function markDelivered(id: string) {
   return prisma.pipelineLead.update({
     where: { id },
     data: { deliveredAt: lead.deliveredAt ?? new Date(), stage: 'ENTREGA_RECENTE', stageChangedAt: new Date() },
+    include: LEAD_RELATIONS_INCLUDE,
   })
 }
 
@@ -121,5 +128,5 @@ export async function toggleFollowUp(id: string, milestone: 3 | 7 | 10 | 15, don
   const lead = await getLead(id)
   if (!lead.deliveredAt) throw Object.assign(new Error('Cliente ainda não foi entregue'), { statusCode: 400 })
   const field = FOLLOWUP_FIELD[milestone]
-  return prisma.pipelineLead.update({ where: { id }, data: { [field]: done ? new Date() : null } })
+  return prisma.pipelineLead.update({ where: { id }, data: { [field]: done ? new Date() : null }, include: LEAD_RELATIONS_INCLUDE })
 }
