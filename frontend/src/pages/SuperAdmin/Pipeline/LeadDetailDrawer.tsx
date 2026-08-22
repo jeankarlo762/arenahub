@@ -13,6 +13,7 @@ import { formatCurrency } from '../../../utils/format'
 import { errMsg } from '../../../utils/apiError'
 import * as pipelineApi from '../../../api/pipeline.api'
 import * as contractsApi from '../../../api/contracts.api'
+import * as briefingApi from '../../../api/briefing.api'
 
 type Tab = 'overview' | 'config' | 'briefing' | 'contract' | 'followup'
 
@@ -54,6 +55,62 @@ function copyText(text: string, label: string) {
     .catch(() => toast.error('Não foi possível copiar'))
 }
 
+// Resumo legível de uma resposta de briefing. Os 4 tipos especiais
+// (COURTS_LIST/BUSINESS_HOURS/PAYMENT_FEES/BAR_PRODUCTS) viram um bloco
+// estruturado que alimenta o provisionamento — aqui só mostramos a contagem,
+// o detalhe completo aparece na aba Configuração ao pré-popular o form.
+function formatBriefingAnswer(field: briefingApi.BriefingField, value: unknown): string {
+  switch (field.fieldType) {
+    case 'BOOLEAN':
+      return value ? 'Sim' : 'Não'
+    case 'MULTISELECT':
+      return Array.isArray(value) && value.length ? value.join(', ') : '—'
+    case 'COURTS_LIST':
+      return Array.isArray(value) ? `${value.length} quadra(s) cadastrada(s)` : '—'
+    case 'BUSINESS_HOURS':
+      return Array.isArray(value) ? `${value.length} dia(s) configurado(s)` : '—'
+    case 'PAYMENT_FEES':
+      return Array.isArray(value) ? `${value.length} forma(s) de pagamento configurada(s)` : '—'
+    case 'BAR_PRODUCTS':
+      return Array.isArray(value) ? `${value.length} produto(s) de bar` : '—'
+    default:
+      return value === null || value === undefined || value === '' ? '—' : String(value)
+  }
+}
+
+interface BriefingSection {
+  responseId: string
+  type: briefingApi.BriefingTemplateType
+  templateName: string
+  submittedAt: string
+  items: { fieldId: string; label: string; display: string }[]
+}
+
+function buildBriefingSections(
+  responses: briefingApi.BriefingResponse[],
+  templates: Record<string, briefingApi.BriefingTemplate>,
+): BriefingSection[] {
+  return responses
+    .map((r) => {
+      const template = templates[r.templateId]
+      const items = template
+        ? template.fields
+          .filter((f) => r.answers[f.id] !== undefined)
+          .map((f) => ({ fieldId: f.id, label: f.label, display: formatBriefingAnswer(f, r.answers[f.id]) }))
+        : Object.entries(r.answers).map(([fieldId, value]) => ({ fieldId, label: fieldId, display: String(value) }))
+      return {
+        responseId: r.id,
+        type: r.type,
+        templateName: template?.name ?? '(formulário removido)',
+        submittedAt: r.submittedAt,
+        items,
+      }
+    })
+    // Agrupa por seção (Cadastro primeiro, depois Técnico) — dentro de cada
+    // uma, mantém a ordem mais recente primeiro (já vem assim do backend).
+    .sort((a, b) => (a.type === b.type ? 0 : a.type === 'CADASTRO' ? -1 : 1))
+}
+
 function InfoRow({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">{icon}{children}</div>
 }
@@ -80,6 +137,10 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
   const [loading, setLoading] = useState(false)
   const [tab, setTab] = useState<Tab>('overview')
   const [busy, setBusy] = useState(false)
+  const [linkBusy, setLinkBusy] = useState(false)
+  const [briefingResponses, setBriefingResponses] = useState<briefingApi.BriefingResponse[]>([])
+  const [briefingTemplates, setBriefingTemplates] = useState<Record<string, briefingApi.BriefingTemplate>>({})
+  const [briefingLoading, setBriefingLoading] = useState(false)
 
   useEffect(() => {
     if (!leadId) return
@@ -90,6 +151,29 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
       .catch(() => toast.error('Erro ao carregar detalhes do lead'))
       .finally(() => setLoading(false))
   }, [leadId])
+
+  // Respostas do briefing já enviadas pelo lead (resumo na aba Briefing).
+  useEffect(() => {
+    if (!lead?.id) {
+      setBriefingResponses([])
+      setBriefingTemplates({})
+      return
+    }
+    setBriefingLoading(true)
+    briefingApi.getLeadResponses(lead.id)
+      .then(async (responses) => {
+        setBriefingResponses(responses)
+        const templateIds = [...new Set(responses.map((r) => r.templateId))]
+        const templates = await Promise.all(
+          templateIds.map((id) => briefingApi.getTemplate(id).catch(() => null)),
+        )
+        const map: Record<string, briefingApi.BriefingTemplate> = {}
+        templates.forEach((t) => { if (t) map[t.id] = t })
+        setBriefingTemplates(map)
+      })
+      .catch(() => { /* resumo é opcional — falha aqui não deve travar o drawer */ })
+      .finally(() => setBriefingLoading(false))
+  }, [lead?.id])
 
   function apply(updated: PipelineLead) {
     setLead(updated)
@@ -118,6 +202,20 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
       toast.error(errMsg(err) ?? 'Erro ao atualizar follow-up')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function handleCopyBriefingLink() {
+    if (!lead) return
+    setLinkBusy(true)
+    try {
+      const { url } = await briefingApi.generateBriefingLink(lead.id)
+      await navigator.clipboard.writeText(url)
+      toast.success('Link do briefing copiado')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao gerar link do briefing')
+    } finally {
+      setLinkBusy(false)
     }
   }
 
@@ -316,7 +414,17 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
               )}
 
               {tab === 'briefing' && (
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-5">
+                  <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 flex flex-col gap-2">
+                    <p className="text-xs font-medium text-gray-400 uppercase tracking-wide">Link público do briefing</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      Envie este link para o cliente preencher o cadastro e o briefing técnico da arena.
+                    </p>
+                    <Button variant="secondary" size="sm" onClick={handleCopyBriefingLink} loading={linkBusy} className="self-start">
+                      <Copy size={14} /> Copiar link do briefing
+                    </Button>
+                  </div>
+
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Nome da arena" value={lead.arenaName} />
                     <Field label="Nome do contato" value={lead.contactName} />
@@ -332,6 +440,38 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
                   <Button variant="secondary" size="sm" onClick={() => onEdit(lead)} className="self-start">
                     <Pencil size={14} /> Editar briefing
                   </Button>
+
+                  <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-3">
+                    <p className="text-xs font-medium text-gray-400 uppercase tracking-wide">Respostas enviadas pelo cliente</p>
+                    {briefingLoading ? (
+                      <div className="flex justify-center py-4"><Spinner size="sm" /></div>
+                    ) : briefingResponses.length === 0 ? (
+                      <p className="text-sm text-gray-400">O cliente ainda não respondeu nenhum briefing por este link.</p>
+                    ) : (
+                      buildBriefingSections(briefingResponses, briefingTemplates).map((section) => (
+                        <div key={section.responseId} className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+                          <div className="flex items-center justify-between mb-2 gap-2">
+                            <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+                              {section.type === 'CADASTRO' ? 'Cadastro' : 'Técnico'} — {section.templateName}
+                            </span>
+                            <span className="text-xs text-gray-400 shrink-0">{new Date(section.submittedAt).toLocaleDateString('pt-BR')}</span>
+                          </div>
+                          {section.items.length === 0 ? (
+                            <p className="text-xs text-gray-400">Nenhuma resposta registrada neste envio.</p>
+                          ) : (
+                            <div className="flex flex-col gap-1.5">
+                              {section.items.map((item) => (
+                                <div key={item.fieldId} className="text-sm">
+                                  <span className="text-gray-500 dark:text-gray-400">{item.label}: </span>
+                                  <span className="text-gray-800 dark:text-gray-200">{item.display}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
               )}
 

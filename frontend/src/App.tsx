@@ -11,6 +11,7 @@ import SuperAdminDashboard from './pages/SuperAdmin/Dashboard'
 import TenantsPage from './pages/SuperAdmin'
 import PipelinePage from './pages/SuperAdmin/Pipeline'
 import PipelineConfiguracaoPage from './pages/SuperAdmin/Pipeline/ConfiguracaoPage'
+import BriefingPage from './pages/SuperAdmin/Briefing'
 import SuperAdminClientesPage from './pages/SuperAdmin/Clientes'
 import SuperAdminClientesArquivadosPage from './pages/SuperAdmin/ClientesArquivados'
 import ComercialConfiguracoesPage from './pages/SuperAdmin/ComercialConfiguracoes'
@@ -45,6 +46,7 @@ import AuditPage from './pages/Audit'
 import SuporteUserPage from './pages/Suporte'
 import AccountPage from './pages/Account'
 import PublicBookingPage from './pages/PublicBooking'
+import BriefingPublicPage from './pages/BriefingPublic'
 import ConfirmPresencePage from './pages/ConfirmPresence'
 import PrivacidadePage from './pages/Privacidade'
 import TermosPage from './pages/Termos'
@@ -113,6 +115,7 @@ export default function App() {
         <Route path="/superadmin/tenants" element={<RequireSuperAdmin><TenantsPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/pipeline" element={<RequireSuperAdmin><PipelinePage /></RequireSuperAdmin>} />
         <Route path="/superadmin/pipeline/:id/configurar" element={<RequireSuperAdmin><PipelineConfiguracaoPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/briefing" element={<RequireSuperAdmin><BriefingPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/clientes" element={<RequireSuperAdmin><SuperAdminClientesPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/clientes-arquivados" element={<RequireSuperAdmin><SuperAdminClientesArquivadosPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/comercial/configuracoes" element={<RequireSuperAdmin><ComercialConfiguracoesPage /></RequireSuperAdmin>} />
@@ -149,6 +152,7 @@ export default function App() {
         <Route path="/minha-conta" element={<RequireAuth><AccountPage /></RequireAuth>} />
         <Route path="/agendamento/:slug" element={<PublicBookingPage />} />
         <Route path="/booking/:slug" element={<RedirectToAgendamento />} />
+        <Route path="/briefing/:token" element={<BriefingPublicPage />} />
         <Route path="/confirmar/:id" element={<ConfirmPresencePage />} />
         <Route path="/privacidade" element={<PrivacidadePage />} />
         <Route path="/termos" element={<TermosPage />} />

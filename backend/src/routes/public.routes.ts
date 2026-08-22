@@ -7,6 +7,8 @@ import { sendMessage as sendWhatsApp } from '../services/baileys.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
+import * as briefingService from '../services/briefing.service'
+import { submitBriefingSchema, briefingTypeParamSchema } from '../schemas/briefing.schema'
 import {
   DEFAULT_WHATSAPP_TEMPLATE,
   DEFAULT_WHATSAPP_OWNER_TEMPLATE,
@@ -486,5 +488,24 @@ export async function publicRoutes(app: FastifyInstance) {
     }
     await prisma.booking.update({ where: { id }, data: { status: 'NO_SHOW' } })
     return reply.send({ ok: true, result: 'no_show' })
+  })
+
+  // GET /api/public/briefing/:token — resumo do lead + os templates ATIVOS
+  // (CADASTRO/TECNICO) com seus fields + quais types o lead já respondeu.
+  app.get('/briefing/:token', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { token } = request.params as { token: string }
+    return reply.send(await briefingService.getPublicBriefingData(token))
+  })
+
+  // POST /api/public/briefing/:token/:type — lead envia as respostas de um
+  // dos dois templates ativos (type: cadastro|tecnico na URL).
+  app.post('/briefing/:token/:type', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { token, type } = request.params as { token: string; type: string }
+    const parsedType = briefingTypeParamSchema.parse(type)
+    const answers = submitBriefingSchema.parse(request.body)
+
+    const lead = await briefingService.getLeadByBriefingToken(token)
+    const response = await briefingService.submitResponse(lead.id, parsedType, answers)
+    return reply.status(201).send(response)
   })
 }

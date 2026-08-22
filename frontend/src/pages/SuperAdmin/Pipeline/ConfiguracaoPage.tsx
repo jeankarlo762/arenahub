@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Plus, Trash2, Upload, AlertTriangle } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2, Upload, AlertTriangle, Info } from 'lucide-react'
 import { SuperAdminLayout } from '../SuperAdminLayout'
 import { Spinner } from '../../../components/ui/Spinner'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import * as pipelineApi from '../../../api/pipeline.api'
+import * as briefingApi from '../../../api/briefing.api'
 import {
   PipelineLead, ProvisionCourtInput, ProvisionBusinessHour, ProvisionFee,
   ProvisionBarProduct, ImportPreviewRow,
@@ -60,6 +61,11 @@ export default function PipelineConfiguracaoPage() {
   const [importedClients, setImportedClients] = useState<ImportPreviewRow[]>([])
   const [importing, setImporting] = useState(false)
 
+  // Quando o form vem pré-populado a partir de um BriefingResponse TECNICO
+  // enviado pelo próprio cliente — mostra o aviso no topo. null = form vazio,
+  // como sempre foi (nenhum briefing técnico respondido ainda).
+  const [prefilledFrom, setPrefilledFrom] = useState<{ contactName: string; submittedAt: string } | null>(null)
+
   useEffect(() => {
     if (!id) {
       toast.error('Lead inválido')
@@ -70,8 +76,73 @@ export default function PipelineConfiguracaoPage() {
       setLead(l)
       setAdminEmail(l.email)
       setAdminName(l.contactName)
+      // Arena já configurada — o form nem é exibido, não vale a pena buscar o briefing.
+      if (!l.tenantId) applyTecnicoBriefing(id, l.contactName)
     }).catch(() => toast.error('Erro ao carregar lead')).finally(() => setLoading(false))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, navigate])
+
+  // Busca a resposta TECNICO mais recente do lead (se houver) e pré-popula
+  // quadras/horários/taxas/bar a partir dos 4 campos especiais do template —
+  // a equipe MK segue revisando/editando tudo antes de confirmar; nada é
+  // enviado automaticamente. Falha aqui é silenciosa: é só um atalho, o form
+  // sempre pode ser preenchido do zero como antes.
+  async function applyTecnicoBriefing(leadId: string, contactName: string) {
+    try {
+      const responses = await briefingApi.getLeadResponses(leadId)
+      const tecnico = responses.find((r) => r.type === 'TECNICO')
+      if (!tecnico) return
+      const template = await briefingApi.getTemplate(tecnico.templateId)
+
+      const courtsField = template.fields.find((f) => f.fieldType === 'COURTS_LIST')
+      const hoursField = template.fields.find((f) => f.fieldType === 'BUSINESS_HOURS')
+      const feesField = template.fields.find((f) => f.fieldType === 'PAYMENT_FEES')
+      const productsField = template.fields.find((f) => f.fieldType === 'BAR_PRODUCTS')
+
+      let applied = false
+
+      if (courtsField) {
+        const value = tecnico.answers[courtsField.id] as ProvisionCourtInput[] | undefined
+        if (Array.isArray(value) && value.length > 0) {
+          setCourts(value)
+          applied = true
+        }
+      }
+
+      if (hoursField) {
+        const value = tecnico.answers[hoursField.id] as ProvisionBusinessHour[] | undefined
+        if (Array.isArray(value) && value.length === 7) {
+          setHours([...value].sort((a, b) => a.dayOfWeek - b.dayOfWeek))
+          applied = true
+        }
+      }
+
+      if (feesField) {
+        const value = tecnico.answers[feesField.id] as ProvisionFee[] | undefined
+        if (Array.isArray(value) && value.length > 0) {
+          setFees((prev) => prev.map((f) => {
+            const match = value.find((v) => v.method === f.method)
+            return match ? { ...f, feePercent: match.feePercent } : f
+          }))
+          applied = true
+        }
+      }
+
+      if (productsField) {
+        const value = tecnico.answers[productsField.id] as ProvisionBarProduct[] | undefined
+        if (Array.isArray(value) && value.length > 0) {
+          setBarProducts(value)
+          const categories = [...new Set(value.map((p) => p.category).filter((c): c is string => !!c))]
+          if (categories.length > 0) setBarCategories(categories)
+          applied = true
+        }
+      }
+
+      if (applied) setPrefilledFrom({ contactName, submittedAt: tecnico.submittedAt })
+    } catch {
+      // Pré-preenchimento é um atalho opcional — nunca deve bloquear a página.
+    }
+  }
 
   function updateHour<K extends keyof ProvisionBusinessHour>(day: number, key: K, value: ProvisionBusinessHour[K]) {
     setHours((prev) => prev.map((h) => (h.dayOfWeek === day ? { ...h, [key]: value } : h)))
@@ -219,6 +290,16 @@ export default function PipelineConfiguracaoPage() {
       }
     >
       <div className="flex flex-col gap-6 max-w-3xl">
+        {prefilledFrom && (
+          <div className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-4 flex items-start gap-3">
+            <Info size={20} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <p className="text-sm text-blue-800 dark:text-blue-300">
+              Pré-preenchido a partir do briefing técnico enviado por <strong>{prefilledFrom.contactName}</strong> em{' '}
+              {new Date(prefilledFrom.submittedAt).toLocaleDateString('pt-BR')} — revise antes de confirmar.
+            </p>
+          </div>
+        )}
+
         <Section title="Acesso do administrador" subtitle="Credenciais de login que serão criadas para a arena">
           <div className="grid grid-cols-2 gap-3">
             <Input label="Nome do admin" value={adminName} onChange={(e) => setAdminName(e.target.value)} />

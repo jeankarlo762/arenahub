@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, KeyRound, LifeBuoy, Mail,
   FileText, Plug, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, CreditCard,
-  CalendarDays, BarChart3,
+  CalendarDays, BarChart3, ClipboardList,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
@@ -23,6 +23,7 @@ const navGroups: NavGroup[] = [
     title: 'Comercial',
     items: [
       { to: '/superadmin/pipeline', icon: Kanban, label: 'Pipeline' },
+      { to: '/superadmin/briefing', icon: ClipboardList, label: 'Briefing' },
       { to: '/superadmin/clientes', icon: UserCheck, label: 'Clientes' },
       { to: '/superadmin/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },
       { to: '/superadmin/comercial/configuracoes', icon: Settings, label: 'Configurações' },
