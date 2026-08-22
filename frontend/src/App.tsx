@@ -20,6 +20,7 @@ import FinanceiroPage from './pages/SuperAdmin/Financeiro'
 import SegurancaPage from './pages/SuperAdmin/Seguranca'
 import SuperAdminAuditoria from './pages/SuperAdmin/Auditoria'
 import SuportePage from './pages/SuperAdmin/Suporte'
+import AlertasPage from './pages/SuperAdmin/Alertas'
 import SuperAdminEmailPage from './pages/SuperAdmin/Email'
 import ContratosPage from './pages/SuperAdmin/Contratos'
 import IntegracoesZapSignPage from './pages/SuperAdmin/Integracoes/ZapSign'
@@ -131,6 +132,7 @@ export default function App() {
         <Route path="/superadmin/relatorios" element={<RequireSuperAdmin><RelatoriosPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/pagamentos" element={<RequireSuperAdmin><PagamentosPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/suporte" element={<RequireSuperAdmin><SuportePage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/alertas" element={<RequireSuperAdmin><AlertasPage /></RequireSuperAdmin>} />
         <Route path="/" element={<RequireAuth><DashboardPage /></RequireAuth>} />
         <Route path="/courts" element={<RequireAuth><CourtsPage /></RequireAuth>} />
         <Route path="/bookings" element={<RequireAuth><BookingsPage /></RequireAuth>} />

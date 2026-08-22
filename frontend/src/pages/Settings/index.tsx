@@ -1,5 +1,5 @@
-﻿import { useState } from 'react'
-import { MapPin, DollarSign, Users, Plug, Store } from 'lucide-react'
+﻿import { useEffect, useState } from 'react'
+import { MapPin, DollarSign, Users, Plug, Store, AlertTriangle } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { UsersTab } from './UsersTab'
 import { CourtsConfigTab } from './CourtsConfigTab'
@@ -7,6 +7,8 @@ import { CourtsManageSection } from './CourtsManageSection'
 import { PaymentFeesTab } from './PaymentFeesTab'
 import { IntegrationsTab } from './IntegrationsTab'
 import { EstablishmentTab } from './EstablishmentTab'
+import { AlertsTab } from './AlertsTab'
+import * as alertsApi from '../../api/alerts.api'
 
 // A rota /settings já é RequireAdmin (ver App.tsx), então todas as abas
 // abaixo são, na prática, admin-only — sem distinção por aba.
@@ -16,6 +18,7 @@ const ALL_TABS = [
   { key: 'financial', label: 'Financeiro', icon: DollarSign },
   { key: 'users', label: 'Usuários', icon: Users },
   { key: 'integrations', label: 'Integrações', icon: Plug },
+  { key: 'alerts', label: 'Alertas', icon: AlertTriangle },
 ] as const
 
 type Tab = (typeof ALL_TABS)[number]['key']
@@ -23,6 +26,11 @@ type Tab = (typeof ALL_TABS)[number]['key']
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<Tab>('courts')
   const [courtsReload, setCourtsReload] = useState(0)
+  const [alertsCount, setAlertsCount] = useState(0)
+
+  useEffect(() => {
+    alertsApi.listAlerts().then((a) => setAlertsCount(a.length)).catch(() => {})
+  }, [activeTab])
 
   return (
     <Layout title="Configurações">
@@ -32,13 +40,18 @@ export default function SettingsPage() {
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              className={`relative flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
                 activeTab === t.key
                   ? 'border-orange-500 text-orange-600'
                   : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
               }`}
             >
               <t.icon size={14} /> {t.label}
+              {t.key === 'alerts' && alertsCount > 0 && (
+                <span className="min-w-[16px] h-4 px-1 bg-orange-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center leading-none">
+                  {alertsCount > 9 ? '9+' : alertsCount}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -53,6 +66,7 @@ export default function SettingsPage() {
         {activeTab === 'financial' && <PaymentFeesTab />}
         {activeTab === 'users' && <UsersTab />}
         {activeTab === 'integrations' && <IntegrationsTab />}
+        {activeTab === 'alerts' && <AlertsTab />}
       </div>
     </Layout>
   )

@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, KeyRound, LifeBuoy, Mail,
   FileText, Plug, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, CreditCard,
-  CalendarDays, BarChart3, ClipboardList,
+  CalendarDays, BarChart3, ClipboardList, AlertTriangle,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
@@ -44,6 +44,7 @@ const navGroups: NavGroup[] = [
       { to: '/superadmin/seguranca', icon: KeyRound, label: 'Segurança' },
       { to: '/superadmin/suporte', icon: LifeBuoy, label: 'Suporte' },
       { to: '/superadmin/auditoria', icon: ScrollText, label: 'Auditoria' },
+      { to: '/superadmin/alertas', icon: AlertTriangle, label: 'Alertas' },
     ],
   },
   {
