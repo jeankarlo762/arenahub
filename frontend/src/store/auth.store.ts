@@ -2,15 +2,17 @@ import { create } from 'zustand'
 import type { User } from '../types/auth'
 import { parseModulesConfig, type ModulesConfig } from '../config/modules'
 
+type StoredUser = Pick<User, 'id' | 'name' | 'email' | 'role' | 'tenantTrialExpiresAt'>
+
 interface AuthState {
-  user: Pick<User, 'id' | 'name' | 'email' | 'role'> | null
+  user: StoredUser | null
   modules: ModulesConfig | null
   accessToken: string | null
   refreshToken: string | null
   isAuthenticated: boolean
   setAuth: (user: AuthState['user'], access: string, refresh: string) => void
   clearAuth: () => void
-  setUser: (data: Pick<User, 'id' | 'name' | 'email' | 'role'> & { modulesConfig?: string | null }) => void
+  setUser: (data: StoredUser & { modulesConfig?: string | null }) => void
   hasModule: (key: string) => boolean
 }
 

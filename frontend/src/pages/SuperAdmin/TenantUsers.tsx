@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { UserRound, Plus, Shield, User as UserIcon, Search, Pencil, Eye, EyeOff } from 'lucide-react'
+import { UserRound, Plus, Shield, User as UserIcon, Search, Pencil, Eye, EyeOff, Clock } from 'lucide-react'
 import * as superAdminApi from '../../api/superadmin.api'
 import type { Tenant, GlobalUser } from '../../types/tenant'
 import { Spinner } from '../../components/ui/Spinner'
@@ -12,6 +12,7 @@ import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { errMsg } from '../../utils/apiError'
+import { formatExpiryLabel } from '../../utils/format'
 import { SuperAdminLayout } from './SuperAdminLayout'
 
 const createSchema = z.object({
@@ -178,6 +179,12 @@ export default function TenantUsersPage() {
                 <tr key={user.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                   <td className="px-5 py-4">
                     <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300">{user.tenantName}</span>
+                    {user.tenantTrialExpiresAt && (
+                      <span className="flex items-center gap-1 mt-1 text-[11px] font-medium text-orange-600 dark:text-orange-400" title="Login temporário da arena">
+                        <Clock size={10} />
+                        {formatExpiryLabel(user.tenantTrialExpiresAt)}
+                      </span>
+                    )}
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">

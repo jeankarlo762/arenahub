@@ -10,7 +10,7 @@ import type { Tenant, TenantUser } from '../../types/tenant'
 import { Spinner } from '../../components/ui/Spinner'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
-import { formatCurrency, formatBRLInput, parseBRLInput } from '../../utils/format'
+import { formatCurrency, formatBRLInput, parseBRLInput, formatExpiryLabel } from '../../utils/format'
 import { errMsg } from '../../utils/apiError'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { ALL_MODULES, DEFAULT_MODULES_CONFIG, parseModulesConfig, type ModulesConfig } from '../../config/modules'
@@ -90,7 +90,8 @@ function ModulePicker({ value, onChange }: ModulePickerProps) {
 
 // ── Login temporário ────────────────────────────────────────────────────────────
 // Duração oferecida ao criar/estender um acesso temporário. Ao expirar, o
-// agendador do backend exclui a arena por completo (dados + usuários).
+// agendador do backend desativa a arena (bloqueia o acesso) — não deleta
+// nada; pode ser reativada depois pelo botão "Ativar" ou tornada permanente.
 const TEMP_DURATION_OPTIONS = [
   { label: '1 hora', hours: 1 },
   { label: '6 horas', hours: 6 },
@@ -104,17 +105,6 @@ const TEMP_DURATION_OPTIONS = [
 
 function hoursFromNowIso(hours: number): string {
   return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString()
-}
-
-function formatExpiryLabel(iso: string): string {
-  const diffMs = new Date(iso).getTime() - Date.now()
-  if (diffMs <= 0) return 'expirando...'
-  const diffMin = Math.round(diffMs / 60000)
-  if (diffMin < 60) return `expira em ${diffMin} min`
-  const diffH = Math.round(diffMin / 60)
-  if (diffH < 24) return `expira em ${diffH}h`
-  const diffD = Math.round(diffH / 24)
-  return `expira em ${diffD}d`
 }
 
 // ── Zod schemas ───────────────────────────────────────────────────────────────
@@ -595,7 +585,7 @@ export default function TenantsPage() {
                   <div className="flex items-center gap-2 rounded-lg bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-800/60 px-3 py-2">
                     <Clock size={15} className="text-orange-600 dark:text-orange-400 shrink-0" />
                     <p className="text-sm text-orange-800 dark:text-orange-300">
-                      Acesso expira em <strong>{new Date(effective).toLocaleString('pt-BR')}</strong> ({formatExpiryLabel(effective)}) — a arena será excluída automaticamente.
+                      Acesso expira em <strong>{new Date(effective).toLocaleString('pt-BR')}</strong> ({formatExpiryLabel(effective)}) — a arena será desativada automaticamente (pode ser reativada depois).
                     </p>
                   </div>
                   <div className="flex items-end gap-2">

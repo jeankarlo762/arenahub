@@ -6,6 +6,22 @@ export function formatCurrency(value: number): string {
   }).format(value)
 }
 
+// Prazo de login temporário — usado tanto na listagem/edição de tenants
+// (SuperAdmin) quanto na listagem de usuários e no aviso mostrado ao próprio
+// usuário logado numa arena temporária.
+export function formatExpiryLabel(iso: string): string {
+  const diffMs = new Date(iso).getTime() - Date.now()
+  const past = diffMs <= 0
+  const abs = Math.abs(diffMs)
+  const diffMin = Math.round(abs / 60000)
+  const unit = diffMin < 60
+    ? `${diffMin} min`
+    : diffMin < 60 * 24
+      ? `${Math.round(diffMin / 60)}h`
+      : `${Math.round(diffMin / (60 * 24))}d`
+  return past ? `expirado há ${unit}` : `expira em ${unit}`
+}
+
 export function formatPhone(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 11)
   if (digits.length <= 2) return digits.length ? `(${digits}` : ''

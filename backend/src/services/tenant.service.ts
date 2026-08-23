@@ -101,9 +101,10 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
 }
 
 /**
- * Removes a tenant and every record that belongs to it. Shared by the
- * SuperAdmin "excluir arena" action and the temporary-login expiry
- * scheduler, so both paths stay in sync with the same cascade order.
+ * Removes a tenant and every record that belongs to it. Used only by the
+ * SuperAdmin "excluir arena" action (deliberate, manual) — the temporary-
+ * login expiry scheduler deactivates instead of deleting, see
+ * `deactivateExpiredTenants`.
  */
 export async function deleteTenantCompletely(tenantId: string): Promise<void> {
   await prisma.$transaction([
@@ -136,25 +137,28 @@ export async function deleteTenantCompletely(tenantId: string): Promise<void> {
 }
 
 /**
- * Finds every tenant whose temporary-login access has expired and deletes
- * them completely (data + users). Called by the expiry scheduler on a
- * fixed interval — never throws, so one failing tenant doesn't block the rest.
+ * Finds every tenant whose temporary-login access has just expired and
+ * DEACTIVATES it (active=false) — does not delete anything. `active: true`
+ * in the filter keeps this idempotent: a tenant already deactivated by a
+ * previous run (or manually) isn't touched/logged again on the next tick.
+ * Called by the expiry scheduler on a fixed interval — never throws, so one
+ * failing tenant doesn't block the rest.
  */
-export async function deleteExpiredTenants(): Promise<number> {
+export async function deactivateExpiredTenants(): Promise<number> {
   const expired = await prisma.tenant.findMany({
-    where: { trialExpiresAt: { lte: new Date() } },
+    where: { trialExpiresAt: { lte: new Date() }, active: true },
     select: { id: true, name: true },
   })
 
-  let deleted = 0
+  let deactivated = 0
   for (const tenant of expired) {
     try {
-      await deleteTenantCompletely(tenant.id)
-      deleted++
-      console.log(`[Login temporário] Arena "${tenant.name}" excluída automaticamente (acesso expirado)`)
+      await prisma.tenant.update({ where: { id: tenant.id }, data: { active: false } })
+      deactivated++
+      console.log(`[Login temporário] Arena "${tenant.name}" desativada automaticamente (acesso expirado)`)
     } catch (err) {
-      console.error(`[Login temporário] Erro ao excluir arena expirada "${tenant.name}" (${tenant.id}):`, err)
+      console.error(`[Login temporário] Erro ao desativar arena expirada "${tenant.name}" (${tenant.id}):`, err)
     }
   }
-  return deleted
+  return deactivated
 }

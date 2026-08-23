@@ -6,6 +6,8 @@ export interface User {
   phone?: string | null
   active: boolean
   createdAt: string
+  /** Prazo de expiração do login temporário da PRÓPRIA arena do usuário (null = permanente ou SUPERADMIN). */
+  tenantTrialExpiresAt?: string | null
 }
 
 export interface LoginResponse {

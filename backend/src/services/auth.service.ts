@@ -152,7 +152,7 @@ export async function getMe(userId: string) {
     where: { id: userId },
     select: {
       id: true, name: true, email: true, role: true, phone: true, active: true, createdAt: true,
-      tenant: { select: { modulesConfig: true } },
+      tenant: { select: { modulesConfig: true, trialExpiresAt: true } },
     },
   })
 
@@ -169,6 +169,7 @@ export async function getMe(userId: string) {
     active: user.active,
     createdAt: user.createdAt,
     modulesConfig: user.tenant?.modulesConfig ?? null,
+    tenantTrialExpiresAt: user.tenant?.trialExpiresAt ?? null,
   }
 }
 

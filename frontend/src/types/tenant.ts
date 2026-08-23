@@ -38,6 +38,8 @@ export interface TenantUser {
 export interface GlobalUser extends TenantUser {
   tenantId: string | null
   tenantName: string
+  tenantActive: boolean | null
+  tenantTrialExpiresAt: string | null
 }
 
 export interface CreateTenantUserInput {

@@ -100,12 +100,16 @@ export async function superAdminRoutes(app: FastifyInstance) {
     }
 
     const { expiresAt, ...rest } = input
+    let trialExpiresAt = expiresAt !== undefined ? (expiresAt ? new Date(expiresAt) : null) : existing.trialExpiresAt
+    // Reativar uma arena cujo acesso temporário já expirou, sem enviar um
+    // novo `expiresAt` no mesmo request, torna a arena permanente — senão o
+    // agendador de expiração (a cada 5 min) desativaria de novo em seguida.
+    if (rest.active === true && trialExpiresAt && trialExpiresAt.getTime() <= Date.now()) {
+      trialExpiresAt = null
+    }
     const tenant = await prisma.tenant.update({
       where: { id: req.params.id },
-      data: {
-        ...rest,
-        ...(expiresAt !== undefined ? { trialExpiresAt: expiresAt ? new Date(expiresAt) : null } : {}),
-      },
+      data: { ...rest, trialExpiresAt },
     })
     return reply.send(tenant)
   })
@@ -139,11 +143,11 @@ export async function superAdminRoutes(app: FastifyInstance) {
   // ---------- Users (across all tenants) ----------
   const userSelect = {
     id: true, name: true, email: true, role: true, active: true, createdAt: true,
-    tenant: { select: { id: true, name: true } },
+    tenant: { select: { id: true, name: true, active: true, trialExpiresAt: true } },
   } as const
   const mapUser = (u: {
     id: string; name: string; email: string; role: string; active: boolean; createdAt: Date
-    tenant: { id: string; name: string } | null
+    tenant: { id: string; name: string; active: boolean; trialExpiresAt: Date | null } | null
   }) => ({
     id: u.id,
     name: u.name,
@@ -153,6 +157,8 @@ export async function superAdminRoutes(app: FastifyInstance) {
     createdAt: u.createdAt,
     tenantId: u.tenant?.id ?? null,
     tenantName: u.tenant?.name ?? '—',
+    tenantActive: u.tenant?.active ?? null,
+    tenantTrialExpiresAt: u.tenant?.trialExpiresAt ?? null,
   })
 
   app.get('/users', async (req: FastifyRequest<{ Querystring: { page?: string; pageSize?: string } }>, reply: FastifyReply) => {
