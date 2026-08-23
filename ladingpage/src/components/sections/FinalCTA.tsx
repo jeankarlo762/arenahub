@@ -21,7 +21,7 @@ export default function FinalCTA() {
       <div className="max-w-6xl mx-auto px-4 md:px-6 relative">
         <div className="max-w-2xl mx-auto text-center">
           <motion.span
-            className="text-xs text-[#0A0A0A]/50 uppercase tracking-widest block mb-4"
+            className="text-xs text-white/50 uppercase tracking-widest block mb-4"
             style={{ fontFamily: '"JetBrains Mono", monospace' }}
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -31,7 +31,7 @@ export default function FinalCTA() {
           </motion.span>
 
           <motion.h2
-            className="text-5xl md:text-6xl font-black italic uppercase text-[#0A0A0A] leading-tight mb-4"
+            className="text-5xl md:text-6xl font-black italic uppercase text-white leading-tight mb-4"
             style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -43,7 +43,7 @@ export default function FinalCTA() {
           </motion.h2>
 
           <motion.p
-            className="text-[#0A0A0A]/65 text-lg mb-10 leading-relaxed"
+            className="text-white/75 text-lg mb-10 leading-relaxed"
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}

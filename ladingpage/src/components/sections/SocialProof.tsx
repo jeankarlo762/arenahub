@@ -15,7 +15,7 @@ export default function SocialProof() {
 
       <div className="max-w-6xl mx-auto px-4 md:px-6 relative">
         <motion.p
-          className="text-center text-[11px] text-[#0A0A0A]/50 uppercase tracking-[0.3em] mb-10"
+          className="text-center text-[11px] text-white/50 uppercase tracking-[0.3em] mb-10"
           style={{ fontFamily: '"JetBrains Mono", monospace' }}
           initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -24,7 +24,7 @@ export default function SocialProof() {
           // NO DIA A DIA
         </motion.p>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-0 divide-y md:divide-y-0 md:divide-x divide-[#0A0A0A]/15">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-0 divide-y md:divide-y-0 md:divide-x divide-white/15">
           {SOCIAL_PROOF.map((item, i) => (
             <motion.div
               key={item.label}
@@ -35,13 +35,13 @@ export default function SocialProof() {
               transition={{ duration: 0.5, delay: i * 0.12, ease: [0.25, 0.1, 0.25, 1] }}
             >
               <span
-                className="text-6xl md:text-7xl font-black italic text-[#0A0A0A] leading-none"
+                className="text-6xl md:text-7xl font-black italic text-white leading-none"
                 style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.04em' }}
               >
                 {item.value}
               </span>
               <span
-                className="text-xs text-[#0A0A0A]/60 uppercase tracking-widest mt-3"
+                className="text-xs text-white/75 uppercase tracking-widest mt-3"
                 style={{ fontFamily: '"JetBrains Mono", monospace' }}
               >
                 {item.label}
