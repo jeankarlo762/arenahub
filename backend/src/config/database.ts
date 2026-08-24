@@ -15,6 +15,7 @@ export type Db = PrismaClient | Prisma.TransactionClient
 const TENANT_MODELS = new Set<string>([
   'Court',
   'Schedule',
+  'TimePeriod',
   'Booking',
   'Payment',
   'Tournament',
@@ -120,14 +121,15 @@ prisma.$use(async (params, next) => {
 // failure to write the audit log never breaks the original operation.
 
 const AUDITABLE_MODELS = new Set<string>([
-  'Court', 'Schedule', 'Booking', 'Payment', 'Tournament', 'TournamentTeam',
+  'Court', 'Schedule', 'TimePeriod', 'Booking', 'Payment', 'Tournament', 'TournamentTeam',
   'BarProduct', 'BarOrder', 'BarOrderItem', 'BarCategory', 'BarTransaction',
   'Client', 'Rental', 'RentalPayment', 'Player', 'User', 'Tenant', 'PaymentFee',
   'PipelineLead', 'Contract', 'MasterKey',
 ])
 
 const ENTITY_LABELS: Record<string, string> = {
-  Court: 'Quadra', Schedule: 'Horário', Booking: 'Agendamento', Payment: 'Pagamento',
+  Court: 'Quadra', Schedule: 'Horário', TimePeriod: 'Faixa de horário',
+  Booking: 'Agendamento', Payment: 'Pagamento',
   Tournament: 'Torneio', TournamentTeam: 'Time de torneio', BarProduct: 'Produto do bar',
   BarOrder: 'Comanda', BarOrderItem: 'Item de comanda', BarCategory: 'Categoria do bar',
   BarTransaction: 'Transação do bar', Client: 'Cliente', Rental: 'Locação',

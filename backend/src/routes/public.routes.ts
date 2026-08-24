@@ -2,10 +2,11 @@ import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../config/database'
 import * as courtsApi from '../services/court.service'
-import { timesOverlap, timeToMinutes } from '../utils/date'
+import { timesOverlap } from '../utils/date'
 import { sendMessage as sendWhatsApp } from '../services/baileys.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
+import { getActivePeriods, resolveBookingPricing } from '../services/time-period.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
 import * as briefingService from '../services/briefing.service'
 import { submitBriefingSchema, briefingTypeParamSchema } from '../schemas/briefing.schema'
@@ -46,6 +47,7 @@ interface CreatedBooking {
   court: { id: string; name: string }
   totalPrice: number
   bookingDate: Date
+  premium: boolean
 }
 
 /**
@@ -87,12 +89,14 @@ async function createValidatedPublicBooking(
   const court = await prisma.court.findFirst({ where: { id: body.courtId, tenantId: tenant.id, active: true } })
   if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
 
-  const slotCount = Math.ceil(
-    (timeToMinutes(body.endTime) - timeToMinutes(body.startTime)) / Number(court.slotMinutes),
-  )
-  const totalPrice = Number(court.pricePerSlot) * Math.max(1, slotCount)
   const bookingDate = new Date(body.date + 'T00:00:00')
   const dayOfWeek = bookingDate.getDay()
+
+  // O valor cobrado segue as faixas configuradas pela arena (valor próprio da
+  // faixa e promoção quando houver); sem faixa, cai no preço da quadra.
+  const periods = await getActivePeriods(tenant.id)
+  const pricing = resolveBookingPricing(periods, court, dayOfWeek, body.startTime, body.endTime)
+  const totalPrice = pricing.totalPrice
 
   try {
     const booking = await prisma.$transaction(async (tx) => {
@@ -153,6 +157,8 @@ async function createValidatedPublicBooking(
           startTime: body.startTime,
           endTime: body.endTime,
           totalPrice,
+          premium: pricing.premium,
+          periodLabel: pricing.periodLabel,
           notes: body.notes,
           status: 'CONFIRMED',
           source: 'PUBLIC',
@@ -160,7 +166,7 @@ async function createValidatedPublicBooking(
       })
     }, { isolationLevel: 'Serializable' })
 
-    return { booking, court: { id: court.id, name: court.name }, totalPrice, bookingDate }
+    return { booking, court: { id: court.id, name: court.name }, totalPrice, bookingDate, premium: pricing.premium }
   } catch (err: unknown) {
     const e = err as { code?: string; statusCode?: number; message?: string }
     if (e.code === 'P2034') {
@@ -211,6 +217,7 @@ interface ConfirmedItem {
   startTime: string
   endTime: string
   totalPrice: number
+  premium: boolean
 }
 
 // Mensagem consolidada ao cliente, usada pela rota em lote (que pode
@@ -222,7 +229,8 @@ function buildConsolidatedCustomerMessage(customerName: string, arenaName: strin
   const multiple = items.length > 1
   const lines = items.map((i) =>
     `🎾 *${i.courtName}* — 📅 ${formatDatePtBR(i.date)} — ⏰ ${i.startTime} às ${i.endTime}` +
-    (i.totalPrice > 0 ? ` — R$ ${brl(i.totalPrice)}` : ''),
+    (i.totalPrice > 0 ? ` — R$ ${brl(i.totalPrice)}` : '') +
+    (i.premium ? ' — ⭐ Horário nobre' : ''),
   )
   const total = items.reduce((s, i) => s + i.totalPrice, 0)
   return (
@@ -237,7 +245,8 @@ function buildConsolidatedCustomerMessage(customerName: string, arenaName: strin
 function buildConsolidatedOwnerMessage(arenaName: string, items: ConfirmedItem[]): string {
   const multiple = items.length > 1
   const lines = items.map((i) =>
-    `👤 *${i.customerName}* — 🎾 ${i.courtName} — 📅 ${formatDatePtBR(i.date)} — ⏰ ${i.startTime} às ${i.endTime}`,
+    `👤 *${i.customerName}* — 🎾 ${i.courtName} — 📅 ${formatDatePtBR(i.date)} — ⏰ ${i.startTime} às ${i.endTime}` +
+    (i.premium ? ' — ⭐ Horário nobre' : ''),
   )
   return (
     `🔔 *${multiple ? 'Novos agendamentos!' : 'Novo agendamento!'}*\n\n` +
@@ -370,7 +379,7 @@ export async function publicRoutes(app: FastifyInstance) {
 
     for (const body of items) {
       try {
-        const { booking, court, totalPrice, bookingDate } = await createValidatedPublicBooking(tenant, body)
+        const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body)
 
         results.push({ ok: true, startTime: body.startTime, endTime: body.endTime, booking })
         confirmed.push({
@@ -381,6 +390,7 @@ export async function publicRoutes(app: FastifyInstance) {
           startTime: body.startTime,
           endTime: body.endTime,
           totalPrice,
+          premium,
         })
 
         // Auto-cadastro do cliente — uma vez por telefone único no lote (o

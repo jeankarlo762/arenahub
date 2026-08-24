@@ -2,6 +2,7 @@ import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
 import { generateSlots, timeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
+import { getActivePeriods, resolveSlotPricing } from './time-period.service'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 
 export async function listCourts(filters: { active?: string; type?: string; page?: number; pageSize?: number }) {
@@ -162,6 +163,9 @@ export async function getCourtAvailability(courtId: string, date: string, option
   const slotMinutes = court.slotMinutes
   const allSlots = generateSlots(hours.openTime, hours.closeTime, slotMinutes)
 
+  // Faixas configuradas pela arena (horário nobre, valor próprio, promoção).
+  const periods = await getActivePeriods(court.tenantId)
+
   const existingBookings = await prisma.booking.findMany({
     where: {
       courtId,
@@ -215,7 +219,13 @@ export async function getCourtAvailability(courtId: string, date: string, option
         }
       })
       if (rentedBy) {
-        return { startTime: slotStart, endTime, available: false, price: Number(court.pricePerSlot), rental: { clientName: rentedBy.clientName } }
+        return {
+          startTime: slotStart,
+          endTime,
+          available: false,
+          ...resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime),
+          rental: { clientName: rentedBy.clientName },
+        }
       }
     }
 
@@ -223,7 +233,7 @@ export async function getCourtAvailability(courtId: string, date: string, option
       startTime: slotStart,
       endTime,
       available: !occupiedBy,
-      price: Number(court.pricePerSlot),
+      ...resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime),
       ...(occupiedBy && !options.publicMode ? {
         booking: {
           id: occupiedBy.id,

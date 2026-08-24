@@ -31,3 +31,40 @@ export async function saveBusinessHours(hours: DayHours[]): Promise<DayHours[]> 
   const res = await api.put<DayHours[]>('/settings/business-hours', { hours })
   return res.data
 }
+
+// Faixas de horário da arena: períodos livres (13:00–15:00, 13:00–14:00, ...)
+// que podem ser marcados como horário nobre, ter valor próprio e promoção.
+export interface TimePeriod {
+  id: string
+  courtId: string | null
+  label: string | null
+  weekdays: number[]
+  startTime: string
+  endTime: string
+  premium: boolean
+  price: number | null
+  promoPrice: number | null
+  promoLabel: string | null
+  active: boolean
+}
+
+export type TimePeriodPayload = Omit<TimePeriod, 'id'>
+
+export async function listTimePeriods(): Promise<TimePeriod[]> {
+  const res = await api.get<TimePeriod[]>('/settings/time-periods')
+  return res.data
+}
+
+export async function createTimePeriod(data: TimePeriodPayload): Promise<TimePeriod> {
+  const res = await api.post<TimePeriod>('/settings/time-periods', data)
+  return res.data
+}
+
+export async function updateTimePeriod(id: string, data: TimePeriodPayload): Promise<TimePeriod> {
+  const res = await api.put<TimePeriod>(`/settings/time-periods/${id}`, data)
+  return res.data
+}
+
+export async function deleteTimePeriod(id: string): Promise<void> {
+  await api.delete(`/settings/time-periods/${id}`)
+}

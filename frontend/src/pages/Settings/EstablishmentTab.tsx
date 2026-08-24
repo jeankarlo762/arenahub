@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import { Clock, Loader2 } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import * as settingsApi from '../../api/settings.api'
+import { TimePeriodsSection } from './TimePeriodsSection'
 import type { DayHours } from '../../api/settings.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 
@@ -51,6 +52,7 @@ export function EstablishmentTab() {
   }
 
   return (
+    <div className="flex flex-col gap-6">
     <div className="max-w-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-100 dark:border-gray-800">
@@ -123,6 +125,9 @@ export function EstablishmentTab() {
           </button>
         </div>
       </div>
+    </div>
+
+    <TimePeriodsSection />
     </div>
   )
 }

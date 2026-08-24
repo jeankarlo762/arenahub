@@ -1,6 +1,8 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import * as settingsService from '../services/settings.service'
 import * as businessHoursService from '../services/business-hours.service'
+import * as timePeriodService from '../services/time-period.service'
+import { timePeriodSchema, timePeriodIdParamSchema } from '../schemas/time-period.schema'
 import { z } from 'zod'
 
 const paymentMethodParamSchema = z.object({
@@ -68,6 +70,34 @@ export async function getBusinessHours(_request: FastifyRequest, reply: FastifyR
 export async function setBusinessHours(request: FastifyRequest, reply: FastifyReply) {
   const { hours } = businessHoursSchema.parse(request.body)
   return reply.send(await businessHoursService.setBusinessHours(hours))
+}
+
+// ─── Faixas de horário (horário nobre / valor / promoção) ──────────────────
+
+export async function listTimePeriods(_request: FastifyRequest, reply: FastifyReply) {
+  return reply.send(await timePeriodService.listTimePeriods())
+}
+
+export async function createTimePeriod(request: FastifyRequest, reply: FastifyReply) {
+  const body = timePeriodSchema.parse(request.body)
+  return reply.status(201).send(await timePeriodService.createTimePeriod(body))
+}
+
+export async function updateTimePeriod(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const { id } = timePeriodIdParamSchema.parse(request.params)
+  const body = timePeriodSchema.parse(request.body)
+  return reply.send(await timePeriodService.updateTimePeriod(id, body))
+}
+
+export async function deleteTimePeriod(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const { id } = timePeriodIdParamSchema.parse(request.params)
+  return reply.send(await timePeriodService.deleteTimePeriod(id))
 }
 
 export async function getPaymentFees(_request: FastifyRequest, reply: FastifyReply) {

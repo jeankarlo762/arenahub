@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect } from 'react'
+import { Crown } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -112,8 +113,13 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
     )
   }
 
-  const pricePerSlot = selectedCourt ? Number(selectedCourt.pricePerSlot) : 0
-  const totalPrice = pricePerSlot * selectedTimes.length
+  // O valor de cada horário já vem da disponibilidade com a faixa da arena
+  // aplicada (horário nobre / promoção); o preço da quadra é só o fallback.
+  const fallbackPrice = selectedCourt ? Number(selectedCourt.pricePerSlot) : 0
+  const priceOf = (slot: AvailabilitySlot) => Number(slot.price ?? fallbackPrice)
+  const totalPrice = slots
+    .filter((s) => selectedTimes.includes(s.startTime))
+    .reduce((sum, s) => sum + priceOf(s), 0)
 
   async function onSubmit(data: FormData) {
     if (selectedTimes.length === 0) {
@@ -135,7 +141,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
           date: data.date,
           startTime: slot.startTime,
           endTime: slot.endTime,
-          totalPrice: pricePerSlot,
+          totalPrice: priceOf(slot),
           notes: data.notes,
         }),
       ),
@@ -252,23 +258,39 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
                 {slots.map((slot) => {
                   const isSelected = selectedTimes.includes(slot.startTime)
                   const isAvailable = slot.available
+                  const premium = isAvailable && slot.premium
                   return (
                     <button
                       key={slot.startTime}
                       type="button"
                       disabled={!isAvailable}
                       onClick={() => isAvailable && toggleSlot(slot.startTime)}
+                      title={premium ? `${slot.periodLabel ?? 'Horário nobre'} (premium)` : undefined}
                       className={`rounded-lg px-2 py-2 text-center text-xs font-medium transition-all ${
                         !isAvailable
                           ? 'bg-gray-100 dark:bg-gray-700 text-gray-300 dark:text-gray-600 border border-gray-200 dark:border-gray-700 cursor-not-allowed line-through'
                           : isSelected
-                          ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
+                          ? `bg-orange-500 text-white shadow-sm ${premium ? 'border-2 border-amber-400' : 'border border-orange-500'}`
+                          : premium
+                          ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 hover:bg-amber-100 dark:hover:bg-amber-900/40'
                           : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 hover:border-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20'
                       }`}
                     >
-                      <span className="block">{slot.startTime}</span>
-                      {isSelected && (
-                        <span className="block text-[10px] opacity-80">{slot.endTime}</span>
+                      <span className="flex items-center justify-center gap-1">
+                        {premium && <Crown size={10} className={isSelected ? 'text-white' : 'text-amber-500'} />}
+                        {slot.startTime}
+                      </span>
+                      {isAvailable && Number(slot.price) > 0 && (
+                        <span className="block text-[10px] leading-tight">
+                          {slot.promo && (
+                            <span className={`line-through mr-1 ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
+                              {formatCurrency(Number(slot.basePrice))}
+                            </span>
+                          )}
+                          <span className={slot.promo && !isSelected ? 'font-semibold text-green-600 dark:text-green-400' : ''}>
+                            {formatCurrency(Number(slot.price))}
+                          </span>
+                        </span>
                       )}
                     </button>
                   )

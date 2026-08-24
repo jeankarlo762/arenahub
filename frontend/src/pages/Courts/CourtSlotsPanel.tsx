@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, ChevronUp, X, Phone, User } from 'lucide-react'
+import { ChevronDown, ChevronUp, X, Phone, User, Crown } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
@@ -125,6 +125,10 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
 
   const available = slots.filter((s) => s.available).length
   const total = slots.length
+  // Total da seleção pelo valor de cada horário (faixa/promoção da arena).
+  const selectedTotal = slots
+    .filter((s) => selectedTimes.includes(s.startTime))
+    .reduce((sum, s) => sum + Number(s.price ?? 0), 0)
 
   const quickBadge = () => {
     if (quickLoading) return <Spinner size="sm" className="text-gray-400 dark:text-gray-500" />
@@ -187,25 +191,48 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
           ) : (
             <div className="grid grid-cols-3 gap-1.5">
               {slots.map((slot) => {
-                const isRented = !slot.available && !!(slot as { rental?: { clientName: string } }).rental
+                const isRented = !slot.available && !!slot.rental
                 const isSelected = slot.available && selectedTimes.includes(slot.startTime)
                 return (
                   <button
                     key={slot.startTime}
                     type="button"
                     onClick={(e) => handleSlotClick(slot, e)}
-                    title={isRented ? `Alugado: ${(slot as { rental?: { clientName: string } }).rental?.clientName}` : undefined}
+                    title={
+                      isRented
+                        ? `Alugado: ${slot.rental?.clientName}`
+                        : slot.premium
+                          ? `${slot.periodLabel ?? 'Horário nobre'} (premium)`
+                          : undefined
+                    }
                     className={`rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors ${
                       isSelected
                         ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
                         : slot.available
-                          ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
+                          ? slot.premium
+                            ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                            : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
                           : isRented
                             ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 cursor-default'
                             : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
                     }`}
                   >
-                    {slot.startTime}
+                    <span className="flex items-center justify-center gap-1">
+                      {slot.premium && <Crown size={10} className={isSelected ? 'text-white' : 'text-amber-500'} />}
+                      {slot.startTime}
+                    </span>
+                    {slot.available && Number(slot.price) > 0 && (
+                      <span className="block text-[10px] leading-tight">
+                        {slot.promo && (
+                          <span className={`line-through mr-1 ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
+                            {formatCurrency(Number(slot.basePrice))}
+                          </span>
+                        )}
+                        <span className={slot.promo && !isSelected ? 'font-semibold text-green-600 dark:text-green-400' : ''}>
+                          {formatCurrency(Number(slot.price))}
+                        </span>
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -213,20 +240,29 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
           )}
 
           {selectedTimes.length > 0 && (
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={() => setSelectedTimes([])}>
-                Limpar
-              </Button>
-              <Button type="button" variant="primary" size="sm" className="flex-1" onClick={handleAgendar}>
-                Agendar {selectedTimes.length > 1 ? `(${selectedTimes.length})` : ''}
-              </Button>
+            <div className="flex flex-col gap-2">
+              {selectedTotal > 0 && (
+                <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+                  Total selecionado:{' '}
+                  <span className="font-semibold text-gray-700 dark:text-gray-200">{formatCurrency(selectedTotal)}</span>
+                </p>
+              )}
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={() => setSelectedTimes([])}>
+                  Limpar
+                </Button>
+                <Button type="button" variant="primary" size="sm" className="flex-1" onClick={handleAgendar}>
+                  Agendar {selectedTimes.length > 1 ? `(${selectedTimes.length})` : ''}
+                </Button>
+              </div>
             </div>
           )}
 
           <p className="text-[11px] text-gray-400 dark:text-gray-500 text-center">
             {slots.some((s) => s.available) ? 'Verde: disponível · ' : ''}
-            {slots.some((s) => !s.available && !(s as {rental?:unknown}).rental && s.booking) ? 'Vermelho: agendado · ' : ''}
-            {slots.some((s) => !s.available && !!(s as {rental?:{clientName:string}}).rental) ? 'Azul: alugado' : ''}
+            {slots.some((s) => !s.available && !s.rental && s.booking) ? 'Vermelho: agendado · ' : ''}
+            {slots.some((s) => !s.available && !!s.rental) ? 'Azul: alugado · ' : ''}
+            {slots.some((s) => s.premium) ? 'Dourado: horário nobre' : ''}
           </p>
         </div>
       )}

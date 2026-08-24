@@ -1,7 +1,7 @@
 ﻿import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ClipboardList, Globe } from 'lucide-react'
+import { ClipboardList, Globe, Crown } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
@@ -76,6 +76,11 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
               {booking.source === 'PUBLIC' && (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-full">
                   <Globe size={11} /> Link público
+                </span>
+              )}
+              {booking.premium && (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 px-2 py-0.5 rounded-full">
+                  <Crown size={11} /> {booking.periodLabel ?? 'Horário nobre'}
                 </span>
               )}
             </div>

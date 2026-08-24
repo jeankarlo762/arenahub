@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { MapPin, Clock, ChevronLeft, CalendarDays, CheckCircle, Check } from 'lucide-react'
+import { MapPin, Clock, ChevronLeft, CalendarDays, CheckCircle, Check, Crown } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -28,7 +28,15 @@ interface AvailabilitySlot {
   startTime: string
   endTime: string
   available: boolean
+  /** Valor cobrado (já com a promoção aplicada, quando houver). */
   price: number
+  /** Valor cheio — exibido riscado quando o horário está em promoção. */
+  basePrice: number
+  /** Horário nobre configurado pela arena — recebe destaque dourado. */
+  premium: boolean
+  promo: boolean
+  promoLabel?: string | null
+  periodLabel?: string | null
 }
 
 type Step = 'courts' | 'date' | 'slots' | 'form' | 'success'
@@ -406,6 +414,13 @@ export default function PublicBookingPage() {
               <span className="text-xs text-gray-400">Selecione um ou mais</span>
             </div>
 
+            {slots.some((s) => s.premium) && (
+              <p className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                <Crown size={13} className="text-amber-500 shrink-0" />
+                Horários com borda dourada são <strong>horários nobres</strong>.
+              </p>
+            )}
+
             {slotsLoading ? (
               <div className="flex justify-center py-8"><Spinner size="lg" className="text-orange-500" /></div>
             ) : slots.length === 0 ? (
@@ -416,17 +431,28 @@ export default function PublicBookingPage() {
                   const isSelected = selectedTimes.includes(slot.startTime)
                   const isPast = isSlotPast(selectedDate, slot.startTime)
                   const disabled = !slot.available || isPast
+                  // Horário nobre: borda dourada (mantida mesmo quando o
+                  // horário já está selecionado, para o cliente continuar
+                  // enxergando que aquele horário é premium).
+                  const premiumStyle = slot.premium && !disabled
                   return (
                     <button
                       key={i}
                       type="button"
                       disabled={disabled}
                       onClick={() => !disabled && toggleTime(slot.startTime)}
-                      className={`relative p-2.5 rounded-xl border text-center transition-all ${
+                      title={slot.premium ? `${slot.periodLabel ?? 'Horário nobre'}` : undefined}
+                      className={`relative p-2.5 rounded-xl text-center transition-all ${
+                        premiumStyle ? 'border-2 shadow-sm' : 'border'
+                      } ${
                         disabled
                           ? 'bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed'
                           : isSelected
-                          ? 'bg-orange-500 border-orange-500 text-white shadow-md'
+                          ? premiumStyle
+                            ? 'bg-orange-500 border-amber-400 text-white shadow-md'
+                            : 'bg-orange-500 border-orange-500 text-white shadow-md'
+                          : premiumStyle
+                          ? 'bg-amber-50 border-amber-400 text-amber-900 hover:border-amber-500'
                           : 'bg-white border-gray-200 text-gray-700 hover:border-orange-400'
                       }`}
                     >
@@ -435,12 +461,29 @@ export default function PublicBookingPage() {
                           <Check size={12} className="text-white" />
                         </span>
                       )}
+                      {premiumStyle && (
+                        <span className={`flex items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wide ${isSelected ? 'text-amber-100' : 'text-amber-600'}`}>
+                          <Crown size={9} /> Premium
+                        </span>
+                      )}
                       <span className="flex items-center justify-center gap-1 text-sm font-semibold">
                         <Clock size={11} /> {slot.startTime}
                       </span>
                       {Number(slot.price) > 0 && !isPast && (
-                        <span className={`block text-[11px] font-medium ${isSelected ? 'text-white/90' : 'text-orange-600'}`}>
-                          {brl(Number(slot.price))}
+                        <span className="block text-[11px] font-medium leading-tight">
+                          {slot.promo && (
+                            <span className={`block line-through ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
+                              {brl(Number(slot.basePrice))}
+                            </span>
+                          )}
+                          <span className={isSelected ? 'text-white/90' : slot.promo ? 'text-green-600' : 'text-orange-600'}>
+                            {brl(Number(slot.price))}
+                          </span>
+                        </span>
+                      )}
+                      {slot.promo && !isPast && slot.available && (
+                        <span className={`block text-[9px] font-semibold uppercase ${isSelected ? 'text-white/80' : 'text-green-600'}`}>
+                          {slot.promoLabel ?? 'Promoção'}
                         </span>
                       )}
                       {isPast
@@ -485,8 +528,23 @@ export default function PublicBookingPage() {
                 <div className="flex justify-between"><span className="text-gray-500">Data</span><span className="font-medium text-gray-900">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR')}</span></div>
                 <div className="flex justify-between gap-3">
                   <span className="text-gray-500 shrink-0">Horários</span>
-                  <span className="font-medium text-gray-900 text-right">{chosenSlots.map((s) => `${s.startTime}`).join(', ')}</span>
+                  <span className="font-medium text-gray-900 text-right">
+                    {chosenSlots.map((s) => (
+                      <span key={s.startTime} className="inline-flex items-center gap-0.5 ml-1">
+                        {s.premium && <Crown size={11} className="text-amber-500" />}
+                        {s.startTime}
+                      </span>
+                    ))}
+                  </span>
                 </div>
+                {chosenSlots.some((s) => s.promo) && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Economia</span>
+                    <span className="font-medium text-green-600">
+                      {brl(chosenSlots.reduce((sum, s) => sum + (s.promo ? Number(s.basePrice) - Number(s.price) : 0), 0))}
+                    </span>
+                  </div>
+                )}
                 {totalPrice > 0 && (
                   <div className="flex justify-between border-t border-gray-100 pt-2 mt-1">
                     <span className="text-gray-500">Total</span>

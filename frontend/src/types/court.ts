@@ -33,7 +33,18 @@ export interface AvailabilitySlot {
   startTime: string
   endTime: string
   available: boolean
+  /** Valor cobrado no horário (já com a promoção aplicada, quando houver). */
+  price: number
+  /** Valor cheio — exibido riscado quando há promoção. */
+  basePrice: number
+  /** Horário nobre (faixa marcada como premium na configuração da arena). */
+  premium: boolean
+  promo: boolean
+  promoLabel?: string | null
+  periodLabel?: string | null
+  periodId?: string | null
   booking?: SlotBookingInfo
+  rental?: { clientName: string }
 }
 
 export interface CourtAvailability {

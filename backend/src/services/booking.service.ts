@@ -1,6 +1,7 @@
 import { prisma } from '../config/database'
 import { timesOverlap } from '../utils/date'
 import { getDayHours } from './business-hours.service'
+import { getActivePeriods, resolveBookingPricing } from './time-period.service'
 import { notifyNewBookingEmail } from './email.service'
 import { findOrCreateClientByPhone } from './client.service'
 import { getTenantId } from '../config/tenant-context'
@@ -179,6 +180,11 @@ export async function createBooking(input: CreateBookingInput) {
         throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
       }
 
+      // Etiqueta de horário nobre / faixa aplicada — o valor continua vindo do
+      // formulário (o operador pode ajustar), só a marcação é do servidor.
+      const periods = await getActivePeriods(court.tenantId)
+      const pricing = resolveBookingPricing(periods, court, dayOfWeek, input.startTime, input.endTime)
+
       return tx.booking.create({
         data: {
           courtId: input.courtId,
@@ -190,6 +196,8 @@ export async function createBooking(input: CreateBookingInput) {
           startTime: input.startTime,
           endTime: input.endTime,
           totalPrice: input.totalPrice,
+          premium: pricing.premium,
+          periodLabel: pricing.periodLabel,
           notes: input.notes,
           source: 'MANUAL',
         },
@@ -224,6 +232,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
 
   try {
     return await prisma.$transaction(async (tx) => {
+      let premiumUpdate: { premium: boolean; periodLabel: string | null } | undefined
       if (input.startTime !== undefined || input.endTime !== undefined || input.courtId !== undefined || input.date !== undefined) {
         const courtId = input.courtId ?? existing.courtId
         const dateStr = input.date ?? existing.date.toISOString().slice(0, 10)
@@ -232,11 +241,9 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
         const bookingDate = new Date(dateStr + 'T00:00:00')
         const dayOfWeek = bookingDate.getDay()
 
-        if (input.courtId !== undefined) {
-          const court = await tx.court.findUnique({ where: { id: courtId } })
-          if (!court || !court.active) {
-            throw Object.assign(new Error('Quadra não encontrada ou inativa'), { statusCode: 404 })
-          }
+        const court = await tx.court.findUnique({ where: { id: courtId } })
+        if (input.courtId !== undefined && (!court || !court.active)) {
+          throw Object.assign(new Error('Quadra não encontrada ou inativa'), { statusCode: 404 })
         }
 
         // Check conflict with active fixed rentals (same as createBooking)
@@ -271,9 +278,17 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
 
         if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime)))
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
+
+        // Mudou quadra/data/horário: a marcação de horário nobre é recalculada
+        // para a nova faixa.
+        if (court) {
+          const periods = await getActivePeriods(court.tenantId)
+          const pricing = resolveBookingPricing(periods, court, dayOfWeek, startTime, endTime)
+          premiumUpdate = { premium: pricing.premium, periodLabel: pricing.periodLabel }
+        }
       }
 
-      return tx.booking.update({ where: { id }, data: input })
+      return tx.booking.update({ where: { id }, data: { ...input, ...premiumUpdate } })
     }, { isolationLevel: 'Serializable' })
   } catch (err: unknown) {
     const e = err as { code?: string; statusCode?: number }

@@ -16,6 +16,12 @@ export async function settingsRoutes(app: FastifyInstance) {
   app.get('/business-hours', settingsController.getBusinessHours)
   app.put('/business-hours', admin, settingsController.setBusinessHours as RouteHandlerMethod)
 
+  // Faixas de horário: horário nobre, valor por faixa e promoção
+  app.get('/time-periods', settingsController.listTimePeriods)
+  app.post('/time-periods', admin, settingsController.createTimePeriod as RouteHandlerMethod)
+  app.put('/time-periods/:id', admin, settingsController.updateTimePeriod as RouteHandlerMethod)
+  app.delete('/time-periods/:id', admin, settingsController.deleteTimePeriod as RouteHandlerMethod)
+
   // Alertas de falha de envio (WhatsApp/e-mail) — SystemAlert não é um
   // TENANT_MODEL (middleware de isolamento não filtra sozinho), então o
   // escopo por tenant é explícito aqui. SUPERADMIN (sem tenantId) vê todos.

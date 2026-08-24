@@ -87,6 +87,7 @@ model Court {
   bookings     Booking[]
   tournaments  Tournament[]
   rentals      Rental[]
+  timePeriods  TimePeriod[]
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
@@ -102,6 +103,31 @@ model Schedule {
   openTime  String
   closeTime String
   active    Boolean @default(true)
+
+  @@index([tenantId])
+}
+
+// Faixas de horário configuradas pela arena (ex.: 18:00–22:00). Cada faixa
+// pode ser marcada como horário nobre (premium), ter um valor próprio por slot
+// e um valor promocional. Vale para todas as quadras (courtId null) ou apenas
+// para uma quadra específica.
+// weekdays: JSON com os dias da semana (0=Dom .. 6=Sáb); "[]" = todos os dias.
+model TimePeriod {
+  id         String   @id @default(cuid())
+  tenantId   String?
+  courtId    String?
+  court      Court?   @relation(fields: [courtId], references: [id])
+  label      String?
+  weekdays   String   @default("[]")
+  startTime  String
+  endTime    String
+  premium    Boolean  @default(false)
+  price      Decimal?
+  promoPrice Decimal?
+  promoLabel String?
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@index([tenantId])
 }
@@ -124,6 +150,10 @@ model Booking {
   totalPrice     Decimal
   status         String    @default("CONFIRMED")
   source         String    @default("MANUAL")
+  // Marcado quando o horário reservado cai em uma faixa de horário nobre
+  // (TimePeriod.premium) — identifica o agendamento na agenda e nos relatórios.
+  premium        Boolean   @default(false)
+  periodLabel    String?   // nome da faixa aplicada (ex.: "Horário nobre")
   notes          String?
   payment            Payment?
   reminderSentAt     DateTime? // marca quando a mensagem de confirmação de presença foi enviada

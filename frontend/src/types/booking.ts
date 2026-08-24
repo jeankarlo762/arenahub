@@ -27,6 +27,9 @@ export interface Booking {
   totalPrice: number
   status: BookingStatus
   source: BookingSource
+  /** Reserva feita em uma faixa de horário nobre. */
+  premium?: boolean
+  periodLabel?: string | null
   notes?: string
   payment?: Payment
   createdAt: string
