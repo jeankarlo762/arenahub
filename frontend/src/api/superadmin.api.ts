@@ -50,6 +50,10 @@ export async function updateUser(userId: string, input: UpdateUserInput): Promis
   return res.data
 }
 
+export async function deleteUser(userId: string): Promise<void> {
+  await api.delete(`/superadmin/users/${userId}`)
+}
+
 // ---------- Financeiro ----------
 export async function getFinancialOverview(params?: { startDate?: string; endDate?: string }): Promise<FinancialOverview> {
   const res = await api.get<FinancialOverview>('/superadmin/financial', { params })

@@ -1,5 +1,5 @@
 import api from './axios'
-import type { Court, CourtAvailability, CourtOccupancy } from '../types/court'
+import type { Court, CourtAvailability, CourtOccupancy, CourtPhoto } from '../types/court'
 
 export async function listCourts(params?: { active?: boolean; type?: string }): Promise<Court[]> {
   const res = await api.get<Court[]>('/courts', { params })
@@ -52,4 +52,28 @@ export async function getCurrentBooking(courtId: string): Promise<{
 export async function getCourtsOccupancy(): Promise<CourtOccupancy[]> {
   const res = await api.get<CourtOccupancy[]>('/courts/occupancy')
   return res.data
+}
+
+// ---------- Fotos da quadra ----------
+// A imagem em si é servida pela rota pública (o <img> não manda o token).
+export function courtPhotoUrl(photoId: string): string {
+  const base = import.meta.env.VITE_API_URL ?? ''
+  return `${base}/api/public/court-photos/${photoId}`
+}
+
+export async function listCourtPhotos(courtId: string): Promise<CourtPhoto[]> {
+  const res = await api.get<CourtPhoto[]>(`/courts/${courtId}/photos`)
+  return res.data
+}
+
+export async function uploadCourtPhoto(
+  courtId: string,
+  photo: { data: string; mimeType: string },
+): Promise<CourtPhoto> {
+  const res = await api.post<CourtPhoto>(`/courts/${courtId}/photos`, photo)
+  return res.data
+}
+
+export async function deleteCourtPhoto(courtId: string, photoId: string): Promise<void> {
+  await api.delete(`/courts/${courtId}/photos/${photoId}`)
 }

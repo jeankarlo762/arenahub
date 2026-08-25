@@ -1,14 +1,27 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { MapPin, Clock, ChevronLeft, CalendarDays, CheckCircle, Check, Crown } from 'lucide-react'
+import { MapPin, Clock, ChevronLeft, CalendarDays, CheckCircle, Check, Crown, Tag } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import toast, { Toaster } from 'react-hot-toast'
 import { formatPhone } from '../../utils/format'
-import { publicApi, createBookingBatch } from '../../api/public.api'
+import {
+  publicApi,
+  createBookingBatchWithCoupon,
+  validateCoupon,
+  listPublicPromotions,
+  type PublicCouponResult,
+  type PublicPromotion,
+} from '../../api/public.api'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** URL pública dos bytes de uma foto de quadra (rota sem autenticação). */
+function publicCourtPhotoUrl(photoId: string): string {
+  const base = import.meta.env.VITE_API_URL ?? ''
+  return `${base}/api/public/court-photos/${photoId}`
+}
 
 interface PublicCourt {
   id: string
@@ -18,6 +31,8 @@ interface PublicCourt {
   slotMinutes: number
   imageUrl?: string
   description?: string
+  /** Fotos cadastradas na quadra — a primeira é a capa. */
+  photos?: { id: string }[]
 }
 
 interface TenantInfo {
@@ -103,6 +118,13 @@ export default function PublicBookingPage() {
   const [confirmedTimes, setConfirmedTimes] = useState<string[]>([])
   const [failedTimes, setFailedTimes] = useState<string[]>([])
 
+  // Marketing: cupom digitado pelo cliente e promoções que valem na data.
+  const [couponInput, setCouponInput] = useState('')
+  const [coupon, setCoupon] = useState<PublicCouponResult | null>(null)
+  const [couponError, setCouponError] = useState<string | null>(null)
+  const [couponChecking, setCouponChecking] = useState(false)
+  const [promotions, setPromotions] = useState<PublicPromotion[]>([])
+
   useEffect(() => {
     if (!slug) return
     setLoading(true)
@@ -158,6 +180,47 @@ export default function PublicBookingPage() {
 
   const chosenSlots = slots.filter((s) => selectedTimes.includes(s.startTime))
   const totalPrice = chosenSlots.reduce((sum, s) => sum + Number(s.price || 0), 0)
+  const couponDiscount = coupon ? Math.min(coupon.discountAmount, totalPrice) : 0
+  const totalWithCoupon = Math.max(0, totalPrice - couponDiscount)
+
+  // Promoções que valem na data escolhida — exibidas como aviso na página.
+  useEffect(() => {
+    if (!slug) return
+    listPublicPromotions(slug, selectedDate || undefined)
+      .then(setPromotions)
+      .catch(() => setPromotions([]))
+  }, [slug, selectedDate])
+
+  // Mudou a seleção de horários: o cupom precisa ser revalidado contra o novo
+  // total (valor mínimo/teto de desconto podem deixar de valer).
+  useEffect(() => {
+    setCoupon(null)
+    setCouponError(null)
+  }, [selectedTimes, selectedCourt, selectedDate])
+
+  async function handleApplyCoupon() {
+    const code = couponInput.trim().toUpperCase()
+    if (!code || !slug) return
+    setCouponChecking(true)
+    setCouponError(null)
+    try {
+      const result = await validateCoupon(slug, code, totalPrice)
+      setCoupon(result)
+      toast.success(`Cupom ${result.code} aplicado`)
+    } catch (err) {
+      const reason = err as { response?: { data?: { message?: string } } }
+      setCoupon(null)
+      setCouponError(reason?.response?.data?.message ?? 'Cupom inválido')
+    } finally {
+      setCouponChecking(false)
+    }
+  }
+
+  function clearCoupon() {
+    setCoupon(null)
+    setCouponError(null)
+    setCouponInput('')
+  }
 
   function validateForm(): boolean {
     const errors: { name?: string; phone?: string; email?: string } = {}
@@ -183,9 +246,9 @@ export default function PublicBookingPage() {
     try {
       // Uma única chamada cobrindo todos os horários selecionados — o
       // backend valida/cria cada um e manda uma notificação consolidada.
-      const results = await createBookingBatch(
+      const { results, couponError: batchCouponError } = await createBookingBatchWithCoupon(
         slug,
-        chosenSlots.map((slot) => ({
+        chosenSlots.map((slot, index) => ({
           courtId: selectedCourt.id,
           date: selectedDate,
           startTime: slot.startTime,
@@ -194,8 +257,13 @@ export default function PublicBookingPage() {
           customerPhone: phone,
           customerEmail: email.trim() || undefined,
           totalPrice: slot.price,
+          // O cupom vale para o lote inteiro — vai só no primeiro item.
+          ...(index === 0 && coupon ? { couponCode: coupon.code } : {}),
         })),
       )
+      // O cupom pode ter expirado/esgotado entre a conferência e o envio: a
+      // reserva continua confirmada, mas pelo valor cheio.
+      if (batchCouponError) toast.error(`Cupom não aplicado: ${batchCouponError}`)
       const confirmed = results.filter((r) => r.ok).map((r) => r.startTime)
       const failed = results.filter((r) => !r.ok).map((r) => r.startTime)
       setConfirmedTimes(confirmed)
@@ -294,6 +362,7 @@ export default function PublicBookingPage() {
         {/* Step: Choose court */}
         {step === 'courts' && (
           <div className="flex flex-col gap-4">
+            <PromotionsBanner promotions={promotions} />
             <h2 className="text-lg font-bold text-gray-800">Escolha a quadra</h2>
             {courts.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-10">Nenhuma quadra disponível no momento.</p>
@@ -305,9 +374,7 @@ export default function PublicBookingPage() {
                   onClick={() => { setSelectedCourt(court); setStep('date') }}
                   className="bg-white rounded-2xl border border-gray-200 p-4 text-left hover:border-orange-400 hover:shadow-lg transition-all active:scale-[0.99]"
                 >
-                  {court.imageUrl && (
-                    <img src={court.imageUrl} alt={court.name} className="w-full h-36 object-cover rounded-xl mb-3 bg-gray-50" />
-                  )}
+                  <CourtPhotos court={court} />
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-bold text-gray-900">{court.name}</p>
@@ -466,8 +533,8 @@ export default function PublicBookingPage() {
                           <Crown size={9} /> Premium
                         </span>
                       )}
-                      <span className="flex items-center justify-center gap-1 text-sm font-semibold">
-                        <Clock size={11} /> {slot.startTime}
+                      <span className="flex items-center justify-center gap-1 text-[11px] sm:text-sm font-semibold whitespace-nowrap">
+                        <Clock size={11} className="hidden sm:inline shrink-0" /> {slot.startTime} - {slot.endTime}
                       </span>
                       {Number(slot.price) > 0 && !isPast && (
                         <span className="block text-[11px] font-medium leading-tight">
@@ -530,9 +597,9 @@ export default function PublicBookingPage() {
                   <span className="text-gray-500 shrink-0">Horários</span>
                   <span className="font-medium text-gray-900 text-right">
                     {chosenSlots.map((s) => (
-                      <span key={s.startTime} className="inline-flex items-center gap-0.5 ml-1">
+                      <span key={s.startTime} className="inline-flex items-center gap-0.5 ml-1 whitespace-nowrap">
                         {s.premium && <Crown size={11} className="text-amber-500" />}
-                        {s.startTime}
+                        {s.startTime} - {s.endTime}
                       </span>
                     ))}
                   </span>
@@ -545,14 +612,67 @@ export default function PublicBookingPage() {
                     </span>
                   </div>
                 )}
+                {coupon && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Cupom {coupon.code} ({coupon.discountPercent}%)</span>
+                    <span className="font-medium text-green-600">− {brl(couponDiscount)}</span>
+                  </div>
+                )}
                 {totalPrice > 0 && (
                   <div className="flex justify-between border-t border-gray-100 pt-2 mt-1">
                     <span className="text-gray-500">Total</span>
-                    <span className="font-bold text-orange-600">{brl(totalPrice)}</span>
+                    <span className="font-bold text-orange-600">
+                      {coupon && couponDiscount > 0 && (
+                        <span className="mr-2 text-sm font-medium text-gray-400 line-through">{brl(totalPrice)}</span>
+                      )}
+                      {brl(totalWithCoupon)}
+                    </span>
                   </div>
                 )}
               </div>
             </div>
+
+            {/* Cupom de desconto */}
+            {totalPrice > 0 && (
+              <div className="bg-white rounded-2xl border border-gray-200 p-4 flex flex-col gap-2">
+                <p className="text-sm font-semibold text-gray-700">Tem um cupom de desconto?</p>
+                {coupon ? (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="font-mono font-bold tracking-wide text-green-700">{coupon.code}</p>
+                      <p className="text-xs text-green-600">
+                        {coupon.discountPercent}% de desconto · você economiza {brl(couponDiscount)}
+                      </p>
+                    </div>
+                    <button type="button" onClick={clearCoupon} className="text-xs font-semibold text-gray-500 hover:text-red-500">
+                      Remover
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex gap-2">
+                      <input
+                        value={couponInput}
+                        onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); setCouponError(null) }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleApplyCoupon() } }}
+                        placeholder="CUPOM"
+                        className="flex-1 rounded-xl border border-gray-200 px-3 py-2.5 text-base font-mono font-bold uppercase tracking-widest text-gray-900 placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-gray-400 focus:border-orange-400 focus:outline-none"
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={handleApplyCoupon}
+                        loading={couponChecking}
+                        disabled={!couponInput.trim()}
+                      >
+                        Aplicar
+                      </Button>
+                    </div>
+                    {couponError && <p className="text-xs text-red-500">{couponError}</p>}
+                  </>
+                )}
+              </div>
+            )}
 
             <h2 className="text-lg font-bold text-gray-800">Seus dados</h2>
             <div className="flex flex-col gap-3">
@@ -656,6 +776,72 @@ export default function PublicBookingPage() {
           <Link to="/termos" target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 underline transition-colors">Termos de Uso</Link>
         </p>
       </div>
+    </div>
+  )
+}
+
+// Promoções que valem na data — o que o cliente ganha, em uma linha cada.
+function PromotionsBanner({ promotions }: { promotions: PublicPromotion[] }) {
+  if (promotions.length === 0) return null
+
+  const benefit = (p: PublicPromotion) => {
+    if (p.type === 'DISCOUNT') return `${p.discountPercent}% de desconto`
+    if (p.type === 'BUNDLE') return `Combo por ${brl(Number(p.bundlePrice ?? 0))}`
+    return `Compre ${p.buyQuantity} leve ${p.getQuantity}`
+  }
+
+  return (
+    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-col gap-2">
+      <p className="flex items-center gap-1.5 text-sm font-bold text-amber-800">
+        <Tag size={14} /> Promoções de hoje
+      </p>
+      {promotions.map((p) => (
+        <div key={p.id} className="text-sm text-amber-900">
+          <span className="font-semibold">{p.name}</span> — {benefit(p)}
+          {p.startTime && p.endTime && <span className="text-amber-700"> · {p.startTime} às {p.endTime}</span>}
+          {p.items.length > 0 && (
+            <span className="block text-xs text-amber-700">
+              {p.items.map((i) => i.name).filter(Boolean).join(', ')}
+            </span>
+          )}
+          {p.description && <span className="block text-xs text-amber-700">{p.description}</span>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Fotos da quadra: capa grande + miniaturas das demais. Cai no imageUrl antigo
+// quando a arena ainda não subiu nenhuma foto.
+function CourtPhotos({ court }: { court: PublicCourt }) {
+  const photos = court.photos ?? []
+
+  if (photos.length === 0) {
+    if (!court.imageUrl) return null
+    return <img src={court.imageUrl} alt={court.name} className="w-full h-36 object-cover rounded-xl mb-3 bg-gray-50" />
+  }
+
+  return (
+    <div className="mb-3 flex flex-col gap-1.5">
+      <img
+        src={publicCourtPhotoUrl(photos[0].id)}
+        alt={court.name}
+        loading="lazy"
+        className="w-full h-40 object-cover rounded-xl bg-gray-50"
+      />
+      {photos.length > 1 && (
+        <div className="flex gap-1.5 overflow-x-auto">
+          {photos.slice(1).map((photo) => (
+            <img
+              key={photo.id}
+              src={publicCourtPhotoUrl(photo.id)}
+              alt={`${court.name} — foto`}
+              loading="lazy"
+              className="h-14 w-20 shrink-0 object-cover rounded-lg bg-gray-50"
+            />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -274,6 +274,34 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.send(user)
   })
 
+  // Delete any tenant user permanently. Blocked for the arena's last ADMIN so
+  // a tenant is never left without anyone able to log in.
+  app.delete<{ Params: { id: string } }>('/users/:id', async (req, reply: FastifyReply) => {
+    const target = await prisma.user.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, name: true, role: true, tenantId: true },
+    })
+    if (!target || target.role === 'SUPERADMIN') {
+      return reply.status(404).send({ error: true, message: 'Usuário não encontrado', code: 'NOT_FOUND' })
+    }
+
+    if (target.role === 'ADMIN' && target.tenantId) {
+      const otherAdmins = await prisma.user.count({
+        where: { tenantId: target.tenantId, role: 'ADMIN', id: { not: target.id } },
+      })
+      if (otherAdmins === 0) {
+        return reply.status(409).send({
+          error: true,
+          message: 'Este é o único administrador da arena. Crie outro admin antes de excluir este usuário.',
+          code: 'CONFLICT',
+        })
+      }
+    }
+
+    await prisma.user.delete({ where: { id: target.id } })
+    return reply.status(204).send()
+  })
+
   // ---------- Financeiro ----------
   const financialQuerySchema = z.object({
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inicial inválida (use o formato AAAA-MM-DD)').optional(),

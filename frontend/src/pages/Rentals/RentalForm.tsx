@@ -16,6 +16,7 @@ import type { Court } from '../../types/court'
 import * as rentalsApi from '../../api/rentals.api'
 import { errMsg } from '../../utils/apiError'
 import { WEEKDAY_LABELS } from '../../constants/shared'
+import { getBusinessHours } from '../../api/settings.api'
 
 const PLAN_OPTIONS = [
   { value: '', label: 'Selecione um plano' },
@@ -53,7 +54,9 @@ function formatDateBR(isoDate: string): string {
 }
 
 const schema = z.object({
-  courtId: z.string().min(1, 'Selecione uma quadra'),
+  // Uma ou mais quadras: cada quadra vira um mensalista independente, com sua
+  // própria checagem de conflito de horário.
+  courtIds: z.array(z.string()).min(1, 'Selecione ao menos uma quadra'),
   clientName: z.string().min(1, 'Cliente obrigatório'),
   clientId: z.string().optional(),
   clientPhone: z.string().optional(),
@@ -100,20 +103,23 @@ interface RentalFormProps {
 export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalFormProps) {
   const isEdit = !!rental
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([])
+  const [selectedCourtIds, setSelectedCourtIds] = useState<string[]>([])
+  // Dias em que o estabelecimento funciona — é o que limita os dias do
+  // mensalista hoje (o horário deixou de ser por quadra).
+  const [openWeekdays, setOpenWeekdays] = useState<Set<number> | null>(null)
 
   const {
     register, handleSubmit, reset, setValue, watch, control,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { courtId: '', weekdays: [], slots: [{ startTime: '', endTime: '', price: 0 }], plan: '' },
+    defaultValues: { courtIds: [], weekdays: [], slots: [{ startTime: '', endTime: '', price: 0 }], plan: '' },
   })
 
   const { fields, append, remove } = useFieldArray({ control, name: 'slots' })
 
   const plan = watch('plan')
   const startDate = watch('startDate')
-  const courtId = watch('courtId')
 
   const isDaily = plan === 'DAILY'
   const planSelected = !!plan && plan !== ''
@@ -122,10 +128,27 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
     ? addMonths(startDate, PLAN_MONTHS[plan])
     : null
 
-  const selectedCourt = courts.find(c => c.id === courtId)
-  const availableDays: Set<number> = selectedCourt
-    ? new Set(selectedCourt.schedules.filter(s => s.active).map(s => s.dayOfWeek))
-    : new Set([0, 1, 2, 3, 4, 5, 6])
+  // Dias liberados: os dias em que a arena abre. Sem configuração (ou enquanto
+  // carrega), todos os dias ficam disponíveis — nunca travar o formulário.
+  const availableDays: Set<number> = openWeekdays ?? new Set([0, 1, 2, 3, 4, 5, 6])
+
+  // Quadras ativas (mais a quadra da locação em edição, mesmo se inativa).
+  const selectableCourts = courts.filter((c) => c.active || selectedCourtIds.includes(c.id))
+
+  // Horário de funcionamento da arena (uma vez por abertura do formulário).
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    getBusinessHours()
+      .then((hours) => {
+        if (cancelled) return
+        const active = hours.filter((h) => h.active).map((h) => h.dayOfWeek)
+        // Nada configurado = arena sem restrição de dia.
+        setOpenWeekdays(active.length > 0 ? new Set(active) : null)
+      })
+      .catch(() => { if (!cancelled) setOpenWeekdays(null) })
+    return () => { cancelled = true }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -133,8 +156,9 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
       const rentalPlan = rental.paymentFrequency === 'DAILY' ? 'DAILY' : (rental.plan ?? 'CUSTOM')
       const wds = rental.weekdays
       setSelectedWeekdays(wds)
+      setSelectedCourtIds(rental.courtId ? [rental.courtId] : [])
       reset({
-        courtId: rental.courtId ?? '',
+        courtIds: rental.courtId ? [rental.courtId] : [],
         clientName: rental.clientName,
         clientId: rental.clientId,
         clientPhone: rental.clientPhone ?? '',
@@ -149,8 +173,9 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
       })
     } else {
       setSelectedWeekdays([])
+      setSelectedCourtIds([])
       reset({
-        courtId: '', clientName: '', clientId: '', clientPhone: '',
+        courtIds: [], clientName: '', clientId: '', clientPhone: '',
         plan: '', weekdays: [],
         slots: [{ startTime: '', endTime: '', price: 0 }],
         startDate: '', endDate: '',
@@ -159,18 +184,23 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
     }
   }, [open, rental, reset])
 
-  // When court changes, drop weekdays not available in new court
+  // Se a arena não abre em algum dia já marcado, o dia sai da seleção.
   useEffect(() => {
-    if (!courtId) return
-    const court = courts.find(c => c.id === courtId)
-    if (!court) return
-    const available = new Set(court.schedules.filter(s => s.active).map(s => s.dayOfWeek))
-    const filtered = selectedWeekdays.filter(d => available.has(d))
+    if (!openWeekdays) return
+    const filtered = selectedWeekdays.filter((d) => openWeekdays.has(d))
     if (filtered.length !== selectedWeekdays.length) {
       setSelectedWeekdays(filtered)
       setValue('weekdays', filtered, { shouldValidate: true })
     }
-  }, [courtId, courts]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openWeekdays]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function toggleCourt(id: string) {
+    const updated = selectedCourtIds.includes(id)
+      ? selectedCourtIds.filter((c) => c !== id)
+      : [...selectedCourtIds, id]
+    setSelectedCourtIds(updated)
+    setValue('courtIds', updated, { shouldValidate: true })
+  }
 
   // Clear weekdays when switching to DAILY
   useEffect(() => {
@@ -196,31 +226,56 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
     const effectivePlan = isDaily ? 'CUSTOM' : data.plan
     const paymentDayNum = data.paymentDay?.trim() ? parseInt(data.paymentDay, 10) : null
 
+    const base = {
+      clientId: data.clientId || undefined,
+      clientName: data.clientName,
+      clientPhone: data.clientPhone || undefined,
+      weekdays,
+      slots: data.slots,
+      startDate: data.startDate,
+      endDate,
+      plan: effectivePlan,
+      paymentMethod: data.paymentMethod || undefined,
+      paymentFrequency,
+      paymentDay: !isDaily ? paymentDayNum : null,
+      notes: data.notes,
+    }
+
     try {
-      const payload = {
-        courtId: data.courtId,
-        clientId: data.clientId || undefined,
-        clientName: data.clientName,
-        clientPhone: data.clientPhone || undefined,
-        weekdays,
-        slots: data.slots,
-        startDate: data.startDate,
-        endDate,
-        plan: effectivePlan,
-        paymentMethod: data.paymentMethod || undefined,
-        paymentFrequency,
-        paymentDay: !isDaily ? paymentDayNum : null,
-        notes: data.notes,
-      }
       if (isEdit) {
-        await rentalsApi.updateRental(rental.id, payload)
+        await rentalsApi.updateRental(rental.id, { ...base, courtId: data.courtIds[0] })
         toast.success('Mensalista atualizado')
-      } else {
-        await rentalsApi.createRental(payload)
-        toast.success('Mensalista cadastrado')
+        onSuccess()
+        onClose()
+        return
       }
-      onSuccess()
-      onClose()
+
+      // Cada quadra vira um mensalista independente — se uma falhar (conflito
+      // de horário naquela quadra), as outras continuam valendo.
+      const outcomes = await Promise.all(
+        data.courtIds.map(async (courtId) => {
+          try {
+            await rentalsApi.createRental({ ...base, courtId })
+            return { courtId, ok: true as const }
+          } catch (err) {
+            const court = courts.find((c) => c.id === courtId)
+            return { courtId, ok: false as const, message: `${court?.name ?? 'Quadra'}: ${errMsg(err) ?? 'erro ao cadastrar'}` }
+          }
+        }),
+      )
+
+      const created = outcomes.filter((o) => o.ok)
+      const failed = outcomes.filter((o) => !o.ok)
+
+      if (created.length > 0) {
+        toast.success(created.length === 1 ? 'Mensalista cadastrado' : `${created.length} mensalistas cadastrados`)
+      }
+      failed.forEach((f) => toast.error(f.message))
+
+      if (created.length > 0) {
+        onSuccess()
+        onClose()
+      }
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao salvar mensalista')
     }
@@ -243,16 +298,55 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
     >
       <div className="flex flex-col gap-5">
 
-        {/* Quadra */}
-        <Select
-          label="Quadra *"
-          options={[
-            { value: '', label: 'Selecione uma quadra' },
-            ...courts.filter(c => c.active || c.id === courtId).map(c => ({ value: c.id, label: c.active ? c.name : `${c.name} (inativa)` })),
-          ]}
-          error={errors.courtId?.message}
-          {...register('courtId')}
-        />
+        {/* Quadras — uma locação independente por quadra marcada */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              {isEdit ? 'Quadra *' : 'Quadras *'}
+            </p>
+            {!isEdit && selectableCourts.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const all = selectedCourtIds.length === selectableCourts.length ? [] : selectableCourts.map((c) => c.id)
+                  setSelectedCourtIds(all)
+                  setValue('courtIds', all, { shouldValidate: true })
+                }}
+                className="text-xs font-semibold text-orange-600 hover:text-orange-700"
+              >
+                {selectedCourtIds.length === selectableCourts.length ? 'Limpar' : 'Todas as quadras'}
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {selectableCourts.map((c) => {
+              const selected = selectedCourtIds.includes(c.id)
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  // Na edição a locação pertence a uma quadra só — trocar substitui.
+                  onClick={() => (isEdit ? (setSelectedCourtIds([c.id]), setValue('courtIds', [c.id], { shouldValidate: true })) : toggleCourt(c.id))}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+                    selected
+                      ? 'border-orange-500 bg-orange-500 text-white'
+                      : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-orange-400'
+                  }`}
+                >
+                  {c.active ? c.name : `${c.name} (inativa)`}
+                </button>
+              )
+            })}
+          </div>
+
+          {!isEdit && (
+            <p className="text-xs text-gray-400 dark:text-gray-500">
+              Cada quadra marcada vira um mensalista próprio, com os mesmos dias e horários.
+            </p>
+          )}
+          {errors.courtIds && <p className="text-xs text-red-500">{errors.courtIds.message}</p>}
+        </div>
 
         {/* Cliente + Telefone */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

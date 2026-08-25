@@ -8,6 +8,14 @@ import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
 import { getActivePeriods, resolveBookingPricing } from '../services/time-period.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
+import {
+  listCourtDiscountPromotions,
+  pickPromotionForSlot,
+  applyPromotionToSlotPrice,
+  listActivePromotions,
+  resolveCoupon,
+  redeemCoupon,
+} from '../services/marketing.service'
 import * as briefingService from '../services/briefing.service'
 import { submitBriefingSchema, briefingTypeParamSchema } from '../schemas/briefing.schema'
 import {
@@ -25,6 +33,9 @@ const publicBookingBodySchema = z.object({
   customerPhone: z.string().min(1).max(20),
   customerEmail: z.string().email().optional().or(z.literal('')),
   notes: z.string().max(500).optional(),
+  // Cupom de desconto (Marketing). No envio em lote, o cupom do primeiro item
+  // vale para a soma da reserva inteira.
+  couponCode: z.string().max(24).optional().nullable(),
 })
 
 // Lote: mesmo payload de uma reserva, repetido — usado pela página pública
@@ -95,7 +106,13 @@ async function createValidatedPublicBooking(
   // O valor cobrado segue as faixas configuradas pela arena (valor próprio da
   // faixa e promoção quando houver); sem faixa, cai no preço da quadra.
   const periods = await getActivePeriods(tenant.id)
-  const pricing = resolveBookingPricing(periods, court, dayOfWeek, body.startTime, body.endTime)
+  // Promoções do Marketing que valem nesta quadra/dia entram no mesmo cálculo,
+  // para cobrar exatamente o valor que a página exibiu.
+  const courtPromotions = await listCourtDiscountPromotions(tenant.id, court.id, body.date)
+  const pricing = resolveBookingPricing(
+    periods, court, dayOfWeek, body.startTime, body.endTime,
+    (slotPricing, slotStart) => applyPromotionToSlotPrice(slotPricing, pickPromotionForSlot(courtPromotions, slotStart)),
+  )
   const totalPrice = pricing.totalPrice
 
   try {
@@ -255,6 +272,72 @@ function buildConsolidatedOwnerMessage(arenaName: string, items: ConfirmedItem[]
   )
 }
 
+function round2(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+interface AppliedCoupon {
+  code: string
+  discountPercent: number
+  discountAmount: number
+  totalBefore: number
+  totalAfter: number
+}
+
+/**
+ * Aplica um cupom às reservas recém-criadas: valida contra a soma delas,
+ * distribui o desconto proporcionalmente (a última reserva absorve o
+ * arredondamento) e registra o uso uma única vez.
+ *
+ * Lança o erro do cupom quando ele não vale — quem chama decide se derruba a
+ * resposta ou apenas informa que o desconto não foi aplicado.
+ */
+async function applyCouponToBookings(
+  tenantId: string,
+  code: string,
+  bookings: { id: string; totalPrice: number }[],
+  customer: { name: string; phone: string },
+): Promise<AppliedCoupon> {
+  const totalBefore = round2(bookings.reduce((sum, b) => sum + b.totalPrice, 0))
+  const resolved = await resolveCoupon(tenantId, code, totalBefore)
+
+  await prisma.$transaction(async (tx) => {
+    let remaining = resolved.discountAmount
+    for (let i = 0; i < bookings.length; i++) {
+      const booking = bookings[i]
+      const isLast = i === bookings.length - 1
+      const share = isLast
+        ? remaining
+        : Math.min(remaining, round2((resolved.discountAmount * booking.totalPrice) / (totalBefore || 1)))
+      remaining = round2(remaining - share)
+
+      await tx.booking.update({
+        where: { id: booking.id },
+        data: {
+          couponCode: resolved.code,
+          discountAmount: share,
+          totalPrice: round2(booking.totalPrice - share),
+        },
+      })
+    }
+
+    await redeemCoupon(tenantId, resolved.id, {
+      bookingId: bookings[0]?.id ?? null,
+      customerName: customer.name,
+      customerPhone: customer.phone,
+      amount: resolved.discountAmount,
+    }, tx)
+  })
+
+  return {
+    code: resolved.code,
+    discountPercent: resolved.discountPercent,
+    discountAmount: resolved.discountAmount,
+    totalBefore,
+    totalAfter: resolved.finalAmount,
+  }
+}
+
 export async function publicRoutes(app: FastifyInstance) {
   // GET /api/public/booking/:slug — tenant info + courts for self-booking page
   app.get('/booking/:slug', async (request, reply) => {
@@ -267,11 +350,28 @@ export async function publicRoutes(app: FastifyInstance) {
 
     const courts = await prisma.court.findMany({
       where: { tenantId: tenant.id, active: true },
-      select: { id: true, name: true, type: true, pricePerSlot: true, slotMinutes: true, imageUrl: true, description: true },
+      select: {
+        id: true, name: true, type: true, pricePerSlot: true, slotMinutes: true, imageUrl: true, description: true,
+        photos: { select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
+      },
       orderBy: { name: 'asc' },
     })
 
     return reply.send({ tenant: { name: tenant.name }, courts })
+  })
+
+  // GET /api/public/court-photos/:id — bytes da foto da quadra. Pública de
+  // propósito: é a mesma imagem exibida no link de agendamento, e o <img> do
+  // painel não consegue enviar o header de autenticação.
+  app.get('/court-photos/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const photo = await courtsApi.getCourtPhotoRaw(id)
+    if (!photo) return reply.status(404).send({ message: 'Foto não encontrada' })
+
+    return reply
+      .header('Content-Type', photo.mimeType)
+      .header('Cache-Control', 'public, max-age=31536000, immutable')
+      .send(photo.data)
   })
 
   // GET /api/public/booking/:slug/availability — available slots for a court on a date
@@ -291,6 +391,67 @@ export async function publicRoutes(app: FastifyInstance) {
     return reply.send(availability)
   })
 
+  // POST /api/public/booking/:slug/validate-coupon — confere o cupom digitado
+  // pelo cliente antes de confirmar a reserva (mostra o desconto na tela).
+  app.post('/booking/:slug/validate-coupon', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug } = request.params as { slug: string }
+    const { code, amount } = z.object({
+      code: z.string().min(1, 'Informe o cupom').max(24),
+      amount: z.coerce.number().min(0).default(0),
+    }).parse(request.body)
+
+    const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, active: true } })
+    if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Não encontrado' })
+
+    try {
+      const resolved = await resolveCoupon(tenant.id, code, amount)
+      return reply.send({
+        valid: true,
+        code: resolved.code,
+        description: resolved.description,
+        discountPercent: resolved.discountPercent,
+        discountAmount: resolved.discountAmount,
+        finalAmount: resolved.finalAmount,
+      })
+    } catch (err: unknown) {
+      const e = err as { statusCode?: number; message?: string }
+      return reply.status(e.statusCode ?? 400).send({ valid: false, message: e.message ?? 'Cupom inválido' })
+    }
+  })
+
+  // GET /api/public/booking/:slug/promotions — promoções que valem hoje (ou na
+  // data informada), para o cliente ver na página de agendamento.
+  app.get('/booking/:slug/promotions', async (request, reply) => {
+    const { slug } = request.params as { slug: string }
+    const { date } = request.query as { date?: string }
+
+    const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, active: true } })
+    if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Não encontrado' })
+
+    const promotions = await listActivePromotions(date, tenant.id)
+    return reply.send(
+      promotions.map((p) => ({
+        id: p.id,
+        name: p.name,
+        type: p.type,
+        scope: p.scope,
+        description: p.description,
+        discountPercent: p.discountPercent ? Number(p.discountPercent) : null,
+        bundlePrice: p.bundlePrice ? Number(p.bundlePrice) : null,
+        buyQuantity: p.buyQuantity,
+        getQuantity: p.getQuantity,
+        startTime: p.startTime,
+        endTime: p.endTime,
+        recurring: p.recurring,
+        items: p.items.map((i) => ({
+          name: i.barProduct?.name ?? i.court?.name ?? null,
+          role: i.role,
+          quantity: i.quantity,
+        })),
+      })),
+    )
+  })
+
   // POST /api/public/booking/:slug — create a booking without auth.
   // Rate limit rígido: evita spam de reservas (e de mensagens WhatsApp).
   app.post('/booking/:slug', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } } }, async (request, reply) => {
@@ -301,7 +462,24 @@ export async function publicRoutes(app: FastifyInstance) {
     if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Não encontrado' })
 
     try {
-      const { booking, court, totalPrice, bookingDate } = await createValidatedPublicBooking(tenant, body)
+      const { booking, court, totalPrice: fullPrice, bookingDate } = await createValidatedPublicBooking(tenant, body)
+
+      // Cupom: aplicado depois da reserva existir. Se o cupom não valer, a
+      // reserva continua de pé pelo valor cheio e o cliente é avisado.
+      let coupon: AppliedCoupon | null = null
+      let couponError: string | null = null
+      if (body.couponCode) {
+        try {
+          coupon = await applyCouponToBookings(
+            tenant.id, body.couponCode,
+            [{ id: booking.id, totalPrice: fullPrice }],
+            { name: body.customerName, phone: body.customerPhone },
+          )
+        } catch (err: unknown) {
+          couponError = (err as { message?: string }).message ?? 'Cupom inválido'
+        }
+      }
+      const totalPrice = coupon ? coupon.totalAfter : fullPrice
 
       autoRegisterClient(tenant, body.customerName, body.customerPhone)
 
@@ -348,7 +526,7 @@ export async function publicRoutes(app: FastifyInstance) {
         totalPrice,
       })
 
-      return reply.status(201).send(booking)
+      return reply.status(201).send({ ...booking, totalPrice, coupon, couponError })
     } catch (err: unknown) {
       const e = err as { statusCode?: number; message?: string }
       return reply.status(e.statusCode ?? 500).send({ message: e.message ?? 'Erro interno' })
@@ -376,12 +554,15 @@ export async function publicRoutes(app: FastifyInstance) {
     const results: ItemResult[] = []
     const confirmed: ConfirmedItem[] = []
     const registeredPhones = new Set<string>()
+    // Reservas criadas no lote — o cupom vale para a soma delas, uma vez só.
+    const createdBookings: { id: string; totalPrice: number }[] = []
 
     for (const body of items) {
       try {
         const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body)
 
         results.push({ ok: true, startTime: body.startTime, endTime: body.endTime, booking })
+        createdBookings.push({ id: booking.id, totalPrice })
         confirmed.push({
           customerName: body.customerName,
           customerPhone: body.customerPhone,
@@ -419,6 +600,22 @@ export async function publicRoutes(app: FastifyInstance) {
       }
     }
 
+    // Cupom do lote: validado contra a soma das reservas confirmadas e
+    // distribuído entre elas. O cupom vem no primeiro item do envio.
+    const batchCouponCode = items.find((i) => i.couponCode)?.couponCode
+    let coupon: AppliedCoupon | null = null
+    let couponError: string | null = null
+    if (batchCouponCode && createdBookings.length > 0) {
+      try {
+        coupon = await applyCouponToBookings(tenant.id, batchCouponCode, createdBookings, {
+          name: items[0].customerName,
+          phone: items[0].customerPhone,
+        })
+      } catch (err: unknown) {
+        couponError = (err as { message?: string }).message ?? 'Cupom inválido'
+      }
+    }
+
     // WhatsApp consolidado — fire-and-forget, não bloqueia a resposta. Uma
     // mensagem por cliente (agrupado por telefone) e uma única mensagem pro
     // dono cobrindo todas as reservas confirmadas no lote.
@@ -446,7 +643,7 @@ export async function publicRoutes(app: FastifyInstance) {
         .catch((err) => console.error('[WhatsApp] Erro ao notificar agendamentos em lote:', err))
     }
 
-    return reply.status(200).send({ results })
+    return reply.status(200).send({ results, coupon, couponError })
   })
 
   // GET /api/public/presence/:id — resumo do agendamento para a página de confirmação

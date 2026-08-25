@@ -7,6 +7,11 @@ export interface Schedule {
   active: boolean
 }
 
+/** Foto da quadra — só o id trafega; a imagem vem por `courtPhotoUrl(id)`. */
+export interface CourtPhoto {
+  id: string
+}
+
 export interface Court {
   id: string
   name: string
@@ -17,6 +22,7 @@ export interface Court {
   imageUrl?: string
   pricePerSlot: number
   slotMinutes: number
+  photos?: CourtPhoto[]
   schedules: Schedule[]
   _count?: { bookings: number }
   createdAt: string

@@ -189,7 +189,8 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
               Nenhum horário configurado
             </p>
           ) : (
-            <div className="grid grid-cols-3 gap-1.5">
+            // auto-fill: acompanha a largura do card (1, 2 ou 3 quadras por linha)
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-1.5">
               {slots.map((slot) => {
                 const isRented = !slot.available && !!slot.rental
                 const isSelected = slot.available && selectedTimes.includes(slot.startTime)
@@ -217,9 +218,9 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                             : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
                     }`}
                   >
-                    <span className="flex items-center justify-center gap-1">
-                      {slot.premium && <Crown size={10} className={isSelected ? 'text-white' : 'text-amber-500'} />}
-                      {slot.startTime}
+                    <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
+                      {slot.premium && <Crown size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
+                      {slot.startTime} - {slot.endTime}
                     </span>
                     {slot.available && Number(slot.price) > 0 && (
                       <span className="block text-[10px] leading-tight">

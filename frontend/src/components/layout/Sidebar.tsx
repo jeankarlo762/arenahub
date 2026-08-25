@@ -18,6 +18,7 @@ import {
   Moon,
   Sun,
   LifeBuoy,
+  Megaphone,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
@@ -39,6 +40,7 @@ const adminItems = [
   { to: '/bar',          icon: Beer,           label: 'Bar',             module: 'bar' },
   { to: '/financial',    icon: DollarSign,     label: 'Financeiro',      module: 'financial' },
   { to: '/reports',      icon: BarChart2,      label: 'Relatórios',      module: 'reports' },
+  { to: '/marketing',    icon: Megaphone,      label: 'Marketing',       module: 'marketing' },
   { to: '/auto-booking', icon: Link,           label: 'Agendamento Auto.', module: 'auto_booking' },
   { to: '/audit',        icon: ScrollText,     label: 'Auditoria',       module: 'audit' },
   { to: '/settings',     icon: Settings,       label: 'Configurações',   module: 'settings' },

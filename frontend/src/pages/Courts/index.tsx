@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
-import { MapPin, Search } from 'lucide-react'
+import { MapPin, Search, LayoutGrid } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Badge } from '../../components/ui/Badge'
 import { EmptyState } from '../../components/ui/EmptyState'
@@ -10,6 +10,29 @@ import { BookingForm } from '../Bookings/BookingForm'
 import type { Court, AvailabilitySlot, CurrentBooking } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 
+// Layout dos cards de quadra — escolha do usuário, lembrada no navegador.
+// Em telas pequenas continua sempre 1 por linha; a opção vale de `md` pra cima.
+type CourtColumns = 1 | 2 | 3
+
+const COLUMN_OPTIONS: { value: CourtColumns; label: string; title: string }[] = [
+  { value: 1, label: '1', title: 'Uma quadra por linha' },
+  { value: 2, label: '2', title: 'Duas quadras por linha' },
+  { value: 3, label: '3', title: 'Três quadras por linha (padrão)' },
+]
+
+const COLUMN_CLASS: Record<CourtColumns, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-1 md:grid-cols-2',
+  3: 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3',
+}
+
+const COLUMNS_STORAGE_KEY = 'courts:columns'
+
+function readStoredColumns(): CourtColumns {
+  const stored = Number(localStorage.getItem(COLUMNS_STORAGE_KEY))
+  return stored === 1 || stored === 2 || stored === 3 ? stored : 3
+}
+
 export default function CourtsPage() {
   const [courts, setCourts] = useState<Court[]>([])
   const [loading, setLoading] = useState(true)
@@ -18,6 +41,7 @@ export default function CourtsPage() {
   const [bookingPreSelect, setBookingPreSelect] = useState<{ courtId: string; date: string; startTimes: string[] } | undefined>()
   const [slotsRefreshKey, setSlotsRefreshKey] = useState(0)
   const [occupancyByCourtId, setOccupancyByCourtId] = useState<Record<string, CurrentBooking | null>>({})
+  const [columns, setColumns] = useState<CourtColumns>(readStoredColumns)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -50,6 +74,11 @@ export default function CourtsPage() {
     return () => clearInterval(pollId)
   }, [loadOccupancy])
 
+  function changeColumns(value: CourtColumns) {
+    setColumns(value)
+    localStorage.setItem(COLUMNS_STORAGE_KEY, String(value))
+  }
+
   function handleBookSlots(court: Court, date: string, slots: AvailabilitySlot[]) {
     setBookingPreSelect({ courtId: court.id, date, startTimes: slots.map((s) => s.startTime) })
     setBookingFormOpen(true)
@@ -72,6 +101,27 @@ export default function CourtsPage() {
               className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none bg-white dark:bg-gray-800 dark:text-gray-100"
             />
           </div>
+
+          {/* Layout dos cards */}
+          <div className="flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 p-1" title="Quadras por linha">
+            <LayoutGrid size={14} className="ml-1.5 mr-0.5 text-gray-400 dark:text-gray-500 shrink-0" />
+            {COLUMN_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => changeColumns(opt.value)}
+                title={opt.title}
+                aria-pressed={columns === opt.value}
+                className={`w-7 h-7 rounded-md text-xs font-semibold transition-colors ${
+                  columns === opt.value
+                    ? 'bg-orange-500 text-white shadow-sm'
+                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {!loading && visibleCourts.length > 0 && (
@@ -89,12 +139,21 @@ export default function CourtsPage() {
             description="Crie ou ative quadras em Configurações → Quadras"
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className={`grid ${COLUMN_CLASS[columns]} gap-4`}>
             {visibleCourts.map((court) => (
               <div
                 key={court.id}
                 className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 flex flex-col gap-4"
               >
+                {court.photos && court.photos.length > 0 && (
+                  <img
+                    src={courtsApi.courtPhotoUrl(court.photos[0].id)}
+                    alt={court.name}
+                    loading="lazy"
+                    className="w-full h-32 object-cover rounded-lg bg-gray-50 dark:bg-gray-800"
+                  />
+                )}
+
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-lg">{court.name}</h3>
                   <Badge label="Ativa" status="active" />

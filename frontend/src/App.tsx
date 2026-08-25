@@ -39,6 +39,7 @@ import BarPage from './pages/Bar'
 import ComandasPage from './pages/Comandas'
 import FinancialPage from './pages/Financial'
 import SettingsPage from './pages/Settings'
+import MarketingPage from './pages/Marketing'
 import ClientsPage from './pages/Clients'
 import RentalsPage from './pages/Rentals'
 import ReportsPage from './pages/Reports'
@@ -146,6 +147,7 @@ export default function App() {
         <Route path="/bar" element={<RequireAdmin><BarPage /></RequireAdmin>} />
         <Route path="/comandas" element={<RequireAuth><ComandasPage /></RequireAuth>} />
         <Route path="/financial" element={<RequireAdmin><FinancialPage /></RequireAdmin>} />
+        <Route path="/marketing" element={<RequireAdmin><MarketingPage /></RequireAdmin>} />
         <Route path="/settings" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
         <Route path="/reports" element={<RequireAdmin><ReportsPage /></RequireAdmin>} />
         <Route path="/auto-booking" element={<RequireAdmin><AutoBookingPage /></RequireAdmin>} />

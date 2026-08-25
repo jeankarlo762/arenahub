@@ -16,4 +16,7 @@ export async function courtRoutes(app: FastifyInstance) {
   app.get('/:id/availability', courtController.getAvailability)
   app.get('/:id/schedule', courtController.getSchedule)
   app.put('/:id/schedule', courtController.updateSchedule)
+  app.get('/:id/photos', courtController.listPhotos)
+  app.post('/:id/photos', courtController.addPhoto)
+  app.delete('/:id/photos/:photoId', courtController.deletePhoto)
 }

@@ -3,6 +3,11 @@ import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../sche
 import { generateSlots, timeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { getActivePeriods, resolveSlotPricing } from './time-period.service'
+import {
+  listCourtDiscountPromotions,
+  pickPromotionForSlot,
+  applyPromotionToSlotPrice,
+} from './marketing.service'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 
 export async function listCourts(filters: { active?: string; type?: string; page?: number; pageSize?: number }) {
@@ -12,6 +17,7 @@ export async function listCourts(filters: { active?: string; type?: string; page
 
   const include = {
     schedules: true,
+    photos: { select: { id: true }, orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }] },
     _count: { select: { bookings: true } },
   }
   const orderBy = { name: 'asc' as const }
@@ -33,6 +39,7 @@ export async function getCourt(id: string) {
     where: { id },
     include: {
       schedules: { orderBy: { dayOfWeek: 'asc' } },
+      photos: { select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
     },
   })
 
@@ -166,6 +173,9 @@ export async function getCourtAvailability(courtId: string, date: string, option
   // Faixas configuradas pela arena (horário nobre, valor próprio, promoção).
   const periods = await getActivePeriods(court.tenantId)
 
+  // Promoções de Marketing que valem nesta quadra/data (desconto por horário).
+  const courtPromotions = await listCourtDiscountPromotions(court.tenantId, courtId, date)
+
   const existingBookings = await prisma.booking.findMany({
     where: {
       courtId,
@@ -202,6 +212,12 @@ export async function getCourtAvailability(courtId: string, date: string, option
     const slotEndMin = slotStartMin + slotMinutes
     const endTime = `${String(Math.floor(slotEndMin / 60)).padStart(2, '0')}:${String(slotEndMin % 60).padStart(2, '0')}`
 
+    // Faixa da arena + promoção do Marketing (a promoção só entra se for mais barata).
+    const pricing = applyPromotionToSlotPrice(
+      resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime),
+      pickPromotionForSlot(courtPromotions, slotStart),
+    )
+
     const occupiedBy = existingBookings.find(
       (b) => slotStartMin < timeToMinutes(b.endTime) && slotEndMin > timeToMinutes(b.startTime),
     )
@@ -223,7 +239,7 @@ export async function getCourtAvailability(courtId: string, date: string, option
           startTime: slotStart,
           endTime,
           available: false,
-          ...resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime),
+          ...pricing,
           rental: { clientName: rentedBy.clientName },
         }
       }
@@ -233,7 +249,7 @@ export async function getCourtAvailability(courtId: string, date: string, option
       startTime: slotStart,
       endTime,
       available: !occupiedBy,
-      ...resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime),
+      ...pricing,
       ...(occupiedBy && !options.publicMode ? {
         booking: {
           id: occupiedBy.id,
@@ -252,4 +268,68 @@ export async function getCourtAvailability(courtId: string, date: string, option
     pricePerSlot: Number(court.pricePerSlot),
     slots: slotsWithStatus,
   }
+}
+
+// ─── Fotos da quadra ───────────────────────────────────────────────────────
+// Guardadas no próprio banco (bytea) porque o deploy não tem disco persistente.
+// Só os ids trafegam nas listagens; os bytes saem pela rota pública
+// /api/public/court-photos/:id, que o <img> consome direto.
+
+export const MAX_PHOTOS_PER_COURT = 8
+export const MAX_PHOTO_BYTES = 3 * 1024 * 1024
+const ALLOWED_PHOTO_MIME = ['image/jpeg', 'image/png', 'image/webp']
+
+export async function listCourtPhotos(courtId: string) {
+  await getCourt(courtId)
+  return prisma.courtPhoto.findMany({
+    where: { courtId },
+    select: { id: true, mimeType: true, sortOrder: true, createdAt: true },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+  })
+}
+
+export async function addCourtPhoto(courtId: string, input: { data: string; mimeType: string }) {
+  await getCourt(courtId)
+
+  if (!ALLOWED_PHOTO_MIME.includes(input.mimeType)) {
+    throw Object.assign(new Error('Formato inválido. Use JPG, PNG ou WEBP'), { statusCode: 400 })
+  }
+
+  const buffer = Buffer.from(input.data, 'base64')
+  if (buffer.length === 0) {
+    throw Object.assign(new Error('Arquivo vazio'), { statusCode: 400 })
+  }
+  if (buffer.length > MAX_PHOTO_BYTES) {
+    throw Object.assign(new Error('Imagem muito grande (máximo 3 MB)'), { statusCode: 400 })
+  }
+
+  const count = await prisma.courtPhoto.count({ where: { courtId } })
+  if (count >= MAX_PHOTOS_PER_COURT) {
+    throw Object.assign(
+      new Error(`Limite de ${MAX_PHOTOS_PER_COURT} fotos por quadra atingido`),
+      { statusCode: 409 },
+    )
+  }
+
+  const photo = await prisma.courtPhoto.create({
+    data: { courtId, mimeType: input.mimeType, data: buffer, sortOrder: count },
+    select: { id: true, mimeType: true, sortOrder: true, createdAt: true },
+  })
+  return photo
+}
+
+export async function deleteCourtPhoto(courtId: string, photoId: string) {
+  await getCourt(courtId)
+  const deleted = await prisma.courtPhoto.deleteMany({ where: { id: photoId, courtId } })
+  if (deleted.count === 0) {
+    throw Object.assign(new Error('Foto não encontrada'), { statusCode: 404 })
+  }
+}
+
+/** Bytes da foto — usada pela rota pública, sem contexto de tenant. */
+export async function getCourtPhotoRaw(photoId: string) {
+  return prisma.courtPhoto.findUnique({
+    where: { id: photoId },
+    select: { mimeType: true, data: true },
+  })
 }

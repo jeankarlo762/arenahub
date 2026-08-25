@@ -1,4 +1,4 @@
-﻿import { useEffect } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -9,6 +9,7 @@ import { Input } from '../../components/ui/Input'
 import { Textarea } from '../../components/ui/Textarea'
 import type { Court } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
+import { CourtPhotosField, type PendingPhoto } from './CourtPhotosField'
 
 const schema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -40,6 +41,9 @@ interface CourtFormProps {
 export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
   const isEdit = !!court
 
+  // Fotos escolhidas antes da quadra existir — enviadas logo após criá-la.
+  const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([])
+
   const {
     register,
     handleSubmit,
@@ -49,6 +53,7 @@ export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
 
   useEffect(() => {
     if (open) {
+      setPendingPhotos([])
       reset(
         court
           ? {
@@ -70,8 +75,19 @@ export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
         await courtsApi.updateCourt(court.id, data)
         toast.success('Quadra atualizada')
       } else {
-        await courtsApi.createCourt(data)
+        const created = await courtsApi.createCourt(data)
+        // Fotos escolhidas durante a criação só podem subir depois que a
+        // quadra existe — a falha de uma foto não desfaz a quadra criada.
+        let failed = 0
+        for (const photo of pendingPhotos) {
+          try {
+            await courtsApi.uploadCourtPhoto(created.id, { data: photo.data, mimeType: photo.mimeType })
+          } catch {
+            failed++
+          }
+        }
         toast.success('Quadra criada')
+        if (failed > 0) toast.error(`${failed} foto(s) não puderam ser enviadas`)
       }
       onSuccess()
       onClose()
@@ -133,6 +149,7 @@ export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
           {...register('capacity')}
         />
         <Textarea label="Descrição" {...register('description')} />
+        <CourtPhotosField courtId={court?.id} pending={pendingPhotos} onPendingChange={setPendingPhotos} />
       </div>
     </Modal>
   )

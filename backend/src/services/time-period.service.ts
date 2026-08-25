@@ -231,6 +231,9 @@ export function resolveBookingPricing(
   dayOfWeek: number,
   startTime: string,
   endTime: string,
+  // Gancho opcional para o Marketing aplicar promoções por horário — o mesmo
+  // ajuste que a disponibilidade mostra, para cobrar exatamente o exibido.
+  adjustSlot?: (pricing: SlotPricing, slotStart: string) => SlotPricing,
 ): { totalPrice: number; premium: boolean; periodLabel: string | null } {
   const start = timeToMinutes(startTime)
   const end = timeToMinutes(endTime)
@@ -242,7 +245,9 @@ export function resolveBookingPricing(
 
   for (let t = start; t < end; t += step) {
     const slotEnd = Math.min(t + step, end)
-    const pricing = resolveSlotPricing(periods, court, dayOfWeek, minutesToTime(t), minutesToTime(slotEnd))
+    const slotStart = minutesToTime(t)
+    const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(slotEnd))
+    const pricing = adjustSlot ? adjustSlot(base, slotStart) : base
     totalPrice += pricing.price
     if (pricing.premium) premium = true
     if (!periodLabel && pricing.periodLabel) periodLabel = pricing.periodLabel

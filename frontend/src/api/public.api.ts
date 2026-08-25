@@ -14,6 +14,8 @@ export interface PublicBookingItem {
   customerPhone: string
   customerEmail?: string
   totalPrice: number
+  /** Cupom de desconto — enviado no primeiro item, vale para o lote inteiro. */
+  couponCode?: string
 }
 
 // Per-item outcome of a batch booking submission — mirrors what the backend
@@ -37,6 +39,29 @@ export async function createBookingBatch(
   return res.data.results
 }
 
+/** Resultado do cupom aplicado ao lote (o desconto é dividido entre as reservas). */
+export interface BatchCouponResult {
+  code: string
+  discountPercent: number
+  discountAmount: number
+  totalBefore: number
+  totalAfter: number
+}
+
+// Igual a createBookingBatch, mas devolve também o que aconteceu com o cupom
+// enviado no lote (aplicado, ou o motivo de não ter valido).
+export async function createBookingBatchWithCoupon(
+  slug: string,
+  items: PublicBookingItem[],
+): Promise<{ results: BatchBookingItemResult[]; coupon: BatchCouponResult | null; couponError: string | null }> {
+  const res = await publicApi.post<{
+    results: BatchBookingItemResult[]
+    coupon: BatchCouponResult | null
+    couponError: string | null
+  }>(`/public/booking/${slug}/batch`, items)
+  return res.data
+}
+
 // ---------- Briefing público (link enviado pela equipe MK ao lead) ----------
 
 // GET /api/public/briefing/:token — resumo do lead + os templates ATIVOS
@@ -56,5 +81,50 @@ export async function submitBriefing(
 ): Promise<{ id: string; submittedAt: string }> {
   const urlType = type.toLowerCase()
   const res = await publicApi.post(`/public/briefing/${token}/${urlType}`, answers)
+  return res.data
+}
+
+// ---------- Marketing no link público ----------
+
+export interface PublicCouponResult {
+  valid: boolean
+  code: string
+  description: string | null
+  discountPercent: number
+  discountAmount: number
+  finalAmount: number
+}
+
+/** Confere o cupom digitado pelo cliente para um total de reserva. */
+export async function validateCoupon(
+  slug: string,
+  code: string,
+  amount: number,
+): Promise<PublicCouponResult> {
+  const res = await publicApi.post<PublicCouponResult>(`/public/booking/${slug}/validate-coupon`, { code, amount })
+  return res.data
+}
+
+export interface PublicPromotion {
+  id: string
+  name: string
+  type: 'DISCOUNT' | 'BUNDLE' | 'BUY_X_GET_Y'
+  scope: 'BAR_PRODUCTS' | 'COURTS' | 'TIME_SLOTS'
+  description: string | null
+  discountPercent: number | null
+  bundlePrice: number | null
+  buyQuantity: number | null
+  getQuantity: number | null
+  startTime: string | null
+  endTime: string | null
+  recurring: boolean
+  items: { name: string | null; role: 'BUY' | 'GET'; quantity: number }[]
+}
+
+/** Promoções que valem hoje (ou na data informada) na arena. */
+export async function listPublicPromotions(slug: string, date?: string): Promise<PublicPromotion[]> {
+  const res = await publicApi.get<PublicPromotion[]>(`/public/booking/${slug}/promotions`, {
+    params: date ? { date } : undefined,
+  })
   return res.data
 }

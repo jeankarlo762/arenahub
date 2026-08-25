@@ -276,9 +276,9 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
                           : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 hover:border-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20'
                       }`}
                     >
-                      <span className="flex items-center justify-center gap-1">
-                        {premium && <Crown size={10} className={isSelected ? 'text-white' : 'text-amber-500'} />}
-                        {slot.startTime}
+                      <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
+                        {premium && <Crown size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
+                        {slot.startTime} - {slot.endTime}
                       </span>
                       {isAvailable && Number(slot.price) > 0 && (
                         <span className="block text-[10px] leading-tight">

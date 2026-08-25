@@ -33,6 +33,13 @@ export const availabilityQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD'),
 })
 
+// Upload de foto da quadra: o arquivo chega em base64 (sem o prefixo data:),
+// já redimensionado pelo navegador. Tamanho/mime são validados no service.
+export const createCourtPhotoSchema = z.object({
+  data: z.string().min(1, 'Arquivo obrigatório'),
+  mimeType: z.string().min(1, 'Tipo do arquivo obrigatório'),
+})
+
 export const courtFiltersSchema = z.object({
   active: z.enum(['true', 'false']).optional(),
   type: z.string().optional(),

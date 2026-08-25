@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { UserRound, Plus, Shield, User as UserIcon, Search, Pencil, Eye, EyeOff, Clock } from 'lucide-react'
+import { UserRound, Plus, Shield, User as UserIcon, Search, Pencil, Trash2, Building2, Eye, EyeOff, Clock } from 'lucide-react'
 import * as superAdminApi from '../../api/superadmin.api'
 import type { Tenant, GlobalUser } from '../../types/tenant'
 import { Spinner } from '../../components/ui/Spinner'
@@ -43,6 +43,7 @@ export default function TenantUsersPage() {
   const [showCreatePassword, setShowCreatePassword] = useState(false)
   const [showEditPassword, setShowEditPassword] = useState(false)
   const [toggleConfirmUser, setToggleConfirmUser] = useState<GlobalUser | null>(null)
+  const [deleteConfirmUser, setDeleteConfirmUser] = useState<GlobalUser | null>(null)
 
   const createForm = useForm<CreateForm>({ resolver: zodResolver(createSchema), defaultValues: { role: 'OPERATOR' } })
   const editForm = useForm<EditForm>({ resolver: zodResolver(editSchema) })
@@ -137,6 +138,23 @@ export default function TenantUsersPage() {
     await handleToggle(user)
   }
 
+  // Hard delete — o backend recusa quando o usuário é o único admin da arena.
+  async function handleConfirmDelete() {
+    if (!deleteConfirmUser) return
+    const user = deleteConfirmUser
+    setActionId(user.id)
+    try {
+      await superAdminApi.deleteUser(user.id)
+      toast.success(`${user.name} excluído${user.tenantId ? ` de ${user.tenantName}` : ''}`)
+      setDeleteConfirmUser(null)
+      load()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao excluir usuário')
+    } finally {
+      setActionId(null)
+    }
+  }
+
   return (
     <SuperAdminLayout
       title="Usuários dos Tenants"
@@ -178,7 +196,18 @@ export default function TenantUsersPage() {
               {filtered.map((user) => (
                 <tr key={user.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                   <td className="px-5 py-4">
-                    <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300">{user.tenantName}</span>
+                    {user.tenantId ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300" title={`Arena do usuário: ${user.tenantName}`}>
+                        <Building2 size={11} />{user.tenantName}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400" title="Usuário sem arena vinculada">
+                        <Building2 size={11} />Sem arena
+                      </span>
+                    )}
+                    {user.tenantActive === false && (
+                      <span className="block mt-1 text-[11px] font-medium text-red-500 dark:text-red-400">Arena inativa</span>
+                    )}
                     {user.tenantTrialExpiresAt && (
                       <span className="flex items-center gap-1 mt-1 text-[11px] font-medium text-orange-600 dark:text-orange-400" title="Login temporário da arena">
                         <Clock size={10} />
@@ -223,6 +252,14 @@ export default function TenantUsersPage() {
                         }`}
                       >
                         {actionId === user.id ? <Spinner size="sm" /> : user.active ? 'Desativar' : 'Ativar'}
+                      </button>
+                      <button
+                        onClick={() => setDeleteConfirmUser(user)}
+                        disabled={actionId === user.id}
+                        title="Excluir usuário permanentemente"
+                        className="text-xs font-medium px-3 py-1.5 rounded-lg text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
+                      >
+                        <Trash2 size={12} />Excluir
                       </button>
                     </div>
                   </td>
@@ -333,6 +370,16 @@ export default function TenantUsersPage() {
         message={`Desativar o acesso de "${toggleConfirmUser?.name}"? ${toggleConfirmUser?.role === 'ADMIN' ? 'Este usuário é administrador da arena. ' : ''}Ele perde o login imediatamente.`}
         confirmLabel="Desativar"
         loading={actionId === toggleConfirmUser?.id}
+      />
+
+      <ConfirmDialog
+        open={!!deleteConfirmUser}
+        onClose={() => setDeleteConfirmUser(null)}
+        onConfirm={handleConfirmDelete}
+        title="Excluir usuário"
+        message={`Excluir permanentemente "${deleteConfirmUser?.name}" (${deleteConfirmUser?.email})${deleteConfirmUser?.tenantId ? ` da arena ${deleteConfirmUser.tenantName}` : ''}? Esta ação não pode ser desfeita — para apenas bloquear o acesso, use "Desativar".`}
+        confirmLabel="Excluir"
+        loading={actionId === deleteConfirmUser?.id}
       />
     </SuperAdminLayout>
   )

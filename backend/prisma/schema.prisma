@@ -88,6 +88,8 @@ model Court {
   tournaments  Tournament[]
   rentals      Rental[]
   timePeriods  TimePeriod[]
+  photos       CourtPhoto[]
+  promotionItems PromotionItem[]
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
@@ -112,6 +114,22 @@ model Schedule {
 // e um valor promocional. Vale para todas as quadras (courtId null) ou apenas
 // para uma quadra específica.
 // weekdays: JSON com os dias da semana (0=Dom .. 6=Sáb); "[]" = todos os dias.
+
+// Fotos da quadra — guardadas no banco (bytea) e servidas pela rota pública
+// /api/public/court-photos/:id, usada tanto pelo painel quanto pelo link público.
+model CourtPhoto {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  courtId   String
+  court     Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  mimeType  String
+  data      Bytes
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([courtId])
+  @@index([tenantId])
+}
 model TimePeriod {
   id         String   @id @default(cuid())
   tenantId   String?
@@ -154,6 +172,9 @@ model Booking {
   // (TimePeriod.premium) — identifica o agendamento na agenda e nos relatórios.
   premium        Boolean   @default(false)
   periodLabel    String?   // nome da faixa aplicada (ex.: "Horário nobre")
+  // Cupom de desconto aplicado na reserva (link público)
+  couponCode     String?
+  discountAmount Decimal   @default(0)
   notes          String?
   payment            Payment?
   reminderSentAt     DateTime? // marca quando a mensagem de confirmação de presença foi enviada
@@ -224,6 +245,7 @@ model BarProduct {
   stockQuantity Int? // controle de estoque opcional — null = não controlado
   active        Boolean        @default(true)
   items         BarOrderItem[]
+  promotionItems PromotionItem[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
@@ -722,3 +744,104 @@ model AuditLog {
   @@index([tenantId, entity])
 }
 
+
+// ─── Marketing ─────────────────────────────────────────────────────────────
+
+/// Cupom de desconto usado no link público de agendamento. O código é sempre
+/// gravado em MAIÚSCULO e é único dentro da arena.
+model Coupon {
+  id           String   @id @default(cuid())
+  tenantId     String?
+  code         String
+  description  String?
+  /// Percentual de desconto (0-100) aplicado sobre o total da reserva.
+  discountPercent Decimal
+  /// Valor mínimo da reserva para o cupom valer (opcional).
+  minAmount    Decimal?
+  /// Teto de desconto em reais (opcional) — protege percentuais altos.
+  maxDiscount  Decimal?
+  /// Data/hora em que o cupom deixa de valer (opcional = sem expiração).
+  expiresAt    DateTime?
+  /// Limite total de usos (opcional = ilimitado).
+  maxUses      Int?
+  usedCount    Int      @default(0)
+  active       Boolean  @default(true)
+  redemptions  CouponRedemption[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+/// Registro de cada uso de cupom — alimenta o contador e o histórico.
+model CouponRedemption {
+  id            String   @id @default(cuid())
+  tenantId      String?
+  couponId      String
+  coupon        Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  bookingId     String?
+  customerName  String?
+  customerPhone String?
+  /// Valor do desconto concedido nesta reserva.
+  amount        Decimal  @default(0)
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([couponId])
+}
+
+/// Promoção da arena: desconto, venda casada ou compre-e-leve, valendo em dias
+/// fixos da semana (recorrente) ou em um período com data de início e fim.
+model Promotion {
+  id          String   @id @default(cuid())
+  tenantId    String?
+  name        String
+  /// DISCOUNT | BUNDLE (venda casada) | BUY_X_GET_Y (compre 1 leve 2)
+  type        String   @default("DISCOUNT")
+  /// BAR_PRODUCTS (itens do bar) | COURTS (quadras) | TIME_SLOTS (horários)
+  scope       String   @default("BAR_PRODUCTS")
+  description String?
+  /// DISCOUNT: percentual aplicado nos itens/quadras/horários selecionados.
+  discountPercent Decimal?
+  /// BUNDLE: preço fechado do combo.
+  bundlePrice Decimal?
+  /// BUY_X_GET_Y: leve `getQuantity` pagando `buyQuantity`.
+  buyQuantity Int?
+  getQuantity Int?
+  /// Recorrente: vale sempre nos dias da semana marcados (JSON [0-6]).
+  recurring   Boolean  @default(false)
+  weekdays    String   @default("[]")
+  /// Temporária: vale entre as duas datas (inclusive).
+  startDate   DateTime?
+  endDate     DateTime?
+  /// Faixa de horário opcional em que a promoção vale (HH:MM).
+  startTime   String?
+  endTime     String?
+  active      Boolean  @default(true)
+  items       PromotionItem[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+/// Item alcançado por uma promoção: produto do bar ou quadra.
+/// `role` separa o que se compra do que se leva (compre 1 leve 2).
+model PromotionItem {
+  id           String     @id @default(cuid())
+  tenantId     String?
+  promotionId  String
+  promotion    Promotion  @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  barProductId String?
+  barProduct   BarProduct? @relation(fields: [barProductId], references: [id], onDelete: Cascade)
+  courtId      String?
+  court        Court?     @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  /// BUY (leva parte no combo/compra) | GET (item bonificado)
+  role         String     @default("BUY")
+  quantity     Int        @default(1)
+  createdAt    DateTime   @default(now())
+
+  @@index([tenantId])
+  @@index([promotionId])
+}

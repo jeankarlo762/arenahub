@@ -6,6 +6,7 @@ import {
   updateScheduleSchema,
   availabilityQuerySchema,
   courtFiltersSchema,
+  createCourtPhotoSchema,
 } from '../schemas/court.schema'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
@@ -69,4 +70,27 @@ export async function updateSchedule(
 ) {
   const input = updateScheduleSchema.parse(request.body)
   return reply.send(await courtService.updateCourtSchedule(request.params.id, input))
+}
+
+export async function listPhotos(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  return reply.send(await courtService.listCourtPhotos(request.params.id))
+}
+
+export async function addPhoto(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const input = createCourtPhotoSchema.parse(request.body)
+  return reply.status(201).send(await courtService.addCourtPhoto(request.params.id, input))
+}
+
+export async function deletePhoto(
+  request: FastifyRequest<{ Params: { id: string; photoId: string } }>,
+  reply: FastifyReply,
+) {
+  await courtService.deleteCourtPhoto(request.params.id, request.params.photoId)
+  return reply.status(204).send()
 }
