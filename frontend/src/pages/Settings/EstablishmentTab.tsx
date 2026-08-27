@@ -3,7 +3,6 @@ import toast from 'react-hot-toast'
 import { Clock, Loader2 } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import * as settingsApi from '../../api/settings.api'
-import { TimePeriodsSection } from './TimePeriodsSection'
 import type { DayHours } from '../../api/settings.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 
@@ -126,8 +125,6 @@ export function EstablishmentTab() {
         </div>
       </div>
     </div>
-
-    <TimePeriodsSection />
     </div>
   )
 }

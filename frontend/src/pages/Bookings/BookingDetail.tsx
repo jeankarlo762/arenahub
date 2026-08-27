@@ -1,7 +1,7 @@
 ﻿import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ClipboardList, Globe, Crown } from 'lucide-react'
+import { ClipboardList, Globe, Crown, Trash2 } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
@@ -12,8 +12,10 @@ import { PaymentForm } from './PaymentForm'
 import type { Booking } from '../../types/booking'
 import type { BarOrder } from '../../types/bar'
 import * as bookingsApi from '../../api/bookings.api'
+import { useAuthStore } from '../../store/auth.store'
 import { formatCurrency, BOOKING_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '../../utils/format'
 import { formatDate, formatDateTime } from '../../utils/date'
+import { errMsg } from '../../utils/apiError'
 
 interface BookingDetailProps {
   open: boolean
@@ -28,12 +30,31 @@ function getBookingEndDateTime(booking: Booking): Date {
 
 export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDetailProps) {
   const navigate = useNavigate()
+  const { user } = useAuthStore()
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [paymentFormOpen, setPaymentFormOpen] = useState(false)
   const [comandaFormOpen, setComandaFormOpen] = useState(false)
   const [comandaDetailOpen, setComandaDetailOpen] = useState(false)
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null)
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  async function handleDelete() {
+    setDeleting(true)
+    try {
+      await bookingsApi.deleteBooking(booking.id)
+      toast.success('Agendamento excluído')
+      setDeleteConfirmOpen(false)
+      onSuccess()
+      onClose()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao excluir agendamento')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   async function changeStatus(status: string) {
     setUpdatingStatus(true)
@@ -67,7 +88,16 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
         onClose={onClose}
         title="Detalhes do Agendamento"
         size="md"
-        footer={<Button variant="secondary" onClick={onClose}>Fechar</Button>}
+        footer={
+          <>
+            {isAdmin && (
+              <Button variant="danger" onClick={() => setDeleteConfirmOpen(true)} className="mr-auto">
+                <Trash2 size={14} /> Excluir
+              </Button>
+            )}
+            <Button variant="secondary" onClick={onClose}>Fechar</Button>
+          </>
+        }
       >
         <div className="flex flex-col gap-5">
           <div className="flex items-center justify-between">
@@ -208,6 +238,16 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
         message="Tem certeza que deseja cancelar este agendamento? Essa ação não pode ser desfeita."
         confirmLabel="Cancelar Agendamento"
         loading={updatingStatus}
+      />
+
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        onClose={() => setDeleteConfirmOpen(false)}
+        onConfirm={handleDelete}
+        title="Excluir agendamento"
+        message="Excluir este agendamento apaga o registro (e o pagamento vinculado, se houver) permanentemente. Essa ação não pode ser desfeita."
+        confirmLabel="Excluir"
+        loading={deleting}
       />
 
       {/* Step 1: Define número e cliente da comanda */}

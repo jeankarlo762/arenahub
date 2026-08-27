@@ -7,6 +7,7 @@ import { sendMessage as sendWhatsApp } from '../services/baileys.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
 import { getActivePeriods, resolveBookingPricing } from '../services/time-period.service'
+import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
 import {
   listCourtDiscountPromotions,
@@ -106,12 +107,15 @@ async function createValidatedPublicBooking(
   // O valor cobrado segue as faixas configuradas pela arena (valor próprio da
   // faixa e promoção quando houver); sem faixa, cai no preço da quadra.
   const periods = await getActivePeriods(tenant.id)
+  // Preço individual por horário de início (Configurações → Horários).
+  const slotOverrides = await getCourtSlotPriceMap(court.id)
   // Promoções do Marketing que valem nesta quadra/dia entram no mesmo cálculo,
   // para cobrar exatamente o valor que a página exibiu.
   const courtPromotions = await listCourtDiscountPromotions(tenant.id, court.id, body.date)
   const pricing = resolveBookingPricing(
     periods, court, dayOfWeek, body.startTime, body.endTime,
     (slotPricing, slotStart) => applyPromotionToSlotPrice(slotPricing, pickPromotionForSlot(courtPromotions, slotStart)),
+    slotOverrides,
   )
   const totalPrice = pricing.totalPrice
 

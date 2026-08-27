@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { MapPin, Clock, ChevronLeft, CalendarDays, CheckCircle, Check, Crown, Tag } from 'lucide-react'
+import { MapPin, ChevronLeft, ChevronRight, CalendarDays, CheckCircle, Check, Crown, Tag } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -54,8 +54,9 @@ interface AvailabilitySlot {
   periodLabel?: string | null
 }
 
-type Step = 'courts' | 'date' | 'slots' | 'form' | 'success'
+type Step = 'courts' | 'slots' | 'form' | 'success'
 
+const WEEKDAY_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
 
 function brl(v: number): string {
   return `R$ ${Number(v).toFixed(2).replace('.', ',')}`
@@ -104,7 +105,6 @@ export default function PublicBookingPage() {
   const [step, setStep] = useState<Step>('courts')
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
   const [selectedDate, setSelectedDate] = useState('')
-  const dateInputRef = useRef<HTMLInputElement>(null)
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedTimes, setSelectedTimes] = useState<string[]>([])
@@ -326,7 +326,7 @@ export default function PublicBookingPage() {
     setConfirmedTimes([]); setFailedTimes([])
   }
 
-  const steps: Step[] = ['courts', 'date', 'slots', 'form']
+  const steps: Step[] = ['courts', 'slots', 'form']
   const stepIndex = steps.indexOf(step)
 
   return (
@@ -361,9 +361,8 @@ export default function PublicBookingPage() {
 
         {/* Step: Choose court */}
         {step === 'courts' && (
-          <div className="flex flex-col gap-4">
-            <PromotionsBanner promotions={promotions} />
-            <h2 className="text-lg font-bold text-gray-800">Escolha a quadra</h2>
+          <div className="flex flex-col gap-3">
+            <h2 className="text-lg font-bold text-gray-800">Espaços disponíveis</h2>
             {courts.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-10">Nenhuma quadra disponível no momento.</p>
             ) : (
@@ -371,120 +370,61 @@ export default function PublicBookingPage() {
                 <button
                   key={court.id}
                   type="button"
-                  onClick={() => { setSelectedCourt(court); setStep('date') }}
-                  className="bg-white rounded-2xl border border-gray-200 p-4 text-left hover:border-orange-400 hover:shadow-lg transition-all active:scale-[0.99]"
+                  onClick={() => {
+                    setSelectedCourt(court)
+                    setSelectedDate(today)
+                    setSelectedTimes([])
+                    setStep('slots')
+                  }}
+                  className="relative w-full h-36 rounded-2xl overflow-hidden text-left shadow-sm active:scale-[0.99] transition-transform"
                 >
-                  <CourtPhotos court={court} />
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-gray-900">{court.name}</p>
-                      <p className="text-sm text-gray-500">{court.type}</p>
+                  <CourtCardImage court={court} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+                  {Number(court.pricePerSlot) > 0 && (
+                    <span className="absolute top-2 right-2 bg-white/90 text-orange-600 text-xs font-bold px-2.5 py-1 rounded-full shadow">
+                      {brl(Number(court.pricePerSlot))}
+                    </span>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 p-3 flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-white text-base drop-shadow leading-tight">{court.name}</p>
+                      {court.type && <p className="text-orange-300 text-xs font-semibold truncate">{court.type}</p>}
+                      {court.description && <p className="text-white/70 text-[11px] truncate">{court.description}</p>}
                     </div>
-                    {Number(court.pricePerSlot) > 0 && (
-                      <span className="shrink-0 bg-orange-50 text-orange-600 text-sm font-bold px-2.5 py-1 rounded-full">
-                        {brl(Number(court.pricePerSlot))}
-                      </span>
-                    )}
+                    <span className="shrink-0 w-8 h-8 rounded-full bg-white/20 backdrop-blur flex items-center justify-center text-white">
+                      <ChevronRight size={16} />
+                    </span>
                   </div>
-                  {court.description && <p className="text-xs text-gray-400 mt-2">{court.description}</p>}
                 </button>
               ))
             )}
           </div>
         )}
 
-        {/* Step: Choose date */}
-        {step === 'date' && selectedCourt && (
-          <div className="flex flex-col gap-4">
-            <BackButton onClick={() => setStep('courts')} />
-            <SummaryChip label="Quadra" value={selectedCourt.name} />
-            <h2 className="text-lg font-bold text-gray-800">Escolha a data</h2>
-            {/*
-              O <input type="date"> nativo renderiza de forma inconsistente entre
-              navegadores (no WebView do WhatsApp/iOS ele aparece em branco, sem
-              placeholder nem ícone visível). Por isso ele fica invisível — quem o
-              usuário vê é o cartão abaixo, que sempre mostra o mesmo ícone + texto.
-              O toque no cartão dispara showPicker() explicitamente, porque em vários
-              navegadores/webviews mobile um input invisível (opacity-0) não abre o
-              calendário nativo de forma confiável apenas recebendo o clique.
-            */}
-            <label
-              className="relative block"
-              onClick={() => {
-                const input = dateInputRef.current
-                if (!input) return
-                if (typeof input.showPicker === 'function') {
-                  try { input.showPicker() } catch { /* ignore — falls back to native tap behavior */ }
-                }
-              }}
-            >
-              <input
-                ref={dateInputRef}
-                type="date"
-                min={today}
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                aria-label="Escolher data do agendamento"
-                className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              />
-              <div
-                className={`flex w-full items-center gap-3 rounded-xl border-2 px-4 py-4 transition-colors peer-focus:border-orange-400 peer-focus:ring-2 peer-focus:ring-orange-200 ${
-                  selectedDate ? 'border-orange-300 bg-orange-50' : 'border-gray-200 bg-white'
-                }`}
-              >
-                <CalendarDays size={22} className={`shrink-0 ${selectedDate ? 'text-orange-500' : 'text-gray-400'}`} />
-                <span className={`truncate text-base font-medium ${selectedDate ? 'text-gray-900' : 'text-gray-400'}`}>
-                  {selectedDate
-                    ? new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })
-                    : 'Toque para escolher a data'}
-                </span>
-              </div>
-            </label>
-            {selectedDate && (
-              <div className="flex items-center gap-2 text-sm text-gray-700 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2">
-                <CheckCircle size={16} className="text-orange-500 shrink-0" />
-                <span>Data escolhida: <strong className="capitalize">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</strong></span>
-              </div>
-            )}
-            <Button
-              size="lg"
-              onClick={() => { if (selectedDate) { setSelectedTimes([]); setStep('slots') } }}
-              disabled={!selectedDate}
-              className="w-full rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
-            >
-              <Clock size={18} />
-              Ver horários disponíveis
-            </Button>
-          </div>
-        )}
-
-        {/* Step: Choose slots (multi) */}
+        {/* Step: Choose date + slots (multi) */}
         {step === 'slots' && selectedCourt && selectedDate && (
-          <div className="flex flex-col gap-4 pb-24">
-            <BackButton onClick={() => { setSelectedTimes([]); setStep('date') }} />
+          <div className="flex flex-col gap-4 pb-28">
+            <BackButton onClick={() => { setSelectedTimes([]); setSelectedCourt(null); setStep('courts') }} />
 
-            <div className="bg-white rounded-2xl border border-gray-200 p-4 flex justify-between">
-              <div>
-                <p className="text-xs font-medium text-gray-400 uppercase">Quadra</p>
-                <p className="font-semibold text-gray-900">{selectedCourt.name}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-xs font-medium text-gray-400 uppercase">Data</p>
-                <p className="font-semibold text-gray-900">
-                  {new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}
-                </p>
-              </div>
+            <div>
+              <h2 className="text-xl font-bold text-gray-900 leading-tight">{selectedCourt.name}</h2>
+              {selectedCourt.type && <p className="text-sm text-gray-500">{selectedCourt.type}</p>}
             </div>
 
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-800">Horários</h2>
-              <span className="text-xs text-gray-400">Selecione um ou mais</span>
-            </div>
+            <CourtPhotoCarousel court={selectedCourt} />
+
+            <DateStrip
+              value={selectedDate}
+              minDate={today}
+              onChange={(d) => { setSelectedDate(d); setSelectedTimes([]) }}
+            />
+
+            <PromotionsBanner promotions={promotions} />
 
             {slots.some((s) => s.premium) && (
               <p className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                 <Crown size={13} className="text-amber-500 shrink-0" />
-                Horários com borda dourada são <strong>horários nobres</strong>.
+                Horários com destaque dourado são <strong>horários nobres</strong>.
               </p>
             )}
 
@@ -493,14 +433,11 @@ export default function PublicBookingPage() {
             ) : slots.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-8">Nenhum horário disponível para esta data.</p>
             ) : (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="flex flex-col gap-2">
                 {slots.map((slot, i) => {
                   const isSelected = selectedTimes.includes(slot.startTime)
                   const isPast = isSlotPast(selectedDate, slot.startTime)
                   const disabled = !slot.available || isPast
-                  // Horário nobre: borda dourada (mantida mesmo quando o
-                  // horário já está selecionado, para o cliente continuar
-                  // enxergando que aquele horário é premium).
                   const premiumStyle = slot.premium && !disabled
                   return (
                     <button
@@ -509,53 +446,52 @@ export default function PublicBookingPage() {
                       disabled={disabled}
                       onClick={() => !disabled && toggleTime(slot.startTime)}
                       title={slot.premium ? `${slot.periodLabel ?? 'Horário nobre'}` : undefined}
-                      className={`relative p-2.5 rounded-xl text-center transition-all ${
-                        premiumStyle ? 'border-2 shadow-sm' : 'border'
-                      } ${
+                      className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
                         disabled
-                          ? 'bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed'
+                          ? 'bg-gray-50 border-gray-100 cursor-not-allowed'
                           : isSelected
-                          ? premiumStyle
-                            ? 'bg-orange-500 border-amber-400 text-white shadow-md'
-                            : 'bg-orange-500 border-orange-500 text-white shadow-md'
+                          ? 'bg-orange-50 border-orange-400 shadow-sm'
                           : premiumStyle
-                          ? 'bg-amber-50 border-amber-400 text-amber-900 hover:border-amber-500'
-                          : 'bg-white border-gray-200 text-gray-700 hover:border-orange-400'
+                          ? 'bg-amber-50 border-amber-300 hover:border-amber-400'
+                          : 'bg-white border-gray-200 hover:border-orange-300'
                       }`}
                     >
-                      {isSelected && (
-                        <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-green-500 flex items-center justify-center">
-                          <Check size={12} className="text-white" />
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
+                          isSelected ? 'bg-green-500' : 'border-2 border-gray-300'
+                        }`}>
+                          {isSelected && <Check size={13} className="text-white" />}
                         </span>
-                      )}
-                      {premiumStyle && (
-                        <span className={`flex items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wide ${isSelected ? 'text-amber-100' : 'text-amber-600'}`}>
-                          <Crown size={9} /> Premium
-                        </span>
-                      )}
-                      <span className="flex items-center justify-center gap-1 text-[11px] sm:text-sm font-semibold whitespace-nowrap">
-                        <Clock size={11} className="hidden sm:inline shrink-0" /> {slot.startTime} - {slot.endTime}
-                      </span>
-                      {Number(slot.price) > 0 && !isPast && (
-                        <span className="block text-[11px] font-medium leading-tight">
-                          {slot.promo && (
-                            <span className={`block line-through ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
-                              {brl(Number(slot.basePrice))}
+                        <div className="min-w-0">
+                          <p className={`font-semibold text-sm whitespace-nowrap ${disabled ? 'text-gray-300' : 'text-gray-900'}`}>
+                            {slot.startTime} às {slot.endTime}
+                          </p>
+                          {premiumStyle && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase text-amber-600">
+                              <Crown size={9} /> Premium
                             </span>
                           )}
-                          <span className={isSelected ? 'text-white/90' : slot.promo ? 'text-green-600' : 'text-orange-600'}>
-                            {brl(Number(slot.price))}
+                          {isPast && <span className="text-[11px] text-gray-300">Encerrado</span>}
+                          {!isPast && !slot.available && <span className="text-[11px] text-gray-300">Ocupado</span>}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        {slot.promo && !isPast && slot.available && (
+                          <span className="inline-block mb-0.5 text-[10px] font-bold uppercase text-white bg-green-500 px-1.5 py-0.5 rounded-full">
+                            {slot.promoLabel ?? 'Promoção'}
                           </span>
-                        </span>
-                      )}
-                      {slot.promo && !isPast && slot.available && (
-                        <span className={`block text-[9px] font-semibold uppercase ${isSelected ? 'text-white/80' : 'text-green-600'}`}>
-                          {slot.promoLabel ?? 'Promoção'}
-                        </span>
-                      )}
-                      {isPast
-                        ? <span className="block text-[10px]">Encerrado</span>
-                        : !slot.available && <span className="block text-[10px]">Ocupado</span>}
+                        )}
+                        {Number(slot.price) > 0 && !isPast && (
+                          <div>
+                            {slot.promo && (
+                              <p className="text-[11px] text-gray-400 line-through">{brl(Number(slot.basePrice))}</p>
+                            )}
+                            <p className={`font-bold text-sm ${slot.promo ? 'text-green-600' : 'text-gray-900'}`}>
+                              {brl(Number(slot.price))}
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     </button>
                   )
                 })}
@@ -564,20 +500,22 @@ export default function PublicBookingPage() {
 
             {/* Sticky summary bar */}
             {selectedTimes.length > 0 && (
-              <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-2xl px-4 py-3">
-                <div className="max-w-lg mx-auto flex items-center gap-3">
-                  <div className="flex-1">
-                    <p className="text-xs text-gray-500">{selectedTimes.length} horário(s) · {brl(totalPrice)}</p>
-                    <p className="text-sm font-semibold text-gray-900">Total selecionado</p>
+              <div className="fixed bottom-0 left-0 right-0 px-4 pb-4 pt-3 bg-gradient-to-t from-white via-white/95 to-transparent">
+                <button
+                  type="button"
+                  onClick={() => setStep('form')}
+                  className="max-w-lg mx-auto w-full flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-orange-500 to-red-500 px-5 py-4 text-white shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
+                >
+                  <div className="text-left">
+                    <p className="text-sm font-bold">
+                      {selectedTimes.length} horário{selectedTimes.length > 1 ? 's' : ''} selecionado{selectedTimes.length > 1 ? 's' : ''}
+                    </p>
+                    <p className="text-xs text-white/80">{brl(totalPrice)}</p>
                   </div>
-                  <Button
-                    size="lg"
-                    onClick={() => setStep('form')}
-                    className="rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
-                  >
-                    Continuar
-                  </Button>
-                </div>
+                  <span className="flex items-center gap-1 font-semibold text-sm shrink-0">
+                    Continuar <ChevronRight size={16} />
+                  </span>
+                </button>
               </div>
             )}
           </div>
@@ -811,37 +749,133 @@ function PromotionsBanner({ promotions }: { promotions: PublicPromotion[] }) {
   )
 }
 
-// Fotos da quadra: capa grande + miniaturas das demais. Cai no imageUrl antigo
-// quando a arena ainda não subiu nenhuma foto.
-function CourtPhotos({ court }: { court: PublicCourt }) {
+// Imagem de fundo do card da quadra na listagem (foto cadastrada, imageUrl
+// antigo, ou um gradiente de fallback quando não há nenhuma).
+function CourtCardImage({ court }: { court: PublicCourt }) {
+  const photo = court.photos?.[0]
+  const src = photo ? publicCourtPhotoUrl(photo.id) : court.imageUrl
+
+  if (!src) {
+    return (
+      <div className="absolute inset-0 bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center">
+        <MapPin className="text-white/40" size={32} />
+      </div>
+    )
+  }
+  return <img src={src} alt={court.name} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+}
+
+// Foto principal grande + carrossel de miniaturas circulares (toque para
+// trocar a foto em destaque). Cai no imageUrl antigo sem carrossel quando a
+// arena ainda não subiu nenhuma foto nova.
+function CourtPhotoCarousel({ court }: { court: PublicCourt }) {
   const photos = court.photos ?? []
+  const [active, setActive] = useState(0)
 
   if (photos.length === 0) {
     if (!court.imageUrl) return null
-    return <img src={court.imageUrl} alt={court.name} className="w-full h-36 object-cover rounded-xl mb-3 bg-gray-50" />
+    return <img src={court.imageUrl} alt={court.name} className="w-full h-40 object-cover rounded-2xl bg-gray-100" />
   }
 
+  const activePhoto = photos[Math.min(active, photos.length - 1)]
+
   return (
-    <div className="mb-3 flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <img
-        src={publicCourtPhotoUrl(photos[0].id)}
+        src={publicCourtPhotoUrl(activePhoto.id)}
         alt={court.name}
         loading="lazy"
-        className="w-full h-40 object-cover rounded-xl bg-gray-50"
+        className="w-full h-40 object-cover rounded-2xl bg-gray-100"
       />
       {photos.length > 1 && (
-        <div className="flex gap-1.5 overflow-x-auto">
-          {photos.slice(1).map((photo) => (
-            <img
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {photos.map((photo, i) => (
+            <button
               key={photo.id}
-              src={publicCourtPhotoUrl(photo.id)}
-              alt={`${court.name} — foto`}
-              loading="lazy"
-              className="h-14 w-20 shrink-0 object-cover rounded-lg bg-gray-50"
-            />
+              type="button"
+              onClick={() => setActive(i)}
+              className={`shrink-0 w-14 h-14 rounded-full overflow-hidden border-2 transition-colors ${
+                i === active ? 'border-orange-500' : 'border-transparent'
+              }`}
+            >
+              <img src={publicCourtPhotoUrl(photo.id)} alt="" loading="lazy" className="w-full h-full object-cover" />
+            </button>
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+// Faixa de dias da semana com paginação — troca o <input type="date"> nativo
+// (que renderiza em branco em vários WebViews mobile) por um seletor visual
+// com o mesmo padrão do link "Agendei Quadras": mês centralizado no topo,
+// setas para navegar de 7 em 7 dias, dia selecionado em destaque.
+function DateStrip({ value, minDate, onChange }: { value: string; minDate: string; onChange: (date: string) => void }) {
+  const [windowStart, setWindowStart] = useState(() => new Date((value || minDate) + 'T00:00:00'))
+
+  function toISO(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(windowStart)
+    d.setDate(d.getDate() + i)
+    return d
+  })
+
+  function shiftWeek(delta: number) {
+    const next = new Date(windowStart)
+    next.setDate(next.getDate() + delta * 7)
+    if (delta < 0 && toISO(next) < minDate) return
+    setWindowStart(next)
+  }
+
+  const monthName = windowStart.toLocaleDateString('pt-BR', { month: 'long' })
+  const monthLabel = `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)} ${windowStart.getFullYear()}`
+  const canGoPrev = toISO(windowStart) > minDate
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-center text-sm font-bold text-gray-800">{monthLabel}</p>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          disabled={!canGoPrev}
+          onClick={() => shiftWeek(-1)}
+          className="p-1 text-orange-500 disabled:text-gray-300 disabled:cursor-not-allowed"
+        >
+          <ChevronLeft size={18} />
+        </button>
+        <div className="flex-1 grid grid-cols-7 gap-1">
+          {days.map((d) => {
+            const iso = toISO(d)
+            const disabled = iso < minDate
+            const selected = iso === value
+            return (
+              <button
+                key={iso}
+                type="button"
+                disabled={disabled}
+                onClick={() => onChange(iso)}
+                className={`flex flex-col items-center gap-0.5 rounded-xl py-2 text-xs font-semibold transition-colors ${
+                  disabled
+                    ? 'text-gray-300 cursor-not-allowed'
+                    : selected
+                    ? 'bg-orange-500 text-white shadow'
+                    : 'text-gray-600 hover:bg-orange-50'
+                }`}
+              >
+                <span className="text-[10px] uppercase opacity-80">{WEEKDAY_SHORT[d.getDay()]}</span>
+                <span>{d.getDate()}</span>
+              </button>
+            )
+          })}
+        </div>
+        <button type="button" onClick={() => shiftWeek(1)} className="p-1 text-orange-500">
+          <ChevronRight size={18} />
+        </button>
+      </div>
     </div>
   )
 }
@@ -858,14 +892,5 @@ function BackButton({ onClick }: { onClick: () => void }) {
       </span>
       Voltar
     </button>
-  )
-}
-
-function SummaryChip({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="bg-white rounded-2xl border border-gray-200 p-4">
-      <p className="text-xs font-medium text-gray-400 uppercase mb-0.5">{label}</p>
-      <p className="font-semibold text-gray-900">{value}</p>
-    </div>
   )
 }

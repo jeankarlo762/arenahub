@@ -186,8 +186,12 @@ export function resolveSlotPricing(
   dayOfWeek: number,
   startTime: string,
   endTime: string,
+  // Preço individual por horário de início (configurado em Configurações →
+  // Horários) — sobrescreve o valor único da quadra quando presente, antes
+  // de qualquer faixa de horário ser considerada.
+  slotOverrides?: Record<string, number>,
 ): SlotPricing {
-  const courtPrice = toNumber(court.pricePerSlot) ?? 0
+  const courtPrice = slotOverrides?.[startTime] ?? toNumber(court.pricePerSlot) ?? 0
 
   let best: TimePeriodDTO | null = null
   for (const period of periods) {
@@ -234,6 +238,7 @@ export function resolveBookingPricing(
   // Gancho opcional para o Marketing aplicar promoções por horário — o mesmo
   // ajuste que a disponibilidade mostra, para cobrar exatamente o exibido.
   adjustSlot?: (pricing: SlotPricing, slotStart: string) => SlotPricing,
+  slotOverrides?: Record<string, number>,
 ): { totalPrice: number; premium: boolean; periodLabel: string | null } {
   const start = timeToMinutes(startTime)
   const end = timeToMinutes(endTime)
@@ -246,7 +251,7 @@ export function resolveBookingPricing(
   for (let t = start; t < end; t += step) {
     const slotEnd = Math.min(t + step, end)
     const slotStart = minutesToTime(t)
-    const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(slotEnd))
+    const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(slotEnd), slotOverrides)
     const pricing = adjustSlot ? adjustSlot(base, slotStart) : base
     totalPrice += pricing.price
     if (pricing.premium) premium = true

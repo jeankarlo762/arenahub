@@ -75,13 +75,20 @@ const inputClass =
   'w-full rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none'
 const labelClass = 'text-xs font-medium text-gray-600 dark:text-gray-400 block mb-1'
 
+interface TimePeriodsSectionProps {
+  /** Quando informado, novas faixas já nascem com essa quadra selecionada. */
+  defaultCourtId?: string
+  /** Quando informado, só mostra faixas desta quadra + as que valem para "todas as quadras". */
+  filterCourtId?: string
+}
+
 /**
  * Faixas de horário da arena: o dono escolhe os períodos que quiser
  * (13:00–15:00, 13:00–14:00, ...), marca quais são horário nobre, define o
  * valor de cada faixa e uma promoção opcional. Refletido no módulo de Quadras
  * e no link público de agendamento.
  */
-export function TimePeriodsSection() {
+export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriodsSectionProps = {}) {
   const [periods, setPeriods] = useState<TimePeriod[]>([])
   const [courts, setCourts] = useState<Court[]>([])
   const [loading, setLoading] = useState(true)
@@ -89,6 +96,10 @@ export function TimePeriodsSection() {
   const [editing, setEditing] = useState<string | null>(null) // id da faixa ou 'new'
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const [deleting, setDeleting] = useState<TimePeriod | null>(null)
+
+  const visiblePeriods = filterCourtId
+    ? periods.filter((p) => !p.courtId || p.courtId === filterCourtId)
+    : periods
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -110,7 +121,7 @@ export function TimePeriodsSection() {
 
   function startNew() {
     setEditing('new')
-    setDraft(EMPTY_DRAFT)
+    setDraft(defaultCourtId ? { ...EMPTY_DRAFT, courtId: defaultCourtId } : EMPTY_DRAFT)
   }
 
   function startEdit(period: TimePeriod) {
@@ -334,12 +345,12 @@ export function TimePeriodsSection() {
           <>
             {editing === 'new' && form}
 
-            {periods.length === 0 && editing !== 'new' ? (
+            {visiblePeriods.length === 0 && editing !== 'new' ? (
               <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-8">
                 Nenhuma faixa configurada — os horários usam o valor padrão da quadra.
               </p>
             ) : (
-              periods.map((period) =>
+              visiblePeriods.map((period) =>
                 editing === period.id ? (
                   <div key={period.id}>{form}</div>
                 ) : (
@@ -417,7 +428,7 @@ export function TimePeriodsSection() {
               )
             )}
 
-            {editing === null && periods.length > 0 && (
+            {editing === null && visiblePeriods.length > 0 && (
               <button
                 onClick={startNew}
                 className="self-start inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-orange-600 border border-dashed border-gray-300 dark:border-gray-600 hover:border-orange-300 rounded-lg px-3 py-2 transition-colors"

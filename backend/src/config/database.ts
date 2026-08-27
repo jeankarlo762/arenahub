@@ -17,6 +17,7 @@ const TENANT_MODELS = new Set<string>([
   'Schedule',
   'TimePeriod',
   'CourtPhoto',
+  'CourtSlotPrice',
   'Coupon',
   'CouponRedemption',
   'Promotion',
@@ -126,7 +127,7 @@ prisma.$use(async (params, next) => {
 // failure to write the audit log never breaks the original operation.
 
 const AUDITABLE_MODELS = new Set<string>([
-  'Court', 'Schedule', 'TimePeriod', 'Booking', 'Payment', 'Tournament', 'TournamentTeam',
+  'Court', 'Schedule', 'TimePeriod', 'CourtSlotPrice', 'Booking', 'Payment', 'Tournament', 'TournamentTeam',
   'Coupon', 'Promotion',
   'BarProduct', 'BarOrder', 'BarOrderItem', 'BarCategory', 'BarTransaction',
   'Client', 'Rental', 'RentalPayment', 'Player', 'User', 'Tenant', 'PaymentFee',
@@ -134,7 +135,7 @@ const AUDITABLE_MODELS = new Set<string>([
 ])
 
 const ENTITY_LABELS: Record<string, string> = {
-  Court: 'Quadra', Schedule: 'Horário', TimePeriod: 'Faixa de horário',
+  Court: 'Quadra', Schedule: 'Horário', TimePeriod: 'Faixa de horário', CourtSlotPrice: 'Horário individual',
   Coupon: 'Cupom', Promotion: 'Promoção',
   Booking: 'Agendamento', Payment: 'Pagamento',
   Tournament: 'Torneio', TournamentTeam: 'Time de torneio', BarProduct: 'Produto do bar',

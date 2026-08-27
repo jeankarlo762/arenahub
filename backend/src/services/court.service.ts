@@ -3,6 +3,7 @@ import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../sche
 import { generateSlots, timeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { getActivePeriods, resolveSlotPricing } from './time-period.service'
+import { getCourtSlotPriceMap } from './court-slot-price.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -173,6 +174,9 @@ export async function getCourtAvailability(courtId: string, date: string, option
   // Faixas configuradas pela arena (horário nobre, valor próprio, promoção).
   const periods = await getActivePeriods(court.tenantId)
 
+  // Preço individual por horário de início (Configurações → Horários).
+  const slotOverrides = await getCourtSlotPriceMap(courtId)
+
   // Promoções de Marketing que valem nesta quadra/data (desconto por horário).
   const courtPromotions = await listCourtDiscountPromotions(court.tenantId, courtId, date)
 
@@ -214,7 +218,7 @@ export async function getCourtAvailability(courtId: string, date: string, option
 
     // Faixa da arena + promoção do Marketing (a promoção só entra se for mais barata).
     const pricing = applyPromotionToSlotPrice(
-      resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime),
+      resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime, slotOverrides),
       pickPromotionForSlot(courtPromotions, slotStart),
     )
 

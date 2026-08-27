@@ -464,3 +464,13 @@ export async function updatePayment(bookingId: string, input: UpdatePaymentInput
     },
   })
 }
+
+// Exclusão definitiva (restrita a admins na rota) — remove o Payment vinculado
+// primeiro porque ele tem FK obrigatória para Booking.
+export async function deleteBooking(id: string) {
+  await getBooking(id)
+  return prisma.$transaction(async (tx) => {
+    await tx.payment.deleteMany({ where: { bookingId: id } })
+    await tx.booking.delete({ where: { id } })
+  })
+}

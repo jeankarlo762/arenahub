@@ -90,9 +90,29 @@ model Court {
   timePeriods  TimePeriod[]
   photos       CourtPhoto[]
   promotionItems PromotionItem[]
+  slotPrices   CourtSlotPrice[]
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
+  @@index([tenantId])
+}
+
+/// Preço individual por horário de início (ex.: 08:00 = R$40, 09:00 = R$50),
+/// substituindo o valor único (pricePerSlot) da quadra naquele horário
+/// específico — vale em qualquer dia da semana em que o horário cair dentro
+/// do funcionamento do estabelecimento. Horários sem registro aqui usam o
+/// valor padrão da quadra.
+model CourtSlotPrice {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  courtId   String
+  court     Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  startTime String
+  price     Decimal
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([courtId, startTime])
   @@index([tenantId])
 }
 

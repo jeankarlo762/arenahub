@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react'
-import { MapPin, DollarSign, Users, Plug, Store, AlertTriangle } from 'lucide-react'
+import { MapPin, DollarSign, Users, Plug, Store, AlertTriangle, Clock3 } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { UsersTab } from './UsersTab'
 import { CourtsConfigTab } from './CourtsConfigTab'
@@ -7,6 +7,7 @@ import { CourtsManageSection } from './CourtsManageSection'
 import { PaymentFeesTab } from './PaymentFeesTab'
 import { IntegrationsTab } from './IntegrationsTab'
 import { EstablishmentTab } from './EstablishmentTab'
+import { SchedulesTab } from './SchedulesTab'
 import { AlertsTab } from './AlertsTab'
 import * as alertsApi from '../../api/alerts.api'
 
@@ -15,6 +16,7 @@ import * as alertsApi from '../../api/alerts.api'
 const ALL_TABS = [
   { key: 'establishment', label: 'Estabelecimento', icon: Store },
   { key: 'courts', label: 'Quadras', icon: MapPin },
+  { key: 'schedules', label: 'Horários', icon: Clock3 },
   { key: 'financial', label: 'Financeiro', icon: DollarSign },
   { key: 'users', label: 'Usuários', icon: Users },
   { key: 'integrations', label: 'Integrações', icon: Plug },
@@ -63,6 +65,7 @@ export default function SettingsPage() {
             <CourtsConfigTab reloadSignal={courtsReload} />
           </div>
         )}
+        {activeTab === 'schedules' && <SchedulesTab />}
         {activeTab === 'financial' && <PaymentFeesTab />}
         {activeTab === 'users' && <UsersTab />}
         {activeTab === 'integrations' && <IntegrationsTab />}

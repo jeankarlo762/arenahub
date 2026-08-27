@@ -77,3 +77,8 @@ export async function updatePayment(
   const res = await api.patch(`/bookings/${bookingId}/payment`, data)
   return res.data
 }
+
+// Exclusão definitiva — restrita a administradores no backend.
+export async function deleteBooking(id: string): Promise<void> {
+  await api.delete(`/bookings/${id}`)
+}

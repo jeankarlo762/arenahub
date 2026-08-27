@@ -1,5 +1,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import * as courtService from '../services/court.service'
+import * as courtSlotPriceService from '../services/court-slot-price.service'
 import {
   createCourtSchema,
   updateCourtSchema,
@@ -8,6 +9,7 @@ import {
   courtFiltersSchema,
   createCourtPhotoSchema,
 } from '../schemas/court.schema'
+import { upsertCourtSlotPriceSchema, deleteCourtSlotPriceSchema } from '../schemas/court-slot-price.schema'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
   const filters = courtFiltersSchema.parse(request.query)
@@ -93,4 +95,27 @@ export async function deletePhoto(
 ) {
   await courtService.deleteCourtPhoto(request.params.id, request.params.photoId)
   return reply.status(204).send()
+}
+
+export async function listSlotPrices(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  return reply.send(await courtSlotPriceService.listCourtSlotPrices(request.params.id))
+}
+
+export async function upsertSlotPrice(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const input = upsertCourtSlotPriceSchema.parse(request.body)
+  return reply.send(await courtSlotPriceService.upsertCourtSlotPrice(request.params.id, input.startTime, input.price))
+}
+
+export async function deleteSlotPrice(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const input = deleteCourtSlotPriceSchema.parse(request.body)
+  return reply.send(await courtSlotPriceService.deleteCourtSlotPrice(request.params.id, input.startTime))
 }

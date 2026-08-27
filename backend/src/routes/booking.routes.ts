@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import * as bookingController from '../controllers/booking.controller'
-import { authenticate, requireTenant } from '../middlewares/auth'
+import { authenticate, requireTenant, requireAdmin } from '../middlewares/auth'
 
 export async function bookingRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
@@ -15,4 +15,5 @@ export async function bookingRoutes(app: FastifyInstance) {
   app.patch('/:id/status', bookingController.updateStatus)
   app.post('/:id/payment', bookingController.createPayment)
   app.patch('/:id/payment', bookingController.updatePayment)
+  app.delete<{ Params: { id: string } }>('/:id', { preHandler: requireAdmin }, bookingController.remove)
 }
