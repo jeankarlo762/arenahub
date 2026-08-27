@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
-import { Clock3, Crown, Plus, Trash2, Pencil, Tag, Loader2 } from 'lucide-react'
+import { Clock3, Flame, Plus, Trash2, Pencil, Tag, Loader2 } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -205,7 +205,7 @@ export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriod
           <input
             type="text"
             maxLength={60}
-            placeholder="Ex: Horário nobre"
+            placeholder="Ex: Horário mais desejado"
             value={draft.label}
             onChange={(e) => setField('label', e.target.value)}
             className={inputClass}
@@ -295,7 +295,7 @@ export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriod
             className="w-4 h-4 rounded accent-amber-500"
           />
           <span className="text-sm font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1">
-            <Crown size={14} className="text-amber-500" /> Horário nobre (premium)
+            <Flame size={14} className="text-amber-500" /> Horário mais desejado
           </span>
         </label>
         <label className="flex items-center gap-2 cursor-pointer">
@@ -325,7 +325,7 @@ export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriod
         <div className="flex-1">
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Faixas de horário</p>
           <p className="text-xs text-gray-400 dark:text-gray-500">
-            Horário nobre, valor por período e promoções — aplicados nas Quadras e no link público
+            Horário mais desejado, valor por período e promoções — aplicados nas Quadras e no link público
           </p>
         </div>
         {editing === null && (
@@ -369,7 +369,7 @@ export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriod
                         </span>
                         {period.premium && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700 px-2 py-0.5 rounded-full">
-                            <Crown size={10} /> PREMIUM
+                            <Flame size={10} /> MAIS DESEJADO
                           </span>
                         )}
                         {period.label && (

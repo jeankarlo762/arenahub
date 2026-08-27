@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect } from 'react'
-import { Crown } from 'lucide-react'
+import { Flame } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -265,7 +265,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
                       type="button"
                       disabled={!isAvailable}
                       onClick={() => isAvailable && toggleSlot(slot.startTime)}
-                      title={premium ? `${slot.periodLabel ?? 'Horário nobre'} (premium)` : undefined}
+                      title={premium ? `${slot.periodLabel ?? 'Horário mais desejado'}` : undefined}
                       className={`rounded-lg px-2 py-2 text-center text-xs font-medium transition-all ${
                         !isAvailable
                           ? 'bg-gray-100 dark:bg-gray-700 text-gray-300 dark:text-gray-600 border border-gray-200 dark:border-gray-700 cursor-not-allowed line-through'
@@ -277,7 +277,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
                       }`}
                     >
                       <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
-                        {premium && <Crown size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
+                        {premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
                         {slot.startTime} - {slot.endTime}
                       </span>
                       {isAvailable && Number(slot.price) > 0 && (

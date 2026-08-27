@@ -103,6 +103,55 @@ export async function listCouponRedemptions(couponId: string) {
   })
 }
 
+/**
+ * Estatísticas de uso dos cupons — quantos agendamentos usaram cada um, o
+ * desconto total concedido e o faturamento gerado. Conta por Booking (não por
+ * CouponRedemption): num lote de vários horários, cada agendamento recebe o
+ * couponCode individualmente, então isso reflete "quantos agendamentos" de
+ * fato, mesmo quando um único checkout gerou várias reservas.
+ */
+export async function getCouponStats() {
+  const [coupons, bookingAgg] = await Promise.all([
+    prisma.coupon.findMany({ orderBy: [{ active: 'desc' }, { createdAt: 'desc' }] }),
+    prisma.booking.groupBy({
+      by: ['couponCode'],
+      where: { couponCode: { not: null }, status: { not: 'CANCELLED' } },
+      _count: { id: true },
+      _sum: { discountAmount: true, totalPrice: true },
+    }),
+  ])
+
+  const byCode = new Map(bookingAgg.map((b) => [b.couponCode, b]))
+
+  const perCoupon = coupons.map((c) => withCouponStatus(c)).map((c) => {
+    const agg = byCode.get(c.code)
+    return {
+      id: c.id,
+      code: c.code,
+      description: c.description,
+      discountPercent: Number(c.discountPercent),
+      active: c.active,
+      status: c.status,
+      usedCount: c.usedCount,
+      maxUses: c.maxUses,
+      expiresAt: c.expiresAt,
+      bookingsCount: agg?._count.id ?? 0,
+      totalDiscountGiven: round2(Number(agg?._sum.discountAmount ?? 0)),
+      totalRevenue: round2(Number(agg?._sum.totalPrice ?? 0)),
+    }
+  })
+
+  const totals = {
+    totalCoupons: coupons.length,
+    activeCoupons: coupons.filter((c) => c.active).length,
+    totalBookingsWithCoupon: perCoupon.reduce((s, c) => s + c.bookingsCount, 0),
+    totalDiscountGiven: round2(perCoupon.reduce((s, c) => s + c.totalDiscountGiven, 0)),
+    totalRevenueWithCoupon: round2(perCoupon.reduce((s, c) => s + c.totalRevenue, 0)),
+  }
+
+  return { coupons: perCoupon, totals }
+}
+
 export interface ResolvedCoupon {
   id: string
   code: string

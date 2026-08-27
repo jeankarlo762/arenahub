@@ -32,6 +32,38 @@ export async function listCouponRedemptions(id: string): Promise<CouponRedemptio
   return res.data
 }
 
+export interface CouponStatsEntry {
+  id: string
+  code: string
+  description: string | null
+  discountPercent: number
+  active: boolean
+  status: 'ACTIVE' | 'INACTIVE' | 'EXPIRED' | 'EXHAUSTED'
+  usedCount: number
+  maxUses: number | null
+  expiresAt: string | null
+  /** Quantidade de agendamentos que usaram esse cupom. */
+  bookingsCount: number
+  totalDiscountGiven: number
+  totalRevenue: number
+}
+
+export interface CouponStats {
+  coupons: CouponStatsEntry[]
+  totals: {
+    totalCoupons: number
+    activeCoupons: number
+    totalBookingsWithCoupon: number
+    totalDiscountGiven: number
+    totalRevenueWithCoupon: number
+  }
+}
+
+export async function getCouponStats(): Promise<CouponStats> {
+  const res = await api.get<CouponStats>('/marketing/coupons/stats')
+  return res.data
+}
+
 // ---------- Promoções ----------
 export async function listPromotions(): Promise<Promotion[]> {
   const res = await api.get<Promotion[]>('/marketing/promotions')

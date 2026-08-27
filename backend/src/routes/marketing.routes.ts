@@ -37,6 +37,10 @@ export async function marketingRoutes(app: FastifyInstance) {
     return reply.send(await marketingService.listCouponRedemptions(req.params.id))
   })
 
+  app.get('/coupons/stats', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await marketingService.getCouponStats())
+  })
+
   // ---------- Promoções ----------
   app.get('/promotions', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await marketingService.listPromotions())

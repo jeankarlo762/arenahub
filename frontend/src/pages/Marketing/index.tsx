@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Ticket, Megaphone } from 'lucide-react'
+import { Ticket, Megaphone, BarChart2 } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { CouponsTab } from './CouponsTab'
 import { PromotionsTab } from './PromotionsTab'
+import { CouponStatsTab } from './CouponStatsTab'
 
 const TABS = [
   { key: 'coupons', label: 'Cupons', icon: Ticket },
   { key: 'promotions', label: 'Promoções', icon: Megaphone },
+  { key: 'stats', label: 'Estatísticas', icon: BarChart2 },
 ] as const
 
 type Tab = (typeof TABS)[number]['key']
@@ -35,6 +37,7 @@ export default function MarketingPage() {
 
         {activeTab === 'coupons' && <CouponsTab />}
         {activeTab === 'promotions' && <PromotionsTab />}
+        {activeTab === 'stats' && <CouponStatsTab />}
       </div>
     </Layout>
   )

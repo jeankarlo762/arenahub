@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, ChevronUp, X, Phone, User, Crown } from 'lucide-react'
+import { ChevronDown, ChevronUp, X, Phone, User, Flame } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
@@ -203,7 +203,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                       isRented
                         ? `Alugado: ${slot.rental?.clientName}`
                         : slot.premium
-                          ? `${slot.periodLabel ?? 'Horário nobre'} (premium)`
+                          ? `${slot.periodLabel ?? 'Horário mais desejado'}`
                           : undefined
                     }
                     className={`rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors ${
@@ -219,7 +219,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                     }`}
                   >
                     <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
-                      {slot.premium && <Crown size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
+                      {slot.premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
                       {slot.startTime} - {slot.endTime}
                     </span>
                     {slot.available && Number(slot.price) > 0 && (
@@ -263,7 +263,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
             {slots.some((s) => s.available) ? 'Verde: disponível · ' : ''}
             {slots.some((s) => !s.available && !s.rental && s.booking) ? 'Vermelho: agendado · ' : ''}
             {slots.some((s) => !s.available && !!s.rental) ? 'Azul: alugado · ' : ''}
-            {slots.some((s) => s.premium) ? 'Dourado: horário nobre' : ''}
+            {slots.some((s) => s.premium) ? 'Dourado: horário mais desejado' : ''}
           </p>
         </div>
       )}

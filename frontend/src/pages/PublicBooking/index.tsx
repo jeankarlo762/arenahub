@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { MapPin, ChevronLeft, ChevronRight, CalendarDays, CheckCircle, Check, Crown, Tag } from 'lucide-react'
+import { MapPin, ChevronLeft, ChevronRight, CalendarDays, CheckCircle, Check, Flame, Tag } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -401,8 +401,8 @@ export default function PublicBookingPage() {
 
             {slots.some((s) => s.premium) && (
               <p className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                <Crown size={13} className="text-amber-500 shrink-0" />
-                Horários com destaque dourado são <strong>horários nobres</strong>.
+                <Flame size={13} className="text-amber-500 shrink-0" />
+                Horários com destaque dourado são <strong>horários mais desejados</strong>.
               </p>
             )}
 
@@ -423,7 +423,7 @@ export default function PublicBookingPage() {
                       type="button"
                       disabled={disabled}
                       onClick={() => !disabled && toggleTime(slot.startTime)}
-                      title={slot.premium ? `${slot.periodLabel ?? 'Horário nobre'}` : undefined}
+                      title={slot.premium ? `${slot.periodLabel ?? 'Horário mais desejado'}` : undefined}
                       className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
                         disabled
                           ? 'bg-gray-50 border-gray-100 cursor-not-allowed'
@@ -446,7 +446,7 @@ export default function PublicBookingPage() {
                           </p>
                           {premiumStyle && (
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase text-amber-600">
-                              <Crown size={9} /> Premium
+                              <Flame size={9} /> Mais desejado
                             </span>
                           )}
                           {isPast && <span className="text-[11px] text-gray-300">Encerrado</span>}
@@ -514,7 +514,7 @@ export default function PublicBookingPage() {
                   <span className="font-medium text-gray-900 text-right">
                     {chosenSlots.map((s) => (
                       <span key={s.startTime} className="inline-flex items-center gap-0.5 ml-1 whitespace-nowrap">
-                        {s.premium && <Crown size={11} className="text-amber-500" />}
+                        {s.premium && <Flame size={11} className="text-amber-500" />}
                         {s.startTime} - {s.endTime}
                       </span>
                     ))}
@@ -644,7 +644,7 @@ export default function PublicBookingPage() {
             >
               <CheckCircle size={18} />
               Confirmar {chosenSlots.length > 1 ? `${chosenSlots.length} horários` : 'agendamento'}
-              {totalPrice > 0 ? ` · ${brl(totalPrice)}` : ''}
+              {totalWithCoupon > 0 ? ` · ${brl(totalWithCoupon)}` : ''}
             </Button>
           </div>
         )}
