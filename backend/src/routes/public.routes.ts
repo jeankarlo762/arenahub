@@ -375,6 +375,11 @@ export async function publicRoutes(app: FastifyInstance) {
     return reply
       .header('Content-Type', photo.mimeType)
       .header('Cache-Control', 'public, max-age=31536000, immutable')
+      // O helmet manda Cross-Origin-Resource-Policy: same-origin por padrão em
+      // toda resposta — bloqueia o <img> do painel (outro subdomínio) e do
+      // link público de carregar essa imagem. Essa rota é intencionalmente
+      // pública e feita pra ser embutida em qualquer origem.
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
       .send(photo.data)
   })
 

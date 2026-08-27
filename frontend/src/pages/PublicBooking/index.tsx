@@ -54,7 +54,7 @@ interface AvailabilitySlot {
   periodLabel?: string | null
 }
 
-type Step = 'courts' | 'slots' | 'form' | 'success'
+type Step = 'booking' | 'form' | 'success'
 
 const WEEKDAY_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
 
@@ -95,6 +95,9 @@ export default function PublicBookingPage() {
     }
   }, [])
 
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [networkError, setNetworkError] = useState(false)
@@ -102,7 +105,7 @@ export default function PublicBookingPage() {
   const [tenant, setTenant] = useState<TenantInfo | null>(null)
   const [courts, setCourts] = useState<PublicCourt[]>([])
 
-  const [step, setStep] = useState<Step>('courts')
+  const [step, setStep] = useState<Step>('booking')
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
   const [selectedDate, setSelectedDate] = useState('')
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
@@ -150,6 +153,22 @@ export default function PublicBookingPage() {
       .finally(() => setLoading(false))
   }, [slug, retryKey])
 
+  // Seleciona a primeira quadra automaticamente assim que a lista carrega —
+  // o cliente já cai direto na tela de horários, podendo trocar de quadra
+  // pelas abas sem precisar de uma etapa própria de escolha.
+  useEffect(() => {
+    if (!selectedCourt && courts.length > 0) {
+      setSelectedCourt(courts[0])
+      setSelectedDate(today)
+    }
+  }, [courts]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function switchCourt(court: PublicCourt) {
+    if (court.id === selectedCourt?.id) return
+    setSelectedCourt(court)
+    setSelectedTimes([])
+  }
+
   const loadSlots = useCallback(async () => {
     if (!selectedCourt || !selectedDate || !slug) return
     setSlotsLoading(true)
@@ -167,7 +186,7 @@ export default function PublicBookingPage() {
   }, [selectedCourt, selectedDate, slug])
 
   useEffect(() => {
-    if (step === 'slots' && selectedCourt && selectedDate) {
+    if (step === 'booking' && selectedCourt && selectedDate) {
       loadSlots()
     }
   }, [step, loadSlots])
@@ -283,9 +302,6 @@ export default function PublicBookingPage() {
     }
   }
 
-  const now = new Date()
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-
   if (loading) {
     return (
       <div className={`${PAGE_FRAME} bg-gray-50 flex items-center justify-center`}>
@@ -321,12 +337,12 @@ export default function PublicBookingPage() {
   }
 
   function resetAll() {
-    setStep('courts'); setSelectedCourt(null); setSelectedDate(''); setSlots([])
+    setStep('booking'); setSelectedDate(today); setSlots([])
     setSelectedTimes([]); setName(''); setPhone(''); setEmail(''); setFormErrors({})
     setConfirmedTimes([]); setFailedTimes([])
   }
 
-  const steps: Step[] = ['courts', 'slots', 'form']
+  const steps: Step[] = ['booking', 'form']
   const stepIndex = steps.indexOf(step)
 
   return (
@@ -359,52 +375,14 @@ export default function PublicBookingPage() {
           </div>
         )}
 
-        {/* Step: Choose court */}
-        {step === 'courts' && (
-          <div className="flex flex-col gap-3">
-            <h2 className="text-lg font-bold text-gray-800">Espaços disponíveis</h2>
-            {courts.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-10">Nenhuma quadra disponível no momento.</p>
-            ) : (
-              courts.map((court) => (
-                <button
-                  key={court.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCourt(court)
-                    setSelectedDate(today)
-                    setSelectedTimes([])
-                    setStep('slots')
-                  }}
-                  className="relative w-full h-36 rounded-2xl overflow-hidden text-left shadow-sm active:scale-[0.99] transition-transform"
-                >
-                  <CourtCardImage court={court} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
-                  {Number(court.pricePerSlot) > 0 && (
-                    <span className="absolute top-2 right-2 bg-white/90 text-orange-600 text-xs font-bold px-2.5 py-1 rounded-full shadow">
-                      {brl(Number(court.pricePerSlot))}
-                    </span>
-                  )}
-                  <div className="absolute inset-x-0 bottom-0 p-3 flex items-end justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-bold text-white text-base drop-shadow leading-tight">{court.name}</p>
-                      {court.type && <p className="text-orange-300 text-xs font-semibold truncate">{court.type}</p>}
-                      {court.description && <p className="text-white/70 text-[11px] truncate">{court.description}</p>}
-                    </div>
-                    <span className="shrink-0 w-8 h-8 rounded-full bg-white/20 backdrop-blur flex items-center justify-center text-white">
-                      <ChevronRight size={16} />
-                    </span>
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
+        {step === 'booking' && courts.length === 0 && (
+          <p className="text-sm text-gray-400 text-center py-10">Nenhuma quadra disponível no momento.</p>
         )}
 
-        {/* Step: Choose date + slots (multi) */}
-        {step === 'slots' && selectedCourt && selectedDate && (
+        {/* Step: Choose court + date + slots (multi) */}
+        {step === 'booking' && selectedCourt && selectedDate && (
           <div className="flex flex-col gap-4 pb-28">
-            <BackButton onClick={() => { setSelectedTimes([]); setSelectedCourt(null); setStep('courts') }} />
+            {courts.length > 1 && <CourtSwitcher courts={courts} selectedId={selectedCourt.id} onSelect={switchCourt} />}
 
             <div>
               <h2 className="text-xl font-bold text-gray-900 leading-tight">{selectedCourt.name}</h2>
@@ -524,7 +502,7 @@ export default function PublicBookingPage() {
         {/* Step: Form */}
         {step === 'form' && selectedCourt && chosenSlots.length > 0 && (
           <div className="flex flex-col gap-4">
-            <BackButton onClick={() => setStep('slots')} />
+            <BackButton onClick={() => setStep('booking')} />
 
             <div className="bg-white rounded-2xl border border-gray-200 p-4">
               <p className="text-sm font-semibold text-gray-700 mb-3">Resumo do agendamento</p>
@@ -749,20 +727,49 @@ function PromotionsBanner({ promotions }: { promotions: PublicPromotion[] }) {
   )
 }
 
-// Imagem de fundo do card da quadra na listagem (foto cadastrada, imageUrl
-// antigo, ou um gradiente de fallback quando não há nenhuma).
-function CourtCardImage({ court }: { court: PublicCourt }) {
-  const photo = court.photos?.[0]
-  const src = photo ? publicCourtPhotoUrl(photo.id) : court.imageUrl
-
-  if (!src) {
-    return (
-      <div className="absolute inset-0 bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center">
-        <MapPin className="text-white/40" size={32} />
-      </div>
-    )
-  }
-  return <img src={src} alt={court.name} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+// Tira horizontal de quadras (miniatura + nome) — troca a quadra sem sair da
+// etapa de horários, mantendo a data escolhida.
+function CourtSwitcher({
+  courts,
+  selectedId,
+  onSelect,
+}: {
+  courts: PublicCourt[]
+  selectedId: string
+  onSelect: (court: PublicCourt) => void
+}) {
+  return (
+    <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+      {courts.map((court) => {
+        const selected = court.id === selectedId
+        const photo = court.photos?.[0]
+        const thumb = photo ? publicCourtPhotoUrl(photo.id) : court.imageUrl
+        return (
+          <button
+            key={court.id}
+            type="button"
+            onClick={() => onSelect(court)}
+            className={`shrink-0 flex items-center gap-2 rounded-full border pl-1.5 pr-3.5 py-1.5 text-sm font-semibold transition-colors ${
+              selected
+                ? 'border-orange-500 bg-orange-500 text-white shadow'
+                : 'border-gray-200 bg-white text-gray-600 hover:border-orange-300'
+            }`}
+          >
+            <span className="shrink-0 w-7 h-7 rounded-full overflow-hidden bg-gray-100">
+              {thumb ? (
+                <img src={thumb} alt="" loading="lazy" className="w-full h-full object-cover" />
+              ) : (
+                <span className="flex w-full h-full items-center justify-center">
+                  <MapPin size={12} className={selected ? 'text-white/70' : 'text-gray-400'} />
+                </span>
+              )}
+            </span>
+            {court.name}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 // Foto principal grande + carrossel de miniaturas circulares (toque para
