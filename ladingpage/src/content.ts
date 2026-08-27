@@ -86,6 +86,11 @@ export const FEATURES = [
     title: 'Gestão de clientes',
     description: 'Histórico, contatos e frequência de cada cliente.',
   },
+  {
+    icon: 'Tag',
+    title: 'Marketing e cupons',
+    description: 'Cupons de desconto e promoções por dia ou horário pra lotar sua agenda.',
+  },
 ];
 
 export const BENEFITS = [
