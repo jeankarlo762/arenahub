@@ -35,9 +35,9 @@ function withCouponStatus<T extends {
   return { ...coupon, expired, exhausted, status }
 }
 
-export async function createCoupon(input: CreateCouponInput) {
+export async function createCoupon(input: CreateCouponInput, client: Db = prisma) {
   try {
-    return await prisma.coupon.create({
+    return await client.coupon.create({
       data: {
         code: input.code,
         description: input.description ?? null,

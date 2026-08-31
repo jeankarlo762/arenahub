@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { verifyAccessToken } from '../utils/token'
 import { prisma } from '../config/database'
-import { setTenant, setUser } from '../config/tenant-context'
+import { setTenant, setUnit, setUser } from '../config/tenant-context'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -68,6 +68,18 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
     // Activate tenant isolation for the rest of this request.
     if (user.tenantId) {
       setTenant(user.tenantId)
+    }
+
+    // Módulo de Unidades: o front escolhe a unidade ativa (ou "todas") via
+    // este header. Sem header = sem filtro = visão agregada — comportamento
+    // idêntico ao de hoje pra tenants com uma unidade só. Validamos que a
+    // unidade pertence ao mesmo tenant do usuário logado antes de ativá-la,
+    // pra um header forjado não vazar dados de outra arena.
+    const unitHeader = request.headers['x-unit-id']
+    const unitId = Array.isArray(unitHeader) ? unitHeader[0] : unitHeader
+    if (unitId && user.tenantId) {
+      const unit = await prisma.unit.findFirst({ where: { id: unitId, tenantId: user.tenantId }, select: { id: true } })
+      if (unit) setUnit(unit.id)
     }
   } catch {
     reply.status(401).send({ error: true, message: 'Token inválido ou expirado', code: 'TOKEN_EXPIRED' })

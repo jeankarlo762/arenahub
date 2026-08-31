@@ -198,11 +198,11 @@ export async function getCourtAvailability(courtId: string, date: string, option
       startDate: { lte: dateObj2 },
       OR: [{ endDate: null }, { endDate: { gte: dateObj2 } }],
     },
-    select: { clientName: true, weekdays: true, slots: true },
+    select: { id: true, clientName: true, weekdays: true, slots: true },
   })
   const dayOfWeek2 = dateObj2.getDay()
   // Filter rentals matching today's weekday
-  const todayRentals = activeRentals.filter((r) => {
+  const todayRentalsAll = activeRentals.filter((r) => {
     try {
       const wds: number[] = JSON.parse(r.weekdays)
       return wds.includes(dayOfWeek2)
@@ -210,6 +210,25 @@ export async function getCourtAvailability(courtId: string, date: string, option
       return false
     }
   })
+
+  // Mensalista com a mensalidade do período vencida (releasedAt setado pelo
+  // agendador de cobrança) libera o horário pra reserva avulsa nessa data —
+  // ver rental-billing.service.ts. Um mensalista em dia nunca cai aqui.
+  const releasedRentalIds = new Set<string>()
+  if (todayRentalsAll.length > 0) {
+    const releasedPayments = await prisma.rentalPayment.findMany({
+      where: {
+        rentalId: { in: todayRentalsAll.map((r) => r.id) },
+        status: 'PENDING',
+        releasedAt: { not: null },
+        periodStart: { lte: dateObj2 },
+        periodEnd: { gte: dateObj2 },
+      },
+      select: { rentalId: true },
+    })
+    for (const rp of releasedPayments) releasedRentalIds.add(rp.rentalId)
+  }
+  const todayRentals = todayRentalsAll.filter((r) => !releasedRentalIds.has(r.id))
 
   const slotsWithStatus = allSlots.map((slotStart) => {
     const slotStartMin = timeToMinutes(slotStart)

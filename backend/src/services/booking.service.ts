@@ -4,6 +4,7 @@ import { getDayHours } from './business-hours.service'
 import { getActivePeriods, resolveBookingPricing } from './time-period.service'
 import { notifyNewBookingEmail } from './email.service'
 import { findOrCreateClientByPhone } from './client.service'
+import { hasBlockingRentalConflict } from './rental.service'
 import { getTenantId } from '../config/tenant-context'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 import {
@@ -142,24 +143,9 @@ export async function createBooking(input: CreateBookingInput) {
       }
 
       // Block bookings that collide with an active fixed rental on this weekday
+      // (mensalista com mensalidade vencida sem pagamento libera o horário).
       const dayOfWeekNum = bookingDate.getDay()
-      const rentals = await tx.rental.findMany({
-        where: {
-          courtId: input.courtId,
-          active: true,
-          startDate: { lte: bookingDate },
-          OR: [{ endDate: null }, { endDate: { gte: bookingDate } }],
-        },
-        select: { weekdays: true, slots: true },
-      })
-      const rentalConflict = rentals.some((r) => {
-        let wds: number[] = []
-        let rSlots: { startTime: string; endTime: string }[] = []
-        try { wds = JSON.parse(r.weekdays); rSlots = JSON.parse(r.slots) } catch { return false }
-        if (!wds.includes(dayOfWeekNum)) return false
-        return rSlots.some((rs) => timesOverlap(input.startTime, input.endTime, rs.startTime, rs.endTime))
-      })
-      if (rentalConflict) {
+      if (await hasBlockingRentalConflict(tx, input.courtId, dayOfWeekNum, input.startTime, input.endTime, bookingDate)) {
         throw Object.assign(new Error('Horário reservado para locação fixa'), { statusCode: 409 })
       }
 
@@ -247,23 +233,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
         }
 
         // Check conflict with active fixed rentals (same as createBooking)
-        const rentals = await tx.rental.findMany({
-          where: {
-            courtId,
-            active: true,
-            startDate: { lte: bookingDate },
-            OR: [{ endDate: null }, { endDate: { gte: bookingDate } }],
-          },
-          select: { weekdays: true, slots: true },
-        })
-        const rentalConflict = rentals.some((r) => {
-          try {
-            const wds: number[] = JSON.parse(r.weekdays)
-            const rSlots: { startTime: string; endTime: string }[] = JSON.parse(r.slots)
-            return wds.includes(dayOfWeek) && rSlots.some((rs) => timesOverlap(startTime, endTime, rs.startTime, rs.endTime))
-          } catch { return false }
-        })
-        if (rentalConflict)
+        if (await hasBlockingRentalConflict(tx, courtId, dayOfWeek, startTime, endTime, bookingDate))
           throw Object.assign(new Error('Horário reservado para locação fixa'), { statusCode: 409 })
 
         const conflicts = await tx.booking.findMany({

@@ -219,6 +219,19 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
     }
   }
 
+  async function handleCreateTenant() {
+    if (!lead) return
+    setBusy(true)
+    try {
+      apply(await pipelineApi.createTenantFromLead(lead.id))
+      toast.success('Arena criada — um usuário de suporte MK já foi configurado automaticamente')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao criar a arena')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function handleCreateContract() {
     if (!lead) return
     setBusy(true)
@@ -400,15 +413,27 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
                         <Settings size={14} /> Reconfigurar
                       </Button>
                     </div>
-                  ) : lead.contract?.status === 'SIGNED' ? (
-                    <div className="rounded-xl border border-dashed border-orange-300 bg-orange-50 dark:bg-orange-900/10 p-4 flex flex-col gap-3">
-                      <p className="text-sm text-gray-700 dark:text-gray-300">Contrato assinado — falta configurar quadras, horários e taxas para provisionar a arena.</p>
-                      <Button size="sm" onClick={() => navigate(`/superadmin/pipeline/${lead.id}/configurar`)} className="self-start">
-                        <Settings size={14} /> Configurar agora
-                      </Button>
-                    </div>
                   ) : (
-                    <p className="text-sm text-gray-400">Assine o contrato antes de configurar a arena (aba Contrato).</p>
+                    <>
+                      <div className="rounded-xl border border-dashed border-blue-300 bg-blue-50 dark:bg-blue-900/10 p-4 flex flex-col gap-3">
+                        <p className="text-sm text-gray-700 dark:text-gray-300">
+                          Cria a arena com nome, e-mail e telefone já coletados no briefing de Cadastro. Um usuário de suporte MK é configurado automaticamente — não precisa informar admin agora.
+                        </p>
+                        <Button size="sm" onClick={handleCreateTenant} loading={busy} className="self-start">
+                          <Settings size={14} /> Criar tenant
+                        </Button>
+                      </div>
+                      {lead.contract?.status === 'SIGNED' ? (
+                        <div className="rounded-xl border border-dashed border-orange-300 bg-orange-50 dark:bg-orange-900/10 p-4 flex flex-col gap-3">
+                          <p className="text-sm text-gray-700 dark:text-gray-300">Contrato assinado — quando quiser, configure quadras, horários e taxas direto (também cria a arena, se ainda não existir).</p>
+                          <Button variant="secondary" size="sm" onClick={() => navigate(`/superadmin/pipeline/${lead.id}/configurar`)} className="self-start">
+                            <Settings size={14} /> Configurar tudo agora
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-gray-400">Assine o contrato (aba Contrato) para liberar a configuração técnica completa.</p>
+                      )}
+                    </>
                   )}
                 </div>
               )}

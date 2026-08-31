@@ -30,6 +30,23 @@ model Tenant {
   updatedAt     DateTime @updatedAt
 }
 
+// Unidade (filial) de um tenant que tem mais de um local físico. Opcional —
+// tenants com uma única unidade nunca precisam interagir com este model; os
+// campos `unitId` nos models abaixo ficam nulos e o sistema se comporta como
+// hoje. Segue o mesmo padrão de `tenantId`: campo solto, sem relação
+// declarada, injetado pelo middleware de isolamento (ver database.ts).
+model Unit {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  name      String
+  address   String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
 // Configuração de mensagens WhatsApp por tenant (templates + número do dono).
 // A customização visual (cor/logo/nome) foi removida — a plataforma usa a
 // identidade fixa do ArenaHub. O nome do modelo é mantido por compatibilidade.
@@ -75,6 +92,7 @@ model User {
 model Court {
   id           String       @id @default(cuid())
   tenantId     String?
+  unitId       String?
   name         String
   type         String
   description  String?
@@ -95,6 +113,7 @@ model Court {
   updatedAt    DateTime     @updatedAt
 
   @@index([tenantId])
+  @@index([unitId])
 }
 
 /// Preço individual por horário de início (ex.: 08:00 = R$40, 09:00 = R$50),
@@ -105,6 +124,7 @@ model Court {
 model CourtSlotPrice {
   id        String   @id @default(cuid())
   tenantId  String?
+  unitId    String?
   courtId   String
   court     Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
   startTime String
@@ -114,11 +134,13 @@ model CourtSlotPrice {
 
   @@unique([courtId, startTime])
   @@index([tenantId])
+  @@index([unitId])
 }
 
 model Schedule {
   id        String  @id @default(cuid())
   tenantId  String?
+  unitId    String?
   courtId   String
   court     Court   @relation(fields: [courtId], references: [id])
   dayOfWeek Int
@@ -127,6 +149,7 @@ model Schedule {
   active    Boolean @default(true)
 
   @@index([tenantId])
+  @@index([unitId])
 }
 
 // Faixas de horário configuradas pela arena (ex.: 18:00–22:00). Cada faixa
@@ -140,6 +163,7 @@ model Schedule {
 model CourtPhoto {
   id        String   @id @default(cuid())
   tenantId  String?
+  unitId    String?
   courtId   String
   court     Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
   mimeType  String
@@ -149,10 +173,12 @@ model CourtPhoto {
 
   @@index([courtId])
   @@index([tenantId])
+  @@index([unitId])
 }
 model TimePeriod {
   id         String   @id @default(cuid())
   tenantId   String?
+  unitId     String?
   courtId    String?
   court      Court?   @relation(fields: [courtId], references: [id])
   label      String?
@@ -168,6 +194,7 @@ model TimePeriod {
   updatedAt  DateTime @updatedAt
 
   @@index([tenantId])
+  @@index([unitId])
 }
 
 // status: CONFIRMED | CANCELLED | COMPLETED | NO_SHOW
@@ -175,6 +202,7 @@ model TimePeriod {
 model Booking {
   id            String   @id @default(cuid())
   tenantId      String?
+  unitId        String?
   courtId       String
   court         Court    @relation(fields: [courtId], references: [id])
   clientId      String?
@@ -204,6 +232,7 @@ model Booking {
 
   @@index([tenantId])
   @@index([tenantId, courtId, date])
+  @@index([unitId])
 }
 
 // method: CASH | CREDIT_CARD | DEBIT_CARD | PIX | TRANSFER
@@ -228,6 +257,7 @@ model Payment {
 model Tournament {
   id           String           @id @default(cuid())
   tenantId     String?
+  unitId       String?
   name         String
   description  String?
   sport        String
@@ -250,11 +280,13 @@ model Tournament {
   updatedAt    DateTime         @updatedAt
 
   @@index([tenantId])
+  @@index([unitId])
 }
 
 model BarProduct {
   id            String         @id @default(cuid())
   tenantId      String?
+  unitId        String?
   name          String
   description   String?
   price         Decimal
@@ -271,12 +303,14 @@ model BarProduct {
 
   @@index([tenantId])
   @@index([categoryId])
+  @@index([unitId])
 }
 
 // status: OPEN | CLOSED | CANCELLED
 model BarOrder {
   id            String           @id @default(cuid())
   tenantId      String?
+  unitId        String?
   number        Int
   customerName  String
   clientId      String?
@@ -303,11 +337,13 @@ model BarOrder {
   @@index([tenantId, number])
   @@index([tenantId, status])
   @@index([clientId])
+  @@index([unitId])
 }
 
 model BarTransaction {
   id            String   @id @default(cuid())
   tenantId      String?
+  unitId        String?
   orderId       String
   order         BarOrder @relation(fields: [orderId], references: [id])
   amount        Decimal
@@ -316,11 +352,13 @@ model BarTransaction {
 
   @@index([tenantId])
   @@index([orderId])
+  @@index([unitId])
 }
 
 model BarOrderItem {
   id        String     @id @default(cuid())
   tenantId  String?
+  unitId    String?
   orderId   String
   order     BarOrder   @relation(fields: [orderId], references: [id])
   productId String
@@ -331,6 +369,7 @@ model BarOrderItem {
   createdAt DateTime   @default(now())
 
   @@index([tenantId])
+  @@index([unitId])
 }
 
 model PaymentFee {
@@ -362,15 +401,21 @@ model Client {
 // paymentMethod: CASH | PIX | CREDIT_CARD | DEBIT_CARD | TRANSFER
 // paymentDay: day of month (1-31) the rental is charged
 // paymentFrequency: DAILY | MONTHLY
+// source: MANUAL (cadastrado pela equipe) | PUBLIC (autoatendimento pelo link)
 model Rental {
   id               String          @id @default(cuid())
   tenantId         String?
+  unitId           String?
   courtId          String?
   court            Court?          @relation(fields: [courtId], references: [id])
   clientId         String?
   client           Client?         @relation(fields: [clientId], references: [id])
   clientName       String
   clientPhone      String?
+  // Segundo contato — recebe o boleto reenviado quando o titular não paga a
+  // tempo (1 dia útil antes da data agendada).
+  contactName2     String?
+  clientPhone2     String?
   weekdays         String
   slots            String
   startDate        DateTime
@@ -381,28 +426,50 @@ model Rental {
   paymentFrequency String?
   notes            String?
   active           Boolean         @default(true)
+  source           String          @default("MANUAL")
+  // Cliente no Asaas (subconta do tenant) — criado/reaproveitado na primeira
+  // cobrança pra não recriar a cada mês.
+  asaasCustomerId  String?
   payments         RentalPayment[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
   @@index([tenantId])
+  @@index([unitId])
 }
 
 // status: PENDING | PAID
+// billingType: BOLETO | PIX | CREDIT_CARD (só quando cobrado via Asaas)
 model RentalPayment {
   id        String    @id @default(cuid())
   tenantId  String?
+  unitId    String?
   rentalId  String
   rental    Rental    @relation(fields: [rentalId], references: [id], onDelete: Cascade)
   dueDate   DateTime
   amount    Decimal   @default(0)
   status    String    @default("PENDING")
   paidAt    DateTime?
+  // Período (normalmente um mês) que esta cobrança cobre — usado pra saber
+  // quais ocorrências de horário essa cobrança protege.
+  periodStart         DateTime?
+  periodEnd           DateTime?
+  billingType         String?
+  asaasPaymentId      String?
+  invoiceUrl          String?
+  boletoSentAt        DateTime?
+  boletoSecondSentAt  DateTime?
+  // Setado pelo agendador de cobrança quando vence sem pagamento (2 dias
+  // úteis antes da próxima ocorrência) — enquanto setado, o horário fica
+  // liberado pra outra pessoa reservar (ver rental.service.ts).
+  releasedAt          DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
   @@index([rentalId])
   @@index([tenantId])
+  @@index([asaasPaymentId])
+  @@index([unitId])
 }
 
 // Registered tournament players. Points and tournaments-played are derived
@@ -410,6 +477,7 @@ model RentalPayment {
 model Player {
   id        String   @id @default(cuid())
   tenantId  String?
+  unitId    String?
   name      String
   age       Int?
   photo     String?
@@ -417,11 +485,13 @@ model Player {
   updatedAt DateTime @updatedAt
 
   @@index([tenantId])
+  @@index([unitId])
 }
 
 model TournamentTeam {
   id            String     @id @default(cuid())
   tenantId      String?
+  unitId        String?
   tournamentId  String
   tournament    Tournament @relation(fields: [tournamentId], references: [id])
   name          String
@@ -431,17 +501,20 @@ model TournamentTeam {
   createdAt     DateTime   @default(now())
 
   @@index([tenantId])
+  @@index([unitId])
 }
 
 model BarCategory {
   id        String       @id @default(cuid())
   tenantId  String?
+  unitId    String?
   name      String
   products  BarProduct[]
   createdAt DateTime     @default(now())
 
-  @@unique([tenantId, name])
+  @@unique([tenantId, unitId, name])
   @@index([tenantId])
+  @@index([unitId])
 }
 
 // Senha mestra definida pelo super admin para acessar qualquer conta (suporte).

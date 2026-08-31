@@ -9,6 +9,8 @@ export type BriefingTemplateType = 'CADASTRO' | 'TECNICO'
 export type BriefingFieldType =
   | 'TEXT' | 'TEXTAREA' | 'NUMBER' | 'SELECT' | 'MULTISELECT' | 'BOOLEAN' | 'DATE'
   | 'COURTS_LIST' | 'BUSINESS_HOURS' | 'PAYMENT_FEES' | 'BAR_PRODUCTS'
+  | 'USERS' | 'TIME_PERIODS' | 'COUPONS' | 'BAR_CATEGORIES'
+  | 'BUSINESS_INFO'
 
 export interface BriefingField {
   id: string

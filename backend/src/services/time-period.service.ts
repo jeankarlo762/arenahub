@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma, Db } from '../config/database'
 import { timesOverlap, timeToMinutes, minutesToTime } from '../utils/date'
 
 // Faixas de horário da arena: o dono define períodos livres (13:00–15:00,
@@ -122,9 +122,9 @@ async function assertCourtOfTenant(courtId?: string | null): Promise<void> {
   if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
 }
 
-export async function createTimePeriod(input: TimePeriodInput): Promise<TimePeriodDTO> {
+export async function createTimePeriod(input: TimePeriodInput, client: Db = prisma): Promise<TimePeriodDTO> {
   await assertCourtOfTenant(input.courtId)
-  const row = await prisma.timePeriod.create({ data: toData(input) })
+  const row = await client.timePeriod.create({ data: toData(input) })
   return serialize(row)
 }
 

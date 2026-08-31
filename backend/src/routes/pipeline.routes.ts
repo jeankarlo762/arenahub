@@ -186,6 +186,11 @@ export async function pipelineRoutes(app: FastifyInstance) {
     return reply.send(await stageConfigService.reorderCustomStages(stageKeys))
   })
 
+  // ---------- Cadastro -> cria o tenant (antes da configuração técnica) ----------
+  app.post<{ Params: { id: string } }>('/leads/:id/create-tenant', async (req, reply: FastifyReply) => {
+    return reply.status(201).send(await provisioningService.createTenantFromLead(req.params.id))
+  })
+
   // ---------- Configuração (provisionamento) ----------
   app.post<{ Params: { id: string } }>('/leads/:id/provision', async (req, reply: FastifyReply) => {
     const input = provisionSchema.parse(req.body)

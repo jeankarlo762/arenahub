@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, FileText } from 'lucide-react';
+import LeadFormModal from '../LeadFormModal';
 import { LINKS } from '../../content';
 
 export default function FinalCTA() {
+  const [formOpen, setFormOpen] = useState(false);
+
   return (
     <section className="relative overflow-hidden py-24" style={{ background: 'var(--color-brand-red)' }}>
       {/* Diagonal texture */}
@@ -58,18 +62,30 @@ export default function FinalCTA() {
             viewport={{ once: true }}
             transition={{ delay: 0.3 }}
           >
-            <a
-              href={LINKS.whatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-3 bg-[#0A0A0A] text-white font-semibold px-10 py-4 rounded hover:bg-[#2D2E33] transition-colors text-lg"
-            >
-              <MessageCircle size={20} />
-              Tenho interesse
-            </a>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <a
+                href={LINKS.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-3 bg-[#0A0A0A] text-white font-semibold px-10 py-4 rounded hover:bg-[#2D2E33] transition-colors text-lg"
+              >
+                <MessageCircle size={20} />
+                Tenho interesse
+              </a>
+              <button
+                type="button"
+                onClick={() => setFormOpen(true)}
+                className="inline-flex items-center justify-center gap-3 border border-white/40 text-white font-semibold px-10 py-4 rounded hover:bg-white/10 transition-colors text-lg"
+              >
+                <FileText size={20} />
+                Preencher formulário
+              </button>
+            </div>
           </motion.div>
         </div>
       </div>
+
+      <LeadFormModal open={formOpen} onClose={() => setFormOpen(false)} />
     </section>
   );
 }

@@ -1,7 +1,16 @@
 import { z } from 'zod'
 import { createCourtSchema, scheduleItemSchema } from './court.schema'
 import { createProductSchema } from './bar.schema'
+import { timePeriodSchema } from './time-period.schema'
+import { createCouponSchema } from './marketing.schema'
 import { PAYMENT_METHODS } from '../services/settings.service'
+
+export const provisionUserSchema = z.object({
+  name: z.string().min(1, 'Nome obrigatório'),
+  email: z.string().email('Email inválido'),
+  password: z.string().min(6, 'Senha mínima 6 caracteres'),
+  role: z.enum(['ADMIN', 'OPERATOR']),
+})
 
 export const PIPELINE_STAGES = [
   'CADASTRO',
@@ -71,9 +80,12 @@ export const importedClientSchema = z.object({
 })
 
 export const provisionSchema = z.object({
-  adminName: z.string().min(1, 'Nome do admin obrigatório'),
-  adminEmail: z.string().email('Email do admin inválido'),
-  adminPassword: z.string().min(6, 'Senha mínima 6 caracteres'),
+  // Opcionais — toda arena já ganha um login de suporte padrão da MK
+  // automaticamente (ver tenant.service.ts). Só preencha se quiser também
+  // criar um admin específico do cliente já na hora do provisionamento.
+  adminName: z.string().min(1, 'Nome do admin obrigatório').optional(),
+  adminEmail: z.string().email('Email do admin inválido').optional(),
+  adminPassword: z.string().min(6, 'Senha mínima 6 caracteres').optional(),
   courts: z.array(createCourtSchema).min(1, 'Cadastre ao menos uma quadra'),
   businessHours: z.array(scheduleItemSchema).length(7, 'Informe os 7 dias da semana'),
   paymentFees: z.array(z.object({
@@ -83,6 +95,11 @@ export const provisionSchema = z.object({
   barCategories: z.array(z.string().min(1)).default([]),
   barProducts: z.array(createProductSchema).default([]),
   clients: z.array(importedClientSchema).default([]),
+  // Usuários extras (além do admin principal), faixas de horário e cupons —
+  // opcionais, normalmente vêm pré-preenchidos do briefing técnico do lead.
+  additionalUsers: z.array(provisionUserSchema).default([]),
+  timePeriods: z.array(timePeriodSchema).default([]),
+  coupons: z.array(createCouponSchema).default([]),
 })
 
 export type CreateLeadInput = z.infer<typeof createLeadSchema>

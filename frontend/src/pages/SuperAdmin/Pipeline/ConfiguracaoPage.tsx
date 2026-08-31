@@ -10,13 +10,15 @@ import * as pipelineApi from '../../../api/pipeline.api'
 import * as briefingApi from '../../../api/briefing.api'
 import {
   PipelineLead, ProvisionCourtInput, ProvisionBusinessHour, ProvisionFee,
-  ProvisionBarProduct, ImportPreviewRow,
+  ProvisionBarProduct, ImportPreviewRow, ProvisionUser, ProvisionTimePeriod, ProvisionCoupon,
 } from '../../../types/pipeline'
 
 const DAY_NAMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
+const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const METHOD_LABELS: Record<string, string> = {
   CASH: 'Dinheiro', CREDIT_CARD: 'Cartão de Crédito', DEBIT_CARD: 'Cartão de Débito', PIX: 'PIX', TRANSFER: 'Transferência',
 }
+const ROLE_LABELS: Record<string, string> = { ADMIN: 'Administrador', OPERATOR: 'Operador' }
 const PAYMENT_METHODS = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER'] as const
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -57,6 +59,9 @@ export default function PipelineConfiguracaoPage() {
   const [fees, setFees] = useState<ProvisionFee[]>(PAYMENT_METHODS.map((method) => ({ method, feePercent: 0 })))
   const [barCategories, setBarCategories] = useState<string[]>([])
   const [barProducts, setBarProducts] = useState<ProvisionBarProduct[]>([])
+  const [additionalUsers, setAdditionalUsers] = useState<ProvisionUser[]>([])
+  const [timePeriods, setTimePeriods] = useState<ProvisionTimePeriod[]>([])
+  const [coupons, setCoupons] = useState<ProvisionCoupon[]>([])
 
   const [importedClients, setImportedClients] = useState<ImportPreviewRow[]>([])
   const [importing, setImporting] = useState(false)
@@ -98,6 +103,10 @@ export default function PipelineConfiguracaoPage() {
       const hoursField = template.fields.find((f) => f.fieldType === 'BUSINESS_HOURS')
       const feesField = template.fields.find((f) => f.fieldType === 'PAYMENT_FEES')
       const productsField = template.fields.find((f) => f.fieldType === 'BAR_PRODUCTS')
+      const categoriesField = template.fields.find((f) => f.fieldType === 'BAR_CATEGORIES')
+      const usersField = template.fields.find((f) => f.fieldType === 'USERS')
+      const periodsField = template.fields.find((f) => f.fieldType === 'TIME_PERIODS')
+      const couponsField = template.fields.find((f) => f.fieldType === 'COUPONS')
 
       let applied = false
 
@@ -134,6 +143,42 @@ export default function PipelineConfiguracaoPage() {
           setBarProducts(value)
           const categories = [...new Set(value.map((p) => p.category).filter((c): c is string => !!c))]
           if (categories.length > 0) setBarCategories(categories)
+          applied = true
+        }
+      }
+
+      // Categorias explícitas do briefing têm prioridade sobre as inferidas
+      // dos produtos acima (mescla sem duplicar).
+      if (categoriesField) {
+        const value = tecnico.answers[categoriesField.id] as string[] | undefined
+        if (Array.isArray(value) && value.length > 0) {
+          setBarCategories((prev) => [...new Set([...prev, ...value])])
+          applied = true
+        }
+      }
+
+      // Usuários vêm sem senha (o lead não define senha de terceiros) — a
+      // equipe MK preenche a senha de cada um antes de confirmar.
+      if (usersField) {
+        const value = tecnico.answers[usersField.id] as { name: string; email: string; role: 'ADMIN' | 'OPERATOR' }[] | undefined
+        if (Array.isArray(value) && value.length > 0) {
+          setAdditionalUsers(value.map((u) => ({ ...u, password: '' })))
+          applied = true
+        }
+      }
+
+      if (periodsField) {
+        const value = tecnico.answers[periodsField.id] as ProvisionTimePeriod[] | undefined
+        if (Array.isArray(value) && value.length > 0) {
+          setTimePeriods(value)
+          applied = true
+        }
+      }
+
+      if (couponsField) {
+        const value = tecnico.answers[couponsField.id] as ProvisionCoupon[] | undefined
+        if (Array.isArray(value) && value.length > 0) {
+          setCoupons(value)
           applied = true
         }
       }
@@ -184,6 +229,44 @@ export default function PipelineConfiguracaoPage() {
     setBarProducts((prev) => prev.filter((_, i) => i !== idx))
   }
 
+  function addUser() {
+    setAdditionalUsers((prev) => [...prev, { name: '', email: '', password: '', role: 'OPERATOR' }])
+  }
+  function updateUser(idx: number, patch: Partial<ProvisionUser>) {
+    setAdditionalUsers((prev) => prev.map((u, i) => (i === idx ? { ...u, ...patch } : u)))
+  }
+  function removeUser(idx: number) {
+    setAdditionalUsers((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  function addPeriod() {
+    setTimePeriods((prev) => [...prev, { startTime: '18:00', endTime: '22:00', premium: false, weekdays: [] }])
+  }
+  function updatePeriod(idx: number, patch: Partial<ProvisionTimePeriod>) {
+    setTimePeriods((prev) => prev.map((p, i) => (i === idx ? { ...p, ...patch } : p)))
+  }
+  function togglePeriodWeekday(idx: number, day: number) {
+    setTimePeriods((prev) => prev.map((p, i) => {
+      if (i !== idx) return p
+      const current = p.weekdays ?? []
+      const next = current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort()
+      return { ...p, weekdays: next }
+    }))
+  }
+  function removePeriod(idx: number) {
+    setTimePeriods((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  function addCoupon() {
+    setCoupons((prev) => [...prev, { code: '', discountPercent: 10 }])
+  }
+  function updateCoupon(idx: number, patch: Partial<ProvisionCoupon>) {
+    setCoupons((prev) => prev.map((c, i) => (i === idx ? { ...c, ...patch } : c)))
+  }
+  function removeCoupon(idx: number) {
+    setCoupons((prev) => prev.filter((_, i) => i !== idx))
+  }
+
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -226,6 +309,27 @@ export default function PipelineConfiguracaoPage() {
       toast.error('A senha do admin deve ter no mínimo 6 caracteres')
       return
     }
+    const validUsers = additionalUsers.filter((u) => u.name.trim() || u.email.trim())
+    for (const u of validUsers) {
+      if (!u.name.trim() || !EMAIL_REGEX.test(u.email.trim()) || u.password.length < 6) {
+        toast.error('Revise os usuários: nome, e-mail válido e senha (mín. 6 caracteres) são obrigatórios')
+        return
+      }
+    }
+    const validPeriods = timePeriods.filter((p) => p.startTime && p.endTime)
+    for (const p of validPeriods) {
+      if (p.startTime >= p.endTime) {
+        toast.error('Em uma faixa de horário, o fim deve ser depois do início')
+        return
+      }
+    }
+    const validCoupons = coupons.filter((c) => c.code.trim())
+    for (const c of validCoupons) {
+      if (!/^[A-Z0-9-]{3,24}$/.test(c.code.trim()) || !(c.discountPercent > 0 && c.discountPercent <= 100)) {
+        toast.error('Revise os cupons: código (3-24 letras/números maiúsculos) e desconto entre 1-100%')
+        return
+      }
+    }
 
     setSubmitting(true)
     try {
@@ -239,6 +343,9 @@ export default function PipelineConfiguracaoPage() {
         barCategories: barCategories.filter((c) => c.trim()),
         barProducts: barProducts.filter((p) => p.name.trim()).map((p) => ({ ...p, category: p.category || undefined })),
         clients: importedClients.filter((c) => c.firstName.trim()).map(({ firstName, lastName, phone }) => ({ firstName, lastName, phone })),
+        additionalUsers: validUsers.map((u) => ({ ...u, email: u.email.trim().toLowerCase() })),
+        timePeriods: validPeriods,
+        coupons: validCoupons.map((c) => ({ ...c, code: c.code.trim().toUpperCase() })),
       })
       toast.success('Arena configurada com sucesso!')
       navigate('/superadmin/pipeline')
@@ -386,6 +493,84 @@ export default function PipelineConfiguracaoPage() {
             ))}
             <Button variant="secondary" size="sm" onClick={addProduct} className="self-start"><Plus size={14} /> Adicionar produto</Button>
           </div>
+        </Section>
+
+        <Section title="Usuários adicionais" subtitle="Além do admin principal acima (opcional) — defina a senha de cada um">
+          {additionalUsers.map((u, idx) => (
+            <div key={idx} className="flex items-end gap-2 flex-wrap p-3 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700">
+              <Input label="Nome" value={u.name} onChange={(e) => updateUser(idx, { name: e.target.value })} className="w-40" />
+              <Input label="E-mail" type="email" value={u.email} onChange={(e) => updateUser(idx, { email: e.target.value })} className="w-48" />
+              <div className="flex flex-col gap-1">
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Cargo</label>
+                <select
+                  value={u.role}
+                  onChange={(e) => updateUser(idx, { role: e.target.value as 'ADMIN' | 'OPERATOR' })}
+                  className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm w-36"
+                >
+                  {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+              <Input label="Senha" type="password" value={u.password} onChange={(e) => updateUser(idx, { password: e.target.value })} placeholder="Mínimo 6 caracteres" className="w-40" />
+              <button onClick={() => removeUser(idx)} className="p-2 text-gray-400 hover:text-red-600" title="Remover usuário">
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+          <Button variant="secondary" size="sm" onClick={addUser} className="self-start"><Plus size={14} /> Adicionar usuário</Button>
+        </Section>
+
+        <Section title="Faixas de horário" subtitle="Horário mais desejado / promoções, aplicadas a todas as quadras (opcional)">
+          {timePeriods.map((p, idx) => (
+            <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700">
+              <div className="flex items-end gap-2 flex-wrap">
+                <Input label="Início" type="time" value={p.startTime} onChange={(e) => updatePeriod(idx, { startTime: e.target.value })} className="w-28" />
+                <Input label="Fim" type="time" value={p.endTime} onChange={(e) => updatePeriod(idx, { endTime: e.target.value })} className="w-28" />
+                <Input label="Nome (opcional)" value={p.label ?? ''} onChange={(e) => updatePeriod(idx, { label: e.target.value })} className="w-48" />
+                <Input label="Valor (R$)" type="number" step="0.01" value={p.price ?? ''} onChange={(e) => updatePeriod(idx, { price: e.target.value === '' ? undefined : Number(e.target.value) })} className="w-28" />
+                <Input label="Promo (R$)" type="number" step="0.01" value={p.promoPrice ?? ''} onChange={(e) => updatePeriod(idx, { promoPrice: e.target.value === '' ? undefined : Number(e.target.value) })} className="w-28" />
+                <button onClick={() => removePeriod(idx)} className="p-2 text-gray-400 hover:text-red-600" title="Remover faixa">
+                  <Trash2 size={16} />
+                </button>
+              </div>
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex flex-wrap gap-1.5">
+                  {WEEKDAY_SHORT.map((label, day) => {
+                    const on = (p.weekdays ?? []).includes(day)
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => togglePeriodWeekday(idx, day)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${on ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'}`}
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+                <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" checked={!!p.premium} onChange={(e) => updatePeriod(idx, { premium: e.target.checked })} className="w-4 h-4 rounded accent-orange-500" />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Destaque (mais desejado)</span>
+                </label>
+              </div>
+            </div>
+          ))}
+          <Button variant="secondary" size="sm" onClick={addPeriod} className="self-start"><Plus size={14} /> Adicionar faixa</Button>
+        </Section>
+
+        <Section title="Cupons" subtitle="Cupons de desconto já cadastrados de saída (opcional)">
+          {coupons.map((c, idx) => (
+            <div key={idx} className="flex items-end gap-2 flex-wrap p-3 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700">
+              <Input label="Código" value={c.code} onChange={(e) => updateCoupon(idx, { code: e.target.value.toUpperCase().replace(/\s+/g, '') })} className="w-36 font-mono uppercase" />
+              <Input label="Desconto (%)" type="number" min={1} max={100} value={c.discountPercent} onChange={(e) => updateCoupon(idx, { discountPercent: Number(e.target.value) })} className="w-28" />
+              <Input label="Valor mínimo (R$)" type="number" step="0.01" value={c.minAmount ?? ''} onChange={(e) => updateCoupon(idx, { minAmount: e.target.value === '' ? undefined : Number(e.target.value) })} className="w-32" />
+              <Input label="Expira em" type="date" value={c.expiresAt ?? ''} onChange={(e) => updateCoupon(idx, { expiresAt: e.target.value || undefined })} className="w-40" />
+              <button onClick={() => removeCoupon(idx)} className="p-2 text-gray-400 hover:text-red-600" title="Remover cupom">
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+          <Button variant="secondary" size="sm" onClick={addCoupon} className="self-start"><Plus size={14} /> Adicionar cupom</Button>
         </Section>
 
         <Section title="Importar clientes" subtitle="Planilha .csv ou .xlsx com nome e telefone (opcional)">

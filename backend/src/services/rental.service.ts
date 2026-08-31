@@ -1,5 +1,5 @@
 import { prisma, Db } from '../config/database'
-import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
+import { CreateRentalInput, UpdateRentalInput, PublicRentalInput } from '../schemas/rental.schema'
 import { timesOverlap } from '../utils/date'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 
@@ -83,13 +83,17 @@ async function generateRentalPayments(
     : new Date(startDate.getFullYear() + 1, startDate.getMonth(), startDate.getDate())
 
   const frequency = input.paymentFrequency ?? 'MONTHLY'
-  const payments: { dueDate: Date; amount: number }[] = []
+  // periodStart/periodEnd: intervalo de ocorrências que aquela cobrança
+  // protege — usado pelo agendador de liberação automática (mensalista
+  // público) pra saber se a próxima ocorrência ainda está coberta por uma
+  // cobrança paga.
+  const payments: { dueDate: Date; amount: number; periodStart: Date; periodEnd: Date }[] = []
 
   if (frequency === 'DAILY') {
     const cur = new Date(startDate)
     while (cur <= endDate) {
       if (input.weekdays.includes(cur.getDay())) {
-        payments.push({ dueDate: new Date(cur), amount: slotRevenue })
+        payments.push({ dueDate: new Date(cur), amount: slotRevenue, periodStart: new Date(cur), periodEnd: new Date(cur) })
       }
       cur.setDate(cur.getDate() + 1)
     }
@@ -112,7 +116,7 @@ async function generateRentalPayments(
 
       // Only add payment if dueDate is on or after startDate
       if (dueDate >= startDate) {
-        payments.push({ dueDate, amount: monthAmount })
+        payments.push({ dueDate, amount: monthAmount, periodStart: effectiveStart, periodEnd: effectiveEnd })
       }
 
       cur.setMonth(cur.getMonth() + 1)
@@ -126,9 +130,62 @@ async function generateRentalPayments(
         dueDate: p.dueDate,
         amount: p.amount,
         status: 'PENDING',
+        periodStart: p.periodStart,
+        periodEnd: p.periodEnd,
       })),
     })
   }
+}
+
+// Reservas avulsas (interna e pelo link público) usam isto pra saber se um
+// horário está bloqueado por um mensalista ativo — considerando a liberação
+// automática por falta de pagamento (releasedAt em RentalPayment). Um
+// mensalista com a mensalidade do período em dia nunca libera o horário.
+export async function hasBlockingRentalConflict(
+  db: Db,
+  courtId: string,
+  dayOfWeek: number,
+  startTime: string,
+  endTime: string,
+  date: Date,
+): Promise<boolean> {
+  const rentals = await db.rental.findMany({
+    where: {
+      courtId,
+      active: true,
+      startDate: { lte: date },
+      OR: [{ endDate: null }, { endDate: { gte: date } }],
+    },
+    select: { id: true, weekdays: true, slots: true },
+  })
+
+  for (const r of rentals) {
+    let wds: number[] = []
+    let rSlots: { startTime: string; endTime: string }[] = []
+    try {
+      wds = JSON.parse(r.weekdays)
+      rSlots = JSON.parse(r.slots)
+    } catch {
+      continue
+    }
+    if (!wds.includes(dayOfWeek)) continue
+    if (!rSlots.some((rs) => timesOverlap(startTime, endTime, rs.startTime, rs.endTime))) continue
+
+    const released = await db.rentalPayment.findFirst({
+      where: {
+        rentalId: r.id,
+        status: 'PENDING',
+        releasedAt: { not: null },
+        periodStart: { lte: date },
+        periodEnd: { gte: date },
+      },
+      select: { id: true },
+    })
+    if (released) continue
+
+    return true
+  }
+  return false
 }
 
 async function assertNoRentalConflict(
@@ -209,6 +266,62 @@ export async function createRental(input: CreateRentalInput) {
 
     return rental
   })
+}
+
+// Cadastro de mensalista pelo link público — sem autenticação, então: preço
+// de cada horário nunca vem do cliente (sempre o valor atual da quadra),
+// mensalidade sempre mensal, sem data de término (renovação indefinida —
+// ver rental-billing.service.ts pro limite de geração de cobranças) e
+// `source: 'PUBLIC'` pra distinguir do cadastro interno.
+export async function createPublicRental(tenantId: string, input: PublicRentalInput) {
+  const court = await prisma.court.findFirst({ where: { id: input.courtId, tenantId, active: true } })
+  if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
+
+  const price = Number(court.pricePerSlot)
+  const slots = input.slots.map((s) => ({ ...s, price }))
+
+  await assertNoRentalConflict(input.courtId, input.weekdays, slots)
+
+  const startDateObj = new Date(input.startDate + 'T00:00:00')
+  const paymentDay = startDateObj.getDate()
+
+  const rental = await prisma.$transaction(async (tx) => {
+    const created = await tx.rental.create({
+      data: {
+        tenantId,
+        courtId: input.courtId,
+        clientName: input.clientName,
+        clientPhone: input.clientPhone,
+        contactName2: input.contactName2 ?? null,
+        clientPhone2: input.clientPhone2 ?? null,
+        weekdays: JSON.stringify(input.weekdays),
+        slots: JSON.stringify(slots),
+        startDate: startDateObj,
+        plan: 'CUSTOM',
+        paymentFrequency: 'MONTHLY',
+        paymentDay,
+        source: 'PUBLIC',
+      },
+      include: { court: { select: { id: true, name: true } } },
+    })
+
+    await generateRentalPayments(created.id, {
+      weekdays: input.weekdays,
+      slots,
+      startDate: input.startDate,
+      paymentDay,
+      paymentFrequency: 'MONTHLY',
+    }, tx)
+
+    return created
+  })
+
+  const firstPayment = await prisma.rentalPayment.findFirst({
+    where: { rentalId: rental.id },
+    orderBy: { periodStart: 'asc' },
+  })
+
+  return { rental, firstPayment }
 }
 
 export async function updateRental(id: string, input: UpdateRentalInput) {

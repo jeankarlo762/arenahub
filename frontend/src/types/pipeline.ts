@@ -115,6 +115,37 @@ export interface ProvisionClient {
   phone?: string
 }
 
+export interface ProvisionUser {
+  name: string
+  email: string
+  password: string
+  role: 'ADMIN' | 'OPERATOR'
+}
+
+export interface ProvisionTimePeriod {
+  courtId?: string | null
+  label?: string | null
+  weekdays?: number[]
+  startTime: string
+  endTime: string
+  premium?: boolean
+  price?: number | null
+  promoPrice?: number | null
+  promoLabel?: string | null
+  active?: boolean
+}
+
+export interface ProvisionCoupon {
+  code: string
+  description?: string | null
+  discountPercent: number
+  minAmount?: number | null
+  maxDiscount?: number | null
+  expiresAt?: string | null
+  maxUses?: number | null
+  active?: boolean
+}
+
 export interface ProvisionInput {
   adminName: string
   adminEmail: string
@@ -125,4 +156,7 @@ export interface ProvisionInput {
   barCategories: string[]
   barProducts: ProvisionBarProduct[]
   clients: ProvisionClient[]
+  additionalUsers: ProvisionUser[]
+  timePeriods: ProvisionTimePeriod[]
+  coupons: ProvisionCoupon[]
 }

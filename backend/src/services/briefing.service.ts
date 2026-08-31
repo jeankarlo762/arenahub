@@ -3,11 +3,17 @@ import { prisma } from '../config/database'
 import {
   CreateFieldInput,
   UpdateFieldInput,
-  SPECIAL_FIELD_TYPES,
+  TECNICO_FIELD_TYPES,
+  CADASTRO_FIELD_TYPES,
   courtsListValueSchema,
   businessHoursValueSchema,
   paymentFeesValueSchema,
   barProductsValueSchema,
+  usersValueSchema,
+  timePeriodsValueSchema,
+  couponsValueSchema,
+  barCategoriesValueSchema,
+  businessInfoValueSchema,
 } from '../schemas/briefing.schema'
 
 type FieldRow = { id: string; label: string; fieldType: string; options: string | null; required: boolean }
@@ -20,12 +26,15 @@ function notFound(message: string) {
   return Object.assign(new Error(message), { statusCode: 404 })
 }
 
-// COURTS_LIST/BUSINESS_HOURS/PAYMENT_FEES/BAR_PRODUCTS só fazem sentido num
-// template TECNICO — eles viram um bloco estruturado que alimenta o
-// provisionamento real do tenant, não texto livre de cadastro.
+// Os 8 tipos de TECNICO só fazem sentido num template TECNICO (viram bloco
+// estruturado que alimenta o provisionamento); BUSINESS_INFO é o oposto — só
+// faz sentido em CADASTRO (atualiza os dados do lead).
 function assertFieldTypeAllowed(templateType: string, fieldType: string) {
-  if ((SPECIAL_FIELD_TYPES as readonly string[]).includes(fieldType) && templateType !== 'TECNICO') {
+  if ((TECNICO_FIELD_TYPES as readonly string[]).includes(fieldType) && templateType !== 'TECNICO') {
     throw badRequest(`O tipo de campo ${fieldType} só pode ser usado em templates do tipo TECNICO`)
+  }
+  if ((CADASTRO_FIELD_TYPES as readonly string[]).includes(fieldType) && templateType !== 'CADASTRO') {
+    throw badRequest(`O tipo de campo ${fieldType} só pode ser usado em templates do tipo CADASTRO`)
   }
 }
 
@@ -98,6 +107,16 @@ function validateFieldValue(field: FieldRow, raw: unknown): unknown {
       return paymentFeesValueSchema.parse(raw)
     case 'BAR_PRODUCTS':
       return barProductsValueSchema.parse(raw)
+    case 'USERS':
+      return usersValueSchema.parse(raw)
+    case 'TIME_PERIODS':
+      return timePeriodsValueSchema.parse(raw)
+    case 'COUPONS':
+      return couponsValueSchema.parse(raw)
+    case 'BAR_CATEGORIES':
+      return barCategoriesValueSchema.parse(raw)
+    case 'BUSINESS_INFO':
+      return businessInfoValueSchema.parse(raw)
 
     default:
       return raw
@@ -268,6 +287,28 @@ export async function submitResponse(leadId: string, type: string, answers: Reco
       answers: JSON.stringify(cleanAnswers),
     },
   })
+
+  // BUSINESS_INFO (só em CADASTRO) atualiza o lead direto — é a base usada
+  // pelo botão "Criar tenant" na revisão do cadastro.
+  const businessInfoField = template.fields.find((f) => f.fieldType === 'BUSINESS_INFO')
+  if (businessInfoField && cleanAnswers[businessInfoField.id]) {
+    const info = cleanAnswers[businessInfoField.id] as {
+      arenaName: string; contactName: string; email: string; phone: string
+      document?: string; address?: string
+    }
+    await prisma.pipelineLead.update({
+      where: { id: leadId },
+      data: {
+        arenaName: info.arenaName,
+        contactName: info.contactName,
+        email: info.email,
+        phone: info.phone,
+        document: info.document,
+        address: info.address,
+      },
+    })
+  }
+
   return { ...response, answers: cleanAnswers }
 }
 

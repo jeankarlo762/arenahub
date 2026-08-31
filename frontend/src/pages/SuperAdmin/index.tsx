@@ -108,16 +108,25 @@ function hoursFromNowIso(hours: number): string {
 }
 
 // ── Zod schemas ───────────────────────────────────────────────────────────────
+// adminName/adminEmail/adminPassword são opcionais — toda arena já ganha um
+// usuário de suporte MK automático (suportemk-{arena}@gmail.com). Só exige
+// os três juntos se algum deles for preenchido.
 const schema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
   email: z.string().email('Email inválido'),
   phone: z.string().optional(),
   mrrValue: z.coerce.number().min(0, 'Valor inválido'),
   setupFee: z.coerce.number().min(0, 'Valor inválido'),
-  adminName: z.string().min(1, 'Nome do admin obrigatório'),
-  adminEmail: z.string().email('Email do admin inválido'),
-  adminPassword: z.string().min(6, 'Mínimo 6 caracteres'),
-})
+  adminName: z.string().optional(),
+  adminEmail: z.string().email('Email do admin inválido').optional().or(z.literal('')),
+  adminPassword: z.string().optional(),
+}).refine((d) => {
+  const filled = [d.adminName, d.adminEmail, d.adminPassword].filter((v) => v && v.trim() !== '')
+  return filled.length === 0 || filled.length === 3
+}, { message: 'Preencha nome, e-mail e senha do admin, ou deixe os três em branco', path: ['adminEmail'] })
+ .refine((d) => !d.adminPassword || d.adminPassword.length >= 6, {
+   message: 'Mínimo 6 caracteres', path: ['adminPassword'],
+ })
 type FormData = z.infer<typeof schema>
 
 const editSchema = z.object({
@@ -211,13 +220,17 @@ export default function TenantsPage() {
 
   async function onSubmit(data: FormData) {
     try {
+      const hasAdmin = !!(data.adminName?.trim() && data.adminEmail?.trim() && data.adminPassword?.trim())
       const result = await superAdminApi.createTenant({
         ...data,
+        adminName: hasAdmin ? data.adminName : undefined,
+        adminEmail: hasAdmin ? data.adminEmail : undefined,
+        adminPassword: hasAdmin ? data.adminPassword : undefined,
         modulesConfig: JSON.stringify(createModules),
         expiresAt: createTemporary ? hoursFromNowIso(createExpiryHours) : null,
       })
       const reactivated = (result as Tenant & { reactivated?: boolean }).reactivated
-      toast.success(reactivated ? 'Arena reativada com os novos dados' : 'Tenant criado — login do admin já está ativo')
+      toast.success(reactivated ? 'Arena reativada com os novos dados' : 'Tenant criado — usuário de suporte MK já está ativo')
       setOpenModal(false)
       setCreateModules(DEFAULT_MODULES_CONFIG)
       setCreateTemporary(false)
@@ -446,8 +459,10 @@ export default function TenantsPage() {
 
           {/* Admin user */}
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1">Admin da Arena</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">Este será o login de acesso da arena ao sistema</p>
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1">Admin da Arena (opcional)</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">
+              Um usuário de suporte MK já é criado automaticamente pra toda arena. Preencha aqui só se quiser também criar um login específico do cliente agora.
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Nome do Administrador</label>

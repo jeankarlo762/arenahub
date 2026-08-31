@@ -128,3 +128,39 @@ export async function listPublicPromotions(slug: string, date?: string): Promise
   })
   return res.data
 }
+
+// ---------- Mensalista no link público ----------
+
+export interface PublicMensalistaSlot {
+  startTime: string
+  endTime: string
+}
+
+export interface PublicMensalistaInput {
+  courtId: string
+  clientName: string
+  clientPhone: string
+  contactName2?: string
+  clientPhone2?: string
+  email?: string
+  cpfCnpj?: string
+  weekdays: number[]
+  slots: PublicMensalistaSlot[]
+  startDate: string
+  billingType: 'BOLETO' | 'PIX' | 'CREDIT_CARD'
+}
+
+export interface PublicMensalistaResult {
+  rental: { id: string; clientName: string; courtName: string }
+  invoiceUrl?: string | null
+  paymentError?: string | null
+}
+
+/** Cadastro de mensalista pelo link público — cria a locação e já tenta gerar a cobrança no Asaas. */
+export async function createPublicMensalista(
+  slug: string,
+  data: PublicMensalistaInput,
+): Promise<PublicMensalistaResult> {
+  const res = await publicApi.post<PublicMensalistaResult>(`/public/booking/${slug}/mensalista`, data)
+  return res.data
+}

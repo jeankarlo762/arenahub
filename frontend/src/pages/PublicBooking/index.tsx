@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { MapPin, ChevronLeft, ChevronRight, CalendarDays, CheckCircle, Check, Flame, Tag } from 'lucide-react'
+import { MapPin, ChevronLeft, ChevronRight, CalendarDays, CheckCircle, Check, Flame, Tag, Repeat } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -359,6 +359,24 @@ export default function PublicBookingPage() {
       </div>
 
       <div className="max-w-lg mx-auto px-4 py-6">
+        {step === 'booking' && (
+          <Link
+            to={`/agendamento/${slug}/mensalista`}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-white px-4 py-3 mb-4 shadow-sm hover:border-orange-300 transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="shrink-0 w-9 h-9 rounded-full bg-orange-50 flex items-center justify-center text-orange-500">
+                <Repeat size={17} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-gray-900">Quer ser mensalista?</p>
+                <p className="text-xs text-gray-500">Garanta seu horário fixo toda semana</p>
+              </div>
+            </div>
+            <ChevronRight size={18} className="text-orange-400 shrink-0" />
+          </Link>
+        )}
+
         {/* Progress steps */}
         {step !== 'success' && (
           <div className="flex items-center justify-center gap-2 mb-6">

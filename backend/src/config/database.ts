@@ -1,5 +1,5 @@
 import { PrismaClient, Prisma } from '@prisma/client'
-import { getTenantId, getUser } from './tenant-context'
+import { getTenantId, getUnitId, getUser } from './tenant-context'
 
 export const prisma = new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
@@ -35,6 +35,29 @@ const TENANT_MODELS = new Set<string>([
   'Rental',
   'RentalPayment',
   'Player',
+  'Unit',
+])
+
+// Subconjunto de TENANT_MODELS que também carrega `unitId` (módulo de
+// Unidades — arenas com mais de um local físico). Client/Coupon ficam de
+// fora de propósito: valem em qualquer unidade do mesmo tenant.
+const UNIT_MODELS = new Set<string>([
+  'Court',
+  'Schedule',
+  'TimePeriod',
+  'CourtPhoto',
+  'CourtSlotPrice',
+  'Booking',
+  'Tournament',
+  'TournamentTeam',
+  'BarProduct',
+  'BarOrder',
+  'BarOrderItem',
+  'BarCategory',
+  'BarTransaction',
+  'Rental',
+  'RentalPayment',
+  'Player',
 ])
 
 function delegateFor(model: string) {
@@ -59,6 +82,12 @@ prisma.$use(async (params, next) => {
     return next(params)
   }
 
+  // unitId só entra quando o request selecionou uma unidade (header
+  // x-unit-id, validado em authenticate) E o model participa do módulo de
+  // Unidades. Ausente = sem filtro = visão agregada "todas as unidades".
+  const unitId = UNIT_MODELS.has(model) ? getUnitId() : undefined
+  const scope: { tenantId: string; unitId?: string } = unitId ? { tenantId, unitId } : { tenantId }
+
   const action = params.action
   const args = params.args ?? (params.args = {})
 
@@ -66,9 +95,9 @@ prisma.$use(async (params, next) => {
     case 'findUnique':
     case 'findUniqueOrThrow':
       // findUnique only accepts unique fields in `where`; rewrite to findFirst
-      // so we can add the tenant filter.
+      // so we can add the tenant/unit filter.
       params.action = action === 'findUnique' ? 'findFirst' : 'findFirstOrThrow'
-      args.where = { ...(args.where ?? {}), tenantId }
+      args.where = { ...(args.where ?? {}), ...scope }
       break
 
     case 'findFirst':
@@ -79,28 +108,31 @@ prisma.$use(async (params, next) => {
     case 'groupBy':
     case 'updateMany':
     case 'deleteMany':
-      args.where = { ...(args.where ?? {}), tenantId }
+      args.where = { ...(args.where ?? {}), ...scope }
       break
 
     case 'create':
-      args.data = { ...(args.data ?? {}), tenantId }
+      args.data = { ...(args.data ?? {}), ...scope }
       break
 
     case 'createMany':
       if (Array.isArray(args.data)) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        args.data = args.data.map((d: any) => ({ ...d, tenantId }))
+        args.data = args.data.map((d: any) => ({ ...d, ...scope }))
       } else {
-        args.data = { ...(args.data ?? {}), tenantId }
+        args.data = { ...(args.data ?? {}), ...scope }
       }
       break
 
     case 'update':
     case 'delete': {
-      // `where` is a unique selector, so we can't append tenantId to it.
-      // Verify ownership first, then run the original operation untouched.
+      // `where` is a unique selector, so we can't append tenant/unit filters
+      // to it. Verify ownership first, then run the original operation
+      // untouched. One check covers both tenant and unit — no need for a
+      // second pass, since `scope` already carries whichever of the two
+      // apply to this request.
       const owned = await delegateFor(model).findFirst({
-        where: { ...(args.where ?? {}), tenantId },
+        where: { ...(args.where ?? {}), ...scope },
         select: { id: true },
       })
       if (!owned) {
@@ -110,8 +142,8 @@ prisma.$use(async (params, next) => {
     }
 
     case 'upsert':
-      // where must remain a unique selector — do not inject tenantId into it
-      args.create = { ...(args.create ?? {}), tenantId }
+      // where must remain a unique selector — do not inject the scope into it
+      args.create = { ...(args.create ?? {}), ...scope }
       break
 
     default:
@@ -130,7 +162,7 @@ const AUDITABLE_MODELS = new Set<string>([
   'Court', 'Schedule', 'TimePeriod', 'CourtSlotPrice', 'Booking', 'Payment', 'Tournament', 'TournamentTeam',
   'Coupon', 'Promotion',
   'BarProduct', 'BarOrder', 'BarOrderItem', 'BarCategory', 'BarTransaction',
-  'Client', 'Rental', 'RentalPayment', 'Player', 'User', 'Tenant', 'PaymentFee',
+  'Client', 'Rental', 'RentalPayment', 'Player', 'User', 'Tenant', 'PaymentFee', 'Unit',
   'PipelineLead', 'Contract', 'MasterKey',
 ])
 
@@ -142,7 +174,7 @@ const ENTITY_LABELS: Record<string, string> = {
   BarOrder: 'Comanda', BarOrderItem: 'Item de comanda', BarCategory: 'Categoria do bar',
   BarTransaction: 'Transação do bar', Client: 'Cliente', Rental: 'Locação',
   RentalPayment: 'Pagamento de locação', Player: 'Jogador', User: 'Usuário',
-  Tenant: 'Arena', PaymentFee: 'Taxa de pagamento', PipelineLead: 'Lead do Pipeline',
+  Tenant: 'Arena', PaymentFee: 'Taxa de pagamento', Unit: 'Unidade', PipelineLead: 'Lead do Pipeline',
   Contract: 'Contrato', MasterKey: 'Chave mestra',
 }
 

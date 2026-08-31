@@ -9,6 +9,7 @@ export interface ActingUser {
 
 interface TenantStore {
   tenantId: string | null
+  unitId: string | null
   user: ActingUser | null
 }
 
@@ -22,13 +23,20 @@ export const tenantStore = new AsyncLocalStorage<TenantStore>()
  * in Fastify.)
  */
 export function createStore(): TenantStore {
-  return { tenantId: null, user: null }
+  return { tenantId: null, unitId: null, user: null }
 }
 
 /** Set the current request's tenant. Mutates the store established at onRequest. */
 export function setTenant(tenantId: string): void {
   const store = tenantStore.getStore()
   if (store) store.tenantId = tenantId
+}
+
+/** Set the current request's unit (módulo de Unidades). Ausente = sem filtro,
+ *  visão agregada de todas as unidades do tenant. */
+export function setUnit(unitId: string): void {
+  const store = tenantStore.getStore()
+  if (store) store.unitId = unitId
 }
 
 /** Set the authenticated user for the current request (used by the audit trail). */
@@ -41,6 +49,12 @@ export function setUser(user: ActingUser): void {
  *  (superadmin routes, login, seed script). */
 export function getTenantId(): string | undefined {
   return tenantStore.getStore()?.tenantId ?? undefined
+}
+
+/** Returns the current unit id, or undefined when no unit was selected for
+ *  this request (single-unit tenant, or "todas as unidades" agregado). */
+export function getUnitId(): string | undefined {
+  return tenantStore.getStore()?.unitId ?? undefined
 }
 
 /** Returns the authenticated user for the current request, or undefined. */

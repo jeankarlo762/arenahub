@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { MessageCircle, ChevronDown } from 'lucide-react';
+import { MessageCircle, ChevronDown, FileText } from 'lucide-react';
 import ProductLockup from '../ProductLockup';
 import MockupDashboard from '../MockupDashboard';
+import LeadFormModal from '../LeadFormModal';
 import { LINKS } from '../../content';
 
 const fadeUp = (delay = 0) => ({
@@ -11,6 +13,8 @@ const fadeUp = (delay = 0) => ({
 });
 
 export default function Hero() {
+  const [formOpen, setFormOpen] = useState(false);
+
   return (
     <section className="relative min-h-screen flex items-center pt-16 overflow-hidden" style={{ background: '#0A0A0A' }}>
       {/* Diagonal brand red accent */}
@@ -62,9 +66,17 @@ export default function Hero() {
                 <MessageCircle size={18} />
                 Tenho interesse
               </a>
+              <button
+                type="button"
+                onClick={() => setFormOpen(true)}
+                className="inline-flex items-center justify-center gap-2 border border-white/20 text-white font-medium px-6 py-3.5 rounded hover:border-white/40 hover:text-white transition-colors text-base"
+              >
+                <FileText size={18} />
+                Preencher formulário
+              </button>
               <a
                 href="#funcionalidades"
-                className="inline-flex items-center justify-center gap-2 border border-white/20 text-white font-medium px-6 py-3.5 rounded hover:border-white/40 hover:text-white transition-colors text-base"
+                className="inline-flex items-center justify-center gap-2 text-white/70 font-medium px-6 py-3.5 rounded hover:text-white transition-colors text-base"
               >
                 Ver funcionalidades
               </a>
@@ -108,6 +120,8 @@ export default function Hero() {
           </motion.div>
         </motion.div>
       </div>
+
+      <LeadFormModal open={formOpen} onClose={() => setFormOpen(false)} />
     </section>
   );
 }

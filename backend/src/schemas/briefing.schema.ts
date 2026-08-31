@@ -1,20 +1,27 @@
 import { z } from 'zod'
 import { createCourtSchema, scheduleItemSchema } from './court.schema'
 import { createProductSchema } from './bar.schema'
+import { timePeriodSchema } from './time-period.schema'
+import { createCouponSchema } from './marketing.schema'
 import { PAYMENT_METHODS } from '../services/settings.service'
 
 export const BRIEFING_TEMPLATE_TYPES = ['CADASTRO', 'TECNICO'] as const
 export const templateTypeSchema = z.enum(BRIEFING_TEMPLATE_TYPES)
 
-// Campos genéricos (texto livre) + 4 tipos especiais, válidos só em templates
-// type="TECNICO", que viram um bloco estruturado em vez de texto livre porque
-// alimentam o provisionamento real do tenant (ver briefing.service.ts).
+// Campos genéricos (texto livre) + tipos especiais que viram um bloco
+// estruturado em vez de texto livre. Os 8 de TECNICO alimentam o
+// provisionamento real do tenant; o único de CADASTRO (BUSINESS_INFO)
+// atualiza os dados do PipelineLead direto, pra alimentar a criação do
+// tenant (ver briefing.service.ts).
 export const GENERIC_FIELD_TYPES = [
   'TEXT', 'TEXTAREA', 'NUMBER', 'SELECT', 'MULTISELECT', 'BOOLEAN', 'DATE',
 ] as const
-export const SPECIAL_FIELD_TYPES = [
+export const TECNICO_FIELD_TYPES = [
   'COURTS_LIST', 'BUSINESS_HOURS', 'PAYMENT_FEES', 'BAR_PRODUCTS',
+  'USERS', 'TIME_PERIODS', 'COUPONS', 'BAR_CATEGORIES',
 ] as const
+export const CADASTRO_FIELD_TYPES = ['BUSINESS_INFO'] as const
+export const SPECIAL_FIELD_TYPES = [...TECNICO_FIELD_TYPES, ...CADASTRO_FIELD_TYPES] as const
 export const FIELD_TYPES = [...GENERIC_FIELD_TYPES, ...SPECIAL_FIELD_TYPES] as const
 
 export const fieldTypeSchema = z.enum(FIELD_TYPES)
@@ -66,7 +73,7 @@ export const briefingTypeParamSchema = z.enum(['cadastro', 'tecnico']).transform
   (v) => v.toUpperCase() as 'CADASTRO' | 'TECNICO',
 )
 
-// ---------- Shapes dos 4 tipos especiais ----------
+// ---------- Shapes dos 8 tipos especiais ----------
 // Espelham EXATAMENTE ProvisionCourtInput/ProvisionBusinessHour/ProvisionFee/
 // ProvisionBarProduct (frontend/src/types/pipeline.ts) reaproveitando os
 // mesmos schemas já usados pelo provisionamento (pipeline.schema.ts).
@@ -77,6 +84,36 @@ export const paymentFeesValueSchema = z.array(z.object({
   feePercent: z.number().min(0).max(100),
 }))
 export const barProductsValueSchema = z.array(createProductSchema)
+
+// Usuários e cargos — sem senha aqui (o lead não deve digitar senha de
+// terceiros num formulário público); a equipe MK define a senha de cada um
+// na revisão do provisionamento.
+export const usersValueSchema = z.array(z.object({
+  name: z.string().min(1, 'Nome obrigatório'),
+  email: z.string().email('Email inválido'),
+  role: z.enum(['ADMIN', 'OPERATOR']),
+}))
+
+// Faixas de horário (horário mais desejado/promoção) — courtId nunca vem do
+// briefing (as quadras ainda não existem no momento do preenchimento), então
+// toda faixa cai como "vale para todas as quadras" por padrão.
+export const timePeriodsValueSchema = z.array(timePeriodSchema)
+
+export const couponsValueSchema = z.array(createCouponSchema)
+
+export const barCategoriesValueSchema = z.array(z.string().min(1))
+
+// Dados empresariais/contato — objeto único (não lista), só em templates
+// CADASTRO. Ao responder, atualiza o PipelineLead direto (ver
+// briefing.service.ts submitResponse), que é a base pra criar o tenant.
+export const businessInfoValueSchema = z.object({
+  arenaName: z.string().min(1, 'Nome da arena obrigatório'),
+  contactName: z.string().min(1, 'Nome do contato obrigatório'),
+  email: z.string().email('Email inválido'),
+  phone: z.string().min(1, 'Telefone obrigatório'),
+  document: z.string().optional(),
+  address: z.string().optional(),
+})
 
 export type CreateTemplateInput = z.infer<typeof createTemplateSchema>
 export type CreateFieldInput = z.infer<typeof createFieldSchema>

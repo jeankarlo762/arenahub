@@ -9,6 +9,10 @@ import { getDayHours } from '../services/business-hours.service'
 import { getActivePeriods, resolveBookingPricing } from '../services/time-period.service'
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
+import * as rentalService from '../services/rental.service'
+import { hasBlockingRentalConflict } from '../services/rental.service'
+import { publicRentalSchema } from '../schemas/rental.schema'
+import { createRentalCharge } from '../services/asaas-charge.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -18,6 +22,9 @@ import {
   redeemCoupon,
 } from '../services/marketing.service'
 import * as briefingService from '../services/briefing.service'
+import * as pipelineService from '../services/pipeline.service'
+import { createLeadSchema } from '../schemas/pipeline.schema'
+import { handleAsaasWebhookEvent } from '../services/asaas-charge.service'
 import { submitBriefingSchema, briefingTypeParamSchema } from '../schemas/briefing.schema'
 import {
   DEFAULT_WHATSAPP_TEMPLATE,
@@ -131,23 +138,9 @@ async function createValidatedPublicBooking(
       }
 
       // 2) Slot must not collide with an active fixed rental for this weekday
-      const rentals = await tx.rental.findMany({
-        where: {
-          courtId: body.courtId,
-          active: true,
-          startDate: { lte: bookingDate },
-          OR: [{ endDate: null }, { endDate: { gte: bookingDate } }],
-        },
-        select: { weekdays: true, slots: true },
-      })
-      const rentalConflict = rentals.some((r) => {
-        let wds: number[] = []
-        let rSlots: { startTime: string; endTime: string }[] = []
-        try { wds = JSON.parse(r.weekdays); rSlots = JSON.parse(r.slots) } catch { return false }
-        if (!wds.includes(dayOfWeek)) return false
-        return rSlots.some((rs) => timesOverlap(body.startTime, body.endTime, rs.startTime, rs.endTime))
-      })
-      if (rentalConflict) {
+      // (mensalista com mensalidade vencida sem pagamento libera o horário —
+      // ver hasBlockingRentalConflict).
+      if (await hasBlockingRentalConflict(tx, body.courtId, dayOfWeek, body.startTime, body.endTime, bookingDate)) {
         throw Object.assign(new Error('Horário reservado para locação fixa'), { statusCode: 409 })
       }
 
@@ -655,6 +648,53 @@ export async function publicRoutes(app: FastifyInstance) {
     return reply.status(200).send({ results, coupon, couponError })
   })
 
+  // POST /api/public/booking/:slug/mensalista — cadastro de mensalista pelo
+  // link público. Cria a locação + primeira cobrança mensal, gera a cobrança
+  // no Asaas (subconta da arena) e, se for boleto, já manda o link por
+  // WhatsApp na hora.
+  app.post('/booking/:slug/mensalista', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug } = request.params as { slug: string }
+    const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, name: true, active: true } })
+    if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Página não encontrada' })
+
+    const body = publicRentalSchema.parse(request.body)
+
+    const { rental, firstPayment } = await rentalService.createPublicRental(tenant.id, body)
+    if (!firstPayment) {
+      throw Object.assign(new Error('Não foi possível gerar a primeira cobrança — confira os dias/horários escolhidos'), { statusCode: 400 })
+    }
+
+    let invoiceUrl: string | null = null
+    let paymentError: string | null = null
+    try {
+      const charge = await createRentalCharge(tenant.id, firstPayment.id, body.billingType)
+      invoiceUrl = charge.invoiceUrl
+
+      if (body.billingType === 'BOLETO') {
+        const message = `Olá, ${body.clientName}! Seu cadastro de mensalista na ${tenant.name} foi confirmado. Segue o link do seu boleto: ${invoiceUrl}`
+        try {
+          await sendWhatsApp(tenant.id, body.clientPhone, message)
+          await prisma.rentalPayment.update({ where: { id: firstPayment.id }, data: { boletoSentAt: new Date() } })
+        } catch (err) {
+          console.error('[Mensalista] Erro ao enviar boleto por WhatsApp:', err)
+        }
+      }
+    } catch (err: unknown) {
+      // A locação já foi criada e o horário já está reservado — mesmo sem
+      // conseguir gerar a cobrança agora (ex.: arena ainda sem conta de
+      // pagamento ativa), não desfazemos a reserva. A equipe da arena
+      // resolve a cobrança manualmente depois.
+      paymentError = (err as { message?: string }).message ?? 'Não foi possível gerar a cobrança online agora'
+      console.error('[Mensalista] Erro ao criar cobrança Asaas:', err)
+    }
+
+    return reply.status(201).send({
+      rental: { id: rental.id, clientName: rental.clientName, courtName: rental.court?.name ?? null },
+      invoiceUrl,
+      paymentError,
+    })
+  })
+
   // GET /api/public/presence/:id — resumo do agendamento para a página de confirmação
   app.get('/presence/:id', async (request, reply) => {
     const { id } = request.params as { id: string }
@@ -723,5 +763,40 @@ export async function publicRoutes(app: FastifyInstance) {
     const lead = await briefingService.getLeadByBriefingToken(token)
     const response = await briefingService.submitResponse(lead.id, parsedType, answers)
     return reply.status(201).send(response)
+  })
+
+  // POST /api/public/leads — formulário "Tenho interesse" da landing page.
+  // Cai direto no Pipeline Comercial do SuperAdmin (etapa CADASTRO), sem
+  // depender de e-mail — createdBy fica null (ninguém logado enviou isso).
+  app.post('/leads', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const body = z.object({
+      contactName: z.string().min(1, 'Nome obrigatório').max(120),
+      arenaName: z.string().min(1, 'Nome da arena obrigatório').max(120),
+      address: z.string().max(200).optional(),
+      phone: z.string().min(1, 'Telefone obrigatório').max(30),
+      email: z.string().email('E-mail inválido'),
+    }).parse(request.body)
+
+    const input = createLeadSchema.parse({ ...body, notes: 'Origem: formulário da landing page' })
+    const lead = await pipelineService.createLead(input)
+    return reply.status(201).send({ ok: true, id: lead.id })
+  })
+
+  // POST /api/public/asaas-webhook — recebe eventos de cobrança do Asaas
+  // (PAYMENT_RECEIVED/PAYMENT_CONFIRMED) pra qualquer subconta de qualquer
+  // arena. Um único endpoint serve todas: a cobrança é localizada pelo
+  // asaasPaymentId (globalmente único no Asaas), não pelo tenant na URL.
+  // Configurar essa URL no painel Asaas (Integrações → Webhooks) — na conta
+  // raiz, se propagar eventos de subconta, ou em cada subconta individualmente
+  // caso contrário (confirmar isso ao ativar em produção).
+  app.post('/asaas-webhook', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (request, reply) => {
+    try {
+      await handleAsaasWebhookEvent(request.body as { event?: string; payment?: { id?: string; status?: string } })
+    } catch (err) {
+      // Nunca deixa o Asaas re-tentar indefinidamente por um erro nosso de
+      // processamento — loga e responde 200 do mesmo jeito.
+      request.log.error({ err }, 'Erro ao processar webhook do Asaas')
+    }
+    return reply.status(200).send({ received: true })
   })
 }

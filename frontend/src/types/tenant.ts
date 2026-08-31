@@ -20,9 +20,10 @@ export interface CreateTenantInput {
   mrrValue: number
   setupFee: number
   modulesConfig?: string | null
-  adminName: string
-  adminEmail: string
-  adminPassword: string
+  // Opcionais — toda arena já ganha um usuário de suporte MK automático.
+  adminName?: string
+  adminEmail?: string
+  adminPassword?: string
   expiresAt?: string | null
 }
 

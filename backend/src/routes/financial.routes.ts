@@ -4,12 +4,13 @@ import * as financialController from '../controllers/financial.controller'
 import * as financialService from '../services/financial.service'
 import { financialFiltersSchema } from '../schemas/financial.schema'
 import { paginationParamsSchema } from '../utils/pagination'
-import { authenticate, requireAdmin } from '../middlewares/auth'
+import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
 
 const sourceSchema = z.object({ source: z.enum(['courts', 'bar', 'rentals', 'all']).optional() })
 
 export async function financialRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
+  app.addHook('preHandler', requireTenant)
   app.addHook('preHandler', requireAdmin)
 
   app.get('/summary', financialController.getSummary)

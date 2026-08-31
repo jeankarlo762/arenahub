@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma, Db } from '../config/database'
 import { hashPassword } from '../utils/password'
 
 export interface CreateOrReactivateTenantInput {
@@ -8,21 +8,61 @@ export interface CreateOrReactivateTenantInput {
   mrrValue: number
   setupFee: number
   modulesConfig?: string | null
-  adminName: string
-  adminEmail: string
-  adminPassword: string
+  /** Opcional — quando omitido, só o usuário de suporte padrão é criado. */
+  adminName?: string
+  adminEmail?: string
+  adminPassword?: string
   /** Login temporário: se definido, a arena é excluída automaticamente após esta data. */
   expiresAt?: Date | null
 }
 
+// "Arena Tribo" -> "arenatribo" — sem acento, sem espaço, só a-z0-9. Filtra
+// caractere a caractere (em vez de uma classe de regex com marcas de acento
+// literais) pra não depender de colar unicode combinante no código-fonte.
+function slugifyArenaName(name: string): string {
+  let out = ''
+  for (const ch of name.normalize('NFD')) {
+    const code = ch.codePointAt(0) ?? 0
+    if (code >= 0x0300 && code <= 0x036f) continue // marca de acento combinante
+    if (/[a-zA-Z0-9]/.test(ch)) out += ch.toLowerCase()
+  }
+  return out
+}
+
+const SUPPORT_PASSWORD = 'suportemk123'
+
+// Toda arena ganha um login de suporte da MK automaticamente — garante acesso
+// mesmo quando nenhum admin é informado na criação (fluxo automático a partir
+// do briefing de cadastro). Em colisão de e-mail (duas arenas com nome muito
+// parecido), tenta sufixos numéricos antes de desistir.
+async function createSupportUser(tx: Db, tenantId: string, arenaName: string): Promise<void> {
+  const passwordHash = await hashPassword(SUPPORT_PASSWORD)
+  const baseSlug = slugifyArenaName(arenaName) || 'arena'
+  const name = `Suporte MK - ${arenaName}`
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const slug = attempt === 0 ? baseSlug : `${baseSlug}${attempt + 1}`
+    const email = `suportemk-${slug}@gmail.com`
+    try {
+      await tx.user.create({ data: { name, email, passwordHash, role: 'ADMIN', tenantId, active: true } })
+      return
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P2002' && attempt < 4) continue
+      throw err
+    }
+  }
+}
+
 /**
- * Creates a new tenant + admin user, or — if an inactive (soft-deleted) tenant
- * already holds that email — reactivates it with the freshly submitted data.
- * Shared by the direct SuperAdmin "novo tenant" flow and the Pipeline's
- * provisioning step, so both stay in sync with the same conflict rules.
+ * Creates a new tenant + usuário de suporte padrão (sempre) + admin informado
+ * (quando fornecido), ou — se um tenant inativo (soft-deleted) já ocupa esse
+ * email — reativa com os dados recém-enviados. Compartilhada pelo fluxo
+ * direto "novo tenant" do SuperAdmin, pela automação do briefing de cadastro
+ * e pelo provisionamento do Pipeline, então todos ficam com as mesmas regras.
  */
 export async function createOrReactivateTenant(input: CreateOrReactivateTenantInput) {
-  const passwordHash = await hashPassword(input.adminPassword)
+  const hasAdmin = !!(input.adminName && input.adminEmail && input.adminPassword)
+  const adminPasswordHash = hasAdmin ? await hashPassword(input.adminPassword as string) : null
   const existingTenant = await prisma.tenant.findUnique({ where: { email: input.email } })
 
   if (existingTenant) {
@@ -30,7 +70,9 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
       throw Object.assign(new Error('Email da arena já cadastrado'), { statusCode: 409, code: 'CONFLICT' })
     }
 
-    const existingUser = await prisma.user.findUnique({ where: { email: input.adminEmail } })
+    const existingUser = hasAdmin
+      ? await prisma.user.findUnique({ where: { email: input.adminEmail } })
+      : null
     if (existingUser && existingUser.tenantId !== existingTenant.id) {
       throw Object.assign(new Error('Email do admin já está em uso'), { statusCode: 409, code: 'CONFLICT' })
     }
@@ -49,16 +91,23 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
         },
       })
 
-      if (existingUser) {
-        await tx.user.update({
-          where: { id: existingUser.id },
-          data: { name: input.adminName, passwordHash, role: 'ADMIN', active: true },
-        })
-      } else {
-        await tx.user.create({
-          data: { name: input.adminName, email: input.adminEmail, passwordHash, role: 'ADMIN', tenantId: updated.id },
-        })
+      if (hasAdmin) {
+        if (existingUser) {
+          await tx.user.update({
+            where: { id: existingUser.id },
+            data: { name: input.adminName, passwordHash: adminPasswordHash as string, role: 'ADMIN', active: true },
+          })
+        } else {
+          await tx.user.create({
+            data: { name: input.adminName as string, email: input.adminEmail as string, passwordHash: adminPasswordHash as string, role: 'ADMIN', tenantId: updated.id },
+          })
+        }
       }
+
+      // Reativação: só cria o suporte se ainda não existir um pra essa arena
+      // (evita duplicar em reativações repetidas).
+      const hasSupport = await tx.user.findFirst({ where: { tenantId: updated.id, email: { startsWith: 'suportemk-' } } })
+      if (!hasSupport) await createSupportUser(tx, updated.id, input.name)
 
       return updated
     })
@@ -66,7 +115,9 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
     return { tenant, reactivated: true }
   }
 
-  const existingUser = await prisma.user.findUnique({ where: { email: input.adminEmail } })
+  const existingUser = hasAdmin
+    ? await prisma.user.findUnique({ where: { email: input.adminEmail } })
+    : null
   if (existingUser) {
     throw Object.assign(new Error('Email do admin já está em uso'), { statusCode: 409, code: 'CONFLICT' })
   }
@@ -84,15 +135,19 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
       },
     })
 
-    await tx.user.create({
-      data: {
-        name: input.adminName,
-        email: input.adminEmail,
-        passwordHash,
-        role: 'ADMIN',
-        tenantId: created.id,
-      },
-    })
+    if (hasAdmin) {
+      await tx.user.create({
+        data: {
+          name: input.adminName as string,
+          email: input.adminEmail as string,
+          passwordHash: adminPasswordHash as string,
+          role: 'ADMIN',
+          tenantId: created.id,
+        },
+      })
+    }
+
+    await createSupportUser(tx, created.id, input.name)
 
     return created
   })

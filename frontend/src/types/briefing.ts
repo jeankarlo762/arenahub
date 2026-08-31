@@ -9,8 +9,14 @@ export type BriefingGenericFieldType =
 
 // Só válidos em templates type="TECNICO" — viram um bloco estruturado que
 // alimenta o provisionamento real do tenant (ProvisionCourtInput etc.).
-export type BriefingSpecialFieldType =
+export type BriefingTecnicoFieldType =
   | 'COURTS_LIST' | 'BUSINESS_HOURS' | 'PAYMENT_FEES' | 'BAR_PRODUCTS'
+  | 'USERS' | 'TIME_PERIODS' | 'COUPONS' | 'BAR_CATEGORIES'
+
+// Só válido em templates type="CADASTRO" — atualiza os dados do lead direto.
+export type BriefingCadastroFieldType = 'BUSINESS_INFO'
+
+export type BriefingSpecialFieldType = BriefingTecnicoFieldType | BriefingCadastroFieldType
 
 export type BriefingFieldType = BriefingGenericFieldType | BriefingSpecialFieldType
 
@@ -77,8 +83,44 @@ export interface BriefingBarProductItem {
   category?: string
 }
 
-// Resposta de um único campo: texto, número, boolean, string[] (multiselect)
-// ou um dos 4 arrays estruturados acima.
+export interface BriefingUserItem {
+  name: string
+  email: string
+  role: 'ADMIN' | 'OPERATOR'
+}
+
+export interface BriefingTimePeriodItem {
+  label?: string
+  weekdays?: number[]
+  startTime: string
+  endTime: string
+  premium?: boolean
+  price?: number | null
+  promoPrice?: number | null
+  promoLabel?: string | null
+}
+
+export interface BriefingCouponItem {
+  code: string
+  description?: string
+  discountPercent: number
+  minAmount?: number | null
+  maxDiscount?: number | null
+  expiresAt?: string | null
+  maxUses?: number | null
+}
+
+export interface BriefingBusinessInfo {
+  arenaName: string
+  contactName: string
+  email: string
+  phone: string
+  document?: string
+  address?: string
+}
+
+// Resposta de um único campo: texto, número, boolean, string[] (multiselect),
+// um dos arrays estruturados de TECNICO, ou o objeto único de CADASTRO.
 export type BriefingAnswerValue =
   | string
   | number
@@ -88,6 +130,10 @@ export type BriefingAnswerValue =
   | BriefingBusinessHourItem[]
   | BriefingPaymentFeeItem[]
   | BriefingBarProductItem[]
+  | BriefingUserItem[]
+  | BriefingTimePeriodItem[]
+  | BriefingCouponItem[]
+  | BriefingBusinessInfo
 
 // { [fieldId]: valor } — mesmo shape que o backend espera no POST.
 export type BriefingAnswers = Record<string, BriefingAnswerValue>

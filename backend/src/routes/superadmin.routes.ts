@@ -14,6 +14,10 @@ import * as tenantService from '../services/tenant.service'
 import { queryAuditLogs, type AuditQueryFilters } from '../services/audit.service'
 import { env } from '../config/env'
 
+// adminName/adminEmail/adminPassword são opcionais — toda arena já ganha um
+// login de suporte padrão da MK automaticamente (ver tenant.service.ts). Se
+// algum dos três vier preenchido, os outros dois passam a ser obrigatórios
+// (não dá pra criar um admin "pela metade").
 const createTenantSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
   email: z.string().email('Email inválido').transform((v) => v.toLowerCase().trim()),
@@ -21,12 +25,15 @@ const createTenantSchema = z.object({
   mrrValue: z.coerce.number().min(0).default(0),
   setupFee: z.coerce.number().min(0).default(0),
   modulesConfig: z.string().optional().nullable(),
-  adminName: z.string().min(1, 'Nome do admin obrigatório'),
-  adminEmail: z.string().email('Email do admin inválido').transform((v) => v.toLowerCase().trim()),
-  adminPassword: z.string().min(6, 'Senha mínima 6 caracteres'),
+  adminName: z.string().min(1, 'Nome do admin obrigatório').optional(),
+  adminEmail: z.string().email('Email do admin inválido').transform((v) => v.toLowerCase().trim()).optional(),
+  adminPassword: z.string().min(6, 'Senha mínima 6 caracteres').optional(),
   // Login temporário: se enviado, a arena é excluída automaticamente após esta data.
   expiresAt: z.string().datetime().optional().nullable(),
-})
+}).refine((d) => {
+  const filled = [d.adminName, d.adminEmail, d.adminPassword].filter((v) => v !== undefined && v !== '')
+  return filled.length === 0 || filled.length === 3
+}, { message: 'Preencha nome, e-mail e senha do admin, ou deixe os três em branco', path: ['adminEmail'] })
 
 const createTenantUserSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),

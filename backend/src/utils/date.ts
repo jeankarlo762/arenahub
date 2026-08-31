@@ -39,3 +39,23 @@ export function timesOverlap(
   const e2 = timeToMinutes(end2)
   return s1 < e2 && e1 > s2
 }
+
+// Sáb/dom não contam — sem calendário de feriados (nenhum existe no banco
+// hoje), então feriado é tratado como dia útil normal.
+export function isBusinessDay(date: Date): boolean {
+  const day = date.getDay()
+  return day !== 0 && day !== 6
+}
+
+// Subtrai N dias ÚTEIS de `date` (não conta o próprio `date`, só volta no
+// tempo). Usado pro vencimento de mensalista (2 dias úteis antes da
+// ocorrência) e pro reenvio de boleto (1 dia útil antes).
+export function subtractBusinessDays(date: Date, days: number): Date {
+  const result = new Date(date)
+  let remaining = days
+  while (remaining > 0) {
+    result.setDate(result.getDate() - 1)
+    if (isBusinessDay(result)) remaining--
+  }
+  return result
+}

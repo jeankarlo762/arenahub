@@ -63,6 +63,15 @@ export async function provisionLead(id: string, input: ProvisionInput): Promise<
   return res.data
 }
 
+// Cria o tenant a partir dos dados já coletados no briefing de Cadastro
+// (arenaName/email/phone/etc no próprio lead) — sem exigir quadras/horários
+// ainda. A configuração técnica completa continua sendo feita depois, via
+// provisionLead, usando o tenant já criado aqui.
+export async function createTenantFromLead(id: string): Promise<PipelineLead> {
+  const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/create-tenant`)
+  return res.data
+}
+
 export async function listStageConfigs(): Promise<StageConfig[]> {
   const res = await api.get<StageConfig[]>('/superadmin/pipeline/stages')
   return res.data

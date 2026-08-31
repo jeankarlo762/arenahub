@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronLeft, Plus, Trash2, CheckCircle } from 'lucide-react'
+import { ChevronLeft, ChevronRight as ChevronRightIcon, Plus, Trash2, CheckCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -9,14 +9,18 @@ import { cn } from '../../utils/cn'
 import {
   BriefingTemplate, BriefingField, BriefingAnswers,
   BriefingCourtItem, BriefingBusinessHourItem, BriefingPaymentFeeItem, BriefingBarProductItem,
+  BriefingUserItem, BriefingTimePeriodItem, BriefingCouponItem, BriefingBusinessInfo,
   BriefingPaymentMethod,
 } from '../../types/briefing'
 
 const DAY_NAMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
+const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const PAYMENT_METHODS: BriefingPaymentMethod[] = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER']
 const METHOD_LABELS: Record<BriefingPaymentMethod, string> = {
   CASH: 'Dinheiro', CREDIT_CARD: 'Cartão de Crédito', DEBIT_CARD: 'Cartão de Débito', PIX: 'PIX', TRANSFER: 'Transferência',
 }
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const ROLE_LABELS: Record<'ADMIN' | 'OPERATOR', string> = { ADMIN: 'Administrador', OPERATOR: 'Operador' }
 
 function parseOptions(field: BriefingField): string[] {
   if (!field.options) return []
@@ -46,6 +50,13 @@ function buildInitialValues(template: BriefingTemplate): Record<string, unknown>
       case 'BAR_PRODUCTS': values[field.id] = [] as BriefingBarProductItem[]; break
       case 'BUSINESS_HOURS': values[field.id] = defaultBusinessHours(); break
       case 'PAYMENT_FEES': values[field.id] = defaultPaymentFees(); break
+      case 'USERS': values[field.id] = [] as BriefingUserItem[]; break
+      case 'TIME_PERIODS': values[field.id] = [] as BriefingTimePeriodItem[]; break
+      case 'COUPONS': values[field.id] = [] as BriefingCouponItem[]; break
+      case 'BAR_CATEGORIES': values[field.id] = [] as string[]; break
+      case 'BUSINESS_INFO':
+        values[field.id] = { arenaName: '', contactName: '', email: '', phone: '', document: '', address: '' } as BriefingBusinessInfo
+        break
       default: values[field.id] = ''
     }
   }
@@ -58,6 +69,22 @@ function validCourtRow(c: BriefingCourtItem): boolean {
 
 function validProductRow(p: BriefingBarProductItem): boolean {
   return !!p.name?.trim() && Number(p.price) > 0
+}
+
+function validUserRow(u: BriefingUserItem): boolean {
+  return !!u.name?.trim() && EMAIL_REGEX.test(u.email?.trim() ?? '') && (u.role === 'ADMIN' || u.role === 'OPERATOR')
+}
+
+function validTimePeriodRow(p: BriefingTimePeriodItem): boolean {
+  return !!p.startTime && !!p.endTime && p.startTime < p.endTime
+}
+
+function validCouponRow(c: BriefingCouponItem): boolean {
+  return /^[A-Z0-9-]{3,24}$/.test(c.code?.trim() ?? '') && Number(c.discountPercent) > 0 && Number(c.discountPercent) <= 100
+}
+
+function validBusinessInfo(b: BriefingBusinessInfo | undefined): boolean {
+  return !!b && !!b.arenaName?.trim() && !!b.contactName?.trim() && EMAIL_REGEX.test(b.email?.trim() ?? '') && !!b.phone?.trim()
 }
 
 function isRequiredFilled(field: BriefingField, value: unknown): boolean {
@@ -82,6 +109,16 @@ function isRequiredFilled(field: BriefingField, value: unknown): boolean {
     case 'BUSINESS_HOURS':
     case 'PAYMENT_FEES':
       return true // grade fixa — sempre considerada preenchida
+    case 'USERS':
+      return Array.isArray(value) && (value as BriefingUserItem[]).some(validUserRow)
+    case 'TIME_PERIODS':
+      return Array.isArray(value) && (value as BriefingTimePeriodItem[]).some(validTimePeriodRow)
+    case 'COUPONS':
+      return Array.isArray(value) && (value as BriefingCouponItem[]).some(validCouponRow)
+    case 'BAR_CATEGORIES':
+      return Array.isArray(value) && (value as string[]).some((c) => c.trim().length > 0)
+    case 'BUSINESS_INFO':
+      return validBusinessInfo(value as BriefingBusinessInfo | undefined)
     default:
       return true
   }
@@ -155,6 +192,61 @@ function buildAnswers(template: BriefingTemplate, values: Record<string, unknown
           feePercent: Number(f.feePercent) || 0,
         }))
         answers[field.id] = rows
+        break
+      }
+      case 'USERS': {
+        const rows = ((raw as BriefingUserItem[]) ?? []).filter(validUserRow).map((u) => ({
+          name: u.name.trim(),
+          email: u.email.trim().toLowerCase(),
+          role: u.role,
+        }))
+        if (rows.length > 0) answers[field.id] = rows
+        break
+      }
+      case 'TIME_PERIODS': {
+        const rows = ((raw as BriefingTimePeriodItem[]) ?? []).filter(validTimePeriodRow).map((p) => ({
+          startTime: p.startTime,
+          endTime: p.endTime,
+          ...(p.label?.trim() ? { label: p.label.trim() } : {}),
+          ...(p.weekdays && p.weekdays.length > 0 ? { weekdays: p.weekdays } : {}),
+          premium: !!p.premium,
+          ...(p.price != null && String(p.price) !== '' ? { price: Number(p.price) } : {}),
+          ...(p.promoPrice != null && String(p.promoPrice) !== '' ? { promoPrice: Number(p.promoPrice) } : {}),
+          ...(p.promoLabel?.trim() ? { promoLabel: p.promoLabel.trim() } : {}),
+        }))
+        if (rows.length > 0) answers[field.id] = rows
+        break
+      }
+      case 'COUPONS': {
+        const rows = ((raw as BriefingCouponItem[]) ?? []).filter(validCouponRow).map((c) => ({
+          code: c.code.trim().toUpperCase(),
+          discountPercent: Number(c.discountPercent) || 0,
+          ...(c.description?.trim() ? { description: c.description.trim() } : {}),
+          ...(c.minAmount != null && String(c.minAmount) !== '' ? { minAmount: Number(c.minAmount) } : {}),
+          ...(c.maxDiscount != null && String(c.maxDiscount) !== '' ? { maxDiscount: Number(c.maxDiscount) } : {}),
+          ...(c.expiresAt ? { expiresAt: c.expiresAt } : {}),
+          ...(c.maxUses != null && String(c.maxUses) !== '' ? { maxUses: Number(c.maxUses) } : {}),
+        }))
+        if (rows.length > 0) answers[field.id] = rows
+        break
+      }
+      case 'BAR_CATEGORIES': {
+        const rows = ((raw as string[]) ?? []).map((c) => c.trim()).filter(Boolean)
+        if (rows.length > 0) answers[field.id] = rows
+        break
+      }
+      case 'BUSINESS_INFO': {
+        const info = raw as BriefingBusinessInfo | undefined
+        if (validBusinessInfo(info)) {
+          answers[field.id] = {
+            arenaName: info!.arenaName.trim(),
+            contactName: info!.contactName.trim(),
+            email: info!.email.trim().toLowerCase(),
+            phone: info!.phone.trim(),
+            ...(info!.document?.trim() ? { document: info!.document.trim() } : {}),
+            ...(info!.address?.trim() ? { address: info!.address.trim() } : {}),
+          }
+        }
         break
       }
     }
@@ -357,6 +449,219 @@ function BarProductsField({ value, onChange }: { value: BriefingBarProductItem[]
   )
 }
 
+function UsersField({ value, onChange }: { value: BriefingUserItem[]; onChange: (v: BriefingUserItem[]) => void }) {
+  function update(idx: number, patch: Partial<BriefingUserItem>) {
+    onChange(value.map((u, i) => (i === idx ? { ...u, ...patch } : u)))
+  }
+  function add() {
+    onChange([...value, { name: '', email: '', role: 'OPERATOR' }])
+  }
+  function remove(idx: number) {
+    onChange(value.filter((_, i) => i !== idx))
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {value.map((u, idx) => {
+        const emailInvalid = u.email.trim() !== '' && !EMAIL_REGEX.test(u.email.trim())
+        return (
+          <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-gray-400">Usuário {idx + 1}</span>
+              <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover usuário">
+                <Trash2 size={15} />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Input label="Nome" value={u.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Nome completo" />
+              <Select
+                label="Cargo"
+                options={(['ADMIN', 'OPERATOR'] as const).map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
+                value={u.role}
+                onChange={(e) => update(idx, { role: e.target.value as 'ADMIN' | 'OPERATOR' })}
+              />
+              <div className="col-span-2">
+                <Input
+                  label="E-mail"
+                  type="email"
+                  value={u.email}
+                  onChange={(e) => update(idx, { email: e.target.value })}
+                  placeholder="usuario@suaarena.com"
+                  error={emailInvalid ? 'E-mail inválido' : undefined}
+                />
+              </div>
+            </div>
+          </div>
+        )
+      })}
+      <Button type="button" variant="secondary" size="sm" onClick={add} className="self-start"><Plus size={14} /> Adicionar usuário</Button>
+      {value.length === 0 && <p className="text-xs text-gray-400">Nenhum usuário adicional (opcional — dá pra criar depois).</p>}
+    </div>
+  )
+}
+
+function TimePeriodsField({ value, onChange }: { value: BriefingTimePeriodItem[]; onChange: (v: BriefingTimePeriodItem[]) => void }) {
+  function update(idx: number, patch: Partial<BriefingTimePeriodItem>) {
+    onChange(value.map((p, i) => (i === idx ? { ...p, ...patch } : p)))
+  }
+  function add() {
+    onChange([...value, { startTime: '18:00', endTime: '22:00', premium: false, weekdays: [] }])
+  }
+  function remove(idx: number) {
+    onChange(value.filter((_, i) => i !== idx))
+  }
+  function toggleWeekday(idx: number, day: number) {
+    const current = value[idx].weekdays ?? []
+    const next = current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort()
+    update(idx, { weekdays: next })
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {value.map((p, idx) => (
+        <div key={idx} className="flex flex-col gap-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-400">Faixa {idx + 1}</span>
+            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover faixa">
+              <Trash2 size={15} />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Input label="Início" type="time" value={p.startTime} onChange={(e) => update(idx, { startTime: e.target.value })} />
+            <Input label="Fim" type="time" value={p.endTime} onChange={(e) => update(idx, { endTime: e.target.value })} />
+          </div>
+          <Input label="Nome da faixa (opcional)" value={p.label ?? ''} onChange={(e) => update(idx, { label: e.target.value })} placeholder="Ex: Horário mais desejado" />
+          <div>
+            <p className="text-xs font-medium text-gray-500 mb-1">Dias da semana (vazio = todos)</p>
+            <div className="flex flex-wrap gap-1.5">
+              {WEEKDAY_SHORT.map((label, day) => {
+                const on = (p.weekdays ?? []).includes(day)
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => toggleWeekday(idx, day)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',
+                      on ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white border-gray-300 text-gray-600',
+                    )}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Input label="Valor do horário (R$, opcional)" type="number" min={0} step="0.01" value={p.price ?? ''} onChange={(e) => update(idx, { price: e.target.value === '' ? undefined : Number(e.target.value) })} />
+            <Input label="Valor promocional (R$, opcional)" type="number" min={0} step="0.01" value={p.promoPrice ?? ''} onChange={(e) => update(idx, { promoPrice: e.target.value === '' ? undefined : Number(e.target.value) })} />
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" checked={!!p.premium} onChange={(e) => update(idx, { premium: e.target.checked })} className="w-4 h-4 rounded accent-orange-500" />
+            <span className="text-sm text-gray-700">Horário mais desejado (destaque)</span>
+          </label>
+        </div>
+      ))}
+      <Button type="button" variant="secondary" size="sm" onClick={add} className="self-start"><Plus size={14} /> Adicionar faixa</Button>
+      {value.length === 0 && <p className="text-xs text-gray-400">Nenhuma faixa adicionada ainda (opcional).</p>}
+    </div>
+  )
+}
+
+function CouponsField({ value, onChange }: { value: BriefingCouponItem[]; onChange: (v: BriefingCouponItem[]) => void }) {
+  function update(idx: number, patch: Partial<BriefingCouponItem>) {
+    onChange(value.map((c, i) => (i === idx ? { ...c, ...patch } : c)))
+  }
+  function add() {
+    onChange([...value, { code: '', discountPercent: 10 }])
+  }
+  function remove(idx: number) {
+    onChange(value.filter((_, i) => i !== idx))
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {value.map((c, idx) => (
+        <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-400">Cupom {idx + 1}</span>
+            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover cupom">
+              <Trash2 size={15} />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Input
+              label="Código"
+              value={c.code}
+              onChange={(e) => update(idx, { code: e.target.value.toUpperCase().replace(/\s+/g, '') })}
+              placeholder="BEMVINDO10"
+              className="font-mono uppercase"
+            />
+            <Input label="Desconto (%)" type="number" min={1} max={100} value={c.discountPercent} onChange={(e) => update(idx, { discountPercent: Number(e.target.value) })} />
+            <Input label="Valor mínimo (R$, opcional)" type="number" min={0} step="0.01" value={c.minAmount ?? ''} onChange={(e) => update(idx, { minAmount: e.target.value === '' ? undefined : Number(e.target.value) })} />
+            <Input label="Limite de usos (opcional)" type="number" min={1} value={c.maxUses ?? ''} onChange={(e) => update(idx, { maxUses: e.target.value === '' ? undefined : Number(e.target.value) })} />
+            <div className="col-span-2">
+              <Input label="Expira em (opcional)" type="date" value={c.expiresAt ?? ''} onChange={(e) => update(idx, { expiresAt: e.target.value || undefined })} />
+            </div>
+          </div>
+        </div>
+      ))}
+      <Button type="button" variant="secondary" size="sm" onClick={add} className="self-start"><Plus size={14} /> Adicionar cupom</Button>
+      {value.length === 0 && <p className="text-xs text-gray-400">Nenhum cupom adicionado ainda (opcional).</p>}
+    </div>
+  )
+}
+
+function BarCategoriesField({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  function update(idx: number, v: string) {
+    onChange(value.map((c, i) => (i === idx ? v : c)))
+  }
+  function add() {
+    onChange([...value, ''])
+  }
+  function remove(idx: number) {
+    onChange(value.filter((_, i) => i !== idx))
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {value.map((cat, idx) => (
+        <div key={idx} className="flex items-center gap-2">
+          <input
+            value={cat}
+            onChange={(e) => update(idx, e.target.value)}
+            placeholder="Bebidas, Lanches, Acessórios..."
+            className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+          />
+          <button type="button" onClick={() => remove(idx)} className="p-1.5 text-gray-400 hover:text-red-600"><Trash2 size={14} /></button>
+        </div>
+      ))}
+      <Button type="button" variant="secondary" size="sm" onClick={add} className="self-start"><Plus size={14} /> Adicionar categoria</Button>
+      {value.length === 0 && <p className="text-xs text-gray-400">Nenhuma categoria adicionada ainda (opcional).</p>}
+    </div>
+  )
+}
+
+function BusinessInfoField({ value, onChange }: { value: BriefingBusinessInfo; onChange: (v: BriefingBusinessInfo) => void }) {
+  function update(patch: Partial<BriefingBusinessInfo>) {
+    onChange({ ...value, ...patch })
+  }
+  const emailInvalid = value.email.trim() !== '' && !EMAIL_REGEX.test(value.email.trim())
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <Input label="Nome da arena" value={value.arenaName} onChange={(e) => update({ arenaName: e.target.value })} placeholder="Nome do seu espaço esportivo" />
+      <Input label="Nome do responsável" value={value.contactName} onChange={(e) => update({ contactName: e.target.value })} placeholder="Seu nome" />
+      <Input
+        label="E-mail"
+        type="email"
+        value={value.email}
+        onChange={(e) => update({ email: e.target.value })}
+        placeholder="voce@email.com"
+        error={emailInvalid ? 'E-mail inválido' : undefined}
+      />
+      <Input label="Telefone" type="tel" value={value.phone} onChange={(e) => update({ phone: e.target.value })} placeholder="(11) 99999-9999" />
+      <Input label="CPF/CNPJ (opcional)" value={value.document ?? ''} onChange={(e) => update({ document: e.target.value })} />
+      <Input label="Endereço (opcional)" value={value.address ?? ''} onChange={(e) => update({ address: e.target.value })} />
+    </div>
+  )
+}
+
 function FieldRenderer({ field, value, error, onChange }: { field: BriefingField; value: unknown; error?: string; onChange: (v: unknown) => void }) {
   const options = parseOptions(field)
 
@@ -407,6 +712,24 @@ function FieldRenderer({ field, value, error, onChange }: { field: BriefingField
       {field.fieldType === 'BAR_PRODUCTS' && (
         <BarProductsField value={(value as BriefingBarProductItem[]) ?? []} onChange={onChange} />
       )}
+      {field.fieldType === 'USERS' && (
+        <UsersField value={(value as BriefingUserItem[]) ?? []} onChange={onChange} />
+      )}
+      {field.fieldType === 'TIME_PERIODS' && (
+        <TimePeriodsField value={(value as BriefingTimePeriodItem[]) ?? []} onChange={onChange} />
+      )}
+      {field.fieldType === 'COUPONS' && (
+        <CouponsField value={(value as BriefingCouponItem[]) ?? []} onChange={onChange} />
+      )}
+      {field.fieldType === 'BAR_CATEGORIES' && (
+        <BarCategoriesField value={(value as string[]) ?? []} onChange={onChange} />
+      )}
+      {field.fieldType === 'BUSINESS_INFO' && (
+        <BusinessInfoField
+          value={(value as BriefingBusinessInfo) ?? { arenaName: '', contactName: '', email: '', phone: '' }}
+          onChange={onChange}
+        />
+      )}
 
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
@@ -420,9 +743,18 @@ interface DynamicFormProps {
   onSubmit: (answers: BriefingAnswers) => void
 }
 
+// Cada campo do briefing técnico é, na prática, um bloco inteiro (quadras,
+// usuários, horários...) — faz sentido cada um virar sua própria página em
+// vez de uma rolagem única, então o formulário vira um wizard de N passos
+// (um por campo), com validação obrigatória antes de avançar.
 export function DynamicForm({ template, submitting, onBack, onSubmit }: DynamicFormProps) {
   const [values, setValues] = useState<Record<string, unknown>>(() => buildInitialValues(template))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [pageIndex, setPageIndex] = useState(0)
+
+  const fields = template.fields
+  const currentField = fields[pageIndex]
+  const isLastPage = pageIndex === fields.length - 1
 
   function setValue(fieldId: string, value: unknown) {
     setValues((prev) => ({ ...prev, [fieldId]: value }))
@@ -434,6 +766,33 @@ export function DynamicForm({ template, submitting, onBack, onSubmit }: DynamicF
     })
   }
 
+  function validateField(field: BriefingField): boolean {
+    if (field.required && !isRequiredFilled(field, values[field.id])) {
+      setErrors((prev) => ({ ...prev, [field.id]: 'Campo obrigatório' }))
+      toast.error('Preencha esse campo antes de continuar')
+      return false
+    }
+    return true
+  }
+
+  function goNext() {
+    if (!currentField) return
+    if (!validateField(currentField)) return
+    if (isLastPage) {
+      handleSubmit()
+    } else {
+      setPageIndex((i) => i + 1)
+    }
+  }
+
+  function goBack() {
+    if (pageIndex === 0) {
+      onBack()
+    } else {
+      setPageIndex((i) => i - 1)
+    }
+  }
+
   function handleSubmit() {
     const nextErrors: Record<string, string> = {}
     for (const field of template.fields) {
@@ -443,6 +802,8 @@ export function DynamicForm({ template, submitting, onBack, onSubmit }: DynamicF
     }
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors)
+      const firstBadIndex = template.fields.findIndex((f) => nextErrors[f.id])
+      if (firstBadIndex >= 0) setPageIndex(firstBadIndex)
       toast.error('Preencha os campos obrigatórios destacados')
       return
     }
@@ -451,33 +812,47 @@ export function DynamicForm({ template, submitting, onBack, onSubmit }: DynamicF
 
   return (
     <div className="flex flex-col gap-4 pb-10">
-      <BackButton onClick={onBack} />
+      <BackButton onClick={goBack} />
       <h2 className="text-lg font-bold text-gray-800">{template.name}</h2>
 
-      {template.fields.length === 0 ? (
+      {fields.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">Este formulário ainda não tem perguntas configuradas.</p>
       ) : (
-        <div className="flex flex-col gap-5">
-          {template.fields.map((field) => (
+        <>
+          {/* Progresso — uma bolinha por página/campo */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {fields.map((_, i) => (
+              <span
+                key={i}
+                className={cn(
+                  'h-1.5 rounded-full transition-all',
+                  i === pageIndex ? 'w-6 bg-orange-500' : i < pageIndex ? 'w-1.5 bg-orange-300' : 'w-1.5 bg-gray-200',
+                )}
+              />
+            ))}
+          </div>
+          <p className="text-xs text-gray-400">Página {pageIndex + 1} de {fields.length}</p>
+
+          {currentField && (
             <FieldRenderer
-              key={field.id}
-              field={field}
-              value={values[field.id]}
-              error={errors[field.id]}
-              onChange={(v) => setValue(field.id, v)}
+              key={currentField.id}
+              field={currentField}
+              value={values[currentField.id]}
+              error={errors[currentField.id]}
+              onChange={(v) => setValue(currentField.id, v)}
             />
-          ))}
-        </div>
+          )}
+        </>
       )}
 
       <Button
         size="lg"
-        onClick={handleSubmit}
+        onClick={goNext}
         loading={submitting}
-        disabled={template.fields.length === 0}
+        disabled={fields.length === 0}
         className="w-full rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
       >
-        <CheckCircle size={18} /> Enviar respostas
+        {isLastPage ? (<><CheckCircle size={18} /> Enviar respostas</>) : (<><ChevronRightIcon size={18} /> Continuar</>)}
       </Button>
     </div>
   )

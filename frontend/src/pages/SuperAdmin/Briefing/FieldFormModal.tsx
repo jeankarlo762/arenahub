@@ -14,7 +14,12 @@ import {
 import { errMsg } from '../../../utils/apiError'
 
 export const GENERIC_FIELD_TYPES: BriefingFieldType[] = ['TEXT', 'TEXTAREA', 'NUMBER', 'SELECT', 'MULTISELECT', 'BOOLEAN', 'DATE']
-export const SPECIAL_FIELD_TYPES: BriefingFieldType[] = ['COURTS_LIST', 'BUSINESS_HOURS', 'PAYMENT_FEES', 'BAR_PRODUCTS']
+export const TECNICO_FIELD_TYPES: BriefingFieldType[] = [
+  'COURTS_LIST', 'BUSINESS_HOURS', 'PAYMENT_FEES', 'BAR_PRODUCTS',
+  'USERS', 'TIME_PERIODS', 'COUPONS', 'BAR_CATEGORIES',
+]
+export const CADASTRO_FIELD_TYPES: BriefingFieldType[] = ['BUSINESS_INFO']
+export const SPECIAL_FIELD_TYPES: BriefingFieldType[] = [...TECNICO_FIELD_TYPES, ...CADASTRO_FIELD_TYPES]
 
 export const FIELD_TYPE_LABELS: Record<BriefingFieldType, string> = {
   TEXT: 'Texto curto',
@@ -28,6 +33,11 @@ export const FIELD_TYPE_LABELS: Record<BriefingFieldType, string> = {
   BUSINESS_HOURS: 'Bloco de horário de funcionamento (estruturado)',
   PAYMENT_FEES: 'Bloco de taxas de pagamento (estruturado)',
   BAR_PRODUCTS: 'Bloco de produtos do bar (estruturado)',
+  USERS: 'Bloco de usuários e cargos (estruturado)',
+  TIME_PERIODS: 'Bloco de faixas de horário (estruturado)',
+  COUPONS: 'Bloco de cupons (estruturado)',
+  BAR_CATEGORIES: 'Bloco de categorias do PDV (estruturado)',
+  BUSINESS_INFO: 'Bloco de dados empresariais e contato (estruturado)',
 }
 
 const CHOICE_TYPES = new Set<BriefingFieldType>(['SELECT', 'MULTISELECT'])
@@ -93,11 +103,10 @@ export function FieldFormModal({ open, field, templateType, onClose, onSubmit }:
     }
   }
 
+  const specialForTemplate = templateType === 'TECNICO' ? TECNICO_FIELD_TYPES : CADASTRO_FIELD_TYPES
   const typeOptions = [
     ...GENERIC_FIELD_TYPES.map((t) => ({ value: t, label: FIELD_TYPE_LABELS[t] })),
-    ...(templateType === 'TECNICO'
-      ? SPECIAL_FIELD_TYPES.map((t) => ({ value: t, label: FIELD_TYPE_LABELS[t] }))
-      : []),
+    ...specialForTemplate.map((t) => ({ value: t, label: FIELD_TYPE_LABELS[t] })),
   ]
 
   return (
@@ -130,9 +139,11 @@ export function FieldFormModal({ open, field, templateType, onClose, onSubmit }:
           )}
         />
 
-        {templateType === 'TECNICO' && SPECIAL_FIELD_TYPES.includes(fieldType) && (
+        {specialForTemplate.includes(fieldType) && (
           <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2 bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-900/30 rounded-lg p-2.5">
-            Esse é um bloco estruturado: o lead preenche uma lista de itens (não texto livre) que alimenta diretamente o provisionamento da arena.
+            {fieldType === 'BUSINESS_INFO'
+              ? 'Esse é um bloco estruturado: ao responder, os dados preenchidos atualizam o cadastro do lead diretamente (usados pelo botão "Criar tenant").'
+              : 'Esse é um bloco estruturado: o lead preenche uma lista de itens (não texto livre) que alimenta diretamente o provisionamento da arena.'}
           </p>
         )}
 

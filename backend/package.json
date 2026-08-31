@@ -14,6 +14,7 @@
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
     "db:clear-tenants": "tsx prisma/clear-tenants.ts",
+    "db:backfill-units": "tsx prisma/backfill-units.ts",
     "db:studio": "prisma studio"
   },
   "dependencies": {
