@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, KeyRound, LifeBuoy, Mail,
   FileText, Plug, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, CreditCard,
-  CalendarDays, BarChart3, ClipboardList, AlertTriangle,
+  CalendarDays, BarChart3, ClipboardList, AlertTriangle, MessageCircle,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
@@ -36,6 +36,7 @@ const navGroups: NavGroup[] = [
       { to: '/superadmin/integracoes/google-calendar', icon: CalendarDays, label: 'Google Calendar' },
       { to: '/superadmin/integracoes/zapsign', icon: Plug, label: 'ZapSign' },
       { to: '/superadmin/integracoes/asaas', icon: CreditCard, label: 'Asaas' },
+      { to: '/superadmin/integracoes/whatsapp-cloud', icon: MessageCircle, label: 'WhatsApp Cloud API' },
     ],
   },
   {

@@ -1,6 +1,6 @@
 import { prisma } from '../config/database'
 import { subtractBusinessDays } from '../utils/date'
-import { sendMessage as sendWhatsApp } from './baileys.service'
+import { sendMessage as sendWhatsApp } from './whatsapp.service'
 
 // Cobrança automática de mensalista (link público): vencimento = 2 dias
 // úteis antes da PRÓXIMA ocorrência ainda não paga. Sem pagamento até lá, o

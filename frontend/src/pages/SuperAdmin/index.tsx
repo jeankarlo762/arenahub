@@ -163,10 +163,13 @@ export default function TenantsPage() {
   const [editExpiresAt, setEditExpiresAt] = useState<string | null | undefined>(undefined)
   const [editExtendHours, setEditExtendHours] = useState(24)
 
-  // Users popup (per tenant)
+  // Users popup (per tenant) — também mostra e edita as permissões de módulo
+  // direto ali, sem precisar abrir o modal "Editar" separado.
   const [usersTenant, setUsersTenant] = useState<Tenant | null>(null)
   const [tenantUsers, setTenantUsers] = useState<TenantUser[]>([])
   const [usersLoading, setUsersLoading] = useState(false)
+  const [usersModules, setUsersModules] = useState<ModulesConfig>(DEFAULT_MODULES_CONFIG)
+  const [savingUsersModules, setSavingUsersModules] = useState(false)
 
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -282,7 +285,23 @@ export default function TenantsPage() {
 
   async function openUsers(tenant: Tenant) {
     setUsersTenant(tenant)
+    setUsersModules(parseModulesConfig(tenant.modulesConfig))
     await loadTenantUsers(tenant)
+  }
+
+  async function handleSaveUsersModules() {
+    if (!usersTenant) return
+    setSavingUsersModules(true)
+    try {
+      const updated = await superAdminApi.updateTenant(usersTenant.id, { modulesConfig: JSON.stringify(usersModules) })
+      setUsersTenant(updated)
+      setTenants((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
+      toast.success('Permissões atualizadas')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao salvar permissões')
+    } finally {
+      setSavingUsersModules(false)
+    }
   }
 
   const total = tenants.length
@@ -681,34 +700,53 @@ export default function TenantsPage() {
         </div>
       </Modal>
 
-      {/* ── Tenant users popup ── */}
+      {/* ── Tenant users + permissions popup ── */}
       <Modal
         open={!!usersTenant}
         onClose={() => setUsersTenant(null)}
-        title={`Usuários — ${usersTenant?.name ?? ''}`}
+        title={`${usersTenant?.name ?? ''}`}
         size="md"
         footer={<Button variant="secondary" onClick={() => setUsersTenant(null)}>Fechar</Button>}
       >
-        <div className="flex justify-end mb-3">
-          {usersTenant && <ManageUsersLink tenantName={usersTenant.name} />}
+        <div className="flex flex-col gap-5">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Usuários</p>
+              {usersTenant && <ManageUsersLink tenantName={usersTenant.name} />}
+            </div>
+            {usersLoading ? (
+              <div className="flex items-center justify-center py-10 gap-3">
+                <Spinner size="md" />
+                <span className="text-sm text-gray-400 dark:text-gray-500">Carregando usuários...</span>
+              </div>
+            ) : tenantUsers.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 gap-3 text-gray-400 dark:text-gray-500">
+                <Users size={36} className="opacity-30" />
+                <p className="text-sm">Nenhum usuário cadastrado nesta arena</p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {tenantUsers.map((u) => (
+                  <TenantUserRow key={u.id} user={u} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <ModulePicker value={usersModules} onChange={setUsersModules} />
+            <div className="flex justify-end mt-3">
+              <Button
+                size="sm"
+                onClick={handleSaveUsersModules}
+                loading={savingUsersModules}
+                disabled={JSON.stringify(usersModules) === JSON.stringify(parseModulesConfig(usersTenant?.modulesConfig))}
+              >
+                Salvar permissões
+              </Button>
+            </div>
+          </div>
         </div>
-        {usersLoading ? (
-          <div className="flex items-center justify-center py-10 gap-3">
-            <Spinner size="md" />
-            <span className="text-sm text-gray-400 dark:text-gray-500">Carregando usuários...</span>
-          </div>
-        ) : tenantUsers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 gap-3 text-gray-400 dark:text-gray-500">
-            <Users size={36} className="opacity-30" />
-            <p className="text-sm">Nenhum usuário cadastrado nesta arena</p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {tenantUsers.map((u) => (
-              <TenantUserRow key={u.id} user={u} />
-            ))}
-          </div>
-        )}
       </Modal>
     </SuperAdminLayout>
   )

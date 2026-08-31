@@ -197,7 +197,10 @@ export default function PublicBookingPage() {
     )
   }
 
-  const chosenSlots = slots.filter((s) => selectedTimes.includes(s.startTime))
+  // Horários cujo início já passou não fazem sentido pro cliente escolher —
+  // somem da lista em vez de aparecer desabilitados como "Encerrado".
+  const visibleSlots = slots.filter((s) => !isSlotPast(selectedDate, s.startTime))
+  const chosenSlots = visibleSlots.filter((s) => selectedTimes.includes(s.startTime))
   const totalPrice = chosenSlots.reduce((sum, s) => sum + Number(s.price || 0), 0)
   const couponDiscount = coupon ? Math.min(coupon.discountAmount, totalPrice) : 0
   const totalWithCoupon = Math.max(0, totalPrice - couponDiscount)
@@ -417,7 +420,7 @@ export default function PublicBookingPage() {
 
             <PromotionsBanner promotions={promotions} />
 
-            {slots.some((s) => s.premium) && (
+            {visibleSlots.some((s) => s.premium) && (
               <p className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                 <Flame size={13} className="text-amber-500 shrink-0" />
                 Horários com destaque dourado são <strong>horários mais desejados</strong>.
@@ -426,14 +429,13 @@ export default function PublicBookingPage() {
 
             {slotsLoading ? (
               <div className="flex justify-center py-8"><Spinner size="lg" className="text-orange-500" /></div>
-            ) : slots.length === 0 ? (
+            ) : visibleSlots.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-8">Nenhum horário disponível para esta data.</p>
             ) : (
               <div className="flex flex-col gap-2">
-                {slots.map((slot, i) => {
+                {visibleSlots.map((slot, i) => {
                   const isSelected = selectedTimes.includes(slot.startTime)
-                  const isPast = isSlotPast(selectedDate, slot.startTime)
-                  const disabled = !slot.available || isPast
+                  const disabled = !slot.available
                   const premiumStyle = slot.premium && !disabled
                   return (
                     <button
@@ -467,17 +469,16 @@ export default function PublicBookingPage() {
                               <Flame size={9} /> Mais desejado
                             </span>
                           )}
-                          {isPast && <span className="text-[11px] text-gray-300">Encerrado</span>}
-                          {!isPast && !slot.available && <span className="text-[11px] text-gray-300">Ocupado</span>}
+                          {!slot.available && <span className="text-[11px] text-gray-300">Ocupado</span>}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        {slot.promo && !isPast && slot.available && (
+                        {slot.promo && slot.available && (
                           <span className="inline-block mb-0.5 text-[10px] font-bold uppercase text-white bg-green-500 px-1.5 py-0.5 rounded-full">
                             {slot.promoLabel ?? 'Promoção'}
                           </span>
                         )}
-                        {Number(slot.price) > 0 && !isPast && (
+                        {Number(slot.price) > 0 && (
                           <div>
                             {slot.promo && (
                               <p className="text-[11px] text-gray-400 line-through">{brl(Number(slot.basePrice))}</p>

@@ -669,6 +669,40 @@ model AsaasConfig {
   updatedAt DateTime @updatedAt
 }
 
+// Config GLOBAL da API oficial do WhatsApp (Meta Cloud API), usada só pelo
+// método Coexistência: o Embedded Signup roda sob o App da MK (modelo "Tech
+// Provider" — um App só, usado por todas as arenas pra elas conectarem os
+// próprios números). O método Developer não usa nada daqui — cada arena usa
+// o App/token dela mesma, colado direto em TenantWhatsAppCloud.
+model WhatsAppCloudConfig {
+  id                     String   @id @default("default")
+  appId                  String?
+  appSecretEnc           String? // criptografado
+  embeddedSignupConfigId String? // Embedded Signup Configuration ID (Meta App Dashboard)
+  webhookVerifyToken     String? // usado no handshake GET do webhook (hub.challenge)
+  active                 Boolean  @default(true)
+  updatedAt              DateTime @updatedAt
+}
+
+// Credenciais da API oficial do WhatsApp por arena. method: DEVELOPER (token
+// colado manualmente, App/WABA da própria arena) | COEXISTENCE (Embedded
+// Signup, usando o App global da MK acima — mantém o WhatsApp Business App
+// funcionando no celular ao mesmo tempo que a API).
+// status: PENDING | ACTIVE | ERROR
+model TenantWhatsAppCloud {
+  tenantId       String    @id
+  method         String
+  wabaId         String?
+  phoneNumberId  String?
+  accessTokenEnc String? // criptografado
+  displayPhone   String?
+  status         String    @default("PENDING")
+  lastError      String?
+  connectedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
 // Contrato de prestação de serviço gerado pelo super admin para um comércio.
 // Fluxo: DRAFT (rascunho) -> SENT (enviado p/ assinatura via ZapSign) ->
 // SIGNED (assinado). O campo `signed` espelha "assinado: sim/não".

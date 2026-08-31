@@ -1,6 +1,6 @@
 import { prisma } from '../config/database'
 import { env } from '../config/env'
-import { sendMessage as sendWhatsApp } from './baileys.service'
+import { sendMessage as sendWhatsApp } from './whatsapp.service'
 import { DEFAULT_WHATSAPP_REMINDER_TEMPLATE, fillWhatsAppTemplate } from './settings.service'
 
 // Fuso do Brasil (sem horário de verão desde 2019). Os horários das reservas

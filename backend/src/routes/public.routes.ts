@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { prisma } from '../config/database'
 import * as courtsApi from '../services/court.service'
 import { timesOverlap } from '../utils/date'
-import { sendMessage as sendWhatsApp } from '../services/baileys.service'
+import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
 import { getActivePeriods, resolveBookingPricing } from '../services/time-period.service'
@@ -13,6 +13,7 @@ import * as rentalService from '../services/rental.service'
 import { hasBlockingRentalConflict } from '../services/rental.service'
 import { publicRentalSchema } from '../schemas/rental.schema'
 import { createRentalCharge } from '../services/asaas-charge.service'
+import { verifyWebhookToken } from '../services/whatsapp-cloud.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -797,6 +798,22 @@ export async function publicRoutes(app: FastifyInstance) {
       // processamento — loga e responde 200 do mesmo jeito.
       request.log.error({ err }, 'Erro ao processar webhook do Asaas')
     }
+    return reply.status(200).send({ received: true })
+  })
+
+  // Webhook da API oficial do WhatsApp (Meta Cloud API) — endpoint único
+  // (Meta não suporta uma URL por tenant), configurado uma vez no App
+  // Dashboard da MK. GET faz o handshake de verificação (hub.challenge); POST
+  // recebe eventos de status/mensagem — por ora só aceita e ignora (mesma
+  // profundidade que o Baileys tem hoje, que também não rastreia entrega).
+  app.get('/whatsapp-cloud-webhook', async (request, reply) => {
+    const query = request.query as { 'hub.mode'?: string; 'hub.verify_token'?: string; 'hub.challenge'?: string }
+    const valid = query['hub.mode'] === 'subscribe' && (await verifyWebhookToken(query['hub.verify_token'] ?? ''))
+    if (!valid) return reply.status(403).send({ error: true, message: 'Verify token inválido' })
+    return reply.status(200).send(query['hub.challenge'] ?? '')
+  })
+
+  app.post('/whatsapp-cloud-webhook', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (_request, reply) => {
     return reply.status(200).send({ received: true })
   })
 }

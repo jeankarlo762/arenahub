@@ -7,6 +7,7 @@ import * as emailService from '../services/email.service'
 import * as contractService from '../services/contract.service'
 import * as zapsignService from '../services/zapsign.service'
 import * as asaasService from '../services/asaas.service'
+import * as whatsappCloudService from '../services/whatsapp-cloud.service'
 import * as supportService from '../services/support.service'
 import { sendTicketMessageSchema } from '../schemas/support.schema'
 import { getUser } from '../config/tenant-context'
@@ -607,6 +608,22 @@ export async function superAdminRoutes(app: FastifyInstance) {
   // Testa a API key do Asaas (consulta /myAccount).
   app.post('/integrations/asaas/test', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await asaasService.testConnection())
+  })
+
+  // ---------- Integrações (WhatsApp Cloud API — App global pra Coexistência) ----------
+  app.get('/integrations/whatsapp-cloud', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await whatsappCloudService.getGlobalConfig())
+  })
+
+  app.put('/integrations/whatsapp-cloud', async (req: FastifyRequest, reply: FastifyReply) => {
+    const input = z.object({
+      appId: z.string().max(60).optional(),
+      appSecret: z.string().max(200).optional(),
+      embeddedSignupConfigId: z.string().max(60).optional(),
+      webhookVerifyToken: z.string().max(200).optional(),
+      active: z.boolean().optional(),
+    }).parse(req.body)
+    return reply.send(await whatsappCloudService.setGlobalConfig(input))
   })
 
   // ---------- Contas de pagamento por arena (subcontas Asaas) ----------
