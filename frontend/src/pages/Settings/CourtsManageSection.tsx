@@ -6,8 +6,10 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { CourtForm } from '../Courts/CourtForm'
 import { CourtSettingsModal } from '../Courts/CourtSettingsModal'
 import { CourtManageModal } from '../Courts/CourtManageModal'
+import { CourtDeleteConfirmModal } from '../Courts/CourtDeleteConfirmModal'
 import type { Court } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
+import { errMsg } from '../../utils/apiError'
 
 /**
  * Full court management (create, edit, schedules, activate/deactivate).
@@ -19,8 +21,10 @@ export function CourtsManageSection({ onChange }: { onChange?: () => void }) {
   const [formOpen, setFormOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [deactivateOpen, setDeactivateOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [selected, setSelected] = useState<Court | null>(null)
   const [deactivating, setDeactivating] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [activating, setActivating] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -67,6 +71,23 @@ export function CourtsManageSection({ onChange }: { onChange?: () => void }) {
     }
   }
 
+  async function handleDelete() {
+    if (!selected) return
+    setDeleting(true)
+    try {
+      await courtsApi.deleteCourtPermanently(selected.id)
+      toast.success('Quadra excluída')
+      setDeleteOpen(false)
+      reloadAll()
+    } catch (err) {
+      // 409 = quadra com histórico (agendamento/locação/torneio) — mensagem
+      // do backend já explica exatamente o que bloqueou.
+      toast.error(errMsg(err) ?? 'Erro ao excluir quadra')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
     <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 flex items-center justify-between gap-4">
       <div>
@@ -87,6 +108,7 @@ export function CourtsManageSection({ onChange }: { onChange?: () => void }) {
         onConfigure={(court) => { setSelected(court); setSettingsOpen(true) }}
         onActivate={handleActivate}
         onDeactivate={(court) => { setSelected(court); setDeactivateOpen(true) }}
+        onDelete={(court) => { setSelected(court); setDeleteOpen(true) }}
       />
 
       <CourtForm
@@ -113,6 +135,14 @@ export function CourtsManageSection({ onChange }: { onChange?: () => void }) {
         message={`Deseja desativar "${selected?.name}"? Agendamentos existentes não serão cancelados.`}
         confirmLabel="Desativar"
         loading={deactivating}
+      />
+
+      <CourtDeleteConfirmModal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={handleDelete}
+        court={selected}
+        loading={deleting}
       />
     </div>
   )

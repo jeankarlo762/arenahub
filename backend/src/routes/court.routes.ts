@@ -1,6 +1,6 @@
-import { FastifyInstance } from 'fastify'
+import { FastifyInstance, RouteHandlerMethod } from 'fastify'
 import * as courtController from '../controllers/court.controller'
-import { authenticate, requireTenant } from '../middlewares/auth'
+import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
 
 export async function courtRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
@@ -12,6 +12,9 @@ export async function courtRoutes(app: FastifyInstance) {
   app.get('/:id', courtController.getById)
   app.put('/:id', courtController.update)
   app.delete('/:id', courtController.deactivate)
+  // Exclusão permanente — só ADMIN, e só quando a quadra não tem nenhum
+  // histórico (agendamento/locação/torneio); ver court.service.ts.
+  app.delete('/:id/permanent', { preHandler: requireAdmin }, courtController.permanentDelete as RouteHandlerMethod)
   app.get('/:id/current-booking', courtController.getCurrentBooking)
   app.get('/:id/availability', courtController.getAvailability)
   app.get('/:id/schedule', courtController.getSchedule)

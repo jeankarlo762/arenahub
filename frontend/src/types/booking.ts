@@ -30,6 +30,9 @@ export interface Booking {
   /** Reserva feita em uma faixa de horário nobre. */
   premium?: boolean
   periodLabel?: string | null
+  /** Cupom de desconto aplicado (link público). */
+  couponCode?: string | null
+  discountAmount?: number
   notes?: string
   payment?: Payment
   createdAt: string

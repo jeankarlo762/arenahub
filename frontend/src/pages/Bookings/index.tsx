@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useRef } from 'react'
-import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy, Flame } from 'lucide-react'
+import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy, Flame, Ticket } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
 import { Button } from '../../components/ui/Button'
@@ -199,6 +199,14 @@ export default function BookingsPage() {
                 className="inline-flex items-center gap-0.5 shrink-0 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700 px-1.5 py-0.5 rounded-full"
               >
                 <Flame size={9} /> MAIS DESEJADO
+              </span>
+            )}
+            {b.couponCode && (
+              <span
+                title={`Cupom ${b.couponCode}${b.discountAmount ? ` — desconto de ${formatCurrency(Number(b.discountAmount))}` : ''}`}
+                className="inline-flex items-center gap-0.5 shrink-0 text-[10px] font-bold text-teal-700 dark:text-teal-400 bg-teal-100 dark:bg-teal-900/30 border border-teal-300 dark:border-teal-700 px-1.5 py-0.5 rounded-full"
+              >
+                <Ticket size={9} /> {b.couponCode}
               </span>
             )}
           </p>

@@ -65,6 +65,42 @@ export async function deactivateCourt(id: string) {
   return prisma.court.update({ where: { id }, data: { active: false } })
 }
 
+// Exclusão permanente — só é permitida quando a quadra nunca teve nenhum
+// agendamento, locação ou torneio registrado (em qualquer status). Sem essa
+// checagem, o comportamento padrão do Prisma pra FK opcional (SetNull)
+// desvincularia silenciosamente esse histórico da quadra em vez de recusar
+// a exclusão — o pedido explícito é nunca "influenciar outras atividades".
+// Quadras com histórico só podem ser desativadas (deactivateCourt acima).
+export async function deleteCourt(id: string) {
+  await getCourt(id)
+
+  const [bookingCount, rentalCount, tournamentCount] = await Promise.all([
+    prisma.booking.count({ where: { courtId: id } }),
+    prisma.rental.count({ where: { courtId: id } }),
+    prisma.tournament.count({ where: { courtId: id } }),
+  ])
+
+  if (bookingCount > 0 || rentalCount > 0 || tournamentCount > 0) {
+    const parts: string[] = []
+    if (bookingCount > 0) parts.push(`${bookingCount} agendamento(s)`)
+    if (rentalCount > 0) parts.push(`${rentalCount} locação(ões)`)
+    if (tournamentCount > 0) parts.push(`${tournamentCount} torneio(s)`)
+    throw Object.assign(
+      new Error(`Esta quadra tem ${parts.join(', ')} registrado(s) e não pode ser excluída — desative-a em vez disso.`),
+      { statusCode: 409 },
+    )
+  }
+
+  return prisma.$transaction(async (tx) => {
+    // Configuração exclusiva desta quadra, sem significado próprio sem ela
+    // (diferente do que foi checado acima) — apaga junto. CourtSlotPrice,
+    // CourtPhoto e PromotionItem já cascateiam via schema (onDelete: Cascade).
+    await tx.schedule.deleteMany({ where: { courtId: id } })
+    await tx.timePeriod.deleteMany({ where: { courtId: id } })
+    return tx.court.delete({ where: { id } })
+  })
+}
+
 export async function getCourtSchedule(courtId: string) {
   await getCourt(courtId)
   return prisma.schedule.findMany({

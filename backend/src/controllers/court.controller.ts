@@ -40,6 +40,14 @@ export async function deactivate(
   return reply.send(await courtService.deactivateCourt(request.params.id))
 }
 
+export async function permanentDelete(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  await courtService.deleteCourt(request.params.id)
+  return reply.status(204).send()
+}
+
 export async function getCurrentBooking(
   request: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply,

@@ -1,7 +1,7 @@
 ﻿import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ClipboardList, Globe, Flame, Trash2 } from 'lucide-react'
+import { ClipboardList, Globe, Flame, Trash2, Ticket } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
@@ -113,6 +113,11 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
                   <Flame size={11} /> {booking.periodLabel ?? 'Horário mais desejado'}
                 </span>
               )}
+              {booking.couponCode && (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/20 border border-teal-300 dark:border-teal-700 px-2 py-0.5 rounded-full">
+                  <Ticket size={11} /> Cupom {booking.couponCode}
+                </span>
+              )}
             </div>
             <span className="text-xs text-gray-400 dark:text-gray-500">#{booking.id.slice(-6).toUpperCase()}</span>
           </div>
@@ -133,6 +138,9 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Valor</p>
               <p className="font-semibold text-green-700 dark:text-green-400">{formatCurrency(Number(booking.totalPrice))}</p>
+              {booking.couponCode && Number(booking.discountAmount) > 0 && (
+                <p className="text-xs text-teal-600 dark:text-teal-400">− {formatCurrency(Number(booking.discountAmount))} com cupom</p>
+              )}
             </div>
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Criado em</p>

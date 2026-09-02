@@ -1,4 +1,4 @@
-﻿import { Plus, Pencil, Settings2, Power, PowerOff } from 'lucide-react'
+﻿import { Plus, Pencil, Settings2, Power, PowerOff, Trash2 } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
@@ -14,6 +14,7 @@ interface CourtManageModalProps {
   onConfigure: (court: Court) => void
   onActivate: (court: Court) => void
   onDeactivate: (court: Court) => void
+  onDelete: (court: Court) => void
 }
 
 export function CourtManageModal({
@@ -26,6 +27,7 @@ export function CourtManageModal({
   onConfigure,
   onActivate,
   onDeactivate,
+  onDelete,
 }: CourtManageModalProps) {
   return (
     <Modal
@@ -82,6 +84,9 @@ export function CourtManageModal({
                       <Power size={14} className="text-green-600 dark:text-green-400" />
                     </Button>
                   )}
+                  <Button variant="ghost" size="sm" onClick={() => onDelete(court)} title="Excluir permanentemente">
+                    <Trash2 size={14} className="text-red-500 dark:text-red-400" />
+                  </Button>
                 </div>
               </div>
             ))}
