@@ -29,6 +29,7 @@ interface PublicCourt {
   type: string
   pricePerSlot: number
   slotMinutes: number
+  slotInterval?: number | null
   imageUrl?: string
   description?: string
   /** Fotos cadastradas na quadra — a primeira é a capa. */
@@ -352,8 +353,12 @@ export default function PublicBookingPage() {
     )
   }
 
+  // Mantém a quadra e a data escolhidas (não volta pra hoje) — assim o
+  // horário que acabou de ser reservado aparece corretamente ocupado na
+  // lista, em vez de "sumir" porque a tela pulou pra outro dia sem avisar.
+  // A troca de `step` já dispara o reload dos horários (ver efeito acima).
   function resetAll() {
-    setStep('booking'); setSelectedDate(today); setSlots([])
+    setStep('booking'); setSlots([])
     setSelectedTimes([]); setName(''); setPhone(''); setEmail(''); setFormErrors({})
     setConfirmedTimes([]); setFailedTimes([])
   }
@@ -440,6 +445,15 @@ export default function PublicBookingPage() {
               </p>
             )}
 
+            {/* Se os horários são mostrados mais frequentemente do que a duração da
+                reserva (ex.: de 30 em 30 min, ocupando 1h cada), avisa uma vez em
+                vez de repetir o intervalo completo em cada linha da lista. */}
+            {selectedCourt.slotInterval != null && selectedCourt.slotInterval < selectedCourt.slotMinutes && (
+              <p className="text-xs text-gray-400 text-center">
+                Cada horário reserva {formatDuration(selectedCourt.slotMinutes)} de uso.
+              </p>
+            )}
+
             {slotsLoading ? (
               <div className="flex justify-center py-8"><Spinner size="lg" className="text-orange-500" /></div>
             ) : visibleSlots.length === 0 ? (
@@ -475,7 +489,7 @@ export default function PublicBookingPage() {
                         </span>
                         <div className="min-w-0">
                           <p className={`font-semibold text-sm whitespace-nowrap ${disabled ? 'text-gray-300' : 'text-gray-900'}`}>
-                            {slot.startTime} às {slot.endTime}
+                            {slot.startTime}
                           </p>
                           {premiumStyle && (
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase text-amber-600">

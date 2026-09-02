@@ -349,7 +349,7 @@ export async function publicRoutes(app: FastifyInstance) {
     const courts = await prisma.court.findMany({
       where: { tenantId: tenant.id, active: true },
       select: {
-        id: true, name: true, type: true, pricePerSlot: true, slotMinutes: true, imageUrl: true, description: true,
+        id: true, name: true, type: true, pricePerSlot: true, slotMinutes: true, slotInterval: true, imageUrl: true, description: true,
         photos: { select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
       },
       orderBy: { name: 'asc' },
