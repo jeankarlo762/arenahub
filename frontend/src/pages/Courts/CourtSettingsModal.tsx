@@ -17,23 +17,27 @@ interface CourtSettingsModalProps {
 export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSettingsModalProps) {
   const [pricePerSlot, setPricePerSlot] = useState(String(Number(court.pricePerSlot)))
   const [slotMinutes, setSlotMinutes] = useState(String(court.slotMinutes))
+  const [slotInterval, setSlotInterval] = useState(court.slotInterval ? String(court.slotInterval) : '')
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!open) return
     setPricePerSlot(String(Number(court.pricePerSlot)))
     setSlotMinutes(String(court.slotMinutes))
-  }, [open, court.pricePerSlot, court.slotMinutes])
+    setSlotInterval(court.slotInterval ? String(court.slotInterval) : '')
+  }, [open, court.pricePerSlot, court.slotMinutes, court.slotInterval])
 
   async function handleSave() {
     const price = Number(pricePerSlot)
     const minutes = Number(slotMinutes)
+    const interval = slotInterval.trim() ? Number(slotInterval) : null
     if (isNaN(price) || price < 0) { toast.error('Valor inválido'); return }
-    if (!minutes || minutes <= 0 || !Number.isInteger(minutes)) { toast.error('Intervalo inválido'); return }
+    if (!minutes || minutes <= 0 || !Number.isInteger(minutes)) { toast.error('Duração inválida'); return }
+    if (interval !== null && (interval <= 0 || !Number.isInteger(interval))) { toast.error('Intervalo inválido'); return }
 
     setSaving(true)
     try {
-      await courtsApi.updateCourt(court.id, { pricePerSlot: price, slotMinutes: minutes })
+      await courtsApi.updateCourt(court.id, { pricePerSlot: price, slotMinutes: minutes, slotInterval: interval })
       toast.success('Configurações salvas')
       onSuccess()
       onClose()
@@ -92,6 +96,24 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                 <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">min</span>
               </div>
             </div>
+          </div>
+          <div className="mt-4">
+            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Intervalo entre horários mostrados</label>
+            <div className="flex items-center gap-1.5 max-w-[calc(50%-0.5rem)]">
+              <input
+                type="number"
+                min={5}
+                step={5}
+                value={slotInterval}
+                onChange={(e) => setSlotInterval(e.target.value)}
+                placeholder="Igual à duração"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none bg-white dark:bg-gray-800 dark:text-gray-100"
+              />
+              <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">min</span>
+            </div>
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+              Ex.: duração 60min + intervalo 30min mostra horários de 30 em 30 (09:00, 09:30...), cada um ocupando 1h.
+            </p>
           </div>
         </div>
 

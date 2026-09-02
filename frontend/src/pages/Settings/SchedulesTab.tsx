@@ -22,18 +22,19 @@ function minutesToTime(minutes: number): string {
 
 // Todos os horários de início possíveis para a quadra: a união do
 // funcionamento de todos os dias ativos do estabelecimento, passo a passo
-// conforme o intervalo (slotMinutes) da quadra. Um horário aqui pode não
+// conforme o intervalo de exibição da quadra (pode ser menor que a duração
+// da reserva — ex.: passo 30min, reserva de 60min). Um horário aqui pode não
 // existir em todos os dias (ex.: domingo fecha mais cedo) — nesse caso o
 // preço individual simplesmente não se aplica naquele dia.
-function generateAllPossibleSlots(hours: settingsApi.DayHours[], slotMinutes: number): string[] {
+function generateAllPossibleSlots(hours: settingsApi.DayHours[], stepMinutes: number, durationMinutes: number): string[] {
   const active = hours.filter((h) => h.active)
-  if (active.length === 0 || slotMinutes <= 0) return []
+  if (active.length === 0 || stepMinutes <= 0 || durationMinutes <= 0) return []
 
   const earliestOpen = Math.min(...active.map((h) => timeToMinutes(h.openTime)))
   const latestClose = Math.max(...active.map((h) => timeToMinutes(h.closeTime)))
 
   const slots: string[] = []
-  for (let t = earliestOpen; t + slotMinutes <= latestClose; t += slotMinutes) {
+  for (let t = earliestOpen; t + durationMinutes <= latestClose; t += stepMinutes) {
     slots.push(minutesToTime(t))
   }
   return slots
@@ -91,7 +92,9 @@ export function SchedulesTab() {
   }, [selectedCourtId, loadOverrides])
 
   const slots = useMemo(
-    () => (selectedCourt ? generateAllPossibleSlots(businessHours, selectedCourt.slotMinutes) : []),
+    () => (selectedCourt
+      ? generateAllPossibleSlots(businessHours, selectedCourt.slotInterval ?? selectedCourt.slotMinutes, selectedCourt.slotMinutes)
+      : []),
     [businessHours, selectedCourt],
   )
 

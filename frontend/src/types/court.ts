@@ -22,6 +22,8 @@ export interface Court {
   imageUrl?: string
   pricePerSlot: number
   slotMinutes: number
+  /** Passo entre os horários mostrados (ex.: 30 = a cada meia hora). null = mesmo que a duração (slotMinutes). */
+  slotInterval?: number | null
   photos?: CourtPhoto[]
   schedules: Schedule[]
   _count?: { bookings: number }

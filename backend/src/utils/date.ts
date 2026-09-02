@@ -15,12 +15,22 @@ export function minutesToTime(minutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
-export function generateSlots(openTime: string, closeTime: string, slotMinutes: number): string[] {
+// `stepMinutes` é o passo entre os horários mostrados (ex.: 30 = a cada meia
+// hora); `durationMinutes` é quanto cada reserva efetivamente ocupa (ex.: 60
+// = 1h) — por padrão igual ao passo, mantendo o comportamento de grade fixa
+// de antes desses dois conceitos serem separados. Um horário só é oferecido
+// se a reserva inteira (duração, não só o passo) couber antes do fechamento.
+export function generateSlots(
+  openTime: string,
+  closeTime: string,
+  stepMinutes: number,
+  durationMinutes: number = stepMinutes,
+): string[] {
   const start = timeToMinutes(openTime)
   const end = timeToMinutes(closeTime)
   const slots: string[] = []
 
-  for (let t = start; t + slotMinutes <= end; t += slotMinutes) {
+  for (let t = start; t + durationMinutes <= end; t += stepMinutes) {
     slots.push(minutesToTime(t))
   }
 

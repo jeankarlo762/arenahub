@@ -99,6 +99,11 @@ model Court {
   capacity     Int?
   pricePerSlot Decimal      @default(0)
   slotMinutes  Int          @default(60)
+  // Passo entre os horários mostrados pro cliente (ex.: 30 = a cada meia
+  // hora). Nullable — sem configurar, cai no comportamento de sempre (passo
+  // = slotMinutes, um horário por hora cheia). slotMinutes continua sendo a
+  // duração de cada reserva e a base do preço.
+  slotInterval Int?
   active       Boolean      @default(true)
   imageUrl     String?
   schedules    Schedule[]

@@ -169,7 +169,11 @@ export async function getCourtAvailability(courtId: string, date: string, option
   }
 
   const slotMinutes = court.slotMinutes
-  const allSlots = generateSlots(hours.openTime, hours.closeTime, slotMinutes)
+  // Passo entre os horários mostrados — pode ser menor que a duração da
+  // reserva (ex.: mostrar de 30 em 30 min, cada reserva ocupando 1h). Sem
+  // configurar, cai no comportamento de sempre (passo = duração).
+  const slotInterval = court.slotInterval ?? slotMinutes
+  const allSlots = generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
 
   // Faixas configuradas pela arena (horário nobre, valor próprio, promoção).
   const periods = await getActivePeriods(court.tenantId)

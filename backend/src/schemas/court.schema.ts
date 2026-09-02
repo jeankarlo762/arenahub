@@ -8,6 +8,9 @@ export const createCourtSchema = z.object({
   capacity: z.number().int().positive('Capacidade deve ser positiva').optional().nullable(),
   pricePerSlot: z.number().min(0, 'Preço deve ser >= 0').default(0),
   slotMinutes: z.number().int().positive('Duração deve ser positiva').default(60),
+  // Passo entre os horários mostrados (ex.: 30 = a cada meia hora). Vazio/null
+  // = mesmo que a duração (slotMinutes) — comportamento de sempre.
+  slotInterval: z.number().int().positive('Intervalo deve ser positivo').optional().nullable(),
   imageUrl: z.string().url().optional().or(z.literal('')),
 })
 

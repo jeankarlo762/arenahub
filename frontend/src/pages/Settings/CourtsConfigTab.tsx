@@ -10,6 +10,7 @@ import { formatCurrency } from '../../utils/format'
 interface CourtPriceEdit {
   pricePerSlot: string
   slotMinutes: string
+  slotInterval: string
 }
 
 export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
@@ -35,6 +36,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
         initial[court.id] = {
           pricePerSlot: String(Number(court.pricePerSlot)),
           slotMinutes: String(court.slotMinutes),
+          slotInterval: court.slotInterval ? String(court.slotInterval) : '',
         }
       }
       setPriceEdits(initial)
@@ -90,12 +92,17 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
     const minutes = Number(edit.slotMinutes)
     if (isNaN(price) || price < 0) { toast.error('Preço inválido'); return }
     if (!minutes || minutes <= 0 || !Number.isInteger(minutes)) {
+      toast.error('Duração inválida (use minutos inteiros)')
+      return
+    }
+    const interval = edit.slotInterval.trim() ? Number(edit.slotInterval) : null
+    if (interval !== null && (interval <= 0 || !Number.isInteger(interval))) {
       toast.error('Intervalo inválido (use minutos inteiros)')
       return
     }
     setPriceSaving((prev) => new Set(prev).add(court.id))
     try {
-      await courtsApi.updateCourt(court.id, { pricePerSlot: price, slotMinutes: minutes })
+      await courtsApi.updateCourt(court.id, { pricePerSlot: price, slotMinutes: minutes, slotInterval: interval })
       toast.success('Quadra atualizada')
       await load()
     } catch {
@@ -128,11 +135,12 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
           {courts.map((court) => {
         const isExpanded = expanded === court.id
         const isNameEditing = nameEditing === court.id
-        const edit = priceEdits[court.id] ?? { pricePerSlot: '0', slotMinutes: '60' }
+        const edit = priceEdits[court.id] ?? { pricePerSlot: '0', slotMinutes: '60', slotInterval: '' }
         const isSaving = priceSaving.has(court.id)
         const isDirty =
           Number(edit.pricePerSlot) !== Number(court.pricePerSlot) ||
-          Number(edit.slotMinutes) !== court.slotMinutes
+          Number(edit.slotMinutes) !== court.slotMinutes ||
+          (edit.slotInterval.trim() ? Number(edit.slotInterval) : null) !== (court.slotInterval ?? null)
 
         return (
           <div
@@ -206,8 +214,8 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
 
             {isExpanded && (
               <div className="border-t border-gray-100 dark:border-gray-800 px-5 py-4 flex flex-col gap-4">
-                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Preço e duração do slot</p>
-                <div className="grid grid-cols-[1fr_1fr_auto] gap-4 items-end">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Preço, duração e intervalo</p>
+                <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-4 items-end">
                   <div>
                     <label className="text-xs font-medium text-gray-600 dark:text-gray-400 block mb-1">Valor por slot (R$)</label>
                     <div className="flex items-center gap-1">
@@ -231,6 +239,21 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                         step={15}
                         value={edit.slotMinutes}
                         onChange={(e) => setPriceField(court.id, 'slotMinutes', e.target.value)}
+                        className="w-full rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none"
+                      />
+                      <span className="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">min</span>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-gray-600 dark:text-gray-400 block mb-1">Intervalo entre horários</label>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={5}
+                        step={5}
+                        value={edit.slotInterval}
+                        onChange={(e) => setPriceField(court.id, 'slotInterval', e.target.value)}
+                        placeholder="= duração"
                         className="w-full rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none"
                       />
                       <span className="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">min</span>

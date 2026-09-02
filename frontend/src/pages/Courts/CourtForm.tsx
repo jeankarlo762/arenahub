@@ -26,6 +26,10 @@ const schema = z.object({
     (v) => (v === '' || v === null || v === undefined ? 60 : Number(v)),
     z.number().int().positive('Deve ser maior que zero'),
   ),
+  slotInterval: z.preprocess(
+    (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
+    z.number().int().positive('Deve ser maior que zero').nullable(),
+  ),
   description: z.string().optional(),
 })
 
@@ -62,9 +66,10 @@ export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
               capacity: court.capacity ?? undefined,
               pricePerSlot: Number(court.pricePerSlot),
               slotMinutes: court.slotMinutes,
+              slotInterval: court.slotInterval ?? null,
               description: court.description ?? '',
             }
-          : { name: '', type: '', capacity: undefined, pricePerSlot: 0, slotMinutes: 60, description: '' },
+          : { name: '', type: '', capacity: undefined, pricePerSlot: 0, slotMinutes: 60, slotInterval: null, description: '' },
       )
     }
   }, [open, court, reset])
@@ -140,6 +145,21 @@ export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
             />
             {errors.slotMinutes && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{errors.slotMinutes.message}</p>}
           </div>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Intervalo entre horários (min)</label>
+          <input
+            type="number"
+            min={5}
+            step={5}
+            placeholder="Padrão: igual à duração"
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none bg-white dark:bg-gray-800 dark:text-gray-100"
+            {...register('slotInterval')}
+          />
+          {errors.slotInterval && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{errors.slotInterval.message}</p>}
+          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+            Ex.: duração 60min + intervalo 30min mostra horários de 30 em 30 (09:00, 09:30...), cada um ocupando 1h.
+          </p>
         </div>
         <Input
           label="Capacidade (pessoas)"
