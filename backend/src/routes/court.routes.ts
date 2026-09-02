@@ -12,9 +12,10 @@ export async function courtRoutes(app: FastifyInstance) {
   app.get('/:id', courtController.getById)
   app.put('/:id', courtController.update)
   app.delete('/:id', courtController.deactivate)
-  // Exclusão permanente — só ADMIN, e só quando a quadra não tem nenhum
-  // histórico (agendamento/locação/torneio); ver court.service.ts.
-  app.delete('/:id/permanent', { preHandler: requireAdmin }, courtController.permanentDelete as RouteHandlerMethod)
+  // Exclusão do ponto de vista do cliente — só ADMIN. Não apaga a linha do
+  // banco nem agendamentos/locações/torneios ligados a ela, só faz a quadra
+  // sumir de toda tela/lista/link público; ver deleteCourt em court.service.ts.
+  app.delete('/:id/exclude', { preHandler: requireAdmin }, courtController.remove as RouteHandlerMethod)
   app.get('/:id/current-booking', courtController.getCurrentBooking)
   app.get('/:id/availability', courtController.getAvailability)
   app.get('/:id/schedule', courtController.getSchedule)

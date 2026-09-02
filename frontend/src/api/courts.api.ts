@@ -31,10 +31,11 @@ export async function activateCourt(id: string): Promise<Court> {
   return res.data
 }
 
-// Exclusão permanente — só funciona se a quadra nunca teve agendamento,
-// locação ou torneio (o backend recusa com 409 nesse caso).
-export async function deleteCourtPermanently(id: string): Promise<void> {
-  await api.delete(`/courts/${id}/permanent`)
+// Exclusão do ponto de vista do cliente — a quadra some de toda tela/lista/
+// link público, mas continua no banco: agendamentos, locações e torneios já
+// registrados não são afetados.
+export async function deleteCourt(id: string): Promise<void> {
+  await api.delete(`/courts/${id}/exclude`)
 }
 
 export async function getCourtAvailability(

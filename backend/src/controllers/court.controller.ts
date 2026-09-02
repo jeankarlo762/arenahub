@@ -40,7 +40,7 @@ export async function deactivate(
   return reply.send(await courtService.deactivateCourt(request.params.id))
 }
 
-export async function permanentDelete(
+export async function remove(
   request: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply,
 ) {

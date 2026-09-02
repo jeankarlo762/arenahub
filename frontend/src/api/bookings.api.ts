@@ -9,6 +9,9 @@ export async function listBookings(params?: {
   status?: string
   createdDate?: string
   customerName?: string
+  source?: 'MANUAL' | 'PUBLIC'
+  couponCode?: string
+  hasCoupon?: 'true' | 'false'
   search?: string
   sort?: 'recent' | 'asc' | 'desc'
 }): Promise<Booking[]> {

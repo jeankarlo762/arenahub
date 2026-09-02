@@ -75,13 +75,11 @@ export function CourtsManageSection({ onChange }: { onChange?: () => void }) {
     if (!selected) return
     setDeleting(true)
     try {
-      await courtsApi.deleteCourtPermanently(selected.id)
+      await courtsApi.deleteCourt(selected.id)
       toast.success('Quadra excluída')
       setDeleteOpen(false)
       reloadAll()
     } catch (err) {
-      // 409 = quadra com histórico (agendamento/locação/torneio) — mensagem
-      // do backend já explica exatamente o que bloqueou.
       toast.error(errMsg(err) ?? 'Erro ao excluir quadra')
     } finally {
       setDeleting(false)

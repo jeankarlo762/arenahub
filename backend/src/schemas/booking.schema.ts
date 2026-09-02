@@ -48,6 +48,10 @@ export const bookingFiltersSchema = z.object({
   customerPhone: z.string().optional(),
   search: z.string().optional(),
   status: z.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']).optional(),
+  source: z.enum(['MANUAL', 'PUBLIC']).optional(),
+  // Cupom específico (código exato) ou "algum cupom" (true) / "nenhum" (false).
+  couponCode: z.string().optional(),
+  hasCoupon: z.enum(['true', 'false']).optional(),
   // recent = criado mais recente primeiro (padrão); asc/desc = pela data do agendamento
   sort: z.enum(['recent', 'asc', 'desc']).optional(),
 }).merge(paginationParamsSchema)

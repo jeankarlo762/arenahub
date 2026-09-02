@@ -18,6 +18,8 @@ import type { Court } from '../../types/court'
 import * as bookingsApi from '../../api/bookings.api'
 import type { BookingStats } from '../../api/bookings.api'
 import * as courtsApi from '../../api/courts.api'
+import * as marketingApi from '../../api/marketing.api'
+import type { Coupon } from '../../types/marketing'
 import { formatCurrency, BOOKING_STATUS_LABELS } from '../../utils/format'
 import { formatDate, toInputDate } from '../../utils/date'
 
@@ -66,6 +68,10 @@ export default function BookingsPage() {
   const [filterStatus, setFilterStatus] = useState('')
   const [filterCustomer, setFilterCustomer] = useState('')
   const [debouncedFilterCustomer, setDebouncedFilterCustomer] = useState('')
+  const [filterSource, setFilterSource] = useState<'' | 'MANUAL' | 'PUBLIC'>('')
+  // '' = todos · '__any__' = qualquer cupom · '__none__' = sem cupom · outro = código exato
+  const [filterCoupon, setFilterCoupon] = useState('')
+  const [coupons, setCoupons] = useState<Coupon[]>([])
   const [sort, setSort] = useState<'recent' | 'asc' | 'desc'>('recent')
   const filterCustomerDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -109,13 +115,17 @@ export default function BookingsPage() {
       if (filterCourt) params.courtId = filterCourt
       if (filterStatus) params.status = filterStatus
       if (debouncedFilterCustomer) params.customerName = debouncedFilterCustomer
+      if (filterSource) params.source = filterSource
+      if (filterCoupon === '__any__') params.hasCoupon = 'true'
+      else if (filterCoupon === '__none__') params.hasCoupon = 'false'
+      else if (filterCoupon) params.couponCode = filterCoupon
       setBookings(await bookingsApi.listBookings(params))
     } catch {
       toast.error('Erro ao carregar agendamentos')
     } finally {
       setLoading(false)
     }
-  }, [filterCreatedDate, filterCourt, filterStatus, debouncedFilterCustomer, sort])
+  }, [filterCreatedDate, filterCourt, filterStatus, debouncedFilterCustomer, filterSource, filterCoupon, sort])
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true)
@@ -154,6 +164,7 @@ export default function BookingsPage() {
   }, [reportStartDate, reportEndDate, reportMinValue, reportMaxValue, reportSearch, reportSource])
 
   useEffect(() => { courtsApi.listCourts().then(setCourts) }, [])
+  useEffect(() => { marketingApi.listCoupons().then(setCoupons).catch(() => {}) }, [])
   useEffect(() => { if (viewMode === 'list') load() }, [load, viewMode])
   useEffect(() => { if (viewMode === 'history') loadHistory() }, [viewMode, loadHistory])
   // Só busca automaticamente ao entrar na aba — depois disso, só via botão
@@ -323,6 +334,29 @@ export default function BookingsPage() {
               className="w-40"
             />
             <Select
+              label="Origem"
+              options={[
+                { value: '', label: 'Manual + Online' },
+                { value: 'PUBLIC', label: 'Só online (link público)' },
+                { value: 'MANUAL', label: 'Só manual' },
+              ]}
+              value={filterSource}
+              onChange={(e) => setFilterSource(e.target.value as '' | 'MANUAL' | 'PUBLIC')}
+              className="w-48"
+            />
+            <Select
+              label="Cupom"
+              options={[
+                { value: '', label: 'Todos' },
+                { value: '__any__', label: 'Com cupom (qualquer)' },
+                { value: '__none__', label: 'Sem cupom' },
+                ...coupons.map((c) => ({ value: c.code, label: c.code })),
+              ]}
+              value={filterCoupon}
+              onChange={(e) => setFilterCoupon(e.target.value)}
+              className="w-44"
+            />
+            <Select
               label="Ordenar por"
               options={[
                 { value: 'recent', label: 'Data de criação' },
@@ -354,6 +388,8 @@ export default function BookingsPage() {
                       : ' no total'}
                     {filterCourt ? ` · ${courts.find(c => c.id === filterCourt)?.name ?? ''}` : ''}
                     {filterStatus ? ` · ${statusOptions.find(s => s.value === filterStatus)?.label ?? ''}` : ''}
+                    {filterSource === 'PUBLIC' ? ' · online' : filterSource === 'MANUAL' ? ' · manual' : ''}
+                    {filterCoupon === '__any__' ? ' · com cupom' : filterCoupon === '__none__' ? ' · sem cupom' : filterCoupon ? ` · cupom ${filterCoupon}` : ''}
                   </p>
                 </div>
               </div>

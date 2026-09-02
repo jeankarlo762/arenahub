@@ -38,6 +38,9 @@ export async function listBookings(filters: {
   customerName?: string
   customerPhone?: string
   status?: string
+  source?: string
+  couponCode?: string
+  hasCoupon?: 'true' | 'false'
   search?: string
   sort?: 'recent' | 'asc' | 'desc'
   page?: number
@@ -66,6 +69,12 @@ export async function listBookings(filters: {
 
   if (filters.courtId) where.courtId = filters.courtId
   if (filters.status) where.status = filters.status
+  if (filters.source) where.source = filters.source
+
+  // Cupom específico tem prioridade; senão, "com/sem cupom" (qualquer código).
+  if (filters.couponCode) where.couponCode = filters.couponCode
+  else if (filters.hasCoupon === 'true') where.couponCode = { not: null }
+  else if (filters.hasCoupon === 'false') where.couponCode = null
 
   // Full-text search across name and phone
   if (filters.search) {

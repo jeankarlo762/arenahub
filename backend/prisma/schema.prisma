@@ -104,6 +104,12 @@ model Court {
   // = slotMinutes, um horário por hora cheia). slotMinutes continua sendo a
   // duração de cada reserva e a base do preço.
   slotInterval Int?
+  // Exclusão do ponto de vista do cliente (some de toda tela/lista/link
+  // público), sem apagar a linha do banco nem os agendamentos/locações/
+  // torneios que a referenciam — preserva relatórios e histórico. `active`
+  // continua controlando "desativada temporariamente" (reversível, ainda
+  // aparece em Gerenciar Quadras); `deletedAt` é o passo além disso.
+  deletedAt    DateTime?
   active       Boolean      @default(true)
   imageUrl     String?
   schedules    Schedule[]
