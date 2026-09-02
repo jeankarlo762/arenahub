@@ -62,6 +62,17 @@ function brl(v: number): string {
   return `R$ ${Number(v).toFixed(2).replace('.', ',')}`
 }
 
+// Duração de cada horário reservado — deixa claro pro cliente quanto tempo
+// de serviço ele está reservando, independente do intervalo entre horários
+// mostrados na lista (ex.: horários de 30 em 30 min, mas 1h de duração).
+function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m}min`
+  if (m === 0) return `${h}h`
+  return `${h}h${m}min`
+}
+
 // A slot is "past" only when the chosen date is today (in the customer's local
 // timezone) and its start time has already elapsed. Uses the browser clock so
 // it's correct regardless of the server timezone.
@@ -286,8 +297,10 @@ export default function PublicBookingPage() {
       // O cupom pode ter expirado/esgotado entre a conferência e o envio: a
       // reserva continua confirmada, mas pelo valor cheio.
       if (batchCouponError) toast.error(`Cupom não aplicado: ${batchCouponError}`)
-      const confirmed = results.filter((r) => r.ok).map((r) => r.startTime)
-      const failed = results.filter((r) => !r.ok).map((r) => r.startTime)
+      // Mostra o intervalo completo (não só o início) — o cliente reservou o
+      // serviço inteiro (ex.: 1h), não só o horário em que ele começa.
+      const confirmed = results.filter((r) => r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
+      const failed = results.filter((r) => !r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
       setConfirmedTimes(confirmed)
       setFailedTimes(failed)
       if (confirmed.length === 0) {
@@ -528,13 +541,14 @@ export default function PublicBookingPage() {
               <div className="flex flex-col gap-2 text-sm">
                 <div className="flex justify-between"><span className="text-gray-500">Quadra</span><span className="font-medium text-gray-900">{selectedCourt.name}</span></div>
                 <div className="flex justify-between"><span className="text-gray-500">Data</span><span className="font-medium text-gray-900">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR')}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500">Duração por horário</span><span className="font-medium text-gray-900">{formatDuration(selectedCourt.slotMinutes)}</span></div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-gray-500 shrink-0">Horários</span>
+                  <span className="text-gray-500 shrink-0">Horários (início às término)</span>
                   <span className="font-medium text-gray-900 text-right">
                     {chosenSlots.map((s) => (
                       <span key={s.startTime} className="inline-flex items-center gap-0.5 ml-1 whitespace-nowrap">
                         {s.premium && <Flame size={11} className="text-amber-500" />}
-                        {s.startTime} - {s.endTime}
+                        {s.startTime} às {s.endTime}
                       </span>
                     ))}
                   </span>
