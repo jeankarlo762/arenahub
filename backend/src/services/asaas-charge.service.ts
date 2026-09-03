@@ -74,7 +74,10 @@ export async function createRentalCharge(
   if (!rentalPayment) throw Object.assign(new Error('Cobrança não encontrada'), { statusCode: 404 })
 
   const apiKeyOverride = await requireSubaccountKey(tenantId)
-  const customerId = await getOrCreateAsaasCustomer(tenantId, rentalPayment.rental)
+  const customerId = await getOrCreateAsaasCustomer(tenantId, rentalPayment.rental, {
+    email: rentalPayment.rental.email ?? undefined,
+    cpfCnpj: rentalPayment.rental.cpfCnpj ?? undefined,
+  })
 
   const dueDate = rentalPayment.dueDate.toISOString().slice(0, 10)
   const payment = await asaasRequest<AsaasPayment>('/payments', {

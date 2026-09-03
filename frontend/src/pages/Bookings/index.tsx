@@ -11,6 +11,7 @@ import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { Card } from '../../components/ui/Card'
 import { BookingForm } from './BookingForm'
+import { AdHocBookingForm } from './AdHocBookingForm'
 import { BookingDetail } from './BookingDetail'
 import { BookingsCalendar } from './BookingsCalendar'
 import type { Booking } from '../../types/booking'
@@ -22,6 +23,7 @@ import * as marketingApi from '../../api/marketing.api'
 import type { Coupon } from '../../types/marketing'
 import { formatCurrency, BOOKING_STATUS_LABELS } from '../../utils/format'
 import { formatDate, toInputDate } from '../../utils/date'
+import { useAuthStore } from '../../store/auth.store'
 
 type ViewMode = 'list' | 'calendar' | 'history' | 'report'
 
@@ -54,7 +56,10 @@ function exportHistoryCSV(bookings: Booking[]) {
 }
 
 export default function BookingsPage() {
+  const { user } = useAuthStore()
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
   const [viewMode, setViewMode] = useState<ViewMode>('list')
+  const [adHocOpen, setAdHocOpen] = useState(false)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [courts, setCourts] = useState<Court[]>([])
   const [loading, setLoading] = useState(true)
@@ -282,9 +287,16 @@ export default function BookingsPage() {
               </button>
             ))}
           </div>
-          <Button onClick={() => setFormOpen(true)}>
-            <Plus size={16} /> Novo Agendamento
-          </Button>
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Button variant="secondary" onClick={() => setAdHocOpen(true)}>
+                <Plus size={16} /> Agendamento avulso
+              </Button>
+            )}
+            <Button onClick={() => setFormOpen(true)}>
+              <Plus size={16} /> Novo Agendamento
+            </Button>
+          </div>
         </div>
 
         {/* List filters card */}
@@ -619,6 +631,9 @@ export default function BookingsPage() {
       </div>
 
       <BookingForm open={formOpen} onClose={() => setFormOpen(false)} onSuccess={load} courts={courts} />
+      {isAdmin && (
+        <AdHocBookingForm open={adHocOpen} onClose={() => setAdHocOpen(false)} onSuccess={load} courts={courts} />
+      )}
 
       {selected && (
         <BookingDetail

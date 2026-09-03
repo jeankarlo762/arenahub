@@ -427,6 +427,10 @@ model Rental {
   // tempo (1 dia útil antes da data agendada).
   contactName2     String?
   clientPhone2     String?
+  // Opcionais, coletados no cadastro público — usados como dados do cliente
+  // Asaas na cobrança (cpfCnpj costuma ser exigido pra cartão de crédito).
+  email            String?
+  cpfCnpj          String?
   weekdays         String
   slots            String
   startDate        DateTime

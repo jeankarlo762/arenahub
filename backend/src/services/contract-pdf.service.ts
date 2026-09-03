@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit'
+import { formatDateBR } from '../utils/date'
 
 // Dados da CONTRATADA (sua empresa). Ajuste com os dados reais da MK Sistemas.
 const CONTRATADA = {
@@ -30,7 +31,7 @@ function money(v: number): string {
 
 function fmtDate(d?: Date | null): string {
   if (!d) return '____/____/________'
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+  return formatDateBR(d)
 }
 
 // Cláusulas padrão — usadas quando o contrato não tem um corpo personalizado.

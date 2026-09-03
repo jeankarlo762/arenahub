@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken'
 import { prisma } from '../config/database'
 import { jwtConfig } from '../config/jwt'
 import { encryptSecret, decryptSecret } from '../utils/crypto'
+import { formatDateBR } from '../utils/date'
 import { createSystemAlert } from './system-alert.service'
 
 // ─── Config global (linha única id="default") ────────────────────────────────
@@ -286,8 +287,7 @@ export async function notifyNewBookingEmail(input: BookingEmailInput): Promise<v
       ? await prisma.tenant.findUnique({ where: { id: input.tenantId }, select: { name: true, email: true } })
       : null
 
-    const d = input.date
-    const data = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+    const data = formatDateBR(input.date)
     const vars: EmailVars = {
       nome: input.customerName,
       arena: tenant?.name ?? '',

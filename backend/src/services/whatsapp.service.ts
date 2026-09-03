@@ -7,8 +7,11 @@ import * as cloud from './whatsapp-cloud.service'
 // cai pro Baileys (QR, comportamento de hoje). Mesma assinatura de sempre,
 // então nenhum call site precisa saber qual canal está ativo.
 export async function sendMessage(tenantId: string, to: string, text: string): Promise<void> {
-  if (await cloud.isCloudConfigured(tenantId)) {
-    return cloud.sendCloudMessage(tenantId, to, text)
+  // Resolve a config uma vez só — sendCloudMessage reaproveita em vez de
+  // consultar o banco de novo pra achar a mesma linha.
+  const cloudConfig = await cloud.getActiveTenantConfig(tenantId)
+  if (cloudConfig) {
+    return cloud.sendCloudMessage(tenantId, to, text, cloudConfig)
   }
   return baileys.sendMessage(tenantId, to, text)
 }

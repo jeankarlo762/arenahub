@@ -47,7 +47,7 @@ export async function getTournament(id: string) {
 
 export async function createTournament(input: CreateTournamentInput) {
   if (input.courtId) {
-    const court = await prisma.court.findFirst({ where: { id: input.courtId } })
+    const court = await prisma.court.findFirst({ where: { id: input.courtId, deletedAt: null } })
     if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
   }
   return prisma.tournament.create({
@@ -71,7 +71,7 @@ export async function createTournament(input: CreateTournamentInput) {
 export async function updateTournament(id: string, input: UpdateTournamentInput) {
   await getTournament(id)
   if (input.courtId) {
-    const court = await prisma.court.findFirst({ where: { id: input.courtId } })
+    const court = await prisma.court.findFirst({ where: { id: input.courtId, deletedAt: null } })
     if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
   }
   return prisma.tournament.update({

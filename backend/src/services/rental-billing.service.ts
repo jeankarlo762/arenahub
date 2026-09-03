@@ -1,5 +1,5 @@
 import { prisma } from '../config/database'
-import { subtractBusinessDays } from '../utils/date'
+import { subtractBusinessDays, formatDateBR } from '../utils/date'
 import { sendMessage as sendWhatsApp } from './whatsapp.service'
 
 // Cobrança automática de mensalista (link público): vencimento = 2 dias
@@ -13,7 +13,7 @@ import { sendMessage as sendWhatsApp } from './whatsapp.service'
 
 // Primeira data (>= `from`) dentro de [periodStart, periodEnd] que bate com
 // algum dos dias da semana do mensalista — null se não sobra nenhuma.
-function nextOccurrenceDate(periodStart: Date, periodEnd: Date, weekdays: number[], from: Date): Date | null {
+export function nextOccurrenceDate(periodStart: Date, periodEnd: Date, weekdays: number[], from: Date): Date | null {
   const cur = new Date(Math.max(periodStart.getTime(), from.getTime()))
   cur.setHours(0, 0, 0, 0)
   const end = new Date(periodEnd)
@@ -25,8 +25,16 @@ function nextOccurrenceDate(periodStart: Date, periodEnd: Date, weekdays: number
   return null
 }
 
-function fmtDateBR(date: Date): string {
-  return date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+// Decide se uma cobrança pendente deve ser liberada agora. Regra: 2 dias
+// úteis antes da próxima ocorrência (`next`), MAS nunca antes de 1 dia
+// inteiro desde que a cobrança foi criada (`createdAt`) — sem esse piso, um
+// mensalista cadastrado em cima da hora (ocorrência a menos de 2 dias úteis
+// de distância) tinha o horário liberado minutos depois do cadastro, no
+// próximo ciclo do agendador, sem nenhuma chance real de pagar.
+export function shouldReleaseNow(next: Date, createdAt: Date, today: Date, now: Date): boolean {
+  const dueAt = subtractBusinessDays(next, 2)
+  const earliestRelease = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000)
+  return today >= dueAt && now >= earliestRelease
 }
 
 async function runRentalBillingCheck(): Promise<void> {
@@ -58,15 +66,22 @@ async function runRentalBillingCheck(): Promise<void> {
 
       const dueAt = subtractBusinessDays(next, 2)
       const escalateAt = subtractBusinessDays(next, 1)
+      const now = new Date()
 
-      if (!rp.releasedAt && today >= dueAt) {
+      let justReleased = false
+      if (!rp.releasedAt && shouldReleaseNow(next, rp.createdAt, today, now)) {
         await prisma.rentalPayment.update({ where: { id: rp.id }, data: { releasedAt: new Date() } })
-        console.log(`[Mensalista] Cobrança ${rp.id} vencida sem pagamento — horário liberado a partir de ${fmtDateBR(next)}`)
+        justReleased = true
+        console.log(`[Mensalista] Cobrança ${rp.id} vencida sem pagamento — horário liberado a partir de ${formatDateBR(next)}`)
       }
 
       if (!rp.boletoSecondSentAt && rp.invoiceUrl && rp.rental.clientPhone2 && rp.rental.tenantId && today >= escalateAt) {
         const saudacao = rp.rental.contactName2 ? `Olá, ${rp.rental.contactName2}!` : 'Olá!'
-        const message = `${saudacao} A mensalidade de ${rp.rental.clientName} (vencimento ${fmtDateBR(dueAt)}) ainda não foi paga e o horário de ${fmtDateBR(next)} pode ser liberado. Segue o link de pagamento: ${rp.invoiceUrl}`
+        const released = !!rp.releasedAt || justReleased
+        const statusMsg = released
+          ? `o horário de ${formatDateBR(next)} já foi liberado pra outra reserva`
+          : `o horário de ${formatDateBR(next)} será liberado em breve pra outra reserva se o pagamento não for feito`
+        const message = `${saudacao} A mensalidade de ${rp.rental.clientName} (vencimento ${formatDateBR(dueAt)}) ainda não foi paga e ${statusMsg}. Segue o link de pagamento: ${rp.invoiceUrl}`
         try {
           await sendWhatsApp(rp.rental.tenantId, rp.rental.clientPhone2, message)
         } catch (err) {

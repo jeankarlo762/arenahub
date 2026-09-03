@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import toast, { Toaster } from 'react-hot-toast'
 import { formatPhone, formatCPFCNPJ } from '../../utils/format'
+import { toInputDate } from '../../utils/date'
 import { WEEKDAY_LABELS } from '../../constants/shared'
 import { publicApi, createPublicMensalista, type PublicMensalistaSlot } from '../../api/public.api'
 
@@ -48,8 +49,7 @@ export default function PublicMensalistaPage() {
     }
   }, [])
 
-  const now = new Date()
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const today = toInputDate(new Date())
 
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)

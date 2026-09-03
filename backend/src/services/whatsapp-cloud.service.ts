@@ -96,7 +96,11 @@ export async function getTenantStatus(tenantId: string) {
   return tenantPublic(row)
 }
 
-async function getActiveTenantConfig(tenantId: string) {
+// Exportado pro despachante (whatsapp.service.ts) poder resolver a config
+// uma vez só e reaproveitar em `sendCloudMessage`, em vez de consultar o
+// banco duas vezes (uma pra saber "tem cloud configurado?", outra pra
+// mandar) a cada mensagem enviada.
+export async function getActiveTenantConfig(tenantId: string) {
   const row = await prisma.tenantWhatsAppCloud.findUnique({ where: { tenantId } })
   if (!row || row.status !== 'ACTIVE' || !row.phoneNumberId || !row.accessTokenEnc) return null
   return { phoneNumberId: row.phoneNumberId, accessToken: decryptSecret(row.accessTokenEnc) }
@@ -223,8 +227,13 @@ function formatPhoneE164(raw: string): string {
   return digits.startsWith('55') ? digits : `55${digits}`
 }
 
-export async function sendCloudMessage(tenantId: string, to: string, text: string): Promise<void> {
-  const config = await getActiveTenantConfig(tenantId)
+export async function sendCloudMessage(
+  tenantId: string,
+  to: string,
+  text: string,
+  preloadedConfig?: { phoneNumberId: string; accessToken: string } | null,
+): Promise<void> {
+  const config = preloadedConfig !== undefined ? preloadedConfig : await getActiveTenantConfig(tenantId)
   if (!config) return // dispatcher já checou isCloudConfigured antes de chamar
 
   try {

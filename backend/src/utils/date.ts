@@ -69,3 +69,12 @@ export function subtractBusinessDays(date: Date, days: number): Date {
   }
   return result
 }
+
+// Formata como DD/MM/AAAA no fuso de São Paulo — usar sempre esta função (em
+// vez de d.getDate()/getMonth()/getFullYear() direto) pra não depender do
+// fuso horário do servidor: dois trechos de código formatando a mesma data
+// de jeitos diferentes podem discordar sobre o dia perto da meia-noite se o
+// servidor não estiver em horário de Brasília.
+export function formatDateBR(date: Date): string {
+  return date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+}

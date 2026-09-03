@@ -5,7 +5,8 @@ import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import toast, { Toaster } from 'react-hot-toast'
-import { formatPhone } from '../../utils/format'
+import { formatPhone, formatDuration } from '../../utils/format'
+import { isSlotPast, timesOverlap } from '../../utils/date'
 import {
   publicApi,
   createBookingBatchWithCoupon,
@@ -61,45 +62,6 @@ const WEEKDAY_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
 
 function brl(v: number): string {
   return `R$ ${Number(v).toFixed(2).replace('.', ',')}`
-}
-
-// Duração de cada horário reservado — deixa claro pro cliente quanto tempo
-// de serviço ele está reservando, independente do intervalo entre horários
-// mostrados na lista (ex.: horários de 30 em 30 min, mas 1h de duração).
-function formatDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  if (h === 0) return `${m}min`
-  if (m === 0) return `${h}h`
-  return `${h}h${m}min`
-}
-
-function timeToMinutesLocal(time: string): number {
-  const [h, m] = time.split(':').map(Number)
-  return h * 60 + m
-}
-
-// Mesma checagem de sobreposição do backend (timesOverlap em utils/date.ts) —
-// usada aqui só pra impedir, na hora, que o cliente marque dois horários que
-// colidem entre si dentro da própria seleção (ex.: escolheu 10:30, que já
-// cobre até 11:30, então 11:00 não pode ser marcado junto).
-function timesOverlapLocal(start1: string, end1: string, start2: string, end2: string): boolean {
-  const s1 = timeToMinutesLocal(start1)
-  const e1 = timeToMinutesLocal(end1)
-  const s2 = timeToMinutesLocal(start2)
-  const e2 = timeToMinutesLocal(end2)
-  return s1 < e2 && e1 > s2
-}
-
-// A slot is "past" only when the chosen date is today (in the customer's local
-// timezone) and its start time has already elapsed. Uses the browser clock so
-// it's correct regardless of the server timezone.
-function isSlotPast(dateStr: string, startTime: string): boolean {
-  const now = new Date()
-  const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-  if (dateStr !== localToday) return false
-  const [h, m] = startTime.split(':').map(Number)
-  return h * 60 + m <= now.getHours() * 60 + now.getMinutes()
 }
 
 // Fixed full-viewport shell with its own internal scroll: prevents iOS/Android
@@ -484,7 +446,7 @@ export default function PublicBookingPage() {
                   // dentro dessa janela fica bloqueado pra seleção, mesmo que o
                   // servidor ainda não tenha essa reserva confirmada.
                   const coveredBySelection = !isSelected && chosenSlots.some(
-                    (s) => timesOverlapLocal(slot.startTime, slot.endTime, s.startTime, s.endTime),
+                    (s) => timesOverlap(slot.startTime, slot.endTime, s.startTime, s.endTime),
                   )
                   const disabled = !slot.available || coveredBySelection
                   const premiumStyle = slot.premium && !disabled

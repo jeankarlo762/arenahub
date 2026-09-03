@@ -37,9 +37,15 @@ export async function listCourts(filters: { active?: string; type?: string; page
   return { items, total, page, pageSize }
 }
 
+// Único ponto de leitura de uma quadra por id — usado por praticamente toda
+// operação (editar, agenda, fotos, disponibilidade...). Filtrar deletedAt
+// aqui, e não só em listCourts/getCourtsOccupancy, é o que garante que uma
+// quadra "excluída" fica realmente inacessível em qualquer tela/rota que
+// dependa disso — inclusive fecha a brecha de reativar via `active: true`,
+// já que updateCourt chama esta função antes de aplicar qualquer mudança.
 export async function getCourt(id: string) {
-  const court = await prisma.court.findUnique({
-    where: { id },
+  const court = await prisma.court.findFirst({
+    where: { id, deletedAt: null },
     include: {
       schedules: { orderBy: { dayOfWeek: 'asc' } },
       photos: { select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },

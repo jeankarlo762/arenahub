@@ -85,23 +85,3 @@ export async function deleteCourtPhoto(courtId: string, photoId: string): Promis
   await api.delete(`/courts/${courtId}/photos/${photoId}`)
 }
 
-export interface CourtSlotPrice {
-  id: string
-  courtId: string
-  startTime: string
-  price: number
-}
-
-export async function listCourtSlotPrices(courtId: string): Promise<CourtSlotPrice[]> {
-  const res = await api.get<CourtSlotPrice[]>(`/courts/${courtId}/slot-prices`)
-  return res.data
-}
-
-export async function upsertCourtSlotPrice(courtId: string, startTime: string, price: number): Promise<CourtSlotPrice> {
-  const res = await api.put<CourtSlotPrice>(`/courts/${courtId}/slot-prices`, { startTime, price })
-  return res.data
-}
-
-export async function deleteCourtSlotPrice(courtId: string, startTime: string): Promise<void> {
-  await api.delete(`/courts/${courtId}/slot-prices`, { data: { startTime } })
-}

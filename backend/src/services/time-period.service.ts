@@ -115,15 +115,18 @@ function toData(input: TimePeriodInput) {
 }
 
 // A quadra informada precisa ser da própria arena — o middleware de tenant
-// isola TimePeriod, mas não valida a quadra referenciada no corpo.
-async function assertCourtOfTenant(courtId?: string | null): Promise<void> {
+// isola TimePeriod, mas não valida a quadra referenciada no corpo. Recebe o
+// mesmo client (tx ou global) de quem chama — usar sempre `prisma` aqui
+// quebraria a checagem quando a quadra foi criada mais cedo na MESMA
+// transação ainda não commitada (o client global não a enxerga).
+async function assertCourtOfTenant(courtId: string | null | undefined, client: Db): Promise<void> {
   if (!courtId) return
-  const court = await prisma.court.findFirst({ where: { id: courtId }, select: { id: true } })
+  const court = await client.court.findFirst({ where: { id: courtId, deletedAt: null }, select: { id: true } })
   if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
 }
 
 export async function createTimePeriod(input: TimePeriodInput, client: Db = prisma): Promise<TimePeriodDTO> {
-  await assertCourtOfTenant(input.courtId)
+  await assertCourtOfTenant(input.courtId, client)
   const row = await client.timePeriod.create({ data: toData(input) })
   return serialize(row)
 }
@@ -131,7 +134,7 @@ export async function createTimePeriod(input: TimePeriodInput, client: Db = pris
 export async function updateTimePeriod(id: string, input: TimePeriodInput): Promise<TimePeriodDTO> {
   const existing = await prisma.timePeriod.findFirst({ where: { id }, select: { id: true } })
   if (!existing) throw Object.assign(new Error('Faixa de horário não encontrada'), { statusCode: 404 })
-  await assertCourtOfTenant(input.courtId)
+  await assertCourtOfTenant(input.courtId, prisma)
   const row = await prisma.timePeriod.update({ where: { id }, data: toData(input) })
   return serialize(row)
 }

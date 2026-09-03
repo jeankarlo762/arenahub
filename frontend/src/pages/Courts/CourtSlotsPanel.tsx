@@ -5,8 +5,8 @@ import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
 import type { Court, AvailabilitySlot, SlotBookingInfo } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
-import { toInputDate } from '../../utils/date'
-import { formatCurrency } from '../../utils/format'
+import { toInputDate, isSlotPast, timesOverlap } from '../../utils/date'
+import { formatCurrency, formatDuration } from '../../utils/format'
 
 interface CourtSlotsPanelProps {
   court: Court
@@ -55,7 +55,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
           setQuickAvailable(0)
           setQuickTotal(0)
         } else {
-          const s = av.slots ?? []
+          const s = (av.slots ?? []).filter((sl) => !isSlotPast(today, sl.startTime))
           setQuickAvailable(s.filter((sl) => sl.available).length)
           setQuickTotal(s.length)
         }
@@ -87,8 +87,9 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
         setSlots(s)
         // Keep the collapsed badge in sync without a second request
         if (date === toInputDate(new Date())) {
-          setQuickAvailable(s.filter((sl) => sl.available).length)
-          setQuickTotal(s.length)
+          const visible = s.filter((sl) => !isSlotPast(date, sl.startTime))
+          setQuickAvailable(visible.filter((sl) => sl.available).length)
+          setQuickTotal(visible.length)
         }
       }
     } catch {
@@ -98,8 +99,17 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
     }
   }
 
-  function handleSlotClick(slot: AvailabilitySlot, e: React.MouseEvent<HTMLButtonElement>) {
+  // Horários cujo início já passou não fazem sentido pra selecionar — somem
+  // da lista em vez de aparecer desabilitados (mesma regra do link público).
+  const visibleSlots = slots.filter((s) => !isSlotPast(date, s.startTime))
+  const chosenSlots = visibleSlots.filter((s) => selectedTimes.includes(s.startTime))
+
+  function handleSlotClick(slot: AvailabilitySlot, coveredBySelection: boolean, e: React.MouseEvent<HTMLButtonElement>) {
     if (slot.available) {
+      // Um horário já escolhido cobre sua duração inteira (ex.: 10:30
+      // selecionado cobre até 11:30) — outro horário dentro dessa janela não
+      // pode ser marcado junto (mesma regra do link público).
+      if (coveredBySelection) return
       setSelectedTimes((prev) =>
         prev.includes(slot.startTime) ? prev.filter((t) => t !== slot.startTime) : [...prev, slot.startTime],
       )
@@ -118,17 +128,15 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
   }
 
   function handleAgendar() {
-    const chosen = slots.filter((s) => selectedTimes.includes(s.startTime))
+    const chosen = chosenSlots
     if (chosen.length === 0) return
     onBookSlots?.(court, date, chosen)
   }
 
-  const available = slots.filter((s) => s.available).length
-  const total = slots.length
+  const available = visibleSlots.filter((s) => s.available).length
+  const total = visibleSlots.length
   // Total da seleção pelo valor de cada horário (faixa/promoção da arena).
-  const selectedTotal = slots
-    .filter((s) => selectedTimes.includes(s.startTime))
-    .reduce((sum, s) => sum + Number(s.price ?? 0), 0)
+  const selectedTotal = chosenSlots.reduce((sum, s) => sum + Number(s.price ?? 0), 0)
 
   const quickBadge = () => {
     if (quickLoading) return <Spinner size="sm" className="text-gray-400 dark:text-gray-500" />
@@ -175,6 +183,11 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
           <p className="text-xs text-gray-400 dark:text-gray-500">
             {court.slotMinutes} min por slot · {formatCurrency(Number(court.pricePerSlot))} / slot
           </p>
+          {court.slotInterval != null && court.slotInterval < court.slotMinutes && (
+            <p className="text-[11px] text-gray-400 dark:text-gray-500 -mt-2">
+              Cada horário reserva {formatDuration(court.slotMinutes)} de uso.
+            </p>
+          )}
 
           {loading ? (
             <div className="flex justify-center py-4">
@@ -184,43 +197,54 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
             <p className="text-xs text-center text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
               Quadra fechada neste dia
             </p>
-          ) : slots.length === 0 ? (
+          ) : visibleSlots.length === 0 ? (
             <p className="text-xs text-center text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
               Nenhum horário configurado
             </p>
           ) : (
             // auto-fill: acompanha a largura do card (1, 2 ou 3 quadras por linha)
             <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-1.5">
-              {slots.map((slot) => {
+              {visibleSlots.map((slot) => {
                 const isRented = !slot.available && !!slot.rental
                 const isSelected = slot.available && selectedTimes.includes(slot.startTime)
+                // Um horário já escolhido cobre sua duração inteira — outro
+                // horário dentro dessa janela fica bloqueado pra seleção,
+                // mesmo que o servidor ainda não tenha essa reserva confirmada.
+                const coveredBySelection = slot.available && !isSelected && chosenSlots.some(
+                  (s) => timesOverlap(slot.startTime, slot.endTime, s.startTime, s.endTime),
+                )
                 return (
                   <button
                     key={slot.startTime}
                     type="button"
-                    onClick={(e) => handleSlotClick(slot, e)}
+                    onClick={(e) => handleSlotClick(slot, coveredBySelection, e)}
+                    disabled={coveredBySelection}
                     title={
-                      isRented
-                        ? `Alugado: ${slot.rental?.clientName}`
-                        : slot.premium
-                          ? `${slot.periodLabel ?? 'Horário mais desejado'}`
-                          : undefined
+                      coveredBySelection
+                        ? 'Já coberto pelo horário selecionado'
+                        : isRented
+                          ? `Alugado: ${slot.rental?.clientName}`
+                          : slot.premium
+                            ? `${slot.periodLabel ?? 'Horário mais desejado'}`
+                            : undefined
                     }
                     className={`rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors ${
                       isSelected
                         ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
-                        : slot.available
-                          ? slot.premium
-                            ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40'
-                            : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
-                          : isRented
-                            ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 cursor-default'
-                            : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
+                        : coveredBySelection
+                          ? 'bg-gray-50 dark:bg-gray-800 text-gray-300 dark:text-gray-600 border border-gray-100 dark:border-gray-700 cursor-not-allowed'
+                          : slot.available
+                            ? slot.premium
+                              ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                              : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
+                            : isRented
+                              ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 cursor-default'
+                              : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
                     }`}
                   >
                     <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
                       {slot.premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
-                      {slot.startTime} - {slot.endTime}
+                      {slot.startTime}
                     </span>
                     {slot.available && Number(slot.price) > 0 && (
                       <span className="block text-[10px] leading-tight">
@@ -260,10 +284,10 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
           )}
 
           <p className="text-[11px] text-gray-400 dark:text-gray-500 text-center">
-            {slots.some((s) => s.available) ? 'Verde: disponível · ' : ''}
-            {slots.some((s) => !s.available && !s.rental && s.booking) ? 'Vermelho: agendado · ' : ''}
-            {slots.some((s) => !s.available && !!s.rental) ? 'Azul: alugado · ' : ''}
-            {slots.some((s) => s.premium) ? 'Dourado: horário mais desejado' : ''}
+            {visibleSlots.some((s) => s.available) ? 'Verde: disponível · ' : ''}
+            {visibleSlots.some((s) => !s.available && !s.rental && s.booking) ? 'Vermelho: agendado · ' : ''}
+            {visibleSlots.some((s) => !s.available && !!s.rental) ? 'Azul: alugado · ' : ''}
+            {visibleSlots.some((s) => s.premium) ? 'Dourado: horário mais desejado' : ''}
           </p>
         </div>
       )}

@@ -6,6 +6,17 @@ export function formatCurrency(value: number): string {
   }).format(value)
 }
 
+// Duração de um horário reservado (ex.: "1h", "1h30min", "30min") — usado
+// nas telas de agendamento (link público e painel de Quadras) quando o
+// intervalo de exibição dos horários é menor que a duração de cada reserva.
+export function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m}min`
+  if (m === 0) return `${h}h`
+  return `${h}h${m}min`
+}
+
 // Prazo de login temporário — usado tanto na listagem/edição de tenants
 // (SuperAdmin) quanto na listagem de usuários e no aviso mostrado ao próprio
 // usuário logado numa arena temporária.
