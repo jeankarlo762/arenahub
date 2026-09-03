@@ -1,8 +1,7 @@
 import { prisma, Db } from '../config/database'
-import { CreateRentalInput, UpdateRentalInput, PublicRentalInput } from '../schemas/rental.schema'
+import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
 import { timesOverlap } from '../utils/date'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
-import { tenantStore } from '../config/tenant-context'
 
 export async function listRentals(filters: {
   courtId?: string
@@ -138,10 +137,8 @@ async function generateRentalPayments(
   }
 }
 
-// Reservas avulsas (interna e pelo link público) usam isto pra saber se um
-// horário está bloqueado por um mensalista ativo — considerando a liberação
-// automática por falta de pagamento (releasedAt em RentalPayment). Um
-// mensalista com a mensalidade do período em dia nunca libera o horário.
+// Reservas avulsas (agendamento interno) usam isto pra saber se um horário
+// está bloqueado por um mensalista ativo naquele dia/faixa.
 export async function hasBlockingRentalConflict(
   db: Db,
   courtId: string,
@@ -160,7 +157,7 @@ export async function hasBlockingRentalConflict(
     select: { id: true, weekdays: true, slots: true },
   })
 
-  const matching = rentals.filter((r) => {
+  return rentals.some((r) => {
     let wds: number[] = []
     let rSlots: { startTime: string; endTime: string }[] = []
     try {
@@ -172,23 +169,6 @@ export async function hasBlockingRentalConflict(
     if (!wds.includes(dayOfWeek)) return false
     return rSlots.some((rs) => timesOverlap(startTime, endTime, rs.startTime, rs.endTime))
   })
-  if (matching.length === 0) return false
-
-  // Uma consulta só pra todas as locações candidatas, em vez de uma por
-  // locação (evita N+1 quando a quadra tem várias locações fixas).
-  const releasedPayments = await db.rentalPayment.findMany({
-    where: {
-      rentalId: { in: matching.map((r) => r.id) },
-      status: 'PENDING',
-      releasedAt: { not: null },
-      periodStart: { lte: date },
-      periodEnd: { gte: date },
-    },
-    select: { rentalId: true },
-  })
-  const releasedRentalIds = new Set(releasedPayments.map((rp) => rp.rentalId))
-
-  return matching.some((r) => !releasedRentalIds.has(r.id))
 }
 
 async function assertNoRentalConflict(
@@ -268,75 +248,6 @@ export async function createRental(input: CreateRentalInput) {
     await generateRentalPayments(rental.id, input, tx)
 
     return rental
-  })
-}
-
-// Cadastro de mensalista pelo link público — sem autenticação, então: preço
-// de cada horário nunca vem do cliente (sempre o valor atual da quadra),
-// mensalidade sempre mensal, sem data de término (renovação indefinida —
-// ver rental-billing.service.ts pro limite de geração de cobranças) e
-// `source: 'PUBLIC'` pra distinguir do cadastro interno.
-export async function createPublicRental(tenantId: string, input: PublicRentalInput) {
-  // A rota pública não passa pelo middleware de autenticação, então não há
-  // tenantId no AsyncLocalStorage por padrão — sem isso, o middleware de
-  // isolamento do Prisma pula a injeção automática de tenantId em qualquer
-  // escrita que esqueça de setá-lo explicitamente (ex.: RentalPayment
-  // gerado dentro de generateRentalPayments), gravando linhas órfãs
-  // (tenantId nulo) que depois "somem" pro painel autenticado. Ativar o
-  // contexto aqui garante que toda escrita tenant-scoped feita por baixo
-  // deste ponto (mesmo em código que não pensa em multi-tenant) fica
-  // protegida, do mesmo jeito que já é feito em pipeline-provisioning.service.ts.
-  return tenantStore.run({ tenantId, unitId: null, user: null }, async () => {
-    const court = await prisma.court.findFirst({ where: { id: input.courtId, tenantId, active: true, deletedAt: null } })
-    if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
-
-    const price = Number(court.pricePerSlot)
-    const slots = input.slots.map((s) => ({ ...s, price }))
-
-    await assertNoRentalConflict(input.courtId, input.weekdays, slots)
-
-    const startDateObj = new Date(input.startDate + 'T00:00:00')
-    const paymentDay = startDateObj.getDate()
-
-    const rental = await prisma.$transaction(async (tx) => {
-      const created = await tx.rental.create({
-        data: {
-          tenantId,
-          courtId: input.courtId,
-          clientName: input.clientName,
-          clientPhone: input.clientPhone,
-          contactName2: input.contactName2 ?? null,
-          clientPhone2: input.clientPhone2 ?? null,
-          email: input.email ?? null,
-          cpfCnpj: input.cpfCnpj ?? null,
-          weekdays: JSON.stringify(input.weekdays),
-          slots: JSON.stringify(slots),
-          startDate: startDateObj,
-          plan: 'CUSTOM',
-          paymentFrequency: 'MONTHLY',
-          paymentDay,
-          source: 'PUBLIC',
-        },
-        include: { court: { select: { id: true, name: true } } },
-      })
-
-      await generateRentalPayments(created.id, {
-        weekdays: input.weekdays,
-        slots,
-        startDate: input.startDate,
-        paymentDay,
-        paymentFrequency: 'MONTHLY',
-      }, tx)
-
-      return created
-    })
-
-    const firstPayment = await prisma.rentalPayment.findFirst({
-      where: { rentalId: rental.id },
-      orderBy: { periodStart: 'asc' },
-    })
-
-    return { rental, firstPayment }
   })
 }
 

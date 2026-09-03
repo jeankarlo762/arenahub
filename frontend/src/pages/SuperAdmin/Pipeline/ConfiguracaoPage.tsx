@@ -8,19 +8,17 @@ import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import * as pipelineApi from '../../../api/pipeline.api'
 import * as briefingApi from '../../../api/briefing.api'
+import { WEEKDAY_LABELS as WEEKDAY_SHORT, ROLE_LABELS, EMAIL_REGEX, COUPON_CODE_REGEX } from '../../../constants/shared'
 import {
   PipelineLead, ProvisionCourtInput, ProvisionBusinessHour, ProvisionFee,
   ProvisionBarProduct, ImportPreviewRow, ProvisionUser, ProvisionTimePeriod, ProvisionCoupon,
 } from '../../../types/pipeline'
 
 const DAY_NAMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
-const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const METHOD_LABELS: Record<string, string> = {
   CASH: 'Dinheiro', CREDIT_CARD: 'Cartão de Crédito', DEBIT_CARD: 'Cartão de Débito', PIX: 'PIX', TRANSFER: 'Transferência',
 }
-const ROLE_LABELS: Record<string, string> = { ADMIN: 'Administrador', OPERATOR: 'Operador' }
 const PAYMENT_METHODS = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER'] as const
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function errMsg(err: unknown): string | undefined {
   return err && typeof err === 'object' && 'response' in err
@@ -325,7 +323,7 @@ export default function PipelineConfiguracaoPage() {
     }
     const validCoupons = coupons.filter((c) => c.code.trim())
     for (const c of validCoupons) {
-      if (!/^[A-Z0-9-]{3,24}$/.test(c.code.trim()) || !(c.discountPercent > 0 && c.discountPercent <= 100)) {
+      if (!COUPON_CODE_REGEX.test(c.code.trim()) || !(c.discountPercent > 0 && c.discountPercent <= 100)) {
         toast.error('Revise os cupons: código (3-24 letras/números maiúsculos) e desconto entre 1-100%')
         return
       }

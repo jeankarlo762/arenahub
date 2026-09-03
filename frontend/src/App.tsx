@@ -49,7 +49,6 @@ import AuditPage from './pages/Audit'
 import SuporteUserPage from './pages/Suporte'
 import AccountPage from './pages/Account'
 import PublicBookingPage from './pages/PublicBooking'
-import PublicMensalistaPage from './pages/PublicMensalista'
 import BriefingPublicPage from './pages/BriefingPublic'
 import ConfirmPresencePage from './pages/ConfirmPresence'
 import PrivacidadePage from './pages/Privacidade'
@@ -158,7 +157,6 @@ export default function App() {
         <Route path="/suporte" element={<RequireAuth><SuporteUserPage /></RequireAuth>} />
         <Route path="/minha-conta" element={<RequireAuth><AccountPage /></RequireAuth>} />
         <Route path="/agendamento/:slug" element={<PublicBookingPage />} />
-        <Route path="/agendamento/:slug/mensalista" element={<PublicMensalistaPage />} />
         <Route path="/booking/:slug" element={<RedirectToAgendamento />} />
         <Route path="/briefing/:token" element={<BriefingPublicPage />} />
         <Route path="/confirmar/:id" element={<ConfirmPresencePage />} />

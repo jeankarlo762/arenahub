@@ -423,14 +423,6 @@ model Rental {
   client           Client?         @relation(fields: [clientId], references: [id])
   clientName       String
   clientPhone      String?
-  // Segundo contato — recebe o boleto reenviado quando o titular não paga a
-  // tempo (1 dia útil antes da data agendada).
-  contactName2     String?
-  clientPhone2     String?
-  // Opcionais, coletados no cadastro público — usados como dados do cliente
-  // Asaas na cobrança (cpfCnpj costuma ser exigido pra cartão de crédito).
-  email            String?
-  cpfCnpj          String?
   weekdays         String
   slots            String
   startDate        DateTime
@@ -442,9 +434,6 @@ model Rental {
   notes            String?
   active           Boolean         @default(true)
   source           String          @default("MANUAL")
-  // Cliente no Asaas (subconta do tenant) — criado/reaproveitado na primeira
-  // cobrança pra não recriar a cada mês.
-  asaasCustomerId  String?
   payments         RentalPayment[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
@@ -465,25 +454,14 @@ model RentalPayment {
   amount    Decimal   @default(0)
   status    String    @default("PENDING")
   paidAt    DateTime?
-  // Período (normalmente um mês) que esta cobrança cobre — usado pra saber
-  // quais ocorrências de horário essa cobrança protege.
+  // Período (normalmente um mês) que esta cobrança cobre.
   periodStart         DateTime?
   periodEnd           DateTime?
-  billingType         String?
-  asaasPaymentId      String?
-  invoiceUrl          String?
-  boletoSentAt        DateTime?
-  boletoSecondSentAt  DateTime?
-  // Setado pelo agendador de cobrança quando vence sem pagamento (2 dias
-  // úteis antes da próxima ocorrência) — enquanto setado, o horário fica
-  // liberado pra outra pessoa reservar (ver rental.service.ts).
-  releasedAt          DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
   @@index([rentalId])
   @@index([tenantId])
-  @@index([asaasPaymentId])
   @@index([unitId])
 }
 

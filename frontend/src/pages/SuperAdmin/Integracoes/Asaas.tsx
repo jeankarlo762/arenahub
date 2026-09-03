@@ -56,7 +56,7 @@ export default function IntegracoesAsaasPage() {
   }
 
   return (
-    <SuperAdminLayout title="Asaas" subtitle="Pagamentos (PIX, cartão, mensalistas)">
+    <SuperAdminLayout title="Asaas" subtitle="Pagamentos (PIX, cartão)">
       {loading || !asaas ? (
         <div className="flex items-center justify-center py-16 gap-3"><Spinner size="md" /><span className="text-sm text-gray-400 dark:text-gray-500">Carregando...</span></div>
       ) : (
@@ -67,8 +67,8 @@ export default function IntegracoesAsaasPage() {
                 <CreditCard size={20} />
               </div>
               <div className="flex-1">
-                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Asaas — Pagamentos (PIX, cartão, mensalistas)</p>
-                <p className="text-xs text-gray-400 dark:text-gray-500">Cobrança online no link público e cobrança recorrente dos mensalistas.</p>
+                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Asaas — Pagamentos (PIX, cartão)</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">Cria a subconta de cada arena, base pra futuras cobranças online.</p>
               </div>
               {asaas.configured && (
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 inline-flex items-center gap-1">

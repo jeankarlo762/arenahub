@@ -85,7 +85,7 @@ export default function PagamentosPage() {
       ) : (
         <div className="flex flex-col gap-6 max-w-4xl">
           <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/60 rounded-xl p-4 text-sm text-blue-800 dark:text-blue-300">
-            Cada arena tem uma <strong>subconta Asaas</strong> criada pela MK (conta raiz CNPJ). As cobranças (PIX no link público e mensalistas) caem <strong>direto na conta da arena</strong>. Exige a API key CNPJ configurada em <strong>Integrações</strong>.
+            Cada arena tem uma <strong>subconta Asaas</strong> criada pela MK (conta raiz CNPJ) — o dinheiro de futuras cobranças online cai <strong>direto na conta da arena</strong>. Exige a API key CNPJ configurada em <strong>Integrações</strong>.
           </div>
 
           {rows.length === 0 ? (

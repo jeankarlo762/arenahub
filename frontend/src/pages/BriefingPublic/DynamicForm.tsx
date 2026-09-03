@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/Input'
 import { Textarea } from '../../components/ui/Textarea'
 import { Select } from '../../components/ui/Select'
 import { cn } from '../../utils/cn'
+import { WEEKDAY_LABELS as WEEKDAY_SHORT, ROLE_LABELS, EMAIL_REGEX, COUPON_CODE_REGEX } from '../../constants/shared'
 import {
   BriefingTemplate, BriefingField, BriefingAnswers,
   BriefingCourtItem, BriefingBusinessHourItem, BriefingPaymentFeeItem, BriefingBarProductItem,
@@ -14,13 +15,10 @@ import {
 } from '../../types/briefing'
 
 const DAY_NAMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
-const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const PAYMENT_METHODS: BriefingPaymentMethod[] = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER']
 const METHOD_LABELS: Record<BriefingPaymentMethod, string> = {
   CASH: 'Dinheiro', CREDIT_CARD: 'Cartão de Crédito', DEBIT_CARD: 'Cartão de Débito', PIX: 'PIX', TRANSFER: 'Transferência',
 }
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ROLE_LABELS: Record<'ADMIN' | 'OPERATOR', string> = { ADMIN: 'Administrador', OPERATOR: 'Operador' }
 
 function parseOptions(field: BriefingField): string[] {
   if (!field.options) return []
@@ -80,7 +78,7 @@ function validTimePeriodRow(p: BriefingTimePeriodItem): boolean {
 }
 
 function validCouponRow(c: BriefingCouponItem): boolean {
-  return /^[A-Z0-9-]{3,24}$/.test(c.code?.trim() ?? '') && Number(c.discountPercent) > 0 && Number(c.discountPercent) <= 100
+  return COUPON_CODE_REGEX.test(c.code?.trim() ?? '') && Number(c.discountPercent) > 0 && Number(c.discountPercent) <= 100
 }
 
 function validBusinessInfo(b: BriefingBusinessInfo | undefined): boolean {
