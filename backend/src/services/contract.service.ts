@@ -1,6 +1,7 @@
 import { prisma, Db } from '../config/database'
 import { generateContractPdf, ContractPdfInput } from './contract-pdf.service'
 import { createDocument, parseWebhook } from './zapsign.service'
+import * as pipelineService from './pipeline.service'
 
 export interface ContractInput {
   clientName: string
@@ -152,6 +153,20 @@ export async function sendForSignature(id: string) {
   })
 }
 
+// Depois de um contrato virar SIGNED, avança o lead vinculado de Contrato
+// pra Ficha técnica sozinho — se o lead não estiver mais em Contrato (já foi
+// movido manualmente, ou não existe vínculo), não faz nada. Best-effort: a
+// baixa do contrato não pode falhar por causa disso.
+async function advanceLeadAfterSigned(contractId: string) {
+  const lead = await prisma.pipelineLead.findUnique({ where: { contractId }, select: { id: true, stage: true } })
+  if (!lead || lead.stage !== 'CONTRATO') return
+  try {
+    await pipelineService.changeStage(lead.id, 'FICHA_TECNICA')
+  } catch (err) {
+    console.error(`[Pipeline] Falha ao auto-avançar lead ${lead.id} pra Ficha técnica após assinatura:`, err)
+  }
+}
+
 // Dá baixa manual no contrato (ex.: assinatura física, ou fora do fluxo do
 // ZapSign). Mesmo efeito do webhook automático — usado pelo super admin
 // quando não dá pra esperar/confiar no retorno do ZapSign.
@@ -161,10 +176,12 @@ export async function markSigned(id: string) {
   if (c.status === 'CANCELLED') {
     throw Object.assign(new Error('Contrato cancelado não pode ser marcado como assinado'), { statusCode: 409 })
   }
-  return prisma.contract.update({
+  const updated = await prisma.contract.update({
     where: { id },
     data: { status: 'SIGNED', signed: true, signedAt: new Date() },
   })
+  await advanceLeadAfterSigned(id)
+  return updated
 }
 
 // Processa o webhook do ZapSign: quando o cliente assina, dá baixa automática.
@@ -191,5 +208,6 @@ export async function handleWebhook(payload: unknown) {
       ...(w.signedFileUrl ? { signedPdfUrl: w.signedFileUrl } : {}),
     },
   })
+  await advanceLeadAfterSigned(contract.id)
   return { handled: true }
 }

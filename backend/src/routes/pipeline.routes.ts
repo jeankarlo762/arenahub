@@ -147,10 +147,29 @@ export async function pipelineRoutes(app: FastifyInstance) {
     return reply.status(201).send({ lead: updated, contract })
   })
 
+  // ---------- Ficha técnica / Validação ----------
+  app.post<{ Params: { id: string } }>('/leads/:id/mark-briefing-sent', async (req, reply: FastifyReply) => {
+    return reply.send(await pipelineService.markBriefingSent(req.params.id))
+  })
+
+  app.post<{ Params: { id: string } }>('/leads/:id/auto-configurar', async (req, reply: FastifyReply) => {
+    return reply.send(await provisioningService.autoConfigure(req.params.id))
+  })
+
+  app.post<{ Params: { id: string } }>('/leads/:id/mark-validated', async (req, reply: FastifyReply) => {
+    return reply.send(await pipelineService.markValidated(req.params.id))
+  })
+
   // ---------- Entrega ----------
+  app.get('/deliveries', async (req: FastifyRequest<{ Querystring: { from?: string; to?: string } }>, reply: FastifyReply) => {
+    const from = req.query.from ? new Date(req.query.from) : new Date()
+    const to = req.query.to ? new Date(req.query.to) : new Date(from.getTime() + 31 * 24 * 60 * 60 * 1000)
+    return reply.send(await pipelineService.listScheduledDeliveries(from, to))
+  })
+
   app.post<{ Params: { id: string } }>('/leads/:id/schedule-delivery', async (req, reply: FastifyReply) => {
-    const { scheduledDeliveryAt } = scheduleDeliverySchema.parse(req.body)
-    return reply.send(await pipelineService.scheduleDelivery(req.params.id, scheduledDeliveryAt))
+    const { scheduledDeliveryAt, deliveryMeetLink } = scheduleDeliverySchema.parse(req.body)
+    return reply.send(await pipelineService.scheduleDelivery(req.params.id, scheduledDeliveryAt, deliveryMeetLink))
   })
 
   app.post<{ Params: { id: string } }>('/leads/:id/mark-delivered', async (req, reply: FastifyReply) => {

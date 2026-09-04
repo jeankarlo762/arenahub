@@ -48,7 +48,10 @@ function StageRow({ stage, leads, color, onColorChange, children }: {
   )
 }
 
-export function PipelineBoard({ leads, stages, onAdvance, onEdit, onArchive, onToggleFollowUp, onOpenDetail, onColorChange }: {
+export function PipelineBoard({
+  leads, stages, onAdvance, onEdit, onArchive, onToggleFollowUp, onOpenDetail, onColorChange,
+  onMarkBriefingSent, onAutoConfigure, onMarkValidated, onScheduleDelivery,
+}: {
   leads: PipelineLead[]
   stages: StageConfig[]
   onAdvance: (lead: PipelineLead, target: PipelineStage) => void
@@ -57,6 +60,10 @@ export function PipelineBoard({ leads, stages, onAdvance, onEdit, onArchive, onT
   onToggleFollowUp: (lead: PipelineLead, milestone: 3 | 7 | 10 | 15, done: boolean) => void
   onOpenDetail: (lead: PipelineLead) => void
   onColorChange: (stage: PipelineStage, color: string) => void
+  onMarkBriefingSent: (lead: PipelineLead) => void
+  onAutoConfigure: (lead: PipelineLead) => void
+  onMarkValidated: (lead: PipelineLead) => void
+  onScheduleDelivery: (lead: PipelineLead) => void
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
 
@@ -82,11 +89,14 @@ export function PipelineBoard({ leads, stages, onAdvance, onEdit, onArchive, onT
                   key={lead.id}
                   lead={lead}
                   color={color}
-                  onAdvance={onAdvance}
                   onEdit={onEdit}
                   onArchive={onArchive}
                   onToggleFollowUp={onToggleFollowUp}
                   onOpenDetail={onOpenDetail}
+                  onMarkBriefingSent={onMarkBriefingSent}
+                  onAutoConfigure={onAutoConfigure}
+                  onMarkValidated={onMarkValidated}
+                  onScheduleDelivery={onScheduleDelivery}
                 />
               ))}
             </StageRow>

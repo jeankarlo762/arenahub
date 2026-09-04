@@ -14,7 +14,10 @@ import {
   couponsValueSchema,
   barCategoriesValueSchema,
   businessInfoValueSchema,
+  publicSlugValueSchema,
 } from '../schemas/briefing.schema'
+import * as pipelineService from './pipeline.service'
+import * as pipelineProvisioningService from './pipeline-provisioning.service'
 
 type FieldRow = { id: string; label: string; fieldType: string; options: string | null; required: boolean }
 
@@ -117,6 +120,8 @@ function validateFieldValue(field: FieldRow, raw: unknown): unknown {
       return barCategoriesValueSchema.parse(raw)
     case 'BUSINESS_INFO':
       return businessInfoValueSchema.parse(raw)
+    case 'PUBLIC_SLUG':
+      return publicSlugValueSchema.parse(raw)
 
     default:
       return raw
@@ -263,8 +268,13 @@ export async function reorderFields(templateId: string, fieldIds: string[]) {
 // ---------- Respostas do lead ----------
 
 export async function submitResponse(leadId: string, type: string, answers: Record<string, unknown>) {
-  const lead = await prisma.pipelineLead.findUnique({ where: { id: leadId }, select: { id: true } })
-  if (!lead) throw notFound('Lead não encontrado')
+  const lead = await pipelineService.getLead(leadId) // 404 se não existir; já traz contract/tenant
+
+  // A ficha técnica só libera depois do contrato assinado — evita o cliente
+  // preencher quadras/horários antes de fechar negócio.
+  if (type === 'TECNICO' && lead.contract?.status !== 'SIGNED') {
+    throw badRequest('O contrato ainda não foi assinado — a ficha técnica libera depois da assinatura')
+  }
 
   const template = await getActiveTemplate(type)
   if (!template) throw notFound(`Nenhum template ativo para o tipo ${type}`)
@@ -288,13 +298,13 @@ export async function submitResponse(leadId: string, type: string, answers: Reco
     },
   })
 
-  // BUSINESS_INFO (só em CADASTRO) atualiza o lead direto — é a base usada
-  // pelo botão "Criar tenant" na revisão do cadastro.
+  // BUSINESS_INFO (só em CADASTRO) atualiza o lead direto e, assim que
+  // respondido, cria a arena sozinho — sem precisar de nenhum clique manual.
   const businessInfoField = template.fields.find((f) => f.fieldType === 'BUSINESS_INFO')
   if (businessInfoField && cleanAnswers[businessInfoField.id]) {
     const info = cleanAnswers[businessInfoField.id] as {
-      arenaName: string; contactName: string; email: string; phone: string
-      document?: string; address?: string
+      arenaName: string; contactName: string; email: string; phone: string; phone2?: string
+      document: string; legalName: string; ownerName: string; address?: string
     }
     await prisma.pipelineLead.update({
       where: { id: leadId },
@@ -303,10 +313,17 @@ export async function submitResponse(leadId: string, type: string, answers: Reco
         contactName: info.contactName,
         email: info.email,
         phone: info.phone,
+        phone2: info.phone2,
         document: info.document,
+        legalName: info.legalName,
+        ownerName: info.ownerName,
         address: info.address,
       },
     })
+
+    if (!lead.tenantId) {
+      await pipelineProvisioningService.createTenantFromLead(leadId)
+    }
   }
 
   return { ...response, answers: cleanAnswers }
@@ -343,14 +360,18 @@ export async function getLeadByBriefingToken(token: string) {
 // lead já respondeu (pra a página saber o que já foi enviado).
 export async function getPublicBriefingData(token: string) {
   const lead = await getLeadByBriefingToken(token)
-  const [cadastro, tecnico, responses] = await Promise.all([
+  const [cadastro, tecnico, responses, contract] = await Promise.all([
     getActiveTemplate('CADASTRO'),
     getActiveTemplate('TECNICO'),
     prisma.briefingResponse.findMany({ where: { leadId: lead.id }, select: { type: true } }),
+    lead.contractId ? prisma.contract.findUnique({ where: { id: lead.contractId }, select: { status: true } }) : null,
   ])
   return {
     lead: { arenaName: lead.arenaName, contactName: lead.contactName },
     templates: { CADASTRO: cadastro, TECNICO: tecnico },
     answeredTypes: Array.from(new Set(responses.map((r) => r.type))),
+    // Ficha técnica só libera depois do contrato assinado — a página pública
+    // usa isso pra mostrar "aguardando assinatura" em vez do formulário.
+    technicalUnlocked: contract?.status === 'SIGNED',
   }
 }

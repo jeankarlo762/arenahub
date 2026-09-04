@@ -1,24 +1,24 @@
 export type PipelineStage =
   | 'CADASTRO'
   | 'CONTRATO'
+  | 'FICHA_TECNICA'
   | 'CONFIGURACAO'
-  | 'PRONTO'
-  | 'ENTREGA'
+  | 'VALIDACAO'
+  | 'PRONTO_ENTREGA'
   | 'ENTREGA_RECENTE'
-  | 'ATIVO'
 
 export const PIPELINE_STAGES: PipelineStage[] = [
-  'CADASTRO', 'CONTRATO', 'CONFIGURACAO', 'PRONTO', 'ENTREGA', 'ENTREGA_RECENTE', 'ATIVO',
+  'CADASTRO', 'CONTRATO', 'FICHA_TECNICA', 'CONFIGURACAO', 'VALIDACAO', 'PRONTO_ENTREGA', 'ENTREGA_RECENTE',
 ]
 
 export const STAGE_LABELS: Record<PipelineStage, string> = {
   CADASTRO: 'Cadastro',
   CONTRATO: 'Contrato',
+  FICHA_TECNICA: 'Ficha técnica',
   CONFIGURACAO: 'Configuração',
-  PRONTO: 'Pronto',
-  ENTREGA: 'Entrega',
-  ENTREGA_RECENTE: 'Entrega recentes',
-  ATIVO: 'Ativo',
+  VALIDACAO: 'Validação',
+  PRONTO_ENTREGA: 'Pronto para entrega',
+  ENTREGA_RECENTE: 'Entregas recentes',
 }
 
 export interface PipelineLead {
@@ -27,8 +27,11 @@ export interface PipelineLead {
   archived: boolean
   arenaName: string
   contactName: string
+  ownerName: string | null
+  legalName: string | null
   email: string
   phone: string
+  phone2: string | null
   document: string | null
   address: string | null
   mrrValue: number | string
@@ -38,6 +41,11 @@ export interface PipelineLead {
   contract: { id: string; status: string; signUrl: string | null } | null
   tenantId: string | null
   tenant: { id: string; name: string; active: boolean } | null
+  briefingToken: string | null
+  briefingResponses: { type: string }[]
+  technicalBriefingSentAt: string | null
+  validatedAt: string | null
+  deliveryMeetLink: string | null
   scheduledDeliveryAt: string | null
   deliveredAt: string | null
   followUp3At: string | null

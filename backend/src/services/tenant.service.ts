@@ -14,6 +14,11 @@ export interface CreateOrReactivateTenantInput {
   adminPassword?: string
   /** Login temporário: se definido, a arena é excluída automaticamente após esta data. */
   expiresAt?: Date | null
+  /** Dados cadastrais vindos do briefing de Cadastro (todos opcionais). */
+  document?: string | null
+  legalName?: string | null
+  ownerName?: string | null
+  phone2?: string | null
 }
 
 // "Arena Tribo" -> "arenatribo" — sem acento, sem espaço, só a-z0-9. Filtra
@@ -29,7 +34,7 @@ function slugifyArenaName(name: string): string {
   return out
 }
 
-const SUPPORT_PASSWORD = 'suportemk123'
+const SUPPORT_PASSWORD = 'MK@suporte!'
 
 // Toda arena ganha um login de suporte da MK automaticamente — garante acesso
 // mesmo quando nenhum admin é informado na criação (fluxo automático a partir
@@ -88,6 +93,10 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
           modulesConfig: input.modulesConfig ?? null,
           active: true,
           trialExpiresAt: input.expiresAt ?? null,
+          ...(input.document !== undefined && { document: input.document }),
+          ...(input.legalName !== undefined && { legalName: input.legalName }),
+          ...(input.ownerName !== undefined && { ownerName: input.ownerName }),
+          ...(input.phone2 !== undefined && { phone2: input.phone2 }),
         },
       })
 
@@ -132,6 +141,10 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
         setupFee: input.setupFee,
         modulesConfig: input.modulesConfig ?? null,
         trialExpiresAt: input.expiresAt ?? null,
+        document: input.document ?? null,
+        legalName: input.legalName ?? null,
+        ownerName: input.ownerName ?? null,
+        phone2: input.phone2 ?? null,
       },
     })
 

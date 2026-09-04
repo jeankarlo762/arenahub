@@ -23,6 +23,7 @@ const navGroups: NavGroup[] = [
     title: 'Comercial',
     items: [
       { to: '/superadmin/pipeline', icon: Kanban, label: 'Pipeline' },
+      { to: '/superadmin/pipeline/calendario', icon: CalendarDays, label: 'Calendário de entregas' },
       { to: '/superadmin/briefing', icon: ClipboardList, label: 'Briefing' },
       { to: '/superadmin/clientes', icon: UserCheck, label: 'Clientes' },
       { to: '/superadmin/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },

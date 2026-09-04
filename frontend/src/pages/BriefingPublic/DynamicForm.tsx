@@ -6,7 +6,7 @@ import { Input } from '../../components/ui/Input'
 import { Textarea } from '../../components/ui/Textarea'
 import { Select } from '../../components/ui/Select'
 import { cn } from '../../utils/cn'
-import { WEEKDAY_LABELS as WEEKDAY_SHORT, ROLE_LABELS, EMAIL_REGEX, COUPON_CODE_REGEX } from '../../constants/shared'
+import { WEEKDAY_LABELS as WEEKDAY_SHORT, ROLE_LABELS, EMAIL_REGEX, COUPON_CODE_REGEX, PUBLIC_SLUG_REGEX } from '../../constants/shared'
 import {
   BriefingTemplate, BriefingField, BriefingAnswers,
   BriefingCourtItem, BriefingBusinessHourItem, BriefingPaymentFeeItem, BriefingBarProductItem,
@@ -53,7 +53,9 @@ function buildInitialValues(template: BriefingTemplate): Record<string, unknown>
       case 'COUPONS': values[field.id] = [] as BriefingCouponItem[]; break
       case 'BAR_CATEGORIES': values[field.id] = [] as string[]; break
       case 'BUSINESS_INFO':
-        values[field.id] = { arenaName: '', contactName: '', email: '', phone: '', document: '', address: '' } as BriefingBusinessInfo
+        values[field.id] = {
+          arenaName: '', ownerName: '', legalName: '', contactName: '', email: '', phone: '', phone2: '', document: '', address: '',
+        } as BriefingBusinessInfo
         break
       default: values[field.id] = ''
     }
@@ -81,8 +83,17 @@ function validCouponRow(c: BriefingCouponItem): boolean {
   return COUPON_CODE_REGEX.test(c.code?.trim() ?? '') && Number(c.discountPercent) > 0 && Number(c.discountPercent) <= 100
 }
 
+// Checagem client-side leve — o dígito verificador do CNPJ e o formato do
+// telefone são validados de fato no backend (isValidCNPJ/isValidBrazilianPhone).
 function validBusinessInfo(b: BriefingBusinessInfo | undefined): boolean {
-  return !!b && !!b.arenaName?.trim() && !!b.contactName?.trim() && EMAIL_REGEX.test(b.email?.trim() ?? '') && !!b.phone?.trim()
+  return !!b
+    && !!b.arenaName?.trim()
+    && !!b.ownerName?.trim()
+    && !!b.legalName?.trim()
+    && !!b.contactName?.trim()
+    && EMAIL_REGEX.test(b.email?.trim() ?? '')
+    && !!b.phone?.trim()
+    && (b.document ?? '').replace(/\D/g, '').length === 14
 }
 
 function isRequiredFilled(field: BriefingField, value: unknown): boolean {
@@ -117,6 +128,8 @@ function isRequiredFilled(field: BriefingField, value: unknown): boolean {
       return Array.isArray(value) && (value as string[]).some((c) => c.trim().length > 0)
     case 'BUSINESS_INFO':
       return validBusinessInfo(value as BriefingBusinessInfo | undefined)
+    case 'PUBLIC_SLUG':
+      return typeof value === 'string' && PUBLIC_SLUG_REGEX.test(value.trim().toLowerCase()) && value.trim().length >= 3
     default:
       return true
   }
@@ -238,13 +251,21 @@ function buildAnswers(template: BriefingTemplate, values: Record<string, unknown
         if (validBusinessInfo(info)) {
           answers[field.id] = {
             arenaName: info!.arenaName.trim(),
+            ownerName: info!.ownerName.trim(),
+            legalName: info!.legalName.trim(),
             contactName: info!.contactName.trim(),
             email: info!.email.trim().toLowerCase(),
             phone: info!.phone.trim(),
-            ...(info!.document?.trim() ? { document: info!.document.trim() } : {}),
+            document: info!.document.trim(),
+            ...(info!.phone2?.trim() ? { phone2: info!.phone2.trim() } : {}),
             ...(info!.address?.trim() ? { address: info!.address.trim() } : {}),
           }
         }
+        break
+      }
+      case 'PUBLIC_SLUG': {
+        const v = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+        if (v) answers[field.id] = v
         break
       }
     }
@@ -641,10 +662,21 @@ function BusinessInfoField({ value, onChange }: { value: BriefingBusinessInfo; o
     onChange({ ...value, ...patch })
   }
   const emailInvalid = value.email.trim() !== '' && !EMAIL_REGEX.test(value.email.trim())
+  const documentDigits = (value.document ?? '').replace(/\D/g, '')
+  const documentInvalid = documentDigits !== '' && documentDigits.length !== 14
   return (
     <div className="grid grid-cols-2 gap-2">
       <Input label="Nome da arena" value={value.arenaName} onChange={(e) => update({ arenaName: e.target.value })} placeholder="Nome do seu espaço esportivo" />
-      <Input label="Nome do responsável" value={value.contactName} onChange={(e) => update({ contactName: e.target.value })} placeholder="Seu nome" />
+      <Input label="Nome do dono" value={value.ownerName} onChange={(e) => update({ ownerName: e.target.value })} placeholder="Nome completo do responsável legal" />
+      <Input label="Razão social" value={value.legalName} onChange={(e) => update({ legalName: e.target.value })} placeholder="Nome registrado no CNPJ" />
+      <Input
+        label="CNPJ"
+        value={value.document ?? ''}
+        onChange={(e) => update({ document: e.target.value })}
+        placeholder="00.000.000/0000-00"
+        error={documentInvalid ? 'CNPJ deve ter 14 dígitos' : undefined}
+      />
+      <Input label="Nome do contato" value={value.contactName} onChange={(e) => update({ contactName: e.target.value })} placeholder="Quem vamos falar no dia a dia" />
       <Input
         label="E-mail"
         type="email"
@@ -653,8 +685,8 @@ function BusinessInfoField({ value, onChange }: { value: BriefingBusinessInfo; o
         placeholder="voce@email.com"
         error={emailInvalid ? 'E-mail inválido' : undefined}
       />
-      <Input label="Telefone" type="tel" value={value.phone} onChange={(e) => update({ phone: e.target.value })} placeholder="(11) 99999-9999" />
-      <Input label="CPF/CNPJ (opcional)" value={value.document ?? ''} onChange={(e) => update({ document: e.target.value })} />
+      <Input label="Telefone 1" type="tel" value={value.phone} onChange={(e) => update({ phone: e.target.value })} placeholder="(11) 99999-9999" />
+      <Input label="Telefone 2 (opcional)" type="tel" value={value.phone2 ?? ''} onChange={(e) => update({ phone2: e.target.value })} placeholder="(11) 99999-9999" />
       <Input label="Endereço (opcional)" value={value.address ?? ''} onChange={(e) => update({ address: e.target.value })} />
     </div>
   )
@@ -724,9 +756,21 @@ function FieldRenderer({ field, value, error, onChange }: { field: BriefingField
       )}
       {field.fieldType === 'BUSINESS_INFO' && (
         <BusinessInfoField
-          value={(value as BriefingBusinessInfo) ?? { arenaName: '', contactName: '', email: '', phone: '' }}
+          value={(value as BriefingBusinessInfo) ?? { arenaName: '', ownerName: '', legalName: '', contactName: '', email: '', phone: '', document: '' }}
           onChange={onChange}
         />
+      )}
+      {field.fieldType === 'PUBLIC_SLUG' && (
+        <div>
+          <Input
+            value={(value as string) ?? ''}
+            onChange={(e) => onChange(e.target.value.toLowerCase())}
+            placeholder="arena-do-ze"
+          />
+          <p className="text-xs text-gray-400 mt-1">
+            Seu link vai ficar: <span className="font-mono">.../agendamento/{(value as string)?.trim() || 'arena-do-ze'}</span>
+          </p>
+        </div>
       )}
 
       {error && <p className="text-xs text-red-600">{error}</p>}

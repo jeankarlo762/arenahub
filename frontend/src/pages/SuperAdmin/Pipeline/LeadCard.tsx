@@ -2,30 +2,14 @@ import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Pencil, Archive, Phone, Calendar, FileText, ExternalLink, Copy } from 'lucide-react'
+import { Pencil, Archive, Phone, Calendar, FileText, ExternalLink, Copy, Zap } from 'lucide-react'
 import { cn } from '../../../utils/cn'
-import { PipelineLead, PipelineStage } from '../../../types/pipeline'
+import { PipelineLead } from '../../../types/pipeline'
 
 function copyPhone(phone: string) {
   navigator.clipboard.writeText(phone)
     .then(() => toast.success('Telefone copiado'))
     .catch(() => toast.error('Não foi possível copiar'))
-}
-
-const ACTION_LABEL: Partial<Record<PipelineStage, string>> = {
-  CADASTRO: 'Enviar contrato',
-  CONTRATO: 'Ir para Configuração',
-  PRONTO: 'Agendar entrega',
-  ENTREGA: 'Marcar como entregue',
-  ENTREGA_RECENTE: 'Marcar como ativo',
-}
-
-const NEXT_STAGE: Partial<Record<PipelineStage, PipelineStage>> = {
-  CADASTRO: 'CONTRATO',
-  CONTRATO: 'CONFIGURACAO',
-  PRONTO: 'ENTREGA',
-  ENTREGA: 'ENTREGA_RECENTE',
-  ENTREGA_RECENTE: 'ATIVO',
 }
 
 const CONTRACT_STATUS_LABEL: Record<string, string> = {
@@ -39,19 +23,48 @@ const FOLLOWUP_MILESTONES: { day: 3 | 7 | 10 | 15; field: keyof PipelineLead }[]
   { day: 15, field: 'followUp15At' },
 ]
 
-export function LeadCard({ lead, color, onAdvance, onEdit, onArchive, onToggleFollowUp, onOpenDetail }: {
+function hasTecnicoResponse(lead: PipelineLead): boolean {
+  return lead.briefingResponses?.some((r) => r.type === 'TECNICO') ?? false
+}
+
+// Sub-status derivado exibido em cada etapa — sem campo redundante no banco,
+// só olha os dados que já existem (ver backend/src/services/pipeline.service.ts).
+function subStatusLabel(lead: PipelineLead): string | null {
+  switch (lead.stage) {
+    case 'CADASTRO':
+      return lead.briefingToken ? 'Aguardando preenchimento' : 'Pendente'
+    case 'CONTRATO':
+      return !lead.contractId ? 'Pendente' : 'Aguardando assinatura'
+    case 'FICHA_TECNICA':
+      if (hasTecnicoResponse(lead)) return 'Preenchida'
+      return lead.technicalBriefingSentAt ? 'Enviado' : 'Pendente'
+    case 'VALIDACAO':
+      return lead.validatedAt ? 'Concluída' : 'Pendente'
+    case 'PRONTO_ENTREGA':
+      return lead.scheduledDeliveryAt ? 'Agendada' : 'Pendente'
+    default:
+      return null
+  }
+}
+
+export function LeadCard({
+  lead, color, onEdit, onArchive, onToggleFollowUp, onOpenDetail,
+  onMarkBriefingSent, onAutoConfigure, onMarkValidated, onScheduleDelivery,
+}: {
   lead: PipelineLead
   color?: string
-  onAdvance: (lead: PipelineLead, target: PipelineStage) => void
   onEdit: (lead: PipelineLead) => void
   onArchive: (lead: PipelineLead) => void
   onToggleFollowUp: (lead: PipelineLead, milestone: 3 | 7 | 10 | 15, done: boolean) => void
   onOpenDetail: (lead: PipelineLead) => void
+  onMarkBriefingSent: (lead: PipelineLead) => void
+  onAutoConfigure: (lead: PipelineLead) => void
+  onMarkValidated: (lead: PipelineLead) => void
+  onScheduleDelivery: (lead: PipelineLead) => void
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: lead.id })
   const dragStyle = transform ? { transform: CSS.Translate.toString(transform) } : undefined
-  const nextStage = NEXT_STAGE[lead.stage]
-  const actionLabel = ACTION_LABEL[lead.stage]
+  const subStatus = subStatusLabel(lead)
 
   return (
     <div
@@ -69,6 +82,11 @@ export function LeadCard({ lead, color, onAdvance, onEdit, onArchive, onToggleFo
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{lead.arenaName}</p>
           <p className="text-xs text-gray-500 truncate">{lead.contactName}</p>
         </div>
+        {subStatus && (
+          <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+            {subStatus}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-1.5 text-xs text-gray-500">
@@ -95,7 +113,7 @@ export function LeadCard({ lead, color, onAdvance, onEdit, onArchive, onToggleFo
         </div>
       )}
 
-      {lead.stage === 'ENTREGA' && lead.scheduledDeliveryAt && (
+      {lead.stage === 'PRONTO_ENTREGA' && lead.scheduledDeliveryAt && (
         <div className="flex items-center gap-1.5 text-xs text-gray-600">
           <Calendar size={12} className="shrink-0" />
           <span>{new Date(lead.scheduledDeliveryAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
@@ -133,22 +151,51 @@ export function LeadCard({ lead, color, onAdvance, onEdit, onArchive, onToggleFo
           </button>
         </div>
 
-        {lead.stage === 'CONFIGURACAO' ? (
+        {lead.stage === 'FICHA_TECNICA' && !lead.technicalBriefingSentAt && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onMarkBriefingSent(lead) }}
+            className="text-xs font-medium text-orange-600 hover:text-orange-700"
+          >
+            Marcar como enviado
+          </button>
+        )}
+
+        {lead.stage === 'FICHA_TECNICA' && hasTecnicoResponse(lead) && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onAutoConfigure(lead) }}
+            className="text-xs font-medium text-white bg-orange-600 hover:bg-orange-700 px-2.5 py-1 rounded-md inline-flex items-center gap-1"
+          >
+            <Zap size={12} /> Auto configuração
+          </button>
+        )}
+
+        {lead.stage === 'CONFIGURACAO' && (
           <Link
             to={`/superadmin/pipeline/${lead.id}/configurar`}
             onClick={(e) => e.stopPropagation()}
             className="text-xs font-medium text-orange-600 hover:text-orange-700 inline-flex items-center gap-1"
           >
-            Abrir briefing <ExternalLink size={11} />
+            Configuração manual <ExternalLink size={11} />
           </Link>
-        ) : actionLabel && nextStage ? (
+        )}
+
+        {lead.stage === 'VALIDACAO' && (
           <button
-            onClick={(e) => { e.stopPropagation(); onAdvance(lead, nextStage) }}
+            onClick={(e) => { e.stopPropagation(); onMarkValidated(lead) }}
             className="text-xs font-medium text-orange-600 hover:text-orange-700"
           >
-            {actionLabel}
+            Marcar como validado
           </button>
-        ) : null}
+        )}
+
+        {lead.stage === 'PRONTO_ENTREGA' && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onScheduleDelivery(lead) }}
+            className="text-xs font-medium text-orange-600 hover:text-orange-700"
+          >
+            {lead.scheduledDeliveryAt ? 'Reagendar entrega' : 'Agendar entrega'}
+          </button>
+        )}
       </div>
     </div>
   )

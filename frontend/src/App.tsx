@@ -11,6 +11,7 @@ import SuperAdminDashboard from './pages/SuperAdmin/Dashboard'
 import TenantsPage from './pages/SuperAdmin'
 import PipelinePage from './pages/SuperAdmin/Pipeline'
 import PipelineConfiguracaoPage from './pages/SuperAdmin/Pipeline/ConfiguracaoPage'
+import DeliveryCalendarPage from './pages/SuperAdmin/Pipeline/DeliveryCalendar'
 import BriefingPage from './pages/SuperAdmin/Briefing'
 import SuperAdminClientesPage from './pages/SuperAdmin/Clientes'
 import SuperAdminClientesArquivadosPage from './pages/SuperAdmin/ClientesArquivados'
@@ -117,6 +118,7 @@ export default function App() {
         <Route path="/superadmin" element={<RequireSuperAdmin><SuperAdminDashboard /></RequireSuperAdmin>} />
         <Route path="/superadmin/tenants" element={<RequireSuperAdmin><TenantsPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/pipeline" element={<RequireSuperAdmin><PipelinePage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/pipeline/calendario" element={<RequireSuperAdmin><DeliveryCalendarPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/pipeline/:id/configurar" element={<RequireSuperAdmin><PipelineConfiguracaoPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/briefing" element={<RequireSuperAdmin><BriefingPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/clientes" element={<RequireSuperAdmin><SuperAdminClientesPage /></RequireSuperAdmin>} />

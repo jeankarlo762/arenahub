@@ -15,11 +15,11 @@ export const provisionUserSchema = z.object({
 export const PIPELINE_STAGES = [
   'CADASTRO',
   'CONTRATO',
+  'FICHA_TECNICA',
   'CONFIGURACAO',
-  'PRONTO',
-  'ENTREGA',
+  'VALIDACAO',
+  'PRONTO_ENTREGA',
   'ENTREGA_RECENTE',
-  'ATIVO',
 ] as const
 
 export const pipelineStageSchema = z.enum(PIPELINE_STAGES)
@@ -66,6 +66,7 @@ export const reorderStageConfigSchema = z.object({
 
 export const scheduleDeliverySchema = z.object({
   scheduledDeliveryAt: z.coerce.date(),
+  deliveryMeetLink: z.string().url('Link inválido').optional(),
 })
 
 export const followUpSchema = z.object({
@@ -100,6 +101,10 @@ export const provisionSchema = z.object({
   additionalUsers: z.array(provisionUserSchema).default([]),
   timePeriods: z.array(timePeriodSchema).default([]),
   coupons: z.array(createCouponSchema).default([]),
+  // Slug do link público desejado (opcional) — vem normalmente da ficha
+  // técnica (campo PUBLIC_SLUG); a colisão de slug é tratada como erro 400
+  // amigável em provisionTenant.
+  bookingSlug: z.string().optional(),
 })
 
 export type CreateLeadInput = z.infer<typeof createLeadSchema>

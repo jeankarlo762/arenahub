@@ -355,6 +355,13 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
+                    <Field label="Nome do dono" value={lead.ownerName ?? ''} />
+                    <Field label="Razão social" value={lead.legalName ?? ''} />
+                    <Field label="Telefone 2" value={lead.phone2 ?? ''} />
+                    <Field label="CNPJ" value={lead.document ?? ''} />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
                     <Field label="Mensalidade (MRR)" value={formatCurrency(Number(lead.mrrValue))} />
                     <Field label="Taxa de implantação" value={formatCurrency(Number(lead.setupFee))} />
                   </div>

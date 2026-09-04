@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Plus, Archive } from 'lucide-react'
 import { SuperAdminLayout } from '../SuperAdminLayout'
 import { Spinner } from '../../../components/ui/Spinner'
 import { Button } from '../../../components/ui/Button'
+import { Modal } from '../../../components/ui/Modal'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { PipelineBoard } from './PipelineBoard'
 import { LeadFormModal } from './LeadFormModal'
@@ -16,7 +16,6 @@ import * as pipelineApi from '../../../api/pipeline.api'
 import { errMsg } from '../../../utils/apiError'
 
 export default function PipelinePage() {
-  const navigate = useNavigate()
   const [leads, setLeads] = useState<PipelineLead[]>([])
   const [stages, setStages] = useState<StageConfig[]>([])
   const [loading, setLoading] = useState(true)
@@ -33,6 +32,8 @@ export default function PipelinePage() {
   const [regressing, setRegressing] = useState(false)
   const [archiveConfirmLead, setArchiveConfirmLead] = useState<PipelineLead | null>(null)
   const [archiving, setArchiving] = useState(false)
+  const [autoConfiguringLead, setAutoConfiguringLead] = useState<PipelineLead | null>(null)
+  const [autoConfigResult, setAutoConfigResult] = useState<pipelineApi.AutoConfigureResult | null>(null)
 
   async function load() {
     setLoading(true)
@@ -88,45 +89,66 @@ export default function PipelinePage() {
       return
     }
 
-    if (target === 'CONTRATO') {
+    // Arrastar manualmente pra Contrato sem contrato vinculado ainda abre o
+    // painel de criar/vincular — o resto das etapas avança direto (as
+    // automações — assinatura, auto configuração, validação — cuidam do
+    // avanço sozinhas no caminho normal; isto aqui é só o fallback manual).
+    if (target === 'CONTRATO' && !lead.contractId) {
       setContractLead(lead)
       return
     }
 
-    if (target === 'CONFIGURACAO') {
-      if (lead.contract?.status !== 'SIGNED') {
-        toast.error('O contrato precisa estar assinado antes de ir para Configuração')
-        return
-      }
-      try {
-        updateLeadInList(await pipelineApi.changeStage(lead.id, 'CONFIGURACAO'))
-        navigate(`/superadmin/pipeline/${lead.id}/configurar`)
-      } catch (err) {
-        toast.error(errMsg(err) ?? 'Não foi possível avançar')
-      }
-      return
-    }
-
-    if (target === 'ENTREGA') {
-      if (!lead.tenantId) { toast.error('Configure a arena (etapa Configuração) antes de agendar a entrega'); return }
-      if (!lead.scheduledDeliveryAt) { setDeliveryLead(lead); return }
-      await patchStage(lead.id, 'ENTREGA')
-      return
-    }
-
-    if (target === 'ENTREGA_RECENTE') {
-      if (!lead.tenantId) { toast.error('Configure a arena antes de marcar como entregue'); return }
-      if (!lead.deliveredAt) { setDeliveredConfirmLead(lead); return }
-      await patchStage(lead.id, 'ENTREGA_RECENTE')
-      return
-    }
-
-    if ((target === 'PRONTO' || target === 'ATIVO') && !lead.tenantId) {
-      toast.error('Configure a arena (etapa Configuração) antes de avançar')
+    if (target === 'ENTREGA_RECENTE' && !lead.deliveredAt) {
+      setDeliveredConfirmLead(lead)
       return
     }
 
     await patchStage(lead.id, target)
+  }
+
+  async function handleMarkBriefingSent(lead: PipelineLead) {
+    try {
+      updateLeadInList(await pipelineApi.markBriefingSent(lead.id))
+      toast.success('Ficha técnica marcada como enviada')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao marcar como enviada')
+    }
+  }
+
+  async function handleAutoConfigure(lead: PipelineLead) {
+    setAutoConfiguringLead(lead)
+    try {
+      const result = await pipelineApi.autoConfigure(lead.id)
+      updateLeadInList(result.lead)
+      if (result.generatedPasswords.length > 0) {
+        setAutoConfigResult(result)
+      } else {
+        toast.success('Arena provisionada com sucesso')
+      }
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao provisionar a arena — corrija manualmente na tela de Configuração')
+    } finally {
+      setAutoConfiguringLead(null)
+    }
+  }
+
+  async function handleMarkValidated(lead: PipelineLead) {
+    try {
+      updateLeadInList(await pipelineApi.markValidated(lead.id))
+      toast.success('Validação concluída')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao validar')
+    }
+  }
+
+  function copyGeneratedPasswords() {
+    if (!autoConfigResult) return
+    const text = autoConfigResult.generatedPasswords
+      .map((u) => `${u.name} <${u.email}> — senha: ${u.password}`)
+      .join('\n')
+    navigator.clipboard.writeText(text)
+      .then(() => toast.success('Senhas copiadas'))
+      .catch(() => toast.error('Não foi possível copiar'))
   }
 
   async function handleConfirmRegress() {
@@ -225,6 +247,10 @@ export default function PipelinePage() {
           onToggleFollowUp={handleToggleFollowUp}
           onOpenDetail={(lead) => setDetailLeadId(lead.id)}
           onColorChange={handleColorChange}
+          onMarkBriefingSent={handleMarkBriefingSent}
+          onAutoConfigure={handleAutoConfigure}
+          onMarkValidated={handleMarkValidated}
+          onScheduleDelivery={setDeliveryLead}
         />
       )}
 
@@ -287,6 +313,36 @@ export default function PipelinePage() {
         confirmLabel="Arquivar"
         loading={archiving}
       />
+
+      <Modal open={!!autoConfiguringLead} onClose={() => {}} title="Provisionando arena" size="sm">
+        <div className="flex flex-col items-center gap-3 py-4 text-center">
+          <Spinner size="md" />
+          <p className="text-sm text-gray-500">
+            Criando quadras, horários, cupons e bar de <strong>{autoConfiguringLead?.arenaName}</strong> a partir da ficha técnica.
+            Pode levar até 30 segundos — não feche esta janela.
+          </p>
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!autoConfigResult}
+        onClose={() => setAutoConfigResult(null)}
+        title="Arena provisionada"
+        size="sm"
+        footer={<Button onClick={() => setAutoConfigResult(null)}>Fechar</Button>}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            Quadras e configurações criadas com sucesso. Os usuários extras da ficha técnica ganharam senha aleatória — copie e repasse ao cliente:
+          </p>
+          <div className="flex flex-col gap-1 rounded-lg border border-gray-200 dark:border-gray-700 p-3 text-xs font-mono bg-gray-50 dark:bg-gray-900">
+            {autoConfigResult?.generatedPasswords.map((u) => (
+              <div key={u.email}>{u.name} &lt;{u.email}&gt; — senha: {u.password}</div>
+            ))}
+          </div>
+          <Button variant="secondary" size="sm" onClick={copyGeneratedPasswords}>Copiar senhas</Button>
+        </div>
+      </Modal>
     </SuperAdminLayout>
   )
 }

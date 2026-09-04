@@ -4,6 +4,7 @@ import { createProductSchema } from './bar.schema'
 import { timePeriodSchema } from './time-period.schema'
 import { createCouponSchema } from './marketing.schema'
 import { PAYMENT_METHODS } from '../services/settings.service'
+import { isValidCNPJ, isValidBrazilianPhone } from '../utils/br-document'
 
 export const BRIEFING_TEMPLATE_TYPES = ['CADASTRO', 'TECNICO'] as const
 export const templateTypeSchema = z.enum(BRIEFING_TEMPLATE_TYPES)
@@ -18,7 +19,7 @@ export const GENERIC_FIELD_TYPES = [
 ] as const
 export const TECNICO_FIELD_TYPES = [
   'COURTS_LIST', 'BUSINESS_HOURS', 'PAYMENT_FEES', 'BAR_PRODUCTS',
-  'USERS', 'TIME_PERIODS', 'COUPONS', 'BAR_CATEGORIES',
+  'USERS', 'TIME_PERIODS', 'COUPONS', 'BAR_CATEGORIES', 'PUBLIC_SLUG',
 ] as const
 export const CADASTRO_FIELD_TYPES = ['BUSINESS_INFO'] as const
 export const SPECIAL_FIELD_TYPES = [...TECNICO_FIELD_TYPES, ...CADASTRO_FIELD_TYPES] as const
@@ -103,16 +104,40 @@ export const couponsValueSchema = z.array(createCouponSchema)
 
 export const barCategoriesValueSchema = z.array(z.string().min(1))
 
+// Slug desejado pro link público de agendamento (vira Tenant.bookingSlug no
+// provisionamento) — mesma normalização usada em PATCH /tenants/:id/slug.
+// Reservado: nomes de rota que colidiriam com o próprio app.
+const RESERVED_SLUGS = new Set(['admin', 'api', 'superadmin', 'app', 'www', 'login', 'agendamento', 'booking'])
+export const publicSlugValueSchema = z.string()
+  .trim()
+  .toLowerCase()
+  .min(3, 'Link público precisa ter pelo menos 3 caracteres')
+  .max(40, 'Link público muito longo (máx. 40 caracteres)')
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use só letras minúsculas, números e hífen (ex.: arena-do-ze)')
+  .refine((v) => !RESERVED_SLUGS.has(v), 'Esse link é reservado, escolha outro')
+
+// Um nome próprio (arena, dono, razão social) não pode ser só números/símbolos.
+const properNameSchema = (label: string) => z.string()
+  .trim()
+  .min(2, `${label} obrigatório`)
+  .regex(/[A-Za-zÀ-ÿ]/, `${label} inválido`)
+
 // Dados empresariais/contato — objeto único (não lista), só em templates
 // CADASTRO. Ao responder, atualiza o PipelineLead direto (ver
 // briefing.service.ts submitResponse), que é a base pra criar o tenant.
 export const businessInfoValueSchema = z.object({
-  arenaName: z.string().min(1, 'Nome da arena obrigatório'),
-  contactName: z.string().min(1, 'Nome do contato obrigatório'),
+  arenaName: properNameSchema('Nome da arena'),
+  ownerName: properNameSchema('Nome do dono'),
+  legalName: properNameSchema('Razão social'),
+  contactName: properNameSchema('Nome do contato'),
   email: z.string().email('Email inválido'),
-  phone: z.string().min(1, 'Telefone obrigatório'),
-  document: z.string().optional(),
+  phone: z.string().refine(isValidBrazilianPhone, 'Telefone inválido (informe DDD + número)'),
+  phone2: z.string().refine(isValidBrazilianPhone, 'Telefone 2 inválido (informe DDD + número)').optional(),
+  document: z.string().refine(isValidCNPJ, 'CNPJ inválido'),
   address: z.string().optional(),
+}).refine((d) => !d.phone2 || d.phone2.replace(/\D/g, '') !== d.phone.replace(/\D/g, ''), {
+  message: 'Telefone 2 deve ser diferente do Telefone 1',
+  path: ['phone2'],
 })
 
 export type CreateTemplateInput = z.infer<typeof createTemplateSchema>

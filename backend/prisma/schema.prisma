@@ -17,6 +17,12 @@ model Tenant {
   active        Boolean  @default(true)
   bookingSlug   String?  @unique
   modulesConfig String?  // JSON: { "admin": [...], "operator": [...] }
+  // Dados cadastrais copiados do PipelineLead na criação do tenant (briefing
+  // de Cadastro) — usados no contrato e em relatórios administrativos.
+  document      String?  // CNPJ
+  legalName     String?  // Razão social
+  ownerName     String?  // Nome do dono/responsável
+  phone2        String?  // Telefone secundário
   // Login temporário (super admin): quando definido, o agendador de expiração
   // DESATIVA a arena (active=false) assim que este instante é ultrapassado —
   // nao deleta nada, so bloqueia o acesso. Reativar manualmente sem definir
@@ -748,7 +754,10 @@ model PipelineLead {
   contactName         String
   email               String
   phone               String
+  phone2              String? // Telefone secundário
   document            String? // CPF/CNPJ
+  legalName           String? // Razão social
+  ownerName           String? // Nome do dono/responsável
   address             String?
   mrrValue            Decimal   @default(0)
   setupFee            Decimal   @default(0)
@@ -763,6 +772,18 @@ model PipelineLead {
   // — gerado sob demanda quando a equipe MK envia o link pro lead.
   briefingToken       String?   @unique
   briefingResponses   BriefingResponse[]
+
+  // Ficha técnica: marcado manualmente pela equipe MK quando o link é enviado
+  // ao cliente (não há disparo automático de mensagem) — junto com a
+  // existência de um BriefingResponse tipo TECNICO, deriva o sub-status
+  // pendente/enviado/preenchida exibido no card do Kanban.
+  technicalBriefingSentAt DateTime?
+  // Validação: marcado manualmente pela equipe MK ao conferir que o
+  // provisionamento automático bateu com o briefing técnico.
+  validatedAt         DateTime?
+  // Link da reunião de entrega (colado manualmente, ou herdado do link
+  // padrão em CommercialSettings.meetDefaultLink) — usado no calendário.
+  deliveryMeetLink    String?
 
   scheduledDeliveryAt DateTime?
   deliveredAt         DateTime?
@@ -791,6 +812,24 @@ model PipelineStageConfig {
   isCustom  Boolean  @default(false)
   position  Int      @default(0) // ordena as customizadas entre si
   createdAt DateTime @default(now())
+}
+
+// Config comercial global (equipe MK), linha única id="default" — mesmo
+// padrão do EmailConfig.
+model CommercialSettings {
+  id              String @id @default("default")
+  meetDefaultLink String?
+}
+
+// Modelos de mensagem que a equipe MK copia/cola manualmente pro cliente
+// (ex.: convite de reunião de entrega) — sem disparo automático de envio.
+// body suporta placeholders {arena}{dono}{data}{hora}{meetLink}.
+model CommercialMessageTemplate {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  label     String
+  body      String
+  updatedAt DateTime @updatedAt
 }
 
 // Formulário de briefing customizável pela equipe MK, preenchido pelo

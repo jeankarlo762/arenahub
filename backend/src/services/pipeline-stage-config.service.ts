@@ -7,11 +7,11 @@ export const DEFAULT_STAGE_COLOR = '#ef4444'
 const BUILT_IN_LABELS: Record<string, string> = {
   CADASTRO: 'Cadastro',
   CONTRATO: 'Contrato',
+  FICHA_TECNICA: 'Ficha técnica',
   CONFIGURACAO: 'Configuração',
-  PRONTO: 'Pronto',
-  ENTREGA: 'Entrega',
-  ENTREGA_RECENTE: 'Entrega recentes',
-  ATIVO: 'Ativo',
+  VALIDACAO: 'Validação',
+  PRONTO_ENTREGA: 'Pronto para entrega',
+  ENTREGA_RECENTE: 'Entregas recentes',
 }
 
 export interface StageConfigDto {

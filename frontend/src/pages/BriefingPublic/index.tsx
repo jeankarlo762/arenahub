@@ -163,7 +163,8 @@ export default function BriefingPublicPage() {
             {SECTIONS.map(({ type, title, description, icon: Icon }) => {
               const template = data.templates[type]
               const answered = data.answeredTypes.includes(type)
-              const unavailable = !template
+              const locked = type === 'TECNICO' && !data.technicalUnlocked
+              const unavailable = !template || locked
               return (
                 <button
                   key={type}
@@ -188,7 +189,13 @@ export default function BriefingPublicPage() {
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-gray-900">{title}</p>
                     <p className="text-sm text-gray-500 truncate">
-                      {unavailable ? 'Formulário ainda não disponível' : answered ? 'Respondido — obrigado!' : description}
+                      {locked
+                        ? 'Aguardando assinatura do contrato'
+                        : unavailable
+                          ? 'Formulário ainda não disponível'
+                          : answered
+                            ? 'Respondido — obrigado!'
+                            : description}
                     </p>
                   </div>
                   {!unavailable && (

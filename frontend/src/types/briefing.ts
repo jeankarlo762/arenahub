@@ -11,7 +11,7 @@ export type BriefingGenericFieldType =
 // alimenta o provisionamento real do tenant (ProvisionCourtInput etc.).
 export type BriefingTecnicoFieldType =
   | 'COURTS_LIST' | 'BUSINESS_HOURS' | 'PAYMENT_FEES' | 'BAR_PRODUCTS'
-  | 'USERS' | 'TIME_PERIODS' | 'COUPONS' | 'BAR_CATEGORIES'
+  | 'USERS' | 'TIME_PERIODS' | 'COUPONS' | 'BAR_CATEGORIES' | 'PUBLIC_SLUG'
 
 // Só válido em templates type="CADASTRO" — atualiza os dados do lead direto.
 export type BriefingCadastroFieldType = 'BUSINESS_INFO'
@@ -48,6 +48,8 @@ export interface PublicBriefingData {
   lead: { arenaName: string; contactName: string }
   templates: { CADASTRO: BriefingTemplate | null; TECNICO: BriefingTemplate | null }
   answeredTypes: BriefingTemplateType[]
+  // Técnico só libera depois do contrato assinado.
+  technicalUnlocked: boolean
 }
 
 // ---------- Shapes dos 4 tipos especiais (só TECNICO) ----------
@@ -112,10 +114,13 @@ export interface BriefingCouponItem {
 
 export interface BriefingBusinessInfo {
   arenaName: string
+  ownerName: string
+  legalName: string
   contactName: string
   email: string
   phone: string
-  document?: string
+  phone2?: string
+  document: string
   address?: string
 }
 

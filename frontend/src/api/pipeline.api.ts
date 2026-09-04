@@ -43,13 +43,47 @@ export async function createLeadContract(id: string): Promise<{ lead: PipelineLe
   return res.data
 }
 
-export async function scheduleDelivery(id: string, scheduledDeliveryAt: string): Promise<PipelineLead> {
-  const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/schedule-delivery`, { scheduledDeliveryAt })
+export async function scheduleDelivery(id: string, scheduledDeliveryAt: string, deliveryMeetLink?: string): Promise<PipelineLead> {
+  const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/schedule-delivery`, { scheduledDeliveryAt, deliveryMeetLink })
   return res.data
 }
 
 export async function markDelivered(id: string): Promise<PipelineLead> {
   const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/mark-delivered`)
+  return res.data
+}
+
+export async function markBriefingSent(id: string): Promise<PipelineLead> {
+  const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/mark-briefing-sent`)
+  return res.data
+}
+
+export async function markValidated(id: string): Promise<PipelineLead> {
+  const res = await api.post<PipelineLead>(`/superadmin/pipeline/leads/${id}/mark-validated`)
+  return res.data
+}
+
+export interface AutoConfigureResult {
+  lead: PipelineLead
+  generatedPasswords: { name: string; email: string; password: string }[]
+}
+
+export async function autoConfigure(id: string): Promise<AutoConfigureResult> {
+  const res = await api.post<AutoConfigureResult>(`/superadmin/pipeline/leads/${id}/auto-configurar`)
+  return res.data
+}
+
+export interface ScheduledDelivery {
+  id: string
+  arenaName: string
+  ownerName: string | null
+  scheduledDeliveryAt: string
+  deliveryMeetLink: string | null
+  stage: string
+}
+
+export async function listDeliveries(from: string, to: string): Promise<ScheduledDelivery[]> {
+  const res = await api.get<ScheduledDelivery[]>('/superadmin/pipeline/deliveries', { params: { from, to } })
   return res.data
 }
 

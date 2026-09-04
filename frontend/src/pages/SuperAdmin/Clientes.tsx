@@ -20,7 +20,7 @@ export default function ClientesPage() {
   useEffect(() => {
     Promise.all([pipelineApi.listLeads(true), pipelineApi.listStageConfigs()])
       .then(([all, stageConfigs]) => {
-        setLeads(all.filter((l) => l.stage === 'ATIVO' && !l.archived))
+        setLeads(all.filter((l) => l.stage === 'ENTREGA_RECENTE' && !l.archived))
         setStages(stageConfigs)
       })
       .catch(() => toast.error('Erro ao carregar clientes'))

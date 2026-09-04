@@ -12,6 +12,10 @@ export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // no outro também.
 export const COUPON_CODE_REGEX = /^[A-Z0-9-]{3,24}$/
 
+// Mesma regra do backend (publicSlugValueSchema, briefing.schema.ts) — só
+// minúsculas/números/hífen, 3-40 caracteres.
+export const PUBLIC_SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/
+
 export const METHOD_LABELS: Record<string, string> = {
   CASH: 'Dinheiro',
   CREDIT_CARD: 'Crédito',
