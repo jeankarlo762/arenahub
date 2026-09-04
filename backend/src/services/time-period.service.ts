@@ -214,12 +214,18 @@ export function resolveSlotPricing(
     }
   }
 
+  // Uma faixa ativa que dá match sempre se sobrepõe ao valor padrão da
+  // quadra/slotOverride — qualquer preço definido nela (cheio ou
+  // promocional) vira o valor cobrado, incondicionalmente. `promo` aqui é só
+  // um flag de EXIBIÇÃO (mostra o valor cheio riscado) e só liga quando o
+  // promocional é de fato mais barato — não condiciona se a faixa aplica.
   const basePrice = best.price ?? courtPrice
-  // A promoção só vale quando é realmente mais barata que o valor cheio.
-  const promo = best.promoPrice !== null && best.promoPrice < basePrice
+  const hasPromo = best.promoPrice !== null
+  const finalPrice = hasPromo ? (best.promoPrice as number) : basePrice
+  const promo = hasPromo && (best.promoPrice as number) < basePrice
 
   return {
-    price: promo ? (best.promoPrice as number) : basePrice,
+    price: finalPrice,
     basePrice,
     premium: best.premium,
     promo,
