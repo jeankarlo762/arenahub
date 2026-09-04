@@ -420,7 +420,7 @@ export default function PublicBookingPage() {
             ) : visibleSlots.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-8">Nenhum horário disponível para esta data.</p>
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col">
                 {visibleSlots.map((slot, i) => {
                   const isSelected = selectedTimes.includes(slot.startTime)
                   // Um horário já escolhido cobre sua duração inteira (ex.: 10:00
@@ -434,71 +434,81 @@ export default function PublicBookingPage() {
                   const disabled = !slot.available || coveredBySelection
                   const premiumStyle = slot.premium && !disabled
                   return (
-                    <button
+                    // Card "recolhe" (altura/opacidade/escala a zero) quando um
+                    // horário selecionado o cobre — dá a impressão de ele
+                    // deslizar pra trás do card selecionado, que "engoliu" essa
+                    // janela de tempo.
+                    <div
                       key={i}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => !disabled && toggleTime(slot.startTime)}
-                      title={
-                        coveringSlot
-                          ? `Já coberto pelo horário selecionado (${coveringSlot.startTime} às ${coveringSlot.endTime})`
-                          : slot.premium ? `${slot.periodLabel ?? 'Horário mais desejado'}` : undefined
-                      }
-                      className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
-                        !slot.available
-                          ? 'bg-gray-50 border-gray-100 cursor-not-allowed'
-                          : coveredBySelection
-                          ? 'bg-orange-50/60 border-orange-200 cursor-not-allowed opacity-70'
-                          : isSelected
-                          ? 'bg-orange-50 border-orange-400 shadow-sm'
-                          : premiumStyle
-                          ? 'bg-amber-50 border-amber-300 hover:border-amber-400'
-                          : 'bg-white border-gray-200 hover:border-orange-300'
+                      className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                        coveredBySelection ? 'max-h-0 opacity-0 scale-95 -translate-y-2' : 'max-h-28 opacity-100 scale-100 translate-y-0 mb-2'
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
-                          isSelected ? 'bg-green-500' : coveredBySelection ? 'border-2 border-orange-300' : 'border-2 border-gray-300'
-                        }`}>
-                          {isSelected && <Check size={13} className="text-white" />}
-                        </span>
-                        <div className="min-w-0">
-                          <p className={`font-semibold text-sm whitespace-nowrap ${
-                            !slot.available ? 'text-gray-300' : coveredBySelection ? 'text-orange-400' : 'text-gray-900'
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => !disabled && toggleTime(slot.startTime)}
+                        title={
+                          coveringSlot
+                            ? `Já coberto pelo horário selecionado (${coveringSlot.startTime} às ${coveringSlot.endTime})`
+                            : slot.premium ? `${slot.periodLabel ?? 'Horário mais desejado'}` : undefined
+                        }
+                        className={`w-full flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all duration-300 ${
+                          !slot.available
+                            ? 'bg-gray-50 border-gray-100 cursor-not-allowed'
+                            : coveredBySelection
+                            ? 'bg-orange-50/60 border-orange-200 cursor-not-allowed opacity-70'
+                            : isSelected
+                            ? 'bg-orange-50 border-orange-400 shadow-sm scale-[1.02]'
+                            : premiumStyle
+                            ? 'bg-amber-50 border-amber-300 hover:border-amber-400'
+                            : 'bg-white border-gray-200 hover:border-orange-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
+                            isSelected ? 'bg-green-500' : coveredBySelection ? 'border-2 border-orange-300' : 'border-2 border-gray-300'
                           }`}>
-                            {slot.startTime}
-                          </p>
-                          {premiumStyle && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase text-amber-600">
-                              <Flame size={9} /> Mais desejado
+                            {isSelected && <Check size={13} className="text-white" />}
+                          </span>
+                          <div className="min-w-0">
+                            <p className={`font-semibold text-sm whitespace-nowrap transition-all duration-300 ${
+                              !slot.available ? 'text-gray-300' : coveredBySelection ? 'text-orange-400' : 'text-gray-900'
+                            }`}>
+                              {isSelected ? `${slot.startTime} - ${slot.endTime}` : slot.startTime}
+                            </p>
+                            {premiumStyle && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase text-amber-600">
+                                <Flame size={9} /> Mais desejado
+                              </span>
+                            )}
+                            {!slot.available && <span className="text-[11px] text-gray-300">Ocupado</span>}
+                            {slot.available && coveringSlot && (
+                              <span className="text-[11px] text-orange-500 font-medium">
+                                {coveringSlot.startTime} às {coveringSlot.endTime} · horário selecionado
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          {slot.promo && slot.available && (
+                            <span className="inline-flex items-center gap-1 mb-0.5 text-[10px] font-bold uppercase text-white bg-green-500 px-1.5 py-0.5 rounded-full">
+                              <Tag size={9} /> {slot.promoLabel ?? 'Promoção'}
                             </span>
                           )}
-                          {!slot.available && <span className="text-[11px] text-gray-300">Ocupado</span>}
-                          {slot.available && coveringSlot && (
-                            <span className="text-[11px] text-orange-500 font-medium">
-                              {coveringSlot.startTime} às {coveringSlot.endTime} · horário selecionado
-                            </span>
+                          {Number(slot.price) > 0 && (
+                            <div>
+                              {slot.promo && (
+                                <p className="text-[11px] text-gray-400 line-through">{brl(Number(slot.basePrice))}</p>
+                              )}
+                              <p className={`font-bold text-sm ${slot.promo ? 'text-green-600' : 'text-gray-900'}`}>
+                                {brl(Number(slot.price))}
+                              </p>
+                            </div>
                           )}
                         </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        {slot.promo && slot.available && (
-                          <span className="inline-flex items-center gap-1 mb-0.5 text-[10px] font-bold uppercase text-white bg-green-500 px-1.5 py-0.5 rounded-full">
-                            <Tag size={9} /> {slot.promoLabel ?? 'Promoção'}
-                          </span>
-                        )}
-                        {Number(slot.price) > 0 && (
-                          <div>
-                            {slot.promo && (
-                              <p className="text-[11px] text-gray-400 line-through">{brl(Number(slot.basePrice))}</p>
-                            )}
-                            <p className={`font-bold text-sm ${slot.promo ? 'text-green-600' : 'text-gray-900'}`}>
-                              {brl(Number(slot.price))}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </button>
+                      </button>
+                    </div>
                   )
                 })}
               </div>
