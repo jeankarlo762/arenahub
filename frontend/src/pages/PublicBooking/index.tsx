@@ -423,13 +423,14 @@ export default function PublicBookingPage() {
               <div className="flex flex-col gap-2">
                 {visibleSlots.map((slot, i) => {
                   const isSelected = selectedTimes.includes(slot.startTime)
-                  // Um horário já escolhido cobre sua duração inteira (ex.: 10:30
-                  // escolhido cobre até 11:30) — qualquer outro horário que caia
+                  // Um horário já escolhido cobre sua duração inteira (ex.: 10:00
+                  // escolhido cobre até 11:00) — qualquer outro horário que caia
                   // dentro dessa janela fica bloqueado pra seleção, mesmo que o
                   // servidor ainda não tenha essa reserva confirmada.
-                  const coveredBySelection = !isSelected && chosenSlots.some(
-                    (s) => timesOverlap(slot.startTime, slot.endTime, s.startTime, s.endTime),
-                  )
+                  const coveringSlot = !isSelected
+                    ? chosenSlots.find((s) => timesOverlap(slot.startTime, slot.endTime, s.startTime, s.endTime))
+                    : undefined
+                  const coveredBySelection = !!coveringSlot
                   const disabled = !slot.available || coveredBySelection
                   const premiumStyle = slot.premium && !disabled
                   return (
@@ -439,13 +440,15 @@ export default function PublicBookingPage() {
                       disabled={disabled}
                       onClick={() => !disabled && toggleTime(slot.startTime)}
                       title={
-                        coveredBySelection
-                          ? 'Já coberto pelo horário que você selecionou'
+                        coveringSlot
+                          ? `Já coberto pelo horário selecionado (${coveringSlot.startTime} às ${coveringSlot.endTime})`
                           : slot.premium ? `${slot.periodLabel ?? 'Horário mais desejado'}` : undefined
                       }
                       className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
-                        disabled
+                        !slot.available
                           ? 'bg-gray-50 border-gray-100 cursor-not-allowed'
+                          : coveredBySelection
+                          ? 'bg-orange-50/60 border-orange-200 cursor-not-allowed opacity-70'
                           : isSelected
                           ? 'bg-orange-50 border-orange-400 shadow-sm'
                           : premiumStyle
@@ -455,12 +458,14 @@ export default function PublicBookingPage() {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
-                          isSelected ? 'bg-green-500' : 'border-2 border-gray-300'
+                          isSelected ? 'bg-green-500' : coveredBySelection ? 'border-2 border-orange-300' : 'border-2 border-gray-300'
                         }`}>
                           {isSelected && <Check size={13} className="text-white" />}
                         </span>
                         <div className="min-w-0">
-                          <p className={`font-semibold text-sm whitespace-nowrap ${disabled ? 'text-gray-300' : 'text-gray-900'}`}>
+                          <p className={`font-semibold text-sm whitespace-nowrap ${
+                            !slot.available ? 'text-gray-300' : coveredBySelection ? 'text-orange-400' : 'text-gray-900'
+                          }`}>
                             {slot.startTime}
                           </p>
                           {premiumStyle && (
@@ -469,7 +474,11 @@ export default function PublicBookingPage() {
                             </span>
                           )}
                           {!slot.available && <span className="text-[11px] text-gray-300">Ocupado</span>}
-                          {slot.available && coveredBySelection && <span className="text-[11px] text-gray-300">Coberto pelo horário escolhido</span>}
+                          {slot.available && coveringSlot && (
+                            <span className="text-[11px] text-orange-500 font-medium">
+                              {coveringSlot.startTime} às {coveringSlot.endTime} · horário selecionado
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="text-right shrink-0">

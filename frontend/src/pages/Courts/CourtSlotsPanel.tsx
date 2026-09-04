@@ -210,9 +210,10 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                 // Um horário já escolhido cobre sua duração inteira — outro
                 // horário dentro dessa janela fica bloqueado pra seleção,
                 // mesmo que o servidor ainda não tenha essa reserva confirmada.
-                const coveredBySelection = slot.available && !isSelected && chosenSlots.some(
-                  (s) => timesOverlap(slot.startTime, slot.endTime, s.startTime, s.endTime),
-                )
+                const coveringSlot = slot.available && !isSelected
+                  ? chosenSlots.find((s) => timesOverlap(slot.startTime, slot.endTime, s.startTime, s.endTime))
+                  : undefined
+                const coveredBySelection = !!coveringSlot
                 return (
                   <button
                     key={slot.startTime}
@@ -220,8 +221,8 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                     onClick={(e) => handleSlotClick(slot, coveredBySelection, e)}
                     disabled={coveredBySelection}
                     title={
-                      coveredBySelection
-                        ? 'Já coberto pelo horário selecionado'
+                      coveringSlot
+                        ? `Coberto pelo horário selecionado (${coveringSlot.startTime} às ${coveringSlot.endTime})`
                         : isRented
                           ? `Alugado: ${slot.rental?.clientName}`
                           : slot.premium || slot.promo
@@ -233,7 +234,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                       isSelected
                         ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
                         : coveredBySelection
-                          ? 'bg-gray-50 dark:bg-gray-800 text-gray-300 dark:text-gray-600 border border-gray-100 dark:border-gray-700 cursor-not-allowed'
+                          ? 'bg-orange-50/60 dark:bg-orange-900/10 text-orange-400 dark:text-orange-500/70 border border-orange-200 dark:border-orange-800/60 cursor-not-allowed opacity-70'
                           : slot.available
                             ? slot.premium
                               ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40'
@@ -250,7 +251,11 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                       {slot.promo && <Tag size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-green-600 dark:text-green-400'}`} />}
                       {slot.startTime}
                     </span>
-                    {slot.available && Number(slot.price) > 0 && (
+                    {coveringSlot ? (
+                      <span className="block text-[9px] leading-tight text-orange-500 dark:text-orange-400/80 whitespace-nowrap">
+                        {coveringSlot.startTime}-{coveringSlot.endTime} sel.
+                      </span>
+                    ) : slot.available && Number(slot.price) > 0 && (
                       <span className="block text-[10px] leading-tight">
                         {slot.promo && (
                           <span className={`line-through mr-1 ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
