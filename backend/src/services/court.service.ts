@@ -268,7 +268,7 @@ export async function getCourtAvailability(courtId: string, date: string, option
           endTime,
           available: false,
           ...pricing,
-          rental: { clientName: rentedBy.clientName },
+          ...(options.publicMode ? {} : { rental: { clientName: rentedBy.clientName } }),
         }
       }
     }

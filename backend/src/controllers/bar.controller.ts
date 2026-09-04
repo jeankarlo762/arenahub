@@ -17,13 +17,40 @@ const createCategorySchema = z.object({
   name: z.string().min(1, 'Nome obrigatório').max(100),
 })
 
+function isAdminRole(request: FastifyRequest): boolean {
+  return request.user?.role === 'ADMIN' || request.user?.role === 'SUPERADMIN'
+}
+
+// Remove costPrice (custo do produto, restrito a ADMIN/SUPERADMIN) de dentro
+// de items[].product antes de devolver uma comanda para um OPERATOR — mesmo
+// tratamento já aplicado a /products, agora estendido às comandas, que
+// também trazem o produto completo via include.
+type OrderWithItems = {
+  items?: Array<{ product?: (Record<string, unknown> & { costPrice?: unknown }) | null } & Record<string, unknown>>
+} & Record<string, unknown>
+
+function redactOrderCost<T extends OrderWithItems | null | undefined>(order: T): T {
+  if (!order) return order
+  return {
+    ...order,
+    items: order.items?.map((item) => {
+      if (!item.product) return item
+      const { costPrice, ...productRest } = item.product
+      return { ...item, product: productRest }
+    }),
+  } as T
+}
+
+function sendOrder<T extends OrderWithItems | null | undefined>(request: FastifyRequest, reply: FastifyReply, order: T) {
+  return reply.send(isAdminRole(request) ? order : redactOrderCost(order))
+}
+
 // Products
 export async function listProducts(request: FastifyRequest, reply: FastifyReply) {
   const { active } = (request.query as { active?: string })
   const activeOnly = active === 'true' ? true : active === 'false' ? false : undefined
   const products = await barService.listProducts(activeOnly)
-  const isAdmin = request.user?.role === 'ADMIN' || request.user?.role === 'SUPERADMIN'
-  if (isAdmin) return reply.send(products)
+  if (isAdminRole(request)) return reply.send(products)
   return reply.send(products.map(({ costPrice, ...rest }) => rest))
 }
 
@@ -50,19 +77,23 @@ export async function deleteProduct(
 // Orders
 export async function listOrders(request: FastifyRequest, reply: FastifyReply) {
   const { status } = orderFiltersSchema.parse(request.query)
-  return reply.send(await barService.listOrders(status))
+  const orders = await barService.listOrders(status)
+  if (isAdminRole(request)) return reply.send(orders)
+  return reply.send(orders.map((order) => redactOrderCost(order)))
 }
 
 export async function getOrder(
   request: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply,
 ) {
-  return reply.send(await barService.getOrder(request.params.id))
+  return sendOrder(request, reply, await barService.getOrder(request.params.id))
 }
 
 export async function createOrder(request: FastifyRequest, reply: FastifyReply) {
   const input = createOrderSchema.parse(request.body)
-  return reply.status(201).send(await barService.createOrder(input))
+  const order = await barService.createOrder(input)
+  reply.status(201)
+  return sendOrder(request, reply, order)
 }
 
 export async function updateOrder(
@@ -70,7 +101,7 @@ export async function updateOrder(
   reply: FastifyReply,
 ) {
   const input = updateOrderSchema.parse(request.body)
-  return reply.send(await barService.updateOrder(request.params.id, input))
+  return sendOrder(request, reply, await barService.updateOrder(request.params.id, input))
 }
 
 export async function updateOrderStatus(
@@ -78,7 +109,7 @@ export async function updateOrderStatus(
   reply: FastifyReply,
 ) {
   const { status, paymentMethod } = orderStatusSchema.parse(request.body)
-  return reply.send(await barService.updateOrderStatus(request.params.id, status, paymentMethod))
+  return sendOrder(request, reply, await barService.updateOrderStatus(request.params.id, status, paymentMethod))
 }
 
 export async function addItem(
@@ -86,7 +117,9 @@ export async function addItem(
   reply: FastifyReply,
 ) {
   const input = addItemSchema.parse(request.body)
-  return reply.status(201).send(await barService.addItem(request.params.id, input))
+  const order = await barService.addItem(request.params.id, input)
+  reply.status(201)
+  return sendOrder(request, reply, order)
 }
 
 export async function getBarStats(request: FastifyRequest, reply: FastifyReply) {
@@ -106,7 +139,7 @@ export async function getOrderByNumber(
   const number = parseInt(request.params.number)
   if (!number || number <= 0) return reply.status(400).send({ message: 'Número inválido' })
   const order = await barService.getOrderByNumber(number)
-  return reply.send(order ?? null)
+  return sendOrder(request, reply, order ?? null)
 }
 
 // Categories
@@ -132,12 +165,12 @@ export async function reopenOrder(
   reply: FastifyReply,
 ) {
   const { clearItems, newCustomerName } = reopenOrderSchema.parse(request.body)
-  return reply.send(await barService.reopenOrder(request.params.id, clearItems, newCustomerName))
+  return sendOrder(request, reply, await barService.reopenOrder(request.params.id, clearItems, newCustomerName))
 }
 
 export async function removeItem(
   request: FastifyRequest<{ Params: { id: string; itemId: string } }>,
   reply: FastifyReply,
 ) {
-  return reply.send(await barService.removeItem(request.params.id, request.params.itemId))
+  return sendOrder(request, reply, await barService.removeItem(request.params.id, request.params.itemId))
 }

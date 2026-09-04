@@ -68,7 +68,7 @@ export default function BookingsPage() {
   const [selected, setSelected] = useState<Booking | null>(null)
 
   // List filters — filterCreatedDate: when the booking was registered (createdAt)
-  const [filterCreatedDate, setFilterCreatedDate] = useState(toInputDate(new Date()))
+  const [filterCreatedDate, setFilterCreatedDate] = useState('')
   const [filterCourt, setFilterCourt] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterCustomer, setFilterCustomer] = useState('')

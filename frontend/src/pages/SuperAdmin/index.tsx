@@ -826,6 +826,7 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
         <div
           className="absolute inset-0 z-10 bg-white/95 dark:bg-gray-900/95 rounded-xl flex flex-col items-center justify-center gap-3 px-6"
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           <Trash2 size={20} className="text-red-500" />
           <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 text-center">Excluir "{tenant.name}"?</p>
@@ -865,6 +866,7 @@ function TenantCard({ tenant, busy, onOpenUsers, onEdit, onToggle, onDelete }: T
         <div
           className="absolute inset-0 z-10 bg-white/95 dark:bg-gray-900/95 rounded-xl flex flex-col items-center justify-center gap-3 px-6"
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           <XCircle size={20} className="text-red-500" />
           <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 text-center">Desativar "{tenant.name}"?</p>
