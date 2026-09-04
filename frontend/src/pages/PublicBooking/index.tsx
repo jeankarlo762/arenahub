@@ -474,8 +474,8 @@ export default function PublicBookingPage() {
                       </div>
                       <div className="text-right shrink-0">
                         {slot.promo && slot.available && (
-                          <span className="inline-block mb-0.5 text-[10px] font-bold uppercase text-white bg-green-500 px-1.5 py-0.5 rounded-full">
-                            {slot.promoLabel ?? 'Promoção'}
+                          <span className="inline-flex items-center gap-1 mb-0.5 text-[10px] font-bold uppercase text-white bg-green-500 px-1.5 py-0.5 rounded-full">
+                            <Tag size={9} /> {slot.promoLabel ?? 'Promoção'}
                           </span>
                         )}
                         {Number(slot.price) > 0 && (

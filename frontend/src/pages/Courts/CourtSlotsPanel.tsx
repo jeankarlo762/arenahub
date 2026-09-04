@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, ChevronUp, X, Phone, User, Flame } from 'lucide-react'
+import { ChevronDown, ChevronUp, X, Phone, User, Flame, Tag } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
@@ -224,8 +224,9 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                         ? 'Já coberto pelo horário selecionado'
                         : isRented
                           ? `Alugado: ${slot.rental?.clientName}`
-                          : slot.premium
-                            ? `${slot.periodLabel ?? 'Horário mais desejado'}`
+                          : slot.premium || slot.promo
+                            ? [slot.premium ? (slot.periodLabel ?? 'Horário mais desejado') : null, slot.promo ? (slot.promoLabel ?? 'Promoção') : null]
+                                .filter(Boolean).join(' · ')
                             : undefined
                     }
                     className={`rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors ${
@@ -236,7 +237,9 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                           : slot.available
                             ? slot.premium
                               ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40'
-                              : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
+                              : slot.promo
+                                ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-2 border-green-400 dark:border-green-600 cursor-pointer hover:bg-green-100 dark:hover:bg-green-900/40'
+                                : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
                             : isRented
                               ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 cursor-default'
                               : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
@@ -244,6 +247,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                   >
                     <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
                       {slot.premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
+                      {slot.promo && <Tag size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-green-600 dark:text-green-400'}`} />}
                       {slot.startTime}
                     </span>
                     {slot.available && Number(slot.price) > 0 && (
@@ -287,7 +291,8 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
             {visibleSlots.some((s) => s.available) ? 'Verde: disponível · ' : ''}
             {visibleSlots.some((s) => !s.available && !s.rental && s.booking) ? 'Vermelho: agendado · ' : ''}
             {visibleSlots.some((s) => !s.available && !!s.rental) ? 'Azul: alugado · ' : ''}
-            {visibleSlots.some((s) => s.premium) ? 'Dourado: horário mais desejado' : ''}
+            {visibleSlots.some((s) => s.premium) ? 'Dourado: horário mais desejado · ' : ''}
+            {visibleSlots.some((s) => s.promo) ? <><Tag size={9} className="inline -mt-0.5" /> Promoção</> : ''}
           </p>
         </div>
       )}
