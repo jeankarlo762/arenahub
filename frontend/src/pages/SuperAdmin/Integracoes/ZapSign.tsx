@@ -17,7 +17,7 @@ function webhookUrl(): string {
   return `${base.replace(/\/$/, '')}/api/zapsign/webhook`
 }
 
-export default function IntegracoesZapSignPage() {
+export function ZapSignContent() {
   const [loading, setLoading] = useState(true)
   const [cfg, setCfg] = useState<ZapSignConfig | null>(null)
   const [apiToken, setApiToken] = useState('')
@@ -53,7 +53,7 @@ export default function IntegracoesZapSignPage() {
   }
 
   return (
-    <SuperAdminLayout title="ZapSign" subtitle="Assinatura eletrônica de contratos">
+    <>
       {loading || !cfg ? (
         <div className="flex items-center justify-center py-16 gap-3"><Spinner size="md" /><span className="text-sm text-gray-400 dark:text-gray-500">Carregando...</span></div>
       ) : (
@@ -117,6 +117,14 @@ export default function IntegracoesZapSignPage() {
           </div>
         </div>
       )}
+    </>
+  )
+}
+
+export default function IntegracoesZapSignPage() {
+  return (
+    <SuperAdminLayout title="ZapSign" subtitle="Assinatura eletrônica de contratos">
+      <ZapSignContent />
     </SuperAdminLayout>
   )
 }

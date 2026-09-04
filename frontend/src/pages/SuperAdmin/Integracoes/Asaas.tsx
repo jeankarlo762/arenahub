@@ -11,7 +11,7 @@ import { SuperAdminLayout } from '../SuperAdminLayout'
 const inputCls =
   'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none'
 
-export default function IntegracoesAsaasPage() {
+export function AsaasContent() {
   const [loading, setLoading] = useState(true)
   const [asaas, setAsaas] = useState<AsaasConfig | null>(null)
   const [asaasKey, setAsaasKey] = useState('')
@@ -56,7 +56,7 @@ export default function IntegracoesAsaasPage() {
   }
 
   return (
-    <SuperAdminLayout title="Asaas" subtitle="Pagamentos (PIX, cartão)">
+    <>
       {loading || !asaas ? (
         <div className="flex items-center justify-center py-16 gap-3"><Spinner size="md" /><span className="text-sm text-gray-400 dark:text-gray-500">Carregando...</span></div>
       ) : (
@@ -108,6 +108,14 @@ export default function IntegracoesAsaasPage() {
           </div>
         </div>
       )}
+    </>
+  )
+}
+
+export default function IntegracoesAsaasPage() {
+  return (
+    <SuperAdminLayout title="Asaas" subtitle="Pagamentos (PIX, cartão)">
+      <AsaasContent />
     </SuperAdminLayout>
   )
 }

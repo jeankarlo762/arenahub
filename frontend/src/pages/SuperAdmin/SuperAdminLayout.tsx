@@ -1,9 +1,8 @@
 import { ReactNode, useState, useRef, useLayoutEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, KeyRound, LifeBuoy, Mail,
-  FileText, Plug, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, CreditCard,
-  CalendarDays, BarChart3, ClipboardList, AlertTriangle, MessageCircle,
+  LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, LifeBuoy,
+  FileText, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, BarChart3,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
@@ -15,6 +14,7 @@ const navGroups: NavGroup[] = [
   {
     title: 'Tenants',
     items: [
+      { to: '/superadmin', icon: LayoutDashboard, label: 'Dashboard', end: true },
       { to: '/superadmin/tenants', icon: Building2, label: 'Tenants' },
       { to: '/superadmin/usuarios', icon: UsersRound, label: 'Usuários Tenants' },
     ],
@@ -22,45 +22,38 @@ const navGroups: NavGroup[] = [
   {
     title: 'Comercial',
     items: [
-      { to: '/superadmin/pipeline', icon: Kanban, label: 'Pipeline' },
-      { to: '/superadmin/pipeline/calendario', icon: CalendarDays, label: 'Calendário de entregas' },
-      { to: '/superadmin/briefing', icon: ClipboardList, label: 'Briefing' },
+      { to: '/superadmin/comercial/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+      { to: '/superadmin/pipeline', icon: Kanban, label: 'Kanban' },
       { to: '/superadmin/clientes', icon: UserCheck, label: 'Clientes' },
       { to: '/superadmin/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },
       { to: '/superadmin/comercial/configuracoes', icon: Settings, label: 'Configurações' },
     ],
   },
   {
-    title: 'Integrações',
-    items: [
-      { to: '/superadmin/email', icon: Mail, label: 'E-mail' },
-      { to: '/superadmin/integracoes/google-calendar', icon: CalendarDays, label: 'Google Calendar' },
-      { to: '/superadmin/integracoes/zapsign', icon: Plug, label: 'ZapSign' },
-      { to: '/superadmin/integracoes/asaas', icon: CreditCard, label: 'Asaas' },
-      { to: '/superadmin/integracoes/whatsapp-cloud', icon: MessageCircle, label: 'WhatsApp Cloud API' },
-    ],
-  },
-  {
     title: 'Suporte',
     items: [
-      { to: '/superadmin/seguranca', icon: KeyRound, label: 'Segurança' },
-      { to: '/superadmin/suporte', icon: LifeBuoy, label: 'Suporte' },
-      { to: '/superadmin/auditoria', icon: ScrollText, label: 'Auditoria' },
-      { to: '/superadmin/alertas', icon: AlertTriangle, label: 'Alertas' },
+      { to: '/superadmin/suporte/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+      { to: '/superadmin/suporte', icon: LifeBuoy, label: 'Tickets' },
+      { to: '/superadmin/suporte/kanban', icon: Kanban, label: 'Kanban' },
+      { to: '/superadmin/suporte/clientes', icon: UserCheck, label: 'Clientes' },
+      { to: '/superadmin/suporte/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },
+      { to: '/superadmin/suporte/configuracoes', icon: Settings, label: 'Configurações' },
     ],
   },
   {
     title: 'Financeiro',
     items: [
-      { to: '/superadmin/financeiro', icon: DollarSign, label: 'Financeiro' },
+      { to: '/superadmin/financeiro', icon: DollarSign, label: 'Dashboard' },
       { to: '/superadmin/contratos', icon: FileText, label: 'Contratos' },
-      { to: '/superadmin', icon: LayoutDashboard, label: 'Dashboard', end: true },
+      { to: '/superadmin/pagamentos', icon: Wallet, label: 'Pagamentos' },
       { to: '/superadmin/relatorios', icon: BarChart3, label: 'Relatórios' },
     ],
   },
   {
+    title: 'Integrações',
     items: [
-      { to: '/superadmin/pagamentos', icon: Wallet, label: 'Pagamentos' },
+      { to: '/superadmin/integracoes/configuracoes', icon: Settings, label: 'Configurações' },
+      { to: '/superadmin/auditoria', icon: ScrollText, label: 'Auditoria' },
     ],
   },
 ]

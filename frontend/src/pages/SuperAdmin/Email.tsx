@@ -14,7 +14,7 @@ const inputCls =
 
 const VARS_HINT = '{nome} · {arena} · {quadra} · {data} · {horario} · {total}'
 
-export default function EmailPage() {
+export function EmailContent() {
   const [params, setParams] = useSearchParams()
   const [loading, setLoading] = useState(true)
   const [cfg, setCfg] = useState<EmailConfig | null>(null)
@@ -141,7 +141,7 @@ export default function EmailPage() {
   }
 
   return (
-    <SuperAdminLayout title="E-mail" subtitle="Notificações por e-mail (Gmail via OAuth2)">
+    <>
       {loading || !cfg ? (
         <div className="flex items-center justify-center py-16 gap-3">
           <Spinner size="md" />
@@ -275,6 +275,14 @@ export default function EmailPage() {
           </div>
         </div>
       )}
+    </>
+  )
+}
+
+export default function EmailPage() {
+  return (
+    <SuperAdminLayout title="E-mail" subtitle="Notificações por e-mail (Gmail via OAuth2)">
+      <EmailContent />
     </SuperAdminLayout>
   )
 }

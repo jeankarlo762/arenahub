@@ -11,7 +11,7 @@ import { SuperAdminLayout } from '../SuperAdminLayout'
 const inputCls =
   'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none'
 
-export default function IntegracoesWhatsAppCloudPage() {
+export function WhatsAppCloudContent() {
   const [loading, setLoading] = useState(true)
   const [config, setConfig] = useState<WhatsAppCloudGlobalConfig | null>(null)
   const [appId, setAppId] = useState('')
@@ -47,7 +47,7 @@ export default function IntegracoesWhatsAppCloudPage() {
   }
 
   return (
-    <SuperAdminLayout title="WhatsApp Cloud API" subtitle="App oficial da MK, usado pelo método Coexistência">
+    <>
       {loading || !config ? (
         <div className="flex items-center justify-center py-16 gap-3"><Spinner size="md" /><span className="text-sm text-gray-400 dark:text-gray-500">Carregando...</span></div>
       ) : (
@@ -107,6 +107,14 @@ export default function IntegracoesWhatsAppCloudPage() {
           </div>
         </div>
       )}
+    </>
+  )
+}
+
+export default function IntegracoesWhatsAppCloudPage() {
+  return (
+    <SuperAdminLayout title="WhatsApp Cloud API" subtitle="App oficial da MK, usado pelo método Coexistência">
+      <WhatsAppCloudContent />
     </SuperAdminLayout>
   )
 }

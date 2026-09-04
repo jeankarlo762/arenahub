@@ -12,6 +12,7 @@ import TenantsPage from './pages/SuperAdmin'
 import PipelinePage from './pages/SuperAdmin/Pipeline'
 import PipelineConfiguracaoPage from './pages/SuperAdmin/Pipeline/ConfiguracaoPage'
 import DeliveryCalendarPage from './pages/SuperAdmin/Pipeline/DeliveryCalendar'
+import ComercialDashboardPage from './pages/SuperAdmin/Pipeline/Dashboard'
 import BriefingPage from './pages/SuperAdmin/Briefing'
 import SuperAdminClientesPage from './pages/SuperAdmin/Clientes'
 import SuperAdminClientesArquivadosPage from './pages/SuperAdmin/ClientesArquivados'
@@ -21,6 +22,11 @@ import FinanceiroPage from './pages/SuperAdmin/Financeiro'
 import SegurancaPage from './pages/SuperAdmin/Seguranca'
 import SuperAdminAuditoria from './pages/SuperAdmin/Auditoria'
 import SuportePage from './pages/SuperAdmin/Suporte'
+import SuporteDashboardPage from './pages/SuperAdmin/Suporte/Dashboard'
+import SuporteKanbanPage from './pages/SuperAdmin/Suporte/Kanban'
+import SuporteClientesPage from './pages/SuperAdmin/Suporte/Clientes'
+import SuporteClientesArquivadosPage from './pages/SuperAdmin/Suporte/ClientesArquivados'
+import SuporteConfiguracoesPage from './pages/SuperAdmin/Suporte/Configuracoes'
 import AlertasPage from './pages/SuperAdmin/Alertas'
 import SuperAdminEmailPage from './pages/SuperAdmin/Email'
 import ContratosPage from './pages/SuperAdmin/Contratos'
@@ -28,6 +34,7 @@ import IntegracoesZapSignPage from './pages/SuperAdmin/Integracoes/ZapSign'
 import IntegracoesAsaasPage from './pages/SuperAdmin/Integracoes/Asaas'
 import IntegracoesWhatsAppCloudPage from './pages/SuperAdmin/Integracoes/WhatsAppCloud'
 import GoogleCalendarPage from './pages/SuperAdmin/Integracoes/GoogleCalendar'
+import IntegracoesConfiguracoesPage from './pages/SuperAdmin/Integracoes/Configuracoes'
 import RelatoriosPage from './pages/SuperAdmin/Relatorios'
 import PagamentosPage from './pages/SuperAdmin/Pagamentos'
 import DashboardPage from './pages/Dashboard'
@@ -120,6 +127,7 @@ export default function App() {
         <Route path="/superadmin/pipeline" element={<RequireSuperAdmin><PipelinePage /></RequireSuperAdmin>} />
         <Route path="/superadmin/pipeline/calendario" element={<RequireSuperAdmin><DeliveryCalendarPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/pipeline/:id/configurar" element={<RequireSuperAdmin><PipelineConfiguracaoPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/comercial/dashboard" element={<RequireSuperAdmin><ComercialDashboardPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/briefing" element={<RequireSuperAdmin><BriefingPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/clientes" element={<RequireSuperAdmin><SuperAdminClientesPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/clientes-arquivados" element={<RequireSuperAdmin><SuperAdminClientesArquivadosPage /></RequireSuperAdmin>} />
@@ -134,9 +142,15 @@ export default function App() {
         <Route path="/superadmin/integracoes/asaas" element={<RequireSuperAdmin><IntegracoesAsaasPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/integracoes/whatsapp-cloud" element={<RequireSuperAdmin><IntegracoesWhatsAppCloudPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/integracoes/google-calendar" element={<RequireSuperAdmin><GoogleCalendarPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/integracoes/configuracoes" element={<RequireSuperAdmin><IntegracoesConfiguracoesPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/relatorios" element={<RequireSuperAdmin><RelatoriosPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/pagamentos" element={<RequireSuperAdmin><PagamentosPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/suporte" element={<RequireSuperAdmin><SuportePage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/suporte/dashboard" element={<RequireSuperAdmin><SuporteDashboardPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/suporte/kanban" element={<RequireSuperAdmin><SuporteKanbanPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/suporte/clientes" element={<RequireSuperAdmin><SuporteClientesPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/suporte/clientes-arquivados" element={<RequireSuperAdmin><SuporteClientesArquivadosPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/suporte/configuracoes" element={<RequireSuperAdmin><SuporteConfiguracoesPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/alertas" element={<RequireSuperAdmin><AlertasPage /></RequireSuperAdmin>} />
         <Route path="/" element={<RequireAuth><DashboardPage /></RequireAuth>} />
         <Route path="/courts" element={<RequireAuth><CourtsPage /></RequireAuth>} />
