@@ -68,3 +68,8 @@ export async function updateTimePeriod(id: string, data: TimePeriodPayload): Pro
 export async function deleteTimePeriod(id: string): Promise<void> {
   await api.delete(`/settings/time-periods/${id}`)
 }
+
+export async function setTimePeriodActive(id: string, active: boolean): Promise<TimePeriod> {
+  const res = await api.patch<TimePeriod>(`/settings/time-periods/${id}/active`, { active })
+  return res.data
+}

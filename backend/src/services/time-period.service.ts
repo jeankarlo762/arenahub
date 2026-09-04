@@ -125,8 +125,51 @@ async function assertCourtOfTenant(courtId: string | null | undefined, client: D
   if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
 }
 
+function weekdaysOverlap(a: number[], b: number[]): boolean {
+  if (a.length === 0 || b.length === 0) return true // vazio = todos os dias
+  return a.some((d) => b.includes(d))
+}
+
+// null = "todas as quadras", então conflita com qualquer quadra específica
+// (e com outra faixa geral).
+function courtScopeOverlaps(a: string | null, b: string | null): boolean {
+  return a === null || b === null || a === b
+}
+
+function timeRangesOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
+  const s1 = timeToMinutes(aStart)
+  const e1 = closingTimeToMinutes(aEnd)
+  const s2 = timeToMinutes(bStart)
+  const e2 = closingTimeToMinutes(bEnd)
+  return s1 < e2 && e1 > s2
+}
+
+// Duas faixas ATIVAS que cobrem a mesma quadra (ou uma vale pra "todas"), o
+// mesmo dia da semana (ou uma vale pra "todos os dias") e horários que se
+// sobrepõem geram ambiguidade sobre qual preço vale — bloqueia ao salvar em
+// vez de deixar o desempate por "mais específica" decidir por baixo dos panos.
+// Faixa inativa nunca conflita (não está em vigor).
+async function assertNoOverlap(input: TimePeriodInput, client: Db, excludeId?: string): Promise<void> {
+  if (input.active === false) return
+  const others = await client.timePeriod.findMany({
+    where: { active: true, ...(excludeId ? { id: { not: excludeId } } : {}) },
+  })
+  const weekdays = input.weekdays ?? []
+  const courtId = input.courtId ?? null
+  for (const other of others) {
+    if (!courtScopeOverlaps(courtId, other.courtId)) continue
+    if (!weekdaysOverlap(weekdays, parseWeekdays(other.weekdays))) continue
+    if (!timeRangesOverlap(input.startTime, input.endTime, other.startTime, other.endTime)) continue
+    throw Object.assign(
+      new Error(`Essa faixa conflita com "${other.label ?? `${other.startTime}–${other.endTime}`}" — desative ou ajuste uma das duas antes de salvar`),
+      { statusCode: 409 },
+    )
+  }
+}
+
 export async function createTimePeriod(input: TimePeriodInput, client: Db = prisma): Promise<TimePeriodDTO> {
   await assertCourtOfTenant(input.courtId, client)
+  await assertNoOverlap(input, client)
   const row = await client.timePeriod.create({ data: toData(input) })
   return serialize(row)
 }
@@ -135,7 +178,25 @@ export async function updateTimePeriod(id: string, input: TimePeriodInput): Prom
   const existing = await prisma.timePeriod.findFirst({ where: { id }, select: { id: true } })
   if (!existing) throw Object.assign(new Error('Faixa de horário não encontrada'), { statusCode: 404 })
   await assertCourtOfTenant(input.courtId, prisma)
+  await assertNoOverlap(input, prisma, id)
   const row = await prisma.timePeriod.update({ where: { id }, data: toData(input) })
+  return serialize(row)
+}
+
+// Ativa/inativa a faixa sem precisar reenviar o resto dos campos — usado pelo
+// botão de alternância rápida na listagem (o mesmo endpoint de update já
+// checa conflito quando `active: true`).
+export async function setTimePeriodActive(id: string, active: boolean): Promise<TimePeriodDTO> {
+  const existing = await prisma.timePeriod.findFirst({ where: { id } })
+  if (!existing) throw Object.assign(new Error('Faixa de horário não encontrada'), { statusCode: 404 })
+  if (active) {
+    await assertNoOverlap(
+      { courtId: existing.courtId, weekdays: parseWeekdays(existing.weekdays), startTime: existing.startTime, endTime: existing.endTime, active: true },
+      prisma,
+      id,
+    )
+  }
+  const row = await prisma.timePeriod.update({ where: { id }, data: { active } })
   return serialize(row)
 }
 

@@ -104,6 +104,15 @@ export async function deleteTimePeriod(
   return reply.send(await timePeriodService.deleteTimePeriod(id))
 }
 
+export async function setTimePeriodActive(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const { id } = timePeriodIdParamSchema.parse(request.params)
+  const { active } = z.object({ active: z.boolean() }).parse(request.body)
+  return reply.send(await timePeriodService.setTimePeriodActive(id, active))
+}
+
 export async function getPaymentFees(_request: FastifyRequest, reply: FastifyReply) {
   return reply.send(await settingsService.getPaymentFees())
 }

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
-import { Clock3, Flame, Plus, Trash2, Pencil, Tag, Loader2 } from 'lucide-react'
+import { Clock3, Flame, Plus, Trash2, Pencil, Tag, Loader2, Power } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -105,6 +105,7 @@ export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriod
   const [editing, setEditing] = useState<string | null>(null) // id da faixa ou 'new'
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const [deleting, setDeleting] = useState<TimePeriod | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const visiblePeriods = filterCourtId
     ? periods.filter((p) => !p.courtId || p.courtId === filterCourtId)
@@ -177,6 +178,19 @@ export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriod
       toast.error((fieldErrors && Object.values(fieldErrors)[0]) ?? errMsg(err) ?? 'Erro ao salvar a faixa')
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function toggleActive(period: TimePeriod) {
+    setTogglingId(period.id)
+    try {
+      await settingsApi.setTimePeriodActive(period.id, !period.active)
+      toast.success(period.active ? 'Faixa desativada' : 'Faixa ativada')
+      await load()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar a faixa')
+    } finally {
+      setTogglingId(null)
     }
   }
 
@@ -417,6 +431,18 @@ export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriod
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => toggleActive(period)}
+                        disabled={togglingId === period.id}
+                        className={`p-1.5 rounded-lg border transition-colors disabled:opacity-50 ${
+                          period.active
+                            ? 'border-green-200 dark:border-green-800 text-green-600 hover:text-red-500 hover:border-red-300'
+                            : 'border-gray-200 dark:border-gray-600 text-gray-400 hover:text-green-600 hover:border-green-300'
+                        }`}
+                        title={period.active ? 'Desativar faixa' : 'Ativar faixa'}
+                      >
+                        {togglingId === period.id ? <Loader2 size={14} className="animate-spin" /> : <Power size={14} />}
+                      </button>
                       <button
                         onClick={() => startEdit(period)}
                         className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-600 text-gray-400 hover:text-orange-500 hover:border-orange-300 transition-colors"

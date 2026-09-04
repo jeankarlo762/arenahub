@@ -21,6 +21,7 @@ export async function settingsRoutes(app: FastifyInstance) {
   app.post('/time-periods', admin, settingsController.createTimePeriod as RouteHandlerMethod)
   app.put('/time-periods/:id', admin, settingsController.updateTimePeriod as RouteHandlerMethod)
   app.delete('/time-periods/:id', admin, settingsController.deleteTimePeriod as RouteHandlerMethod)
+  app.patch('/time-periods/:id/active', admin, settingsController.setTimePeriodActive as RouteHandlerMethod)
 
   // Alertas de falha de envio (WhatsApp/e-mail) — SystemAlert não é um
   // TENANT_MODEL (middleware de isolamento não filtra sozinho), então o

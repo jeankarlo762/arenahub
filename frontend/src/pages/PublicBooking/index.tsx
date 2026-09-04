@@ -512,11 +512,15 @@ export default function PublicBookingPage() {
                   onClick={() => setStep('form')}
                   className="max-w-lg mx-auto w-full flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-orange-500 to-red-500 px-5 py-4 text-white shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
                 >
-                  <div className="text-left">
-                    <p className="text-sm font-bold">
-                      {selectedTimes.length} horário{selectedTimes.length > 1 ? 's' : ''} selecionado{selectedTimes.length > 1 ? 's' : ''}
+                  <div className="text-left min-w-0">
+                    <p className="text-sm font-bold truncate">
+                      {chosenSlots.length === 1
+                        ? `${chosenSlots[0].startTime} às ${chosenSlots[0].endTime}`
+                        : [...chosenSlots].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((s) => s.startTime).join(', ')}
                     </p>
-                    <p className="text-xs text-white/80">{brl(totalPrice)}</p>
+                    <p className="text-xs text-white/80">
+                      {chosenSlots.length > 1 ? `${chosenSlots.length} horários · ` : ''}{brl(totalPrice)}
+                    </p>
                   </div>
                   <span className="flex items-center gap-1 font-semibold text-sm shrink-0">
                     Continuar <ChevronRight size={16} />
