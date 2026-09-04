@@ -2,7 +2,7 @@ import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../config/database'
 import * as courtsApi from '../services/court.service'
-import { timesOverlap } from '../utils/date'
+import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
@@ -130,7 +130,9 @@ async function createValidatedPublicBooking(
       if (!hours.active) {
         throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
       }
-      if (body.startTime < hours.openTime || body.endTime > hours.closeTime) {
+      // "00:00" no fechamento = meia-noite (fim do dia) — comparar em
+      // minutos, nunca como string, senão "00:00" perde de qualquer horário.
+      if (timeToMinutes(body.startTime) < timeToMinutes(hours.openTime) || timeToMinutes(body.endTime) > closingTimeToMinutes(hours.closeTime)) {
         throw Object.assign(new Error('Horário fora do funcionamento do estabelecimento'), { statusCode: 400 })
       }
 

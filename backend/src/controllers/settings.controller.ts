@@ -3,6 +3,7 @@ import * as settingsService from '../services/settings.service'
 import * as businessHoursService from '../services/business-hours.service'
 import * as timePeriodService from '../services/time-period.service'
 import { timePeriodSchema, timePeriodIdParamSchema } from '../schemas/time-period.schema'
+import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { z } from 'zod'
 
 const paymentMethodParamSchema = z.object({
@@ -31,7 +32,10 @@ const businessHoursSchema = z.object({
           })
         }
         seen.add(h.dayOfWeek)
-        if (h.active && h.openTime >= h.closeTime) {
+        // "00:00" no fechamento significa meia-noite (fim do dia), não o
+        // início — por isso a comparação é em minutos com essa regra, nunca
+        // por string direto.
+        if (h.active && timeToMinutes(h.openTime) >= closingTimeToMinutes(h.closeTime)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: [i, 'closeTime'],

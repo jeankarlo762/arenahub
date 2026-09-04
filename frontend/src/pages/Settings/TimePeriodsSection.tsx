@@ -13,6 +13,15 @@ import { errMsg, getFieldErrors } from '../../utils/apiError'
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
+// "00:00" no fim da faixa = meia-noite (fim do dia), não o início.
+function toMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number)
+  return h * 60 + m
+}
+function closingToMinutes(time: string): number {
+  return time === '00:00' ? 1440 : toMinutes(time)
+}
+
 interface Draft {
   courtId: string
   label: string
@@ -143,7 +152,7 @@ export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriod
   }
 
   async function save() {
-    if (draft.startTime >= draft.endTime) {
+    if (toMinutes(draft.startTime) >= closingToMinutes(draft.endTime)) {
       toast.error('Horário final deve ser depois do inicial')
       return
     }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 
 const timeString = z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM')
 
@@ -18,7 +19,9 @@ export const timePeriodSchema = z
     active: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.startTime >= data.endTime) {
+    // "00:00" no fim da faixa = meia-noite (fim do dia) — comparar em
+    // minutos, nunca como string.
+    if (timeToMinutes(data.startTime) >= closingTimeToMinutes(data.endTime)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['endTime'],

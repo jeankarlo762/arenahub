@@ -4,6 +4,7 @@ import {
   minutesToTime,
   generateSlots,
   timesOverlap,
+  closingTimeToMinutes,
   isBusinessDay,
   subtractBusinessDays,
   formatDateBR,
@@ -16,6 +17,17 @@ describe('timeToMinutes / minutesToTime', () => {
     expect(timeToMinutes('23:59')).toBe(1439)
     expect(minutesToTime(570)).toBe('09:30')
     expect(minutesToTime(0)).toBe('00:00')
+  })
+})
+
+describe('closingTimeToMinutes', () => {
+  it('treats "00:00" as midnight (end of day), not the start', () => {
+    expect(closingTimeToMinutes('00:00')).toBe(1440)
+  })
+
+  it('behaves like timeToMinutes for any other time', () => {
+    expect(closingTimeToMinutes('23:59')).toBe(1439)
+    expect(closingTimeToMinutes('14:00')).toBe(840)
   })
 })
 
@@ -38,6 +50,13 @@ describe('generateSlots', () => {
 
   it('returns an empty list when the window is smaller than the duration', () => {
     expect(generateSlots('09:00', '09:30', 60)).toEqual([])
+  })
+
+  it('treats a "00:00" closing time as midnight, not "closes before it opens"', () => {
+    // Regressão: 14:00-00:00 costumava gerar [] porque "00:00" virava 0min,
+    // menor que qualquer horário de abertura.
+    const slots = generateSlots('22:00', '00:00', 60)
+    expect(slots).toEqual(['22:00', '23:00'])
   })
 })
 

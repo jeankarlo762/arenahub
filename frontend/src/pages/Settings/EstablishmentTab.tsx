@@ -113,6 +113,10 @@ export function EstablishmentTab() {
           </div>
         ))}
 
+        <p className="text-xs text-gray-400 dark:text-gray-500 -mt-1">
+          Dica: para fechar à meia-noite, digite <span className="font-mono">00:00</span> no horário de fechamento.
+        </p>
+
         <div className="flex justify-end pt-3">
           <button
             onClick={handleSave}

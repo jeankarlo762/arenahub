@@ -1,5 +1,5 @@
 import { prisma } from '../config/database'
-import { timesOverlap } from '../utils/date'
+import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { getActivePeriods, resolveBookingPricing } from './time-period.service'
 import { notifyNewBookingEmail } from './email.service'
@@ -145,10 +145,15 @@ export async function createBooking(input: CreateBookingInput) {
       const bookingDate = new Date(input.date + 'T00:00:00')
       const dayOfWeek = bookingDate.getDay()
 
-      // Estabelecimento precisa estar aberto neste dia (horário único da arena).
+      // Estabelecimento precisa estar aberto neste dia (horário único da arena)
+      // e o horário pedido precisa caber dentro do funcionamento — "00:00" no
+      // fechamento é meia-noite (fim do dia), não o início.
       const hours = await getDayHours(court.tenantId, dayOfWeek)
       if (!hours.active) {
         throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
+      }
+      if (timeToMinutes(input.startTime) < timeToMinutes(hours.openTime) || timeToMinutes(input.endTime) > closingTimeToMinutes(hours.closeTime)) {
+        throw Object.assign(new Error('Horário fora do funcionamento do estabelecimento'), { statusCode: 400 })
       }
 
       // Block bookings that collide with an active fixed rental on this weekday
@@ -239,6 +244,16 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
         const court = await tx.court.findUnique({ where: { id: courtId } })
         if (input.courtId !== undefined && (!court || !court.active)) {
           throw Object.assign(new Error('Quadra não encontrada ou inativa'), { statusCode: 404 })
+        }
+
+        if (court) {
+          const hours = await getDayHours(court.tenantId, dayOfWeek)
+          if (!hours.active) {
+            throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
+          }
+          if (timeToMinutes(startTime) < timeToMinutes(hours.openTime) || timeToMinutes(endTime) > closingTimeToMinutes(hours.closeTime)) {
+            throw Object.assign(new Error('Horário fora do funcionamento do estabelecimento'), { statusCode: 400 })
+          }
         }
 
         // Check conflict with active fixed rentals (same as createBooking)

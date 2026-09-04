@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { paginationParamsSchema } from '../utils/pagination'
+import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 
 export const createCourtSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -23,7 +24,9 @@ export const scheduleItemSchema = z.object({
   openTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
   closeTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
   active: z.boolean().default(true),
-}).refine((d) => d.openTime < d.closeTime, {
+// "00:00" no fechamento = meia-noite (fim do dia) — comparar em minutos,
+// nunca como string, senão "00:00" nunca passaria na validação.
+}).refine((d) => timeToMinutes(d.openTime) < closingTimeToMinutes(d.closeTime), {
   message: 'Horário de abertura deve ser anterior ao fechamento',
   path: ['closeTime'],
 })

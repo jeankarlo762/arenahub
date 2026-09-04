@@ -1,5 +1,5 @@
 import { prisma, Db } from '../config/database'
-import { timesOverlap, timeToMinutes, minutesToTime } from '../utils/date'
+import { timeToMinutes, minutesToTime, closingTimeToMinutes } from '../utils/date'
 
 // Faixas de horário da arena: o dono define períodos livres (13:00–15:00,
 // 13:00–14:00, ...), marca quais são horário nobre (premium), dá um valor
@@ -170,7 +170,14 @@ function matches(
   if (!period.active) return false
   if (period.courtId && period.courtId !== courtId) return false
   if (period.weekdays.length > 0 && !period.weekdays.includes(dayOfWeek)) return false
-  return timesOverlap(startTime, endTime, period.startTime, period.endTime)
+  // period.endTime "00:00" = meia-noite (fim do dia) — o mesmo input nativo
+  // de hora usado pra cadastrar a faixa não representa "24:00", então o dono
+  // digita "00:00" pra dizer "até virar o dia".
+  const slotStart = timeToMinutes(startTime)
+  const slotEnd = timeToMinutes(endTime)
+  const periodStart = timeToMinutes(period.startTime)
+  const periodEnd = closingTimeToMinutes(period.endTime)
+  return slotStart < periodEnd && slotEnd > periodStart
 }
 
 // Quando mais de uma faixa cobre o mesmo horário, vence a mais específica:

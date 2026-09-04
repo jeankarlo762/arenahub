@@ -15,6 +15,14 @@ export function minutesToTime(minutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
+// Um horário de FECHAMENTO "00:00" significa meia-noite (fim do dia, 24:00 =
+// 1440 min) — não o início do dia. Só faz sentido nesse papel específico
+// (fechamento); `timeToMinutes` continua tratando "00:00" como 0 em todo o
+// resto (abertura, horário de reserva, etc).
+export function closingTimeToMinutes(closeTime: string): number {
+  return closeTime === '00:00' ? 1440 : timeToMinutes(closeTime)
+}
+
 // `stepMinutes` é o passo entre os horários mostrados (ex.: 30 = a cada meia
 // hora); `durationMinutes` é quanto cada reserva efetivamente ocupa (ex.: 60
 // = 1h) — por padrão igual ao passo, mantendo o comportamento de grade fixa
@@ -27,7 +35,7 @@ export function generateSlots(
   durationMinutes: number = stepMinutes,
 ): string[] {
   const start = timeToMinutes(openTime)
-  const end = timeToMinutes(closeTime)
+  const end = closingTimeToMinutes(closeTime)
   const slots: string[] = []
 
   for (let t = start; t + durationMinutes <= end; t += stepMinutes) {
