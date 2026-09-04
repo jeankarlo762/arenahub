@@ -440,8 +440,10 @@ export default function PublicBookingPage() {
                     // janela de tempo.
                     <div
                       key={i}
-                      className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                        coveredBySelection ? 'max-h-0 opacity-0 scale-95 -translate-y-2' : 'max-h-28 opacity-100 scale-100 translate-y-0 mb-2'
+                      className={`transition-all duration-300 ease-in-out ${
+                        coveredBySelection
+                          ? 'overflow-hidden max-h-0 opacity-0 scale-95 -translate-y-2'
+                          : 'max-h-28 opacity-100 scale-100 translate-y-0 mb-2'
                       }`}
                     >
                       <button
@@ -459,7 +461,7 @@ export default function PublicBookingPage() {
                             : coveredBySelection
                             ? 'bg-orange-50/60 border-orange-200 cursor-not-allowed opacity-70'
                             : isSelected
-                            ? 'bg-orange-50 border-orange-400 shadow-sm scale-[1.02]'
+                            ? 'bg-orange-50 border-orange-400 shadow-sm'
                             : premiumStyle
                             ? 'bg-amber-50 border-amber-300 hover:border-amber-400'
                             : 'bg-white border-gray-200 hover:border-orange-300'

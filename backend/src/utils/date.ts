@@ -39,6 +39,10 @@ export function generateSlots(
   const slots: string[] = []
 
   for (let t = start; t + durationMinutes <= end; t += stepMinutes) {
+    // Nunca oferece um horário cujo fim caia exatamente na virada do dia
+    // (minutesToTime(1440) daria "24:00", que não é um horário real pro
+    // cliente selecionar) — só acontece quando o fechamento é meia-noite.
+    if (t + durationMinutes === 1440) continue
     slots.push(minutesToTime(t))
   }
 

@@ -55,8 +55,16 @@ describe('generateSlots', () => {
   it('treats a "00:00" closing time as midnight, not "closes before it opens"', () => {
     // Regressão: 14:00-00:00 costumava gerar [] porque "00:00" virava 0min,
     // menor que qualquer horário de abertura.
+    const slots = generateSlots('20:00', '00:00', 60)
+    expect(slots).toEqual(['20:00', '21:00', '22:00'])
+  })
+
+  it('never offers a slot ending exactly at midnight (would display as "24:00")', () => {
+    // Fecha à meia-noite — 23:00 encaixaria (23:00+60=00:00), mas terminar
+    // exatamente na virada do dia mostraria um horário inválido ("24:00").
     const slots = generateSlots('22:00', '00:00', 60)
-    expect(slots).toEqual(['22:00', '23:00'])
+    expect(slots).toEqual(['22:00'])
+    expect(slots).not.toContain('23:00')
   })
 })
 
