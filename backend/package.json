@@ -14,6 +14,7 @@
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed-briefing": "tsx prisma/seed-standard-briefing.ts",
+    "db:seed-prospects": "tsx prisma/seed-prospects.ts",
     "db:migrate-stage-names": "tsx prisma/migrate-stage-names.ts",
     "db:clear-tenants": "tsx prisma/clear-tenants.ts",
     "db:backfill-units": "tsx prisma/backfill-units.ts",

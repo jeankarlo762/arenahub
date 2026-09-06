@@ -883,6 +883,33 @@ model BriefingResponse {
   @@index([leadId])
 }
 
+// Base de prospecção (Comercial > Prospecção): contatos ainda não engajados,
+// importados de planilhas de pesquisa de mercado — anterior a virar um
+// PipelineLead de verdade. status: PROSPECT | CONTACTED | NOT_INTERESTED |
+// CONVERTED.
+model Prospect {
+  id            String   @id @default(cuid())
+  arenaName     String
+  state         String?
+  city          String?
+  address       String?
+  contactName   String?
+  whatsapp      String
+  instagram     String?
+  website       String?
+  googleMapsUrl String?
+  sports        String?
+  courtsInfo    String?
+  currentSystem String?
+  status        String   @default("PROSPECT")
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status])
+  @@index([state])
+}
+
 // Trilha de auditoria — registra toda criação/edição/exclusão feita no sistema.
 // action: CREATE | UPDATE | DELETE | UPDATE_MANY | DELETE_MANY
 model AuditLog {

@@ -17,6 +17,7 @@ import BriefingPage from './pages/SuperAdmin/Briefing'
 import SuperAdminClientesPage from './pages/SuperAdmin/Clientes'
 import SuperAdminClientesArquivadosPage from './pages/SuperAdmin/ClientesArquivados'
 import ComercialConfiguracoesPage from './pages/SuperAdmin/ComercialConfiguracoes'
+import ProspeccaoPage from './pages/SuperAdmin/Prospeccao'
 import TenantUsersPage from './pages/SuperAdmin/TenantUsers'
 import FinanceiroPage from './pages/SuperAdmin/Financeiro'
 import SegurancaPage from './pages/SuperAdmin/Seguranca'
@@ -132,6 +133,7 @@ export default function App() {
         <Route path="/superadmin/clientes" element={<RequireSuperAdmin><SuperAdminClientesPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/clientes-arquivados" element={<RequireSuperAdmin><SuperAdminClientesArquivadosPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/comercial/configuracoes" element={<RequireSuperAdmin><ComercialConfiguracoesPage /></RequireSuperAdmin>} />
+        <Route path="/superadmin/comercial/prospeccao" element={<RequireSuperAdmin><ProspeccaoPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/usuarios" element={<RequireSuperAdmin><TenantUsersPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/financeiro" element={<RequireSuperAdmin><FinanceiroPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/auditoria" element={<RequireSuperAdmin><SuperAdminAuditoria /></RequireSuperAdmin>} />

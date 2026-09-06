@@ -13,6 +13,7 @@ import { playerRoutes } from './player.routes'
 import { unitRoutes } from './unit.routes'
 import { superAdminRoutes } from './superadmin.routes'
 import { pipelineRoutes } from './pipeline.routes'
+import { prospectRoutes } from './prospect.routes'
 import { briefingRoutes } from './briefing.routes'
 import { publicRoutes } from './public.routes'
 import { auditRoutes } from './audit.routes'
@@ -37,6 +38,7 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(unitRoutes, { prefix: '/api' })
   app.register(superAdminRoutes, { prefix: '/api/superadmin' })
   app.register(pipelineRoutes, { prefix: '/api/superadmin/pipeline' })
+  app.register(prospectRoutes, { prefix: '/api/superadmin/prospects' })
   app.register(briefingRoutes, { prefix: '/api/superadmin/briefing' })
   app.register(publicRoutes, { prefix: '/api/public' })
   app.register(auditRoutes, { prefix: '/api/audit' })
