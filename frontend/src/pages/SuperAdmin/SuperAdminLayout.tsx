@@ -2,7 +2,7 @@ import { ReactNode, useState, useRef, useLayoutEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, LifeBuoy,
-  FileText, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, BarChart3,
+  FileText, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, BarChart3, ChevronDown,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
@@ -33,7 +33,7 @@ const navGroups: NavGroup[] = [
     title: 'Suporte',
     items: [
       { to: '/superadmin/suporte/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-      { to: '/superadmin/suporte', icon: LifeBuoy, label: 'Tickets' },
+      { to: '/superadmin/suporte', icon: LifeBuoy, label: 'Tickets', end: true },
       { to: '/superadmin/suporte/kanban', icon: Kanban, label: 'Kanban' },
       { to: '/superadmin/suporte/clientes', icon: UserCheck, label: 'Clientes' },
       { to: '/superadmin/suporte/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },
@@ -64,10 +64,15 @@ const navGroups: NavGroup[] = [
 // sobrevive a essa remontagem (um useState local não sobreviveria).
 let savedSidebarScroll = 0
 
+// Mesmo motivo do scroll acima: grupo recolhido precisa sobreviver à
+// remontagem da sidebar a cada navegação — chave é o título do grupo.
+let savedCollapsedGroups: Record<string, boolean> = {}
+
 function SidebarContent({ onClose }: { onClose?: () => void }) {
   const { user, clearAuth } = useAuthStore()
   const navigate = useNavigate()
   const navRef = useRef<HTMLElement>(null)
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(savedCollapsedGroups)
 
   useLayoutEffect(() => {
     if (navRef.current) navRef.current.scrollTop = savedSidebarScroll
@@ -75,6 +80,14 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
 
   function handleNavScroll(e: React.UIEvent<HTMLElement>) {
     savedSidebarScroll = e.currentTarget.scrollTop
+  }
+
+  function toggleGroup(title: string) {
+    setCollapsed((prev) => {
+      const next = { ...prev, [title]: !prev[title] }
+      savedCollapsedGroups = next
+      return next
+    })
   }
 
   function handleLogout() {
@@ -108,27 +121,42 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
             className={cn(i > 0 && 'mt-4', group.title && 'pt-4 border-t border-gray-700/60')}
           >
             {group.title && (
-              <p className="px-6 pb-1.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
-                {group.title}
-              </p>
-            )}
-            {group.items.map(({ to, icon: Icon, label, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                onClick={onClose}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg text-sm font-medium transition-colors',
-                    isActive ? 'bg-orange-500 text-white' : 'text-gray-300 hover:bg-gray-700 hover:text-white',
-                  )
-                }
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.title as string)}
+                className="w-full flex items-center justify-between px-6 pb-1.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wide hover:text-gray-300 transition-colors"
               >
-                <Icon size={18} className="shrink-0" />
-                <span>{label}</span>
-              </NavLink>
-            ))}
+                {group.title}
+                <ChevronDown
+                  size={13}
+                  className={cn('transition-transform', collapsed[group.title] && '-rotate-90')}
+                />
+              </button>
+            )}
+            <div
+              className={cn(
+                'overflow-hidden transition-all duration-200 ease-in-out',
+                group.title && collapsed[group.title] ? 'max-h-0 opacity-0' : 'max-h-[1000px] opacity-100',
+              )}
+            >
+              {group.items.map(({ to, icon: Icon, label, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  onClick={onClose}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg text-sm font-medium transition-colors',
+                      isActive ? 'bg-orange-500 text-white' : 'text-gray-300 hover:bg-gray-700 hover:text-white',
+                    )
+                  }
+                >
+                  <Icon size={18} className="shrink-0" />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </div>
           </div>
         ))}
       </nav>
