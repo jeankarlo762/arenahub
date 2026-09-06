@@ -1,5 +1,6 @@
 import { prisma, Db } from '../config/database'
 import { hashPassword } from '../utils/password'
+import { tenantStore } from '../config/tenant-context'
 
 export interface CreateOrReactivateTenantInput {
   name: string
@@ -229,4 +230,33 @@ export async function deactivateExpiredTenants(): Promise<number> {
     }
   }
   return deactivated
+}
+
+/**
+ * Cards informativos do drawer de Cliente no superadmin (quadras, agendamentos,
+ * bar) — roda fora do contexto normal de tenant (superadmin não "está logado
+ * como" a arena), por isso usa `tenantStore.run` pra popular o tenantId só
+ * durante essas consultas, mesmo padrão já usado no provisionamento do Pipeline.
+ */
+export async function getTenantDashboardSummary(tenantId: string) {
+  return tenantStore.run({ tenantId, unitId: null, user: null }, async () => {
+    const startOfMonth = new Date()
+    startOfMonth.setDate(1)
+    startOfMonth.setHours(0, 0, 0, 0)
+
+    const [courtsActive, courtsTotal, bookingsTotal, bookingsThisMonth, barOrdersTotal, barRevenue] = await Promise.all([
+      prisma.court.count({ where: { tenantId, active: true } }),
+      prisma.court.count({ where: { tenantId } }),
+      prisma.booking.count({ where: { tenantId } }),
+      prisma.booking.count({ where: { tenantId, createdAt: { gte: startOfMonth } } }),
+      prisma.barOrder.count({ where: { tenantId } }),
+      prisma.barTransaction.aggregate({ where: { tenantId }, _sum: { amount: true } }),
+    ])
+
+    return {
+      courts: { active: courtsActive, total: courtsTotal },
+      bookings: { total: bookingsTotal, thisMonth: bookingsThisMonth },
+      bar: { ordersTotal: barOrdersTotal, revenueTotal: Number(barRevenue._sum.amount ?? 0) },
+    }
+  })
 }

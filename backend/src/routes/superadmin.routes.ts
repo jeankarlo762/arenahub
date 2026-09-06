@@ -228,6 +228,11 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.send({ items: users, total, page: finalPage, pageSize: finalPageSize })
   })
 
+  // Cards informativos do drawer de Cliente (quadras, agendamentos, bar)
+  app.get<{ Params: { id: string } }>('/tenants/:id/dashboard-summary', async (req, reply: FastifyReply) => {
+    return reply.send(await tenantService.getTenantDashboardSummary(req.params.id))
+  })
+
   app.post<{ Params: { id: string } }>('/tenants/:id/users', async (req, reply: FastifyReply) => {
     const input = createTenantUserSchema.parse(req.body)
 
@@ -387,13 +392,14 @@ export async function superAdminRoutes(app: FastifyInstance) {
 
   // ---------- Suporte (tickets enviados pelos tenants) ----------
   app.get('/support/tickets', async (req: FastifyRequest<{ Querystring: {
-    status?: string; page?: string; pageSize?: string
+    status?: string; tenantId?: string; page?: string; pageSize?: string
   } }>, reply: FastifyReply) => {
     const q = req.query
     const page = Math.max(1, parseInt(q.page ?? '1', 10) || 1)
     const pageSize = Math.min(100, Math.max(1, parseInt(q.pageSize ?? '20', 10) || 20))
     const where: Record<string, unknown> = {}
     if (q.status) where.status = q.status
+    if (q.tenantId) where.tenantId = q.tenantId
 
     const [total, tickets] = await Promise.all([
       prisma.supportTicket.count({ where }),

@@ -4,25 +4,21 @@ import toast from 'react-hot-toast'
 import { UserCheck, Search, ExternalLink, Phone, Mail } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
-import { PipelineLead, StageConfig } from '../../types/pipeline'
+import { PipelineLead } from '../../types/pipeline'
 import * as pipelineApi from '../../api/pipeline.api'
-import { LeadDetailDrawer } from './Pipeline/LeadDetailDrawer'
+import { ClienteDetailDrawer } from './ClienteDetailDrawer'
 import { LeadFormModal } from './Pipeline/LeadFormModal'
 
 export default function ClientesPage() {
   const [leads, setLeads] = useState<PipelineLead[]>([])
-  const [stages, setStages] = useState<StageConfig[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [detailLeadId, setDetailLeadId] = useState<string | null>(null)
   const [editLead, setEditLead] = useState<PipelineLead | null>(null)
 
   useEffect(() => {
-    Promise.all([pipelineApi.listLeads(true), pipelineApi.listStageConfigs()])
-      .then(([all, stageConfigs]) => {
-        setLeads(all.filter((l) => l.stage === 'ENTREGA_RECENTE' && !l.archived))
-        setStages(stageConfigs)
-      })
+    pipelineApi.listLeads(true)
+      .then((all) => setLeads(all.filter((l) => l.stage === 'ENTREGA_RECENTE' && !l.archived)))
       .catch(() => toast.error('Erro ao carregar clientes'))
       .finally(() => setLoading(false))
   }, [])
@@ -104,12 +100,10 @@ export default function ClientesPage() {
         )}
       </div>
 
-      <LeadDetailDrawer
-        leadId={detailLeadId}
+      <ClienteDetailDrawer
+        lead={leads.find((l) => l.id === detailLeadId) ?? null}
         open={!!detailLeadId}
-        stages={stages}
         onClose={() => setDetailLeadId(null)}
-        onEdit={(lead) => { setDetailLeadId(null); setEditLead(lead) }}
         onUpdated={updateLeadInList}
       />
 

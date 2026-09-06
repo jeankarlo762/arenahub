@@ -54,6 +54,17 @@ export async function deleteUser(userId: string): Promise<void> {
   await api.delete(`/superadmin/users/${userId}`)
 }
 
+export interface TenantDashboardSummary {
+  courts: { active: number; total: number }
+  bookings: { total: number; thisMonth: number }
+  bar: { ordersTotal: number; revenueTotal: number }
+}
+
+export async function getTenantDashboardSummary(tenantId: string): Promise<TenantDashboardSummary> {
+  const res = await api.get<TenantDashboardSummary>(`/superadmin/tenants/${tenantId}/dashboard-summary`)
+  return res.data
+}
+
 // ---------- Financeiro ----------
 export async function getFinancialOverview(params?: { startDate?: string; endDate?: string }): Promise<FinancialOverview> {
   const res = await api.get<FinancialOverview>('/superadmin/financial', { params })

@@ -60,6 +60,7 @@ export interface TicketListResponse {
 
 export async function listSupportTickets(params?: {
   status?: string
+  tenantId?: string
   page?: number
   pageSize?: number
 }): Promise<TicketListResponse> {
