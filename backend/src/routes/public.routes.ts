@@ -20,6 +20,7 @@ import {
   redeemCoupon,
 } from '../services/marketing.service'
 import * as briefingService from '../services/briefing.service'
+import * as landingPageService from '../services/landing-page.service'
 import * as pipelineService from '../services/pipeline.service'
 import { createLeadSchema } from '../schemas/pipeline.schema'
 import { submitBriefingSchema, briefingTypeParamSchema } from '../schemas/briefing.schema'
@@ -373,6 +374,31 @@ export async function publicRoutes(app: FastifyInstance) {
       // pública e feita pra ser embutida em qualquer origem.
       .header('Cross-Origin-Resource-Policy', 'cross-origin')
       .send(photo.data)
+  })
+
+  // GET /api/public/site/:slug — conteúdo público da landing page da arena
+  // (módulo Landing Page, distinto do link de agendamento). Só devolve algo
+  // se estiver publicada e o tenant ativo.
+  app.get('/site/:slug', async (request, reply) => {
+    const { slug } = request.params as { slug: string }
+    const page = await landingPageService.getPublicLandingPage(slug)
+    if (!page) return reply.status(404).send({ message: 'Página não encontrada' })
+    return reply.send(page)
+  })
+
+  // GET /api/public/landing-photos/:id — bytes da imagem da landing page.
+  // Mesmo motivo de /court-photos/:id: pública de propósito, servida direto
+  // pro <img> sem header de autenticação.
+  app.get('/landing-photos/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const asset = await landingPageService.getAssetRaw(id)
+    if (!asset) return reply.status(404).send({ message: 'Imagem não encontrada' })
+
+    return reply
+      .header('Content-Type', asset.mimeType)
+      .header('Cache-Control', 'public, max-age=31536000, immutable')
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .send(asset.data)
   })
 
   // GET /api/public/booking/:slug/availability — available slots for a court on a date

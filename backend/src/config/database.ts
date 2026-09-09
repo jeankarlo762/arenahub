@@ -36,6 +36,8 @@ const TENANT_MODELS = new Set<string>([
   'RentalPayment',
   'Player',
   'Unit',
+  'LandingPage',
+  'LandingPageAsset',
 ])
 
 // Subconjunto de TENANT_MODELS que também carrega `unitId` (módulo de
@@ -163,7 +165,7 @@ const AUDITABLE_MODELS = new Set<string>([
   'Coupon', 'Promotion',
   'BarProduct', 'BarOrder', 'BarOrderItem', 'BarCategory', 'BarTransaction',
   'Client', 'Rental', 'RentalPayment', 'Player', 'User', 'Tenant', 'PaymentFee', 'Unit',
-  'PipelineLead', 'Contract', 'MasterKey',
+  'PipelineLead', 'Contract', 'MasterKey', 'LandingPage',
 ])
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -175,7 +177,7 @@ const ENTITY_LABELS: Record<string, string> = {
   BarTransaction: 'Transação do bar', Client: 'Cliente', Rental: 'Locação',
   RentalPayment: 'Pagamento de locação', Player: 'Jogador', User: 'Usuário',
   Tenant: 'Arena', PaymentFee: 'Taxa de pagamento', Unit: 'Unidade', PipelineLead: 'Lead do Pipeline',
-  Contract: 'Contrato', MasterKey: 'Chave mestra',
+  Contract: 'Contrato', MasterKey: 'Chave mestra', LandingPage: 'Landing page',
 }
 
 const ACTION_LABELS: Record<string, string> = {

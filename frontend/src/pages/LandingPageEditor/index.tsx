@@ -1,0 +1,264 @@
+import { useEffect, useState, useCallback } from 'react'
+import { Loader2, Globe, ExternalLink, Download, Eye } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { Layout } from '../../components/layout/Layout'
+import { Input } from '../../components/ui/Input'
+import { Textarea } from '../../components/ui/Textarea'
+import { Button } from '../../components/ui/Button'
+import { Spinner } from '../../components/ui/Spinner'
+import { LandingPageView } from '../../components/landing/sections/LandingPageView'
+import * as landingPageApi from '../../api/landingPage.api'
+import * as courtsApi from '../../api/courts.api'
+import { errMsg, getFieldErrors } from '../../utils/apiError'
+import { LandingImagesField } from './LandingImagesField'
+import type { LandingPageAdmin, UpdateLandingPageInput } from '../../types/landingPage'
+import type { LandingCourtPreview, LandingSectionsContent } from '../../components/landing/sections/types'
+
+type FormState = Omit<UpdateLandingPageInput, 'landingSlug'> & { landingSlug: string }
+
+function toFormState(page: LandingPageAdmin): FormState {
+  return {
+    landingSlug: page.landingSlug ?? '',
+    heroTitle: page.heroTitle ?? '',
+    heroSubtitle: page.heroSubtitle ?? '',
+    aboutText: page.aboutText ?? '',
+    themeColor: page.themeColor ?? '#f97316',
+    ctaLabel: page.ctaLabel ?? '',
+    contactPhone: page.contactPhone ?? '',
+    contactEmail: page.contactEmail ?? '',
+    instagram: page.instagram ?? '',
+    whatsapp: page.whatsapp ?? '',
+    address: page.address ?? '',
+    showCourtsHighlight: page.showCourtsHighlight,
+  }
+}
+
+export default function LandingPageEditorPage() {
+  const [page, setPage] = useState<LandingPageAdmin | null>(null)
+  const [form, setForm] = useState<FormState | null>(null)
+  const [courts, setCourts] = useState<LandingCourtPreview[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [publishing, setPublishing] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  const load = useCallback(async () => {
+    try {
+      const data = await landingPageApi.getLandingPage()
+      setPage(data)
+      setForm(toFormState(data))
+    } catch {
+      toast.error('Erro ao carregar a landing page')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    if (!form?.showCourtsHighlight) { setCourts([]); return }
+    courtsApi.listCourts({ active: true })
+      .then((list) => {
+        setCourts(list.map((c) => ({ id: c.id, name: c.name, type: c.type, description: c.description ?? null, photoId: c.photos?.[0]?.id ?? null })))
+      })
+      .catch(() => {})
+  }, [form?.showCourtsHighlight])
+
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((prev) => (prev ? { ...prev, [key]: value } : prev))
+  }
+
+  async function handleSave() {
+    if (!form) return
+    setSaving(true)
+    setFieldErrors({})
+    try {
+      const updated = await landingPageApi.updateLandingPage({
+        ...form,
+        landingSlug: form.landingSlug.trim() || null,
+        contactEmail: form.contactEmail?.trim() || null,
+      })
+      setPage(updated)
+      setForm(toFormState(updated))
+      toast.success('Landing page salva')
+    } catch (err) {
+      const fe = getFieldErrors(err)
+      if (fe) setFieldErrors(fe)
+      toast.error((fe && Object.values(fe)[0]) ?? errMsg(err) ?? 'Erro ao salvar')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleTogglePublish() {
+    if (!page) return
+    setPublishing(true)
+    try {
+      const updated = await landingPageApi.setLandingPagePublished(!page.published)
+      setPage(updated)
+      setForm(toFormState(updated))
+      toast.success(updated.published ? 'Landing page publicada' : 'Landing page despublicada')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar publicação')
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  async function handleExport() {
+    if (!page) return
+    setExporting(true)
+    try {
+      await landingPageApi.exportLandingPageProject(`landing-page-${page.landingSlug ?? 'arena'}.zip`)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao exportar projeto')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  if (loading || !page || !form) {
+    return (
+      <Layout title="Landing Page">
+        <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+      </Layout>
+    )
+  }
+
+  const publicUrl = page.landingSlug ? `${window.location.origin}/site/${page.landingSlug}` : null
+
+  const previewContent: LandingSectionsContent = {
+    tenantName: page.tenantName,
+    heroTitle: form.heroTitle || null,
+    heroSubtitle: form.heroSubtitle || null,
+    aboutText: form.aboutText || null,
+    themeColor: form.themeColor || null,
+    ctaLabel: form.ctaLabel || null,
+    ctaUrl: page.bookingSlug ? `/agendamento/${page.bookingSlug}` : null,
+    contactPhone: form.contactPhone || null,
+    contactEmail: form.contactEmail || null,
+    instagram: form.instagram || null,
+    whatsapp: form.whatsapp || null,
+    address: form.address || null,
+    heroPhotoUrl: page.assets.find((a) => a.kind === 'HERO') ? landingPageApi.landingPhotoUrl(page.assets.find((a) => a.kind === 'HERO')!.id) : null,
+    galleryPhotoUrls: page.assets.filter((a) => a.kind === 'GALLERY').map((a) => landingPageApi.landingPhotoUrl(a.id)),
+    showCourtsHighlight: !!form.showCourtsHighlight,
+    courts,
+  }
+
+  return (
+    <Layout title="Landing Page">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        {/* Formulário */}
+        <div className="flex flex-col gap-6">
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center shrink-0">
+                <Globe size={18} className="text-white" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Endereço público</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500 truncate">
+                  {publicUrl ? publicUrl : 'Defina um endereço e publique para gerar o link'}
+                </p>
+              </div>
+              {publicUrl && page.published && (
+                <a href={publicUrl} target="_blank" rel="noreferrer" className="ml-auto text-gray-400 hover:text-orange-500 shrink-0">
+                  <ExternalLink size={16} />
+                </a>
+              )}
+            </div>
+
+            <Input
+              label="Slug (endereço)"
+              value={form.landingSlug}
+              onChange={(e) => update('landingSlug', e.target.value.toLowerCase())}
+              placeholder="minha-arena"
+              error={fieldErrors.landingSlug}
+            />
+
+            <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800">
+              <div>
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {page.published ? 'Publicada' : 'Não publicada'}
+                </p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">
+                  {page.published ? 'Visível no endereço público acima' : 'Só você vê o preview'}
+                </p>
+              </div>
+              <Button variant={page.published ? 'secondary' : 'primary'} size="sm" onClick={handleTogglePublish} loading={publishing}>
+                {page.published ? 'Despublicar' : 'Publicar'}
+              </Button>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Hero</p>
+            <Input label="Título" value={form.heroTitle ?? ''} onChange={(e) => update('heroTitle', e.target.value)} placeholder={page.tenantName} />
+            <Input label="Subtítulo" value={form.heroSubtitle ?? ''} onChange={(e) => update('heroSubtitle', e.target.value)} />
+            <div className="flex items-end gap-3">
+              <Input label="Cor de destaque" type="color" value={form.themeColor ?? '#f97316'} onChange={(e) => update('themeColor', e.target.value)} className="h-10 p-1 w-16" />
+              <Input label="Texto do botão" value={form.ctaLabel ?? ''} onChange={(e) => update('ctaLabel', e.target.value)} placeholder="Reservar horário" className="flex-1" />
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Sobre</p>
+            <Textarea rows={5} value={form.aboutText ?? ''} onChange={(e) => update('aboutText', e.target.value)} placeholder="Conte a história da arena, diferenciais, estrutura..." />
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Imagens</p>
+            <LandingImagesField assets={page.assets} onChange={load} />
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={!!form.showCourtsHighlight}
+                onChange={(e) => update('showCourtsHighlight', e.target.checked)}
+                className="w-4 h-4 rounded accent-orange-500"
+              />
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Mostrar quadras em destaque</span>
+            </label>
+            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">Puxa automaticamente as quadras ativas cadastradas em Quadras — sem precisar duplicar nada aqui.</p>
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Contato</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input label="Endereço" value={form.address ?? ''} onChange={(e) => update('address', e.target.value)} />
+              <Input label="Telefone" value={form.contactPhone ?? ''} onChange={(e) => update('contactPhone', e.target.value)} />
+              <Input label="E-mail" type="email" value={form.contactEmail ?? ''} onChange={(e) => update('contactEmail', e.target.value)} error={fieldErrors.contactEmail} />
+              <Input label="WhatsApp" value={form.whatsapp ?? ''} onChange={(e) => update('whatsapp', e.target.value)} placeholder="5511999999999" />
+              <Input label="Instagram" value={form.instagram ?? ''} onChange={(e) => update('instagram', e.target.value)} placeholder="@minhaarena" />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 sticky bottom-0 bg-gray-50 dark:bg-gray-950 py-3">
+            <Button variant="secondary" onClick={handleExport} loading={exporting}>
+              <Download size={15} /> Exportar projeto
+            </Button>
+            <Button onClick={handleSave} loading={saving}>
+              {saving ? <Loader2 size={15} className="animate-spin" /> : null}
+              Salvar alterações
+            </Button>
+          </div>
+        </div>
+
+        {/* Preview */}
+        <div className="hidden xl:flex flex-col gap-2">
+          <div className="flex items-center gap-2 text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wide">
+            <Eye size={13} /> Pré-visualização
+          </div>
+          <div className="border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden max-h-[calc(100vh-140px)] overflow-y-auto">
+            <LandingPageView content={previewContent} />
+          </div>
+        </div>
+      </div>
+    </Layout>
+  )
+}

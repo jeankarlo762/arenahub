@@ -22,6 +22,7 @@ import { whatsappRoutes } from './whatsapp.routes'
 import { emailRoutes } from './email.routes'
 import { zapsignRoutes } from './zapsign.routes'
 import { marketingRoutes } from './marketing.routes'
+import { landingPageRoutes } from './landing-page.routes'
 
 export async function registerRoutes(app: FastifyInstance) {
   app.register(authRoutes, { prefix: '/api/auth' })
@@ -47,4 +48,5 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(emailRoutes, { prefix: '/api/email' })
   app.register(zapsignRoutes, { prefix: '/api/zapsign' })
   app.register(marketingRoutes, { prefix: '/api/marketing' })
+  app.register(landingPageRoutes, { prefix: '/api/landing-page' })
 }

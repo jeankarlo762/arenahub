@@ -1,0 +1,178 @@
+import { prisma } from '../config/database'
+import { getTenantId } from '../config/tenant-context'
+import { UpdateLandingPageInput, AddLandingPageAssetInput } from '../schemas/landing-page.schema'
+
+// Mesmos limites já validados em court.service.ts (fotos guardadas como bytea
+// no Postgres — o deploy não tem disco persistente).
+export const MAX_GALLERY_PHOTOS = 8
+export const MAX_ASSET_BYTES = 3 * 1024 * 1024
+const ALLOWED_ASSET_MIME = ['image/jpeg', 'image/png', 'image/webp']
+
+function currentTenantId(): string {
+  const tenantId = getTenantId()
+  if (!tenantId) throw Object.assign(new Error('Contexto de arena ausente'), { statusCode: 403 })
+  return tenantId
+}
+
+/** Cria a linha da landing page na primeira vez que o ADMIN abre o editor. */
+export async function getOrCreateLandingPage(tenantId: string) {
+  const existing = await prisma.landingPage.findUnique({
+    where: { tenantId },
+    include: { assets: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] } },
+  })
+  if (existing) return existing
+
+  return prisma.landingPage.create({
+    data: { tenantId },
+    include: { assets: true },
+  })
+}
+
+/** Painel do ADMIN — landing page + slug/bookingSlug do tenant (pra montar o CTA). */
+export async function getLandingPageForAdmin() {
+  const tenantId = currentTenantId()
+  const [landingPage, tenant] = await Promise.all([
+    getOrCreateLandingPage(tenantId),
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { landingSlug: true, bookingSlug: true, name: true } }),
+  ])
+  return { ...landingPage, landingSlug: tenant?.landingSlug ?? null, bookingSlug: tenant?.bookingSlug ?? null, tenantName: tenant?.name ?? '' }
+}
+
+export async function updateLandingPageContent(input: UpdateLandingPageInput) {
+  const tenantId = currentTenantId()
+  const { landingSlug, ...content } = input
+
+  if (landingSlug !== undefined) {
+    try {
+      await prisma.tenant.update({ where: { id: tenantId }, data: { landingSlug: landingSlug || null } })
+    } catch (err: unknown) {
+      const e = err as { code?: string }
+      if (e.code === 'P2002') {
+        throw Object.assign(new Error('Este endereço já está em uso por outra arena'), { statusCode: 409 })
+      }
+      throw err
+    }
+  }
+
+  await getOrCreateLandingPage(tenantId)
+  const emailValue = content.contactEmail === '' ? null : content.contactEmail
+  await prisma.landingPage.update({
+    where: { tenantId },
+    data: { ...content, contactEmail: emailValue },
+  })
+
+  return getLandingPageForAdmin()
+}
+
+export async function setPublished(published: boolean) {
+  const tenantId = currentTenantId()
+  if (published) {
+    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { landingSlug: true } })
+    if (!tenant?.landingSlug) {
+      throw Object.assign(new Error('Defina um endereço (slug) antes de publicar'), { statusCode: 400 })
+    }
+  }
+  await getOrCreateLandingPage(tenantId)
+  await prisma.landingPage.update({ where: { tenantId }, data: { published } })
+  return getLandingPageForAdmin()
+}
+
+export async function addAsset(input: AddLandingPageAssetInput) {
+  const tenantId = currentTenantId()
+  const landingPage = await getOrCreateLandingPage(tenantId)
+
+  if (!ALLOWED_ASSET_MIME.includes(input.mimeType)) {
+    throw Object.assign(new Error('Formato inválido. Use JPG, PNG ou WEBP'), { statusCode: 400 })
+  }
+  const buffer = Buffer.from(input.data, 'base64')
+  if (buffer.length === 0) {
+    throw Object.assign(new Error('Arquivo vazio'), { statusCode: 400 })
+  }
+  if (buffer.length > MAX_ASSET_BYTES) {
+    throw Object.assign(new Error('Imagem muito grande (máximo 3 MB)'), { statusCode: 400 })
+  }
+
+  if (input.kind === 'HERO') {
+    // Só uma imagem de capa — substitui a anterior.
+    await prisma.landingPageAsset.deleteMany({ where: { landingPageId: landingPage.id, kind: 'HERO' } })
+  } else {
+    const count = await prisma.landingPageAsset.count({ where: { landingPageId: landingPage.id, kind: 'GALLERY' } })
+    if (count >= MAX_GALLERY_PHOTOS) {
+      throw Object.assign(new Error(`Limite de ${MAX_GALLERY_PHOTOS} fotos na galeria atingido`), { statusCode: 409 })
+    }
+  }
+
+  const sortOrder = input.kind === 'GALLERY'
+    ? await prisma.landingPageAsset.count({ where: { landingPageId: landingPage.id, kind: 'GALLERY' } })
+    : 0
+
+  return prisma.landingPageAsset.create({
+    data: { landingPageId: landingPage.id, kind: input.kind, mimeType: input.mimeType, data: buffer, sortOrder },
+    select: { id: true, kind: true, mimeType: true, sortOrder: true, createdAt: true },
+  })
+}
+
+export async function removeAsset(assetId: string) {
+  const tenantId = currentTenantId()
+  const landingPage = await getOrCreateLandingPage(tenantId)
+  const deleted = await prisma.landingPageAsset.deleteMany({ where: { id: assetId, landingPageId: landingPage.id } })
+  if (deleted.count === 0) {
+    throw Object.assign(new Error('Imagem não encontrada'), { statusCode: 404 })
+  }
+}
+
+/** Bytes da imagem — rota pública, sem contexto de tenant. */
+export async function getAssetRaw(assetId: string) {
+  return prisma.landingPageAsset.findUnique({ where: { id: assetId }, select: { mimeType: true, data: true } })
+}
+
+/**
+ * Conteúdo público de /site/:slug — só devolve algo se a página estiver
+ * publicada e o tenant ativo. Junta as quadras em destaque ao vivo quando
+ * showCourtsHighlight está ligado, sem duplicar esse dado na landing page.
+ */
+export async function getPublicLandingPage(slug: string) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { landingSlug: slug },
+    select: { id: true, name: true, active: true, bookingSlug: true },
+  })
+  if (!tenant || !tenant.active) return null
+
+  const landingPage = await prisma.landingPage.findUnique({
+    where: { tenantId: tenant.id },
+    include: { assets: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] } },
+  })
+  if (!landingPage || !landingPage.published) return null
+
+  let courts: { id: string; name: string; type: string; description: string | null; photoId: string | null }[] = []
+  if (landingPage.showCourtsHighlight) {
+    const activeCourts = await prisma.court.findMany({
+      where: { tenantId: tenant.id, active: true, deletedAt: null },
+      select: {
+        id: true, name: true, type: true, description: true,
+        photos: { select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], take: 1 },
+      },
+      orderBy: { name: 'asc' },
+      take: 12,
+    })
+    courts = activeCourts.map((c) => ({ id: c.id, name: c.name, type: c.type, description: c.description, photoId: c.photos[0]?.id ?? null }))
+  }
+
+  return {
+    tenantName: tenant.name,
+    bookingSlug: tenant.bookingSlug,
+    heroTitle: landingPage.heroTitle,
+    heroSubtitle: landingPage.heroSubtitle,
+    aboutText: landingPage.aboutText,
+    themeColor: landingPage.themeColor,
+    ctaLabel: landingPage.ctaLabel,
+    contactPhone: landingPage.contactPhone,
+    contactEmail: landingPage.contactEmail,
+    instagram: landingPage.instagram,
+    whatsapp: landingPage.whatsapp,
+    address: landingPage.address,
+    hero: landingPage.assets.find((a) => a.kind === 'HERO') ? { id: landingPage.assets.find((a) => a.kind === 'HERO')!.id } : null,
+    gallery: landingPage.assets.filter((a) => a.kind === 'GALLERY').map((a) => ({ id: a.id })),
+    courts,
+  }
+}
