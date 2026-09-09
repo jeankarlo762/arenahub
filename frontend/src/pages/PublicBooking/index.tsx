@@ -56,6 +56,20 @@ interface AvailabilitySlot {
   periodLabel?: string | null
 }
 
+// Faixa de horário ativa cujo preço fechado só vale quando o cliente
+// seleciona o intervalo INTEIRO dela de uma vez (ver time-period.service.ts,
+// resolveBookingPricing) — não aparece nos cards individuais, só é usado pra
+// mostrar/cobrar o valor certo quando a seleção bater exatamente com ela.
+interface PublicPackage {
+  id: string
+  startTime: string
+  endTime: string
+  label: string | null
+  premium: boolean
+  price: number
+  available: boolean
+}
+
 type Step = 'booking' | 'form' | 'success'
 
 const WEEKDAY_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
@@ -100,8 +114,13 @@ export default function PublicBookingPage() {
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
   const [selectedDate, setSelectedDate] = useState('')
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
+  const [packages, setPackages] = useState<PublicPackage[]>([])
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedTimes, setSelectedTimes] = useState<string[]>([])
+  // Individual: cada horário com seu próprio preço. Faixa promocional: um
+  // pacote fechado (intervalo inteiro + preço fixo). Um exclui o outro.
+  const [mode, setMode] = useState<'package' | 'individual'>('individual')
+  const [selectedPackageIds, setSelectedPackageIds] = useState<string[]>([])
 
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -167,9 +186,17 @@ export default function PublicBookingPage() {
       const res = await publicApi.get(`/public/booking/${slug}/availability`, {
         params: { courtId: selectedCourt.id, date: selectedDate },
       })
+      const loadedPackages: PublicPackage[] = res.data.packages ?? []
       setSlots(res.data.slots ?? [])
+      setPackages(loadedPackages)
+      // Faixa promocional é a aba padrão quando a quadra/data tem alguma —
+      // senão cai em Individual, que sempre tem conteúdo.
+      setMode(loadedPackages.some((p) => p.available) ? 'package' : 'individual')
+      setSelectedTimes([])
+      setSelectedPackageIds([])
     } catch {
       setSlots([])
+      setPackages([])
       toast.error('Erro ao carregar horários')
     } finally {
       setSlotsLoading(false)
@@ -188,11 +215,38 @@ export default function PublicBookingPage() {
     )
   }
 
+  function togglePackage(id: string) {
+    setSelectedPackageIds((prev) =>
+      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id],
+    )
+  }
+
+  function switchMode(next: 'package' | 'individual') {
+    if (next === mode) return
+    setMode(next)
+    setSelectedTimes([])
+    setSelectedPackageIds([])
+  }
+
   // Horários cujo início já passou não fazem sentido pro cliente escolher —
   // somem da lista em vez de aparecer desabilitados como "Encerrado".
   const visibleSlots = slots.filter((s) => !isSlotPast(selectedDate, s.startTime))
   const chosenSlots = visibleSlots.filter((s) => selectedTimes.includes(s.startTime))
-  const totalPrice = chosenSlots.reduce((sum, s) => sum + Number(s.price || 0), 0)
+  const chosenPackages = packages.filter((p) => selectedPackageIds.includes(p.id))
+
+  // Forma comum pra exibir a seleção independente da aba ativa (Individual
+  // ou Faixa promocional) — cada uma alimenta os mesmos campos.
+  const selectionItems = mode === 'package'
+    ? chosenPackages.map((p) => ({
+        startTime: p.startTime, endTime: p.endTime, price: p.price, basePrice: p.price,
+        premium: p.premium, promo: false, promoLabel: null as string | null, label: p.label,
+      }))
+    : chosenSlots.map((s) => ({
+        startTime: s.startTime, endTime: s.endTime, price: Number(s.price || 0), basePrice: Number(s.basePrice || 0),
+        premium: s.premium, promo: s.promo, promoLabel: s.promoLabel ?? null, label: s.periodLabel ?? null,
+      }))
+
+  const totalPrice = selectionItems.reduce((sum, s) => sum + s.price, 0)
   const couponDiscount = coupon ? Math.min(coupon.discountAmount, totalPrice) : 0
   const totalWithCoupon = Math.max(0, totalPrice - couponDiscount)
 
@@ -209,7 +263,7 @@ export default function PublicBookingPage() {
   useEffect(() => {
     setCoupon(null)
     setCouponError(null)
-  }, [selectedTimes, selectedCourt, selectedDate])
+  }, [selectedTimes, selectedPackageIds, selectedCourt, selectedDate])
 
   async function handleApplyCoupon() {
     const code = couponInput.trim().toUpperCase()
@@ -254,22 +308,22 @@ export default function PublicBookingPage() {
 
   async function handleSubmit() {
     if (!validateForm()) return
-    if (chosenSlots.length === 0 || !selectedCourt || !slug) return
+    if (selectionItems.length === 0 || !selectedCourt || !slug) return
     setSubmitting(true)
     try {
-      // Uma única chamada cobrindo todos os horários selecionados — o
-      // backend valida/cria cada um e manda uma notificação consolidada.
+      // Uma única chamada cobrindo todos os horários/pacotes selecionados —
+      // o backend valida/cria cada um e manda uma notificação consolidada.
       const { results, couponError: batchCouponError } = await createBookingBatchWithCoupon(
         slug,
-        chosenSlots.map((slot, index) => ({
+        selectionItems.map((item, index) => ({
           courtId: selectedCourt.id,
           date: selectedDate,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
+          startTime: item.startTime,
+          endTime: item.endTime,
           customerName: name.trim(),
           customerPhone: phone,
           customerEmail: email.trim() || undefined,
-          totalPrice: slot.price,
+          totalPrice: item.price,
           // O cupom vale para o lote inteiro — vai só no primeiro item.
           ...(index === 0 && coupon ? { couponCode: coupon.code } : {}),
         })),
@@ -415,7 +469,91 @@ export default function PublicBookingPage() {
               </p>
             )}
 
-            {slotsLoading ? (
+            {/* Horário: faixa promocional (pacote fechado) ou individual (cada
+                horário com seu próprio preço) — um exclui o outro na seleção. */}
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-500 shrink-0">Horário:</span>
+              <div className="flex-1 grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => switchMode('package')}
+                  className={`rounded-full py-2 text-sm font-semibold transition-colors ${
+                    mode === 'package' ? 'bg-red-600 text-white' : 'bg-white border border-gray-200 text-gray-500'
+                  }`}
+                >
+                  Faixa promocional
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchMode('individual')}
+                  className={`rounded-full py-2 text-sm font-semibold transition-colors ${
+                    mode === 'individual' ? 'bg-red-600 text-white' : 'bg-white border border-gray-200 text-gray-500'
+                  }`}
+                >
+                  Individual
+                </button>
+              </div>
+            </div>
+
+            {mode === 'package' && (
+              slotsLoading ? (
+                <div className="flex justify-center py-8"><Spinner size="lg" className="text-orange-500" /></div>
+              ) : packages.length === 0 ? (
+                <p className="text-sm text-gray-400 text-center py-8">Nenhuma faixa promocional disponível para esta quadra.</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {packages.map((pkg) => {
+                    const isSelected = selectedPackageIds.includes(pkg.id)
+                    const disabled = !pkg.available
+                    return (
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => !disabled && togglePackage(pkg.id)}
+                        className={`w-full flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
+                          disabled
+                            ? 'bg-gray-50 border-gray-100 cursor-not-allowed'
+                            : isSelected
+                            ? 'bg-orange-50 border-orange-400 shadow-sm'
+                            : 'bg-white border-gray-200 hover:border-orange-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
+                            isSelected ? 'bg-green-500' : 'border-2 border-gray-300'
+                          }`}>
+                            {isSelected && <Check size={13} className="text-white" />}
+                          </span>
+                          <div className="min-w-0">
+                            <p className={`font-semibold text-sm ${disabled ? 'text-gray-300' : 'text-gray-900'}`}>
+                              {pkg.label ?? `${pkg.startTime} - ${pkg.endTime}`}
+                            </p>
+                            <span className={`text-[11px] ${disabled ? 'text-gray-300' : 'text-gray-400'}`}>
+                              {pkg.startTime} às {pkg.endTime}
+                            </span>
+                            {pkg.premium && !disabled && (
+                              <span className="inline-flex items-center gap-0.5 ml-2 text-[10px] font-bold uppercase text-amber-600">
+                                <Flame size={9} /> Mais desejado
+                              </span>
+                            )}
+                            {disabled && <span className="block text-[11px] text-gray-300">Indisponível</span>}
+                          </div>
+                        </div>
+                        {Number(pkg.price) > 0 && (
+                          <p className={`font-bold text-sm shrink-0 ${disabled ? 'text-gray-300' : 'text-gray-900'}`}>
+                            {brl(Number(pkg.price))}
+                          </p>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            )}
+
+            {mode === 'individual' && (
+            slotsLoading ? (
               <div className="flex justify-center py-8"><Spinner size="lg" className="text-orange-500" /></div>
             ) : visibleSlots.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-8">Nenhum horário disponível para esta data.</p>
@@ -514,10 +652,10 @@ export default function PublicBookingPage() {
                   )
                 })}
               </div>
-            )}
+            ))}
 
             {/* Sticky summary bar */}
-            {selectedTimes.length > 0 && (
+            {selectionItems.length > 0 && (
               <div className="fixed bottom-0 left-0 right-0 px-4 pb-4 pt-3 bg-gradient-to-t from-white via-white/95 to-transparent">
                 <button
                   type="button"
@@ -526,12 +664,15 @@ export default function PublicBookingPage() {
                 >
                   <div className="text-left min-w-0">
                     <p className="text-sm font-bold truncate">
-                      {chosenSlots.length === 1
-                        ? `${chosenSlots[0].startTime} às ${chosenSlots[0].endTime}`
-                        : [...chosenSlots].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((s) => s.startTime).join(', ')}
+                      {selectionItems.length === 1
+                        ? `${selectionItems[0].startTime} às ${selectionItems[0].endTime}`
+                        : [...selectionItems].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((s) => s.startTime).join(', ')}
                     </p>
                     <p className="text-xs text-white/80">
-                      {chosenSlots.length > 1 ? `${chosenSlots.length} horários · ` : ''}{brl(totalPrice)}
+                      {mode === 'package' && selectionItems.length === 1
+                        ? `${selectionItems[0].label ?? 'Pacote fechado'} · `
+                        : (selectionItems.length > 1 ? `${selectionItems.length} horários · ` : '')}
+                      {brl(totalPrice)}
                     </p>
                   </div>
                   <span className="flex items-center gap-1 font-semibold text-sm shrink-0">
@@ -544,7 +685,7 @@ export default function PublicBookingPage() {
         )}
 
         {/* Step: Form */}
-        {step === 'form' && selectedCourt && chosenSlots.length > 0 && (
+        {step === 'form' && selectedCourt && selectionItems.length > 0 && (
           <div className="flex flex-col gap-4">
             <BackButton onClick={() => setStep('booking')} />
 
@@ -557,7 +698,7 @@ export default function PublicBookingPage() {
                 <div className="flex justify-between gap-3">
                   <span className="text-gray-500 shrink-0">Horários (início às término)</span>
                   <span className="font-medium text-gray-900 text-right">
-                    {chosenSlots.map((s) => (
+                    {selectionItems.map((s) => (
                       <span key={s.startTime} className="inline-flex items-center gap-0.5 ml-1 whitespace-nowrap">
                         {s.premium && <Flame size={11} className="text-amber-500" />}
                         {s.startTime} às {s.endTime}
@@ -565,11 +706,19 @@ export default function PublicBookingPage() {
                     ))}
                   </span>
                 </div>
-                {chosenSlots.some((s) => s.promo) && (
+                {mode === 'package' && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Pacote</span>
+                    <span className="font-medium text-orange-600">
+                      {selectionItems.map((s) => s.label ?? 'Preço fechado').join(', ')}
+                    </span>
+                  </div>
+                )}
+                {selectionItems.some((s) => s.promo) && (
                   <div className="flex justify-between">
                     <span className="text-gray-500">Economia</span>
                     <span className="font-medium text-green-600">
-                      {brl(chosenSlots.reduce((sum, s) => sum + (s.promo ? Number(s.basePrice) - Number(s.price) : 0), 0))}
+                      {brl(selectionItems.reduce((sum, s) => sum + (s.promo ? s.basePrice - s.price : 0), 0))}
                     </span>
                   </div>
                 )}
@@ -688,7 +837,7 @@ export default function PublicBookingPage() {
               className="w-full rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
             >
               <CheckCircle size={18} />
-              Confirmar {chosenSlots.length > 1 ? `${chosenSlots.length} horários` : 'agendamento'}
+              Confirmar {selectionItems.length > 1 ? `${selectionItems.length} horários` : 'agendamento'}
               {totalWithCoupon > 0 ? ` · ${brl(totalWithCoupon)}` : ''}
             </Button>
           </div>

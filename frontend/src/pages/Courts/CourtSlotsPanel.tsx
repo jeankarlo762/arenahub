@@ -3,14 +3,14 @@ import { ChevronDown, ChevronUp, X, Phone, User, Flame, Tag } from 'lucide-react
 import { Spinner } from '../../components/ui/Spinner'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
-import type { Court, AvailabilitySlot, SlotBookingInfo } from '../../types/court'
+import type { Court, AvailabilitySlot, AvailabilityPackage, SlotBookingInfo } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 import { toInputDate, isSlotPast, timesOverlap } from '../../utils/date'
 import { formatCurrency, formatDuration } from '../../utils/format'
 
 interface CourtSlotsPanelProps {
   court: Court
-  onBookSlots?: (court: Court, date: string, slots: AvailabilitySlot[]) => void
+  onBookSlots?: (court: Court, date: string, slots: AvailabilitySlot[], packageIds?: string[]) => void
   refreshKey?: number
 }
 
@@ -18,7 +18,12 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
   const [open, setOpen] = useState(true)
   const [date, setDate] = useState(toInputDate(new Date()))
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
+  const [packages, setPackages] = useState<AvailabilityPackage[]>([])
   const [selectedTimes, setSelectedTimes] = useState<string[]>([])
+  // Individual: cada horário com seu próprio preço. Faixa promocional: um
+  // pacote fechado (intervalo inteiro + preço fixo). Um exclui o outro.
+  const [mode, setMode] = useState<'package' | 'individual'>('individual')
+  const [selectedPackageIds, setSelectedPackageIds] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [quickLoading, setQuickLoading] = useState(false)
   const [closed, setClosed] = useState(false)
@@ -75,16 +80,23 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
     setClosed(false)
     setPopup(null)
     setSelectedTimes([])
+    setSelectedPackageIds([])
     try {
       const av = await courtsApi.getCourtAvailability(court.id, date)
       if (!av.available) {
         setClosed(true)
         setSlots([])
+        setPackages([])
         setQuickAvailable(0)
         setQuickTotal(0)
       } else {
         const s = av.slots ?? []
+        const loadedPackages = av.packages ?? []
         setSlots(s)
+        setPackages(loadedPackages)
+        // Faixa promocional é a aba padrão quando a quadra/data tem alguma —
+        // senão cai em Individual, que sempre tem conteúdo.
+        setMode(loadedPackages.some((p) => p.available) ? 'package' : 'individual')
         // Keep the collapsed badge in sync without a second request
         if (date === toInputDate(new Date())) {
           const visible = s.filter((sl) => !isSlotPast(date, sl.startTime))
@@ -94,6 +106,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
       }
     } catch {
       setSlots([])
+      setPackages([])
     } finally {
       setLoading(false)
     }
@@ -103,6 +116,20 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
   // da lista em vez de aparecer desabilitados (mesma regra do link público).
   const visibleSlots = slots.filter((s) => !isSlotPast(date, s.startTime))
   const chosenSlots = visibleSlots.filter((s) => selectedTimes.includes(s.startTime))
+  const chosenPackages = packages.filter((p) => selectedPackageIds.includes(p.id))
+
+  function switchMode(next: 'package' | 'individual') {
+    if (next === mode) return
+    setMode(next)
+    setSelectedTimes([])
+    setSelectedPackageIds([])
+  }
+
+  function togglePackage(id: string) {
+    setSelectedPackageIds((prev) =>
+      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id],
+    )
+  }
 
   function handleSlotClick(slot: AvailabilitySlot, coveredBySelection: boolean, e: React.MouseEvent<HTMLButtonElement>) {
     if (slot.available) {
@@ -128,6 +155,11 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
   }
 
   function handleAgendar() {
+    if (mode === 'package') {
+      if (chosenPackages.length === 0) return
+      onBookSlots?.(court, date, [], chosenPackages.map((p) => p.id))
+      return
+    }
     const chosen = chosenSlots
     if (chosen.length === 0) return
     onBookSlots?.(court, date, chosen)
@@ -135,8 +167,11 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
 
   const available = visibleSlots.filter((s) => s.available).length
   const total = visibleSlots.length
-  // Total da seleção pelo valor de cada horário (faixa/promoção da arena).
-  const selectedTotal = chosenSlots.reduce((sum, s) => sum + Number(s.price ?? 0), 0)
+  const selectionCount = mode === 'package' ? chosenPackages.length : chosenSlots.length
+  // Total da seleção — individual (cada horário) ou faixa (pacote fechado).
+  const selectedTotal = mode === 'package'
+    ? chosenPackages.reduce((sum, p) => sum + Number(p.price ?? 0), 0)
+    : chosenSlots.reduce((sum, s) => sum + Number(s.price ?? 0), 0)
 
   const quickBadge = () => {
     if (quickLoading) return <Spinner size="sm" className="text-gray-400 dark:text-gray-500" />
@@ -189,6 +224,29 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
             </p>
           )}
 
+          {!loading && !closed && (
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => switchMode('package')}
+                className={`rounded-full py-1 text-[11px] font-semibold transition-colors ${
+                  mode === 'package' ? 'bg-red-600 text-white' : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400'
+                }`}
+              >
+                Faixa promocional
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('individual')}
+                className={`rounded-full py-1 text-[11px] font-semibold transition-colors ${
+                  mode === 'individual' ? 'bg-red-600 text-white' : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400'
+                }`}
+              >
+                Individual
+              </button>
+            </div>
+          )}
+
           {loading ? (
             <div className="flex justify-center py-4">
               <Spinner size="sm" className="text-orange-500" />
@@ -197,6 +255,41 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
             <p className="text-xs text-center text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
               Quadra fechada neste dia
             </p>
+          ) : mode === 'package' ? (
+            packages.length === 0 ? (
+              <p className="text-xs text-center text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                Nenhuma faixa promocional disponível nesta data
+              </p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {packages.map((pkg) => {
+                  const isSelected = selectedPackageIds.includes(pkg.id)
+                  const disabled = !pkg.available
+                  return (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => !disabled && togglePackage(pkg.id)}
+                      className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium transition-colors ${
+                        disabled
+                          ? 'bg-gray-100 dark:bg-gray-700 text-gray-300 dark:text-gray-600 border border-gray-200 dark:border-gray-700 cursor-not-allowed'
+                          : isSelected
+                            ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
+                            : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1 min-w-0">
+                        {pkg.premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
+                        <span className="truncate">{pkg.label ?? `${pkg.startTime} - ${pkg.endTime}`}</span>
+                        {disabled && <span className="text-[10px] shrink-0">(indisponível)</span>}
+                      </span>
+                      {Number(pkg.price) > 0 && <span className="shrink-0">{formatCurrency(Number(pkg.price))}</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            )
           ) : visibleSlots.length === 0 ? (
             <p className="text-xs text-center text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
               Nenhum horário configurado
@@ -273,7 +366,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
             </div>
           )}
 
-          {selectedTimes.length > 0 && (
+          {selectionCount > 0 && (
             <div className="flex flex-col gap-2">
               {selectedTotal > 0 && (
                 <p className="text-xs text-center text-gray-500 dark:text-gray-400">
@@ -282,11 +375,11 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                 </p>
               )}
               <div className="flex items-center gap-2">
-                <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={() => setSelectedTimes([])}>
+                <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={() => { setSelectedTimes([]); setSelectedPackageIds([]) }}>
                   Limpar
                 </Button>
                 <Button type="button" variant="primary" size="sm" className="flex-1" onClick={handleAgendar}>
-                  Agendar {selectedTimes.length > 1 ? `(${selectedTimes.length})` : ''}
+                  Agendar {selectionCount > 1 ? `(${selectionCount})` : ''}
                 </Button>
               </div>
             </div>

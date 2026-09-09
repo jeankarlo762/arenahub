@@ -38,7 +38,7 @@ export default function CourtsPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [bookingFormOpen, setBookingFormOpen] = useState(false)
-  const [bookingPreSelect, setBookingPreSelect] = useState<{ courtId: string; date: string; startTimes: string[] } | undefined>()
+  const [bookingPreSelect, setBookingPreSelect] = useState<{ courtId: string; date: string; startTimes: string[]; packageIds?: string[] } | undefined>()
   const [slotsRefreshKey, setSlotsRefreshKey] = useState(0)
   const [occupancyByCourtId, setOccupancyByCourtId] = useState<Record<string, CurrentBooking | null>>({})
   const [columns, setColumns] = useState<CourtColumns>(readStoredColumns)
@@ -79,8 +79,8 @@ export default function CourtsPage() {
     localStorage.setItem(COLUMNS_STORAGE_KEY, String(value))
   }
 
-  function handleBookSlots(court: Court, date: string, slots: AvailabilitySlot[]) {
-    setBookingPreSelect({ courtId: court.id, date, startTimes: slots.map((s) => s.startTime) })
+  function handleBookSlots(court: Court, date: string, slots: AvailabilitySlot[], packageIds?: string[]) {
+    setBookingPreSelect({ courtId: court.id, date, startTimes: slots.map((s) => s.startTime), packageIds })
     setBookingFormOpen(true)
   }
 

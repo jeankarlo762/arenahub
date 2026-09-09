@@ -1,8 +1,8 @@
 import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
-import { generateSlots, timeToMinutes } from '../utils/date'
+import { generateSlots, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
-import { getActivePeriods, resolveSlotPricing } from './time-period.service'
+import { getActivePeriods, resolveSlotPricing, resolveBookingPricing } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
 import {
   listCourtDiscountPromotions,
@@ -288,6 +288,45 @@ export async function getCourtAvailability(courtId: string, date: string, option
     }
   })
 
+  // "Pacotes" fechados: faixas de horário ativas cujo valor só se aplica
+  // quando o cliente escolhe o intervalo INTEIRO de uma vez (ver
+  // resolveBookingPricing) — expostos à parte pra o link público mostrar o
+  // preço fechado certo quando a seleção bater exatamente com uma faixa,
+  // em vez de somar os horários individuais.
+  const packages = periods
+    .filter((p) => p.active)
+    .filter((p) => p.courtId === null || p.courtId === court.id)
+    .filter((p) => p.weekdays.length === 0 || p.weekdays.includes(dayOfWeek))
+    .filter((p) =>
+      timeToMinutes(p.startTime) >= timeToMinutes(hours.openTime) &&
+      closingTimeToMinutes(p.endTime) <= closingTimeToMinutes(hours.closeTime),
+    )
+    .map((p) => {
+      const pkgStartMin = timeToMinutes(p.startTime)
+      const pkgEndMin = closingTimeToMinutes(p.endTime)
+      const hasBookingConflict = existingBookings.some(
+        (b) => pkgStartMin < timeToMinutes(b.endTime) && pkgEndMin > timeToMinutes(b.startTime),
+      )
+      const hasRentalConflict = todayRentals.some((r) => {
+        try {
+          const rSlots: { startTime: string; endTime: string }[] = JSON.parse(r.slots)
+          return rSlots.some((rs) => pkgStartMin < timeToMinutes(rs.endTime) && pkgEndMin > timeToMinutes(rs.startTime))
+        } catch {
+          return false
+        }
+      })
+      const pricing = resolveBookingPricing(periods, court, dayOfWeek, p.startTime, p.endTime, undefined, slotOverrides)
+      return {
+        id: p.id,
+        startTime: p.startTime,
+        endTime: p.endTime,
+        label: p.label,
+        premium: p.premium,
+        price: pricing.totalPrice,
+        available: !hasBookingConflict && !hasRentalConflict,
+      }
+    })
+
   return {
     available: true,
     court: { id: court.id, name: court.name },
@@ -295,6 +334,7 @@ export async function getCourtAvailability(courtId: string, date: string, option
     slotMinutes,
     pricePerSlot: Number(court.pricePerSlot),
     slots: slotsWithStatus,
+    packages,
   }
 }
 
