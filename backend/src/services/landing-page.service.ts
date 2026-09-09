@@ -14,6 +14,18 @@ function currentTenantId(): string {
   return tenantId
 }
 
+/** Parse seguro de listas guardadas como JSON em coluna String (mesmo padrão
+ * de Tenant.modulesConfig) — nunca quebra a resposta se vier nulo/inválido. */
+function parseListField<T>(json: string | null): T[] {
+  if (!json) return []
+  try {
+    const parsed = JSON.parse(json)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
 /** Cria a linha da landing page na primeira vez que o ADMIN abre o editor. */
 export async function getOrCreateLandingPage(tenantId: string) {
   const existing = await prisma.landingPage.findUnique({
@@ -35,12 +47,20 @@ export async function getLandingPageForAdmin() {
     getOrCreateLandingPage(tenantId),
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { landingSlug: true, bookingSlug: true, name: true } }),
   ])
-  return { ...landingPage, landingSlug: tenant?.landingSlug ?? null, bookingSlug: tenant?.bookingSlug ?? null, tenantName: tenant?.name ?? '' }
+  const { differentialsJson, testimonialsJson, ...rest } = landingPage
+  return {
+    ...rest,
+    differentials: parseListField<{ title: string; description: string }>(differentialsJson),
+    testimonials: parseListField<{ text: string; author: string }>(testimonialsJson),
+    landingSlug: tenant?.landingSlug ?? null,
+    bookingSlug: tenant?.bookingSlug ?? null,
+    tenantName: tenant?.name ?? '',
+  }
 }
 
 export async function updateLandingPageContent(input: UpdateLandingPageInput) {
   const tenantId = currentTenantId()
-  const { landingSlug, ...content } = input
+  const { landingSlug, differentials, testimonials, ...content } = input
 
   if (landingSlug !== undefined) {
     try {
@@ -58,7 +78,12 @@ export async function updateLandingPageContent(input: UpdateLandingPageInput) {
   const emailValue = content.contactEmail === '' ? null : content.contactEmail
   await prisma.landingPage.update({
     where: { tenantId },
-    data: { ...content, contactEmail: emailValue },
+    data: {
+      ...content,
+      contactEmail: emailValue,
+      ...(differentials !== undefined ? { differentialsJson: JSON.stringify(differentials) } : {}),
+      ...(testimonials !== undefined ? { testimonialsJson: JSON.stringify(testimonials) } : {}),
+    },
   })
 
   return getLandingPageForAdmin()
@@ -92,9 +117,9 @@ export async function addAsset(input: AddLandingPageAssetInput) {
     throw Object.assign(new Error('Imagem muito grande (máximo 3 MB)'), { statusCode: 400 })
   }
 
-  if (input.kind === 'HERO') {
-    // Só uma imagem de capa — substitui a anterior.
-    await prisma.landingPageAsset.deleteMany({ where: { landingPageId: landingPage.id, kind: 'HERO' } })
+  if (input.kind === 'HERO' || input.kind === 'LOGO') {
+    // Só uma imagem de capa/logo — substitui a anterior.
+    await prisma.landingPageAsset.deleteMany({ where: { landingPageId: landingPage.id, kind: input.kind } })
   } else {
     const count = await prisma.landingPageAsset.count({ where: { landingPageId: landingPage.id, kind: 'GALLERY' } })
     if (count >= MAX_GALLERY_PHOTOS) {
@@ -144,18 +169,25 @@ export async function getPublicLandingPage(slug: string) {
   })
   if (!landingPage || !landingPage.published) return null
 
-  let courts: { id: string; name: string; type: string; description: string | null; photoId: string | null }[] = []
+  let courts: { id: string; name: string; type: string; description: string | null; photoId: string | null; pricePerSlot: number | null }[] = []
   if (landingPage.showCourtsHighlight) {
     const activeCourts = await prisma.court.findMany({
       where: { tenantId: tenant.id, active: true, deletedAt: null },
       select: {
-        id: true, name: true, type: true, description: true,
+        id: true, name: true, type: true, description: true, pricePerSlot: true,
         photos: { select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], take: 1 },
       },
       orderBy: { name: 'asc' },
       take: 12,
     })
-    courts = activeCourts.map((c) => ({ id: c.id, name: c.name, type: c.type, description: c.description, photoId: c.photos[0]?.id ?? null }))
+    courts = activeCourts.map((c) => ({
+      id: c.id,
+      name: c.name,
+      type: c.type,
+      description: c.description,
+      photoId: c.photos[0]?.id ?? null,
+      pricePerSlot: c.pricePerSlot ? Number(c.pricePerSlot) : null,
+    }))
   }
 
   return {
@@ -172,7 +204,10 @@ export async function getPublicLandingPage(slug: string) {
     whatsapp: landingPage.whatsapp,
     address: landingPage.address,
     hero: landingPage.assets.find((a) => a.kind === 'HERO') ? { id: landingPage.assets.find((a) => a.kind === 'HERO')!.id } : null,
+    logo: landingPage.assets.find((a) => a.kind === 'LOGO') ? { id: landingPage.assets.find((a) => a.kind === 'LOGO')!.id } : null,
     gallery: landingPage.assets.filter((a) => a.kind === 'GALLERY').map((a) => ({ id: a.id })),
     courts,
+    differentials: parseListField<{ title: string; description: string }>(landingPage.differentialsJson),
+    testimonials: parseListField<{ text: string; author: string }>(landingPage.testimonialsJson),
   }
 }

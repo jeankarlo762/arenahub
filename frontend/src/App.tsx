@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-
 import { Toaster } from 'react-hot-toast'
 import { useEffect } from 'react'
 import { PrivacyBanner } from './components/ui/PrivacyBanner'
+import { Spinner } from './components/ui/Spinner'
 import { useAuthStore } from './store/auth.store'
 import * as authApi from './api/auth.api'
 
@@ -70,24 +71,38 @@ function RedirectToAgendamento() {
   return <Navigate to={`/agendamento/${slug}`} replace />
 }
 
+/** Enquanto existe token salvo mas ainda não confirmamos quem é o usuário
+ * (userLoaded=false — ver auth.store.ts), os guards de rota mostram isso em
+ * vez de decidir redirecionamento com `user` ainda null. */
+function AuthLoading() {
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <Spinner size="lg" className="text-orange-500" />
+    </div>
+  )
+}
+
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, user } = useAuthStore()
+  const { isAuthenticated, user, userLoaded } = useAuthStore()
   if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (!userLoaded) return <AuthLoading />
   if (user?.role === 'SUPERADMIN') return <Navigate to="/superadmin" replace />
   return <>{children}</>
 }
 
 function RequireAdmin({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, user } = useAuthStore()
+  const { isAuthenticated, user, userLoaded } = useAuthStore()
   if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (!userLoaded) return <AuthLoading />
   if (user?.role === 'SUPERADMIN') return <Navigate to="/superadmin" replace />
   if (user?.role !== 'ADMIN') return <Navigate to="/" replace />
   return <>{children}</>
 }
 
 function RequireSuperAdmin({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, user } = useAuthStore()
+  const { isAuthenticated, user, userLoaded } = useAuthStore()
   if (!isAuthenticated) return <Navigate to="/superadmin/login" replace />
+  if (!userLoaded) return <AuthLoading />
   if (user?.role !== 'SUPERADMIN') return <Navigate to="/" replace />
   return <>{children}</>
 }

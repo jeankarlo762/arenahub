@@ -12,6 +12,16 @@ const hexColorSchema = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, 'Cor deve estar no formato hexadecimal (#RRGGBB)')
 
+const differentialSchema = z.object({
+  title: z.string().min(1, 'Título obrigatório').max(80),
+  description: z.string().max(200),
+})
+
+const testimonialSchema = z.object({
+  text: z.string().min(1, 'Depoimento obrigatório').max(500),
+  author: z.string().min(1, 'Nome/referência obrigatório').max(80),
+})
+
 export const updateLandingPageSchema = z.object({
   landingSlug: slugSchema.optional().nullable(),
   heroTitle: z.string().max(120).optional().nullable(),
@@ -25,12 +35,14 @@ export const updateLandingPageSchema = z.object({
   whatsapp: z.string().max(30).optional().nullable(),
   address: z.string().max(200).optional().nullable(),
   showCourtsHighlight: z.boolean().optional(),
+  differentials: z.array(differentialSchema).max(6).optional(),
+  testimonials: z.array(testimonialSchema).max(6).optional(),
 })
 
 // Upload de imagem: mesmo padrão de createCourtPhotoSchema — base64 já
 // redimensionado no navegador, tamanho/mime validados no service.
 export const addLandingPageAssetSchema = z.object({
-  kind: z.enum(['HERO', 'GALLERY']),
+  kind: z.enum(['HERO', 'GALLERY', 'LOGO']),
   data: z.string().min(1, 'Arquivo obrigatório'),
   mimeType: z.string().min(1, 'Tipo do arquivo obrigatório'),
 })

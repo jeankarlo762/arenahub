@@ -1,6 +1,39 @@
+/* Fonte própria só da Landing Page pública (não afeta o resto do painel) —
+   mesmo par usado no protótipo aprovado: um display forte/condensado pros
+   títulos e uma sans limpa pro corpo do texto, deixa mais "convidativo" do
+   que a fonte padrão do sistema. @import precisa vir antes de tudo no CSS. */
+@import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Work+Sans:wght@400;500;600&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.landing-page-scope {
+  font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #fbf7ee;
+}
+.dark .landing-page-scope {
+  background-color: #201811;
+}
+
+/* Troca de claro/escuro suave em vez de instantânea (botão em
+   LandingDarkModeToggle.tsx). `transition-property` já vale "all" por
+   padrão em qualquer elemento sem transição própria — só precisa de uma
+   duração pra ativar; onde já existe `transition-all`/`transition-colors`
+   do Tailwind (hovers dos cards), isso só uniformiza a duração, sem
+   sobrescrever quais propriedades animam. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing-page-scope,
+  .landing-page-scope * {
+    transition-duration: 350ms;
+    transition-timing-function: ease;
+  }
+}
+.landing-page-scope h1,
+.landing-page-scope h2 {
+  font-family: 'Big Shoulders Display', sans-serif;
+  letter-spacing: 0.01em;
+}
 
 * {
   box-sizing: border-box;

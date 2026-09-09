@@ -1,9 +1,19 @@
 export interface LandingPageAsset {
   id: string
-  kind: 'HERO' | 'GALLERY'
+  kind: 'HERO' | 'GALLERY' | 'LOGO'
   mimeType: string
   sortOrder: number
   createdAt: string
+}
+
+export interface LandingDifferential {
+  title: string
+  description: string
+}
+
+export interface LandingTestimonial {
+  text: string
+  author: string
 }
 
 export interface LandingPageAdmin {
@@ -21,6 +31,8 @@ export interface LandingPageAdmin {
   whatsapp: string | null
   address: string | null
   showCourtsHighlight: boolean
+  differentials: LandingDifferential[]
+  testimonials: LandingTestimonial[]
   assets: LandingPageAsset[]
   landingSlug: string | null
   bookingSlug: string | null
@@ -40,6 +52,8 @@ export interface UpdateLandingPageInput {
   whatsapp?: string | null
   address?: string | null
   showCourtsHighlight?: boolean
+  differentials?: LandingDifferential[]
+  testimonials?: LandingTestimonial[]
 }
 
 export interface PublicLandingCourt {
@@ -48,6 +62,7 @@ export interface PublicLandingCourt {
   type: string
   description: string | null
   photoId: string | null
+  pricePerSlot: number | null
 }
 
 export interface PublicLandingPage {
@@ -64,6 +79,9 @@ export interface PublicLandingPage {
   whatsapp: string | null
   address: string | null
   hero: { id: string } | null
+  logo: { id: string } | null
   gallery: { id: string }[]
   courts: PublicLandingCourt[]
+  differentials: LandingDifferential[]
+  testimonials: LandingTestimonial[]
 }

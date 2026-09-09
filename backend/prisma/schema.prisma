@@ -1058,6 +1058,8 @@ model LandingPage {
   // Se true, a seção "Quadras em destaque" lê ao vivo de Court/CourtPhoto
   // (ativas) em vez de duplicar esse conteúdo aqui.
   showCourtsHighlight Boolean  @default(true)
+  differentialsJson   String? // JSON: [{ title, description }] — seção "Diferenciais"
+  testimonialsJson    String? // JSON: [{ text, author }] — seção "Depoimentos"
   assets              LandingPageAsset[]
   updatedAt           DateTime @updatedAt
   createdAt           DateTime @default(now())

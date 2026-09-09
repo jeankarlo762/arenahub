@@ -11,7 +11,9 @@ import * as landingPageApi from '../../api/landingPage.api'
 import * as courtsApi from '../../api/courts.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { LandingImagesField } from './LandingImagesField'
-import type { LandingPageAdmin, UpdateLandingPageInput } from '../../types/landingPage'
+import { DifferentialsField } from './DifferentialsField'
+import { TestimonialsField } from './TestimonialsField'
+import type { LandingDifferential, LandingPageAdmin, LandingTestimonial, UpdateLandingPageInput } from '../../types/landingPage'
 import type { LandingCourtPreview, LandingSectionsContent } from '../../components/landing/sections/types'
 
 type FormState = Omit<UpdateLandingPageInput, 'landingSlug'> & { landingSlug: string }
@@ -30,6 +32,8 @@ function toFormState(page: LandingPageAdmin): FormState {
     whatsapp: page.whatsapp ?? '',
     address: page.address ?? '',
     showCourtsHighlight: page.showCourtsHighlight,
+    differentials: page.differentials,
+    testimonials: page.testimonials,
   }
 }
 
@@ -61,7 +65,7 @@ export default function LandingPageEditorPage() {
     if (!form?.showCourtsHighlight) { setCourts([]); return }
     courtsApi.listCourts({ active: true })
       .then((list) => {
-        setCourts(list.map((c) => ({ id: c.id, name: c.name, type: c.type, description: c.description ?? null, photoId: c.photos?.[0]?.id ?? null })))
+        setCourts(list.map((c) => ({ id: c.id, name: c.name, type: c.type, description: c.description ?? null, photoId: c.photos?.[0]?.id ?? null, pricePerSlot: c.pricePerSlot != null ? Number(c.pricePerSlot) : null })))
       })
       .catch(() => {})
   }, [form?.showCourtsHighlight])
@@ -143,9 +147,12 @@ export default function LandingPageEditorPage() {
     whatsapp: form.whatsapp || null,
     address: form.address || null,
     heroPhotoUrl: page.assets.find((a) => a.kind === 'HERO') ? landingPageApi.landingPhotoUrl(page.assets.find((a) => a.kind === 'HERO')!.id) : null,
+    logoPhotoUrl: page.assets.find((a) => a.kind === 'LOGO') ? landingPageApi.landingPhotoUrl(page.assets.find((a) => a.kind === 'LOGO')!.id) : null,
     galleryPhotoUrls: page.assets.filter((a) => a.kind === 'GALLERY').map((a) => landingPageApi.landingPhotoUrl(a.id)),
     showCourtsHighlight: !!form.showCourtsHighlight,
     courts,
+    differentials: form.differentials ?? [],
+    testimonials: form.testimonials ?? [],
   }
 
   return (
@@ -210,6 +217,15 @@ export default function LandingPageEditorPage() {
           </div>
 
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Diferenciais</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">Cards de destaque exibidos logo após a seção "Sobre" (ex: quadra coberta, estacionamento).</p>
+            <DifferentialsField
+              items={form.differentials ?? []}
+              onChange={(items: LandingDifferential[]) => update('differentials', items)}
+            />
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
             <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Imagens</p>
             <LandingImagesField assets={page.assets} onChange={load} />
           </div>
@@ -224,7 +240,16 @@ export default function LandingPageEditorPage() {
               />
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Mostrar quadras em destaque</span>
             </label>
-            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">Puxa automaticamente as quadras ativas cadastradas em Quadras — sem precisar duplicar nada aqui.</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">Puxa automaticamente as quadras ativas cadastradas em Quadras (com preço) — sem precisar duplicar nada aqui.</p>
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Depoimentos</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">Prova social exibida após as quadras em destaque.</p>
+            <TestimonialsField
+              items={form.testimonials ?? []}
+              onChange={(items: LandingTestimonial[]) => update('testimonials', items)}
+            />
           </div>
 
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">

@@ -8,6 +8,17 @@ export interface LandingCourtPreview {
   type: string
   description: string | null
   photoId: string | null
+  pricePerSlot: number | null
+}
+
+export interface LandingDifferentialPreview {
+  title: string
+  description: string
+}
+
+export interface LandingTestimonialPreview {
+  text: string
+  author: string
 }
 
 export interface LandingSectionsContent {
@@ -24,7 +35,10 @@ export interface LandingSectionsContent {
   whatsapp: string | null
   address: string | null
   heroPhotoUrl: string | null
+  logoPhotoUrl: string | null
   galleryPhotoUrls: string[]
   showCourtsHighlight: boolean
   courts: LandingCourtPreview[]
+  differentials: LandingDifferentialPreview[]
+  testimonials: LandingTestimonialPreview[]
 }
