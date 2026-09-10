@@ -1,7 +1,27 @@
-import { MapPin, ImageOff } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 import { courtPhotoUrl } from '../../../api/courts.api'
 import { EyebrowLabel } from './EyebrowLabel'
 import type { LandingSectionsContent } from './types'
+import courtFutevolei from '../../../assets/landing/court-futevolei.jpg'
+import courtBeachTennis from '../../../assets/landing/court-beachtennis.jpg'
+import courtVolei from '../../../assets/landing/court-volei.jpg'
+
+const FALLBACK_BY_KEYWORD: [RegExp, string][] = [
+  [/futev[oô]lei/i, courtFutevolei],
+  [/beach ?tennis/i, courtBeachTennis],
+  [/v[oô]lei/i, courtVolei],
+]
+const FALLBACK_CYCLE = [courtFutevolei, courtBeachTennis, courtVolei]
+
+// Sem foto própria cadastrada pro admin (Court/CourtPhotosField), cai numa
+// foto ilustrativa pelo tipo da quadra (mesma regra de fallback do resto da
+// página) em vez do estado "Foto em breve" — a referência sempre mostra uma
+// foto no card. Tipos sem palavra-chave reconhecida ciclam pelas 3 fotos,
+// só pra não ficar tudo com a mesma imagem repetida.
+function fallbackCourtPhoto(type: string, index: number): string {
+  const match = FALLBACK_BY_KEYWORD.find(([re]) => re.test(type))
+  return match ? match[1] : FALLBACK_CYCLE[index % FALLBACK_CYCLE.length]
+}
 
 export function CourtsHighlightSection({ content }: { content: LandingSectionsContent }) {
   if (!content.showCourtsHighlight || content.courts.length === 0) return null
@@ -13,8 +33,9 @@ export function CourtsHighlightSection({ content }: { content: LandingSectionsCo
         <EyebrowLabel color={accent}>Escolha seu esporte</EyebrowLabel>
         <h2 className="uppercase" style={{ color: 'var(--lp-tinta)', fontSize: 'clamp(2rem,4.4vw,3.4rem)' }}>Nossas quadras</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" style={{ gap: '1.6rem', marginTop: '3rem' }}>
-          {content.courts.map((court) => {
+          {content.courts.map((court, index) => {
             const Card = content.ctaUrl ? 'a' : 'div'
+            const photoSrc = court.photoId ? courtPhotoUrl(court.photoId) : fallbackCourtPhoto(court.type, index)
             return (
               <Card
                 key={court.id}
@@ -22,20 +43,8 @@ export function CourtsHighlightSection({ content }: { content: LandingSectionsCo
                 className="overflow-hidden flex flex-col hover:-translate-y-1.5 transition-transform block"
                 style={{ borderRadius: '20px', background: 'var(--lp-card)', border: '1px solid var(--lp-linha)', boxShadow: 'var(--lp-sombra)' }}
               >
-                <div className="relative aspect-[4/3] bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                  {court.photoId ? (
-                    <img src={courtPhotoUrl(court.photoId)} alt={court.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <div
-                      className="w-full h-full flex flex-col items-center justify-center gap-1.5"
-                      style={{
-                        backgroundImage: `repeating-linear-gradient(135deg, ${accent}14, ${accent}14 10px, transparent 10px, transparent 20px)`,
-                      }}
-                    >
-                      <ImageOff size={20} style={{ color: `${accent}88` }} />
-                      <span className="text-[11px] font-medium" style={{ color: `${accent}88` }}>Foto em breve</span>
-                    </div>
-                  )}
+                <div className="relative aspect-[4/3] overflow-hidden">
+                  <img src={photoSrc} alt={court.name} className="w-full h-full object-cover" />
                   {court.pricePerSlot != null && !Number.isNaN(Number(court.pricePerSlot)) && (
                     <span
                       className="absolute text-white"
