@@ -54,10 +54,16 @@ export function HeroSection({ content }: { content: LandingSectionsContent }) {
           style={{ background: 'var(--lp-creme-2)', boxShadow: '0 20px 45px -20px rgba(0,0,0,.7)' }}
         >
           {content.logoPhotoUrl ? (
+            // Sem corte circular nem fundo forçado no <img> — a logo
+            // cadastrada já vem com seu próprio fundo/formato (nem toda
+            // arena sobe um círculo transparente); recortar em círculo cria
+            // uma "bolinha" destacada sempre que o fundo da imagem não bate
+            // com o fundo do quadrado (fica óbvio no modo escuro). Só encaixa
+            // a imagem inteira, do jeito que ela é.
             <img
               src={content.logoPhotoUrl}
               alt={content.tenantName}
-              className="w-[88px] h-[88px] rounded-full object-cover"
+              className="w-[86px] h-[86px] object-contain"
             />
           ) : (
             <span className="text-2xl font-bold" style={{ color: accent, fontFamily: "'Anton', sans-serif" }}>
