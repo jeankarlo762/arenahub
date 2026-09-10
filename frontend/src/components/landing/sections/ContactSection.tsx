@@ -1,5 +1,6 @@
 import { MapPin, Phone, Mail, Instagram, MessageCircle } from 'lucide-react'
 import { whatsappLink } from './utils'
+import { DEEP_SHADE } from './HeroSection'
 import type { LandingSectionsContent } from './types'
 
 export function ContactSection({ content }: { content: LandingSectionsContent }) {
@@ -15,17 +16,17 @@ export function ContactSection({ content }: { content: LandingSectionsContent })
   if (rows.length === 0) return null
 
   return (
-    <section className="w-full bg-black/[0.03] dark:bg-white/[0.03]">
-      <div className="max-w-2xl mx-auto py-14 px-4">
-        <h2 className="text-3xl font-extrabold text-gray-900 dark:text-gray-50 mb-8 uppercase">Contato</h2>
+    <section className="w-full" style={{ background: DEEP_SHADE }}>
+      <div className="max-w-2xl mx-auto py-20 px-4">
+        <h2 className="text-3xl font-extrabold text-white mb-8 uppercase">Contato</h2>
         <div className="flex flex-col gap-3">
           {rows.map((row, i) => {
             const inner = (
               <>
-                <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: `${accent}1a`, color: accent }}>
+                <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: `${accent}33`, color: accent }}>
                   <row.icon size={15} />
                 </span>
-                <span className="text-sm text-gray-700 dark:text-gray-300">{row.label}</span>
+                <span className="text-sm text-white/85">{row.label}</span>
               </>
             )
             return row.href ? (
