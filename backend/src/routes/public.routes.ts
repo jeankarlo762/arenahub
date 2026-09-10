@@ -354,7 +354,16 @@ export async function publicRoutes(app: FastifyInstance) {
       orderBy: { name: 'asc' },
     })
 
-    return reply.send({ tenant: { name: tenant.name }, courts })
+    // Mesma cor de destaque escolhida na Landing Page (módulo à parte) —
+    // reaproveitada aqui pra cada arena ter o link de agendamento na sua
+    // própria cor em vez do vermelho padrão do ArenaHub. Sem Landing Page
+    // configurada ainda, cai no vermelho de sempre (themeColor null).
+    const landingPage = await prisma.landingPage.findUnique({
+      where: { tenantId: tenant.id },
+      select: { themeColor: true },
+    })
+
+    return reply.send({ tenant: { name: tenant.name, themeColor: landingPage?.themeColor ?? null }, courts })
   })
 
   // GET /api/public/court-photos/:id — bytes da foto da quadra. Pública de

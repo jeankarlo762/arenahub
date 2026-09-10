@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useState, useEffect, useCallback, type CSSProperties } from 'react'
+import { useParams, useSearchParams, Link } from 'react-router-dom'
 import { MapPin, ChevronLeft, ChevronRight, CalendarDays, CheckCircle, Check, Flame, Tag } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
@@ -39,7 +39,12 @@ interface PublicCourt {
 
 interface TenantInfo {
   name: string
+  themeColor: string | null
 }
+
+// Vermelho da marca ArenaHub — usado enquanto a arena não escolheu uma cor
+// própria na Landing Page (módulo à parte, ver themeColor em TenantInfo).
+const DEFAULT_ACCENT = '#B80000'
 
 interface AvailabilitySlot {
   startTime: string
@@ -71,6 +76,8 @@ const PAGE_FRAME = 'fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-n
 
 export default function PublicBookingPage() {
   const { slug } = useParams<{ slug: string }>()
+  const [searchParams] = useSearchParams()
+  const requestedCourtId = searchParams.get('court')
 
   // Lock body scroll while this page is mounted so the outer document never
   // scrolls/bounces — only the inner frame above does.
@@ -144,12 +151,15 @@ export default function PublicBookingPage() {
       .finally(() => setLoading(false))
   }, [slug, retryKey])
 
-  // Seleciona a primeira quadra automaticamente assim que a lista carrega —
-  // o cliente já cai direto na tela de horários, podendo trocar de quadra
-  // pelas abas sem precisar de uma etapa própria de escolha.
+  // Seleciona a quadra automaticamente assim que a lista carrega — o cliente
+  // já cai direto na tela de horários, podendo trocar de quadra pelas abas
+  // sem precisar de uma etapa própria de escolha. Se chegou com "?court=" na
+  // URL (link de uma modalidade específica na landing page), abre direto
+  // naquela; senão cai na primeira da lista, como sempre.
   useEffect(() => {
     if (!selectedCourt && courts.length > 0) {
-      setSelectedCourt(courts[0])
+      const requested = requestedCourtId ? courts.find((c) => c.id === requestedCourtId) : undefined
+      setSelectedCourt(requested ?? courts[0])
       setSelectedDate(today)
     }
   }, [courts]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -344,13 +354,22 @@ export default function PublicBookingPage() {
 
   const steps: Step[] = ['booking', 'form']
   const stepIndex = steps.indexOf(step)
+  // Cor da própria arena (mesma escolhida na Landing Page) em vez do vermelho
+  // fixo do ArenaHub — assim cada arena tem o link de agendamento na sua cor.
+  // Vira uma CSS custom property no container, herdada por todo mundo aqui
+  // dentro (inclusive CourtSwitcher/DateStrip/BackButton, mais abaixo neste
+  // arquivo) sem precisar passar como prop pra cada componente.
+  const accent = tenant.themeColor || DEFAULT_ACCENT
 
   return (
-    <div className={`${PAGE_FRAME} bg-gradient-to-b from-orange-50 via-gray-50 to-gray-50`}>
+    <div
+      className={`${PAGE_FRAME} bg-gradient-to-b from-[var(--accent)]/5 via-gray-50 to-gray-50`}
+      style={{ '--accent': accent } as CSSProperties}
+    >
       <Toaster position="top-center" />
 
       {/* Header */}
-      <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-6 text-center text-white shadow-md">
+      <div className="bg-[var(--accent)] px-4 py-6 text-center text-white shadow-md">
         <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center mx-auto mb-2">
           <CalendarDays size={24} className="text-white" />
         </div>
@@ -365,11 +384,11 @@ export default function PublicBookingPage() {
             {steps.map((s, i) => (
               <div key={s} className="flex items-center gap-2">
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
-                  i < stepIndex ? 'bg-orange-500 text-white' : i === stepIndex ? 'bg-orange-500 text-white ring-4 ring-orange-200' : 'bg-gray-200 text-gray-400'
+                  i < stepIndex ? 'bg-[var(--accent)] text-white' : i === stepIndex ? 'bg-[var(--accent)] text-white ring-4 ring-[var(--accent)]/25' : 'bg-gray-200 text-gray-400'
                 }`}>
                   {i < stepIndex ? <Check size={14} /> : i + 1}
                 </div>
-                {i < steps.length - 1 && <div className={`w-6 h-0.5 ${i < stepIndex ? 'bg-orange-500' : 'bg-gray-200'}`} />}
+                {i < steps.length - 1 && <div className={`w-6 h-0.5 ${i < stepIndex ? 'bg-[var(--accent)]' : 'bg-gray-200'}`} />}
               </div>
             ))}
           </div>
@@ -416,7 +435,7 @@ export default function PublicBookingPage() {
             )}
 
             {slotsLoading ? (
-              <div className="flex justify-center py-8"><Spinner size="lg" className="text-orange-500" /></div>
+              <div className="flex justify-center py-8"><Spinner size="lg" className="text-[var(--accent)]" /></div>
             ) : visibleSlots.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-8">Nenhum horário disponível para esta data.</p>
             ) : (
@@ -459,23 +478,23 @@ export default function PublicBookingPage() {
                           !slot.available
                             ? 'bg-gray-50 border-gray-100 cursor-not-allowed'
                             : coveredBySelection
-                            ? 'bg-orange-50/60 border-orange-200 cursor-not-allowed opacity-70'
+                            ? 'bg-[var(--accent)]/5 border-[var(--accent)]/20 cursor-not-allowed opacity-70'
                             : isSelected
-                            ? 'bg-orange-50 border-orange-400 shadow-sm'
+                            ? 'bg-[var(--accent)]/10 border-[var(--accent)] shadow-sm'
                             : premiumStyle
                             ? 'bg-amber-50 border-amber-300 hover:border-amber-400'
-                            : 'bg-white border-gray-200 hover:border-orange-300'
+                            : 'bg-white border-gray-200 hover:border-[var(--accent)]/40'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
-                            isSelected ? 'bg-green-500' : coveredBySelection ? 'border-2 border-orange-300' : 'border-2 border-gray-300'
+                            isSelected ? 'bg-green-500' : coveredBySelection ? 'border-2 border-[var(--accent)]/30' : 'border-2 border-gray-300'
                           }`}>
                             {isSelected && <Check size={13} className="text-white" />}
                           </span>
                           <div className="min-w-0">
                             <p className={`font-semibold text-sm whitespace-nowrap transition-all duration-300 ${
-                              !slot.available ? 'text-gray-300' : coveredBySelection ? 'text-orange-400' : 'text-gray-900'
+                              !slot.available ? 'text-gray-300' : coveredBySelection ? 'text-[var(--accent)]/70' : 'text-gray-900'
                             }`}>
                               {isSelected ? `${slot.startTime} - ${slot.endTime}` : slot.startTime}
                             </p>
@@ -486,7 +505,7 @@ export default function PublicBookingPage() {
                             )}
                             {!slot.available && <span className="text-[11px] text-gray-300">Ocupado</span>}
                             {slot.available && coveringSlot && (
-                              <span className="text-[11px] text-orange-500 font-medium">
+                              <span className="text-[11px] text-[var(--accent)] font-medium">
                                 {coveringSlot.startTime} às {coveringSlot.endTime} · horário selecionado
                               </span>
                             )}
@@ -522,7 +541,7 @@ export default function PublicBookingPage() {
                 <button
                   type="button"
                   onClick={() => setStep('form')}
-                  className="max-w-lg mx-auto w-full flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-orange-500 to-red-500 px-5 py-4 text-white shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
+                  className="max-w-lg mx-auto w-full flex items-center justify-between gap-3 rounded-2xl bg-[var(--accent)] px-5 py-4 text-white shadow-lg shadow-[var(--accent)]/30 hover:brightness-95 active:scale-[0.98] transition-transform"
                 >
                   <div className="text-left min-w-0">
                     <p className="text-sm font-bold truncate">
@@ -582,7 +601,7 @@ export default function PublicBookingPage() {
                 {totalPrice > 0 && (
                   <div className="flex justify-between border-t border-gray-100 pt-2 mt-1">
                     <span className="text-gray-500">Total</span>
-                    <span className="font-bold text-orange-600">
+                    <span className="font-bold text-[var(--accent)]">
                       {coupon && couponDiscount > 0 && (
                         <span className="mr-2 text-sm font-medium text-gray-400 line-through">{brl(totalPrice)}</span>
                       )}
@@ -617,7 +636,7 @@ export default function PublicBookingPage() {
                         onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); setCouponError(null) }}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleApplyCoupon() } }}
                         placeholder="CUPOM"
-                        className="flex-1 rounded-xl border border-gray-200 px-3 py-2.5 text-base font-mono font-bold uppercase tracking-widest text-gray-900 placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-gray-400 focus:border-orange-400 focus:outline-none"
+                        className="flex-1 rounded-xl border border-gray-200 px-3 py-2.5 text-base font-mono font-bold uppercase tracking-widest text-gray-900 placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-gray-400 focus:border-[var(--accent)] focus:outline-none"
                       />
                       <Button
                         type="button"
@@ -669,11 +688,11 @@ export default function PublicBookingPage() {
                 type="checkbox"
                 checked={consentGiven}
                 onChange={(e) => setConsentGiven(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-gray-300 accent-orange-500 shrink-0"
+                className="mt-0.5 w-4 h-4 rounded border-gray-300 accent-[var(--accent)] shrink-0"
               />
               <span className="text-xs text-gray-500 leading-relaxed">
                 Li e concordo com a{' '}
-                <Link to="/privacidade" target="_blank" className="text-orange-600 underline hover:text-orange-700">
+                <Link to="/privacidade" target="_blank" className="text-[var(--accent)] underline hover:opacity-80">
                   Política de Privacidade
                 </Link>{' '}
                 e autorizo o uso dos meus dados para finalizar este agendamento, conforme a LGPD (Lei nº 13.709/2018).
@@ -685,7 +704,8 @@ export default function PublicBookingPage() {
               onClick={handleSubmit}
               loading={submitting}
               disabled={!name.trim() || !phone.trim() || !consentGiven}
-              className="w-full rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
+              style={{ backgroundColor: accent }}
+              className="w-full rounded-2xl shadow-lg shadow-[var(--accent)]/30 hover:brightness-95 active:scale-[0.98] transition-transform"
             >
               <CheckCircle size={18} />
               Confirmar {chosenSlots.length > 1 ? `${chosenSlots.length} horários` : 'agendamento'}
@@ -721,7 +741,7 @@ export default function PublicBookingPage() {
                 </div>
               </div>
             )}
-            <button type="button" onClick={resetAll} className="text-sm text-orange-600 hover:text-orange-700 font-medium">
+            <button type="button" onClick={resetAll} className="text-sm text-[var(--accent)] hover:opacity-80 font-medium">
               Fazer outro agendamento
             </button>
           </div>
@@ -796,8 +816,8 @@ function CourtSwitcher({
             onClick={() => onSelect(court)}
             className={`shrink-0 flex items-center gap-2 rounded-full border pl-1.5 pr-3.5 py-1.5 text-sm font-semibold transition-colors ${
               selected
-                ? 'border-orange-500 bg-orange-500 text-white shadow'
-                : 'border-gray-200 bg-white text-gray-600 hover:border-orange-300'
+                ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow'
+                : 'border-gray-200 bg-white text-gray-600 hover:border-[var(--accent)]/40'
             }`}
           >
             <span className="shrink-0 w-7 h-7 rounded-full overflow-hidden bg-gray-100">
@@ -847,7 +867,7 @@ function CourtPhotoCarousel({ court }: { court: PublicCourt }) {
               type="button"
               onClick={() => setActive(i)}
               className={`shrink-0 w-14 h-14 rounded-full overflow-hidden border-2 transition-colors ${
-                i === active ? 'border-orange-500' : 'border-transparent'
+                i === active ? 'border-[var(--accent)]' : 'border-transparent'
               }`}
             >
               <img src={publicCourtPhotoUrl(photo.id)} alt="" loading="lazy" className="w-full h-full object-cover" />
@@ -895,7 +915,7 @@ function DateStrip({ value, minDate, onChange }: { value: string; minDate: strin
           type="button"
           disabled={!canGoPrev}
           onClick={() => shiftWeek(-1)}
-          className="p-1 text-orange-500 disabled:text-gray-300 disabled:cursor-not-allowed"
+          className="p-1 text-[var(--accent)] disabled:text-gray-300 disabled:cursor-not-allowed"
         >
           <ChevronLeft size={18} />
         </button>
@@ -914,8 +934,8 @@ function DateStrip({ value, minDate, onChange }: { value: string; minDate: strin
                   disabled
                     ? 'text-gray-300 cursor-not-allowed'
                     : selected
-                    ? 'bg-orange-500 text-white shadow'
-                    : 'text-gray-600 hover:bg-orange-50'
+                    ? 'bg-[var(--accent)] text-white shadow'
+                    : 'text-gray-600 hover:bg-[var(--accent)]/10'
                 }`}
               >
                 <span className="text-[10px] uppercase opacity-80">{WEEKDAY_SHORT[d.getDay()]}</span>
@@ -924,7 +944,7 @@ function DateStrip({ value, minDate, onChange }: { value: string; minDate: strin
             )
           })}
         </div>
-        <button type="button" onClick={() => shiftWeek(1)} className="p-1 text-orange-500">
+        <button type="button" onClick={() => shiftWeek(1)} className="p-1 text-[var(--accent)]">
           <ChevronRight size={18} />
         </button>
       </div>
@@ -937,7 +957,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1.5 self-start rounded-full border border-gray-200 bg-white pl-2 pr-3.5 py-2 text-sm font-semibold text-gray-600 shadow-sm transition-all hover:border-orange-300 hover:text-orange-600 hover:shadow active:scale-95"
+      className="flex items-center gap-1.5 self-start rounded-full border border-gray-200 bg-white pl-2 pr-3.5 py-2 text-sm font-semibold text-gray-600 shadow-sm transition-all hover:border-[var(--accent)]/40 hover:text-[var(--accent)] hover:shadow active:scale-95"
     >
       <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-100 text-gray-500">
         <ChevronLeft size={14} />
