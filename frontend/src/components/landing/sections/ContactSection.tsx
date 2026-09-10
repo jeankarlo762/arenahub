@@ -1,6 +1,8 @@
+import { Fragment } from 'react'
 import { MapPin, Phone, Mail, Instagram, MessageCircle } from 'lucide-react'
 import { whatsappLink } from './utils'
 import { DEEP_SHADE } from './HeroSection'
+import { TriIcon } from './TriIcon'
 import type { LandingBusinessHoursPreview, LandingSectionsContent } from './types'
 
 // Dia da semana no padrão Date.getDay() (0 = domingo), mesmo usado em
@@ -49,50 +51,62 @@ export function ContactSection({ content }: { content: LandingSectionsContent })
   if (rows.length === 0) return null
 
   return (
-    <section className="w-full" style={{ background: DEEP_SHADE }}>
-      <div className={`mx-auto py-24 px-4 ${hours.length > 0 ? 'max-w-3xl' : 'max-w-2xl'}`}>
-        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#e0a04a' }}>
-          <svg width="8" height="8" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-            <path d="M5 0L10 10H0L5 0Z" fill="#e0a04a" />
-          </svg>
+    <section className="w-full" style={{ background: DEEP_SHADE, padding: '6rem 0 4.5rem' }}>
+      <div className="mx-auto" style={{ width: 'min(1180px, 90vw)' }}>
+        <p
+          className="flex items-center uppercase"
+          style={{ color: accent, gap: '.5rem', fontSize: '.82rem', fontWeight: 600, letterSpacing: '.18em', marginBottom: '.5rem' }}
+        >
+          <TriIcon color={accent} />
           Vem jogar
         </p>
-        <h2 className="text-3xl sm:text-4xl text-white mb-10 uppercase">Contato</h2>
-        <div className={hours.length > 0 ? 'grid sm:grid-cols-[1.1fr_.9fr] gap-10 items-start' : undefined}>
-          <div className="flex flex-col gap-4">
+        <h2 className="text-white uppercase" style={{ fontSize: 'clamp(2rem,4.4vw,3.4rem)' }}>Contato</h2>
+        <div
+          className="grid sm:grid-cols-[1.1fr_.9fr] items-start"
+          style={{ gap: '4rem', marginTop: '2.5rem' }}
+        >
+          <ul className="grid" style={{ gap: '1.4rem', margin: 0, padding: 0, listStyle: 'none' }}>
             {rows.map((row, i) => {
               const inner = (
                 <>
-                  <span className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: `${accent}29`, color: accent }}>
-                    <row.icon size={17} />
+                  <span
+                    className="rounded-full flex items-center justify-center shrink-0"
+                    style={{ width: '44px', height: '44px', background: `${accent}29`, color: accent }}
+                  >
+                    <row.icon size={19} />
                   </span>
-                  <span className="text-sm text-white/85">{row.label}</span>
+                  <span style={{ color: 'inherit' }}>{row.label}</span>
                 </>
               )
-              return row.href ? (
-                <a key={i} href={row.href} target="_blank" rel="noreferrer" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
-                  {inner}
-                </a>
-              ) : (
-                <div key={i} className="flex items-center gap-3">{inner}</div>
+              return (
+                <li key={i} className="flex items-center" style={{ gap: '1rem', color: '#f3ece0' }}>
+                  {row.href ? (
+                    <a href={row.href} target="_blank" rel="noreferrer" className="flex items-center hover:opacity-80 transition-opacity" style={{ gap: '1rem', color: 'inherit', textDecoration: 'none' }}>
+                      {inner}
+                    </a>
+                  ) : inner}
+                </li>
               )
             })}
-          </div>
+          </ul>
           {hours.length > 0 && (
-            <div className="rounded-2xl p-7" style={{ background: 'var(--lp-verde-2)' }}>
-              <h3 className="text-base font-semibold mb-4" style={{ color: '#e0a04a' }}>Horários</h3>
-              <dl className="grid gap-2.5 text-sm">
+            <div style={{ background: 'var(--lp-verde-2)', borderRadius: '18px', padding: '1.8rem' }}>
+              <h3 style={{ fontSize: '1.15rem', color: accent, marginBottom: '1rem' }}>Horários</h3>
+              <dl className="grid" style={{ gridTemplateColumns: 'auto 1fr', gap: '.6rem 1.4rem', fontSize: '.98rem', margin: 0 }}>
                 {hours.map((h) => (
-                  <div key={h.label} className="flex items-baseline justify-between gap-4">
-                    <dt className="text-white/60">{h.label}</dt>
-                    <dd className="font-medium text-white text-right">{h.value}</dd>
-                  </div>
+                  <Fragment key={h.label}>
+                    <dt style={{ color: 'rgba(243,236,224,.7)', margin: 0 }}>{h.label}</dt>
+                    <dd style={{ margin: 0, textAlign: 'right', fontWeight: 500, color: '#f3ece0' }}>{h.value}</dd>
+                  </Fragment>
                 ))}
               </dl>
             </div>
           )}
         </div>
-        <div className="mt-16 pt-6 flex justify-between gap-3 flex-wrap text-xs text-white/50" style={{ borderTop: '1px solid rgba(243,236,224,.16)' }}>
+        <div
+          className="flex justify-between flex-wrap"
+          style={{ marginTop: '4rem', paddingTop: '1.6rem', borderTop: '1px solid rgba(243,236,224,.16)', gap: '1rem', fontSize: '.88rem', color: 'rgba(243,236,224,.6)' }}
+        >
           <span>{content.tenantName}</span>
           <span>Esporte, amizade e bem-estar</span>
         </div>

@@ -26,10 +26,10 @@ export function AboutSection({ content }: { content: LandingSectionsContent }) {
 
   return (
     <section className="w-full" style={{ background: 'var(--lp-creme)' }}>
-      <div className="max-w-5xl mx-auto py-24 px-4 grid md:grid-cols-[1.05fr_.95fr] gap-14 md:gap-16 items-center">
+      <div className="mx-auto py-24 grid md:grid-cols-[1.05fr_.95fr] gap-14 md:gap-16 items-center" style={{ width: 'min(1180px, 90vw)' }}>
         <div>
           <EyebrowLabel color={accent}>Conheça a arena</EyebrowLabel>
-          <h2 className="text-3xl sm:text-4xl mb-4 uppercase" style={{ color: 'var(--lp-tinta)' }}>Sobre</h2>
+          <h2 className="mb-4 uppercase" style={{ color: 'var(--lp-tinta)', fontSize: 'clamp(2rem,4.4vw,3.4rem)' }}>Sobre</h2>
           <p className="text-base whitespace-pre-line leading-relaxed max-w-[56ch]" style={{ color: 'var(--lp-tinta-suave)' }}>
             {content.aboutText}
           </p>
@@ -43,13 +43,13 @@ export function AboutSection({ content }: { content: LandingSectionsContent }) {
           />
           {stats.length > 0 && (
             <div
-              className="absolute left-5 right-5 -bottom-6 rounded-2xl overflow-hidden flex"
-              style={{ background: 'var(--lp-card)', border: '1px solid var(--lp-linha)', boxShadow: 'var(--lp-sombra)' }}
+              className="absolute rounded-2xl overflow-hidden flex"
+              style={{ left: '1.2rem', right: '1.2rem', bottom: '-1.6rem', background: 'var(--lp-card)', border: '1px solid var(--lp-linha)', boxShadow: 'var(--lp-sombra)' }}
             >
               {stats.map((s, i) => (
-                <div key={s.label} className="flex-1 py-4 px-3 text-center" style={i > 0 ? { borderLeft: '1px solid var(--lp-linha)' } : undefined}>
-                  <p className="text-2xl leading-none" style={{ color: accent, fontFamily: "'Anton', sans-serif" }}>{s.value}</p>
-                  <p className="text-[11px] font-semibold uppercase tracking-widest mt-1" style={{ color: 'var(--lp-tinta-suave)' }}>
+                <div key={s.label} className="flex-1 text-center" style={{ padding: '1rem .6rem', borderLeft: i > 0 ? '1px solid var(--lp-linha)' : undefined }}>
+                  <p className="leading-[1.1]" style={{ color: accent, fontFamily: "'Anton', sans-serif", fontSize: '1.7rem' }}>{s.value}</p>
+                  <p className="uppercase" style={{ color: 'var(--lp-tinta-suave)', fontSize: '.68rem', fontWeight: 600, letterSpacing: '.1em' }}>
                     {s.label}
                   </p>
                 </div>

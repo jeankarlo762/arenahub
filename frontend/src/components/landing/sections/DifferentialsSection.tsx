@@ -1,5 +1,6 @@
 import type { LandingSectionsContent } from './types'
 import differentialsFallback from '../../../assets/landing/differentials-fallback.jpg'
+import { TriIcon } from './TriIcon'
 
 // Bloco sólido na cor da arena (não é mais um tom claro de fundo) — quebra o
 // creme repetido das outras seções e dá o contraste forte que faltava. Lista
@@ -15,28 +16,31 @@ export function DifferentialsSection({ content }: { content: LandingSectionsCont
 
   return (
     <section className="w-full" style={{ background: accent }}>
-      <div className="max-w-5xl mx-auto py-24 px-4 grid md:grid-cols-[.85fr_1.15fr] gap-14 md:gap-16">
+      <div className="mx-auto py-24 grid md:grid-cols-[.85fr_1.15fr] gap-14 md:gap-16" style={{ width: 'min(1180px, 90vw)' }}>
         <div className="rounded-[18px] overflow-hidden hidden md:block" style={{ boxShadow: '0 24px 50px -26px rgba(0,0,0,.7)' }}>
           <img src={photo} alt="" className="w-full aspect-[3/4] object-cover" />
         </div>
         <div>
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest mb-2 text-white/80">
-            <svg width="8" height="8" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-              <path d="M5 0L10 10H0L5 0Z" fill="white" fillOpacity="0.8" />
-            </svg>
+          <p
+            className="flex items-center uppercase"
+            style={{ color: 'rgba(255,255,255,.82)', gap: '.5rem', fontSize: '.82rem', fontWeight: 600, letterSpacing: '.18em', marginBottom: '.5rem' }}
+          >
+            <TriIcon color="#fff" />
             Por que escolher a gente
           </p>
-          <h2 className="text-3xl sm:text-4xl text-white uppercase mb-8">Diferenciais</h2>
+          <h2 className="text-white uppercase" style={{ fontSize: 'clamp(2rem,4.4vw,3.4rem)', marginBottom: '2rem' }}>Diferenciais</h2>
           <div>
             {content.differentials.map((item, i) => (
-              <div key={i} className={`flex items-start gap-3 py-4 ${i > 0 ? 'border-t border-white/20' : ''}`}>
-                <svg width="9" height="9" viewBox="0 0 10 10" fill="none" aria-hidden="true" className="shrink-0 mt-1.5">
-                  <path d="M5 0L10 10H0L5 0Z" fill="white" />
-                </svg>
+              <div
+                key={i}
+                className="flex items-start"
+                style={{ gap: '.6rem', padding: '1.3rem 0', borderTop: i > 0 ? '1px solid rgba(255,255,255,.24)' : undefined }}
+              >
+                <TriIcon color="#fff" className="mt-1.5" />
                 <div>
-                  <p className="text-base font-semibold text-white">{item.title}</p>
+                  <p className="text-white font-semibold" style={{ fontSize: '1.12rem' }}>{item.title}</p>
                   {item.description && (
-                    <p className="text-sm text-white/75 mt-1 leading-relaxed">{item.description}</p>
+                    <p className="mt-1 leading-relaxed" style={{ color: 'rgba(255,255,255,.85)', fontSize: '.99rem' }}>{item.description}</p>
                   )}
                 </div>
               </div>
