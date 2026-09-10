@@ -51,15 +51,15 @@ export function HeroSection({ content }: { content: LandingSectionsContent }) {
       <div className="relative pt-20 pb-36 text-center mx-auto flex flex-col items-center gap-5" style={{ width: 'min(1180px, 90vw)' }}>
         <div
           className="w-[114px] h-[114px] mb-2 rounded-[26px] flex items-center justify-center"
-          style={{ background: 'var(--lp-creme-2)', boxShadow: '0 20px 45px -20px rgba(0,0,0,.7)' }}
+          // Fundo sempre claro nos dois temas (não segue --lp-creme-2 no
+          // escuro) — logo cadastrada tem fundo próprio claro/opaco (nem toda
+          // arena sobe arte transparente), então o quadrado escurecer sozinho
+          // cria contraste feio ao redor da imagem. Pendência: revisitar
+          // quando houver um jeito de tratar isso por logo (ex.: detectar
+          // fundo transparente) em vez de fixar claro pra todo mundo.
+          style={{ background: '#f8f1e5', boxShadow: '0 20px 45px -20px rgba(0,0,0,.7)' }}
         >
           {content.logoPhotoUrl ? (
-            // Sem corte circular nem fundo forçado no <img> — a logo
-            // cadastrada já vem com seu próprio fundo/formato (nem toda
-            // arena sobe um círculo transparente); recortar em círculo cria
-            // uma "bolinha" destacada sempre que o fundo da imagem não bate
-            // com o fundo do quadrado (fica óbvio no modo escuro). Só encaixa
-            // a imagem inteira, do jeito que ela é.
             <img
               src={content.logoPhotoUrl}
               alt={content.tenantName}
