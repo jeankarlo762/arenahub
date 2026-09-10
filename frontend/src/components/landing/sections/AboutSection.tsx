@@ -1,38 +1,49 @@
 import { EyebrowLabel } from './EyebrowLabel'
 import type { LandingSectionsContent } from './types'
+import aboutFallback from '../../../assets/landing/about-fallback.jpg'
 
-// Layout assimétrico (texto + bloco de número grande) em vez de parágrafo
-// centralizado — dá um ponto de apoio visual à seção mesmo sem foto, e o
-// número é real (conta as modalidades cadastradas), não decoração solta.
+// Layout de 2 colunas (texto | foto com tira de stat sobreposta), inspirado
+// na referência visual da Arena Tribo. A foto não tem campo próprio no
+// admin, então reaproveita a 1ª foto da galeria ou a do Hero antes de cair
+// no fallback ilustrativo — nunca inventa upload novo. O stat sobreposto é
+// real (conta as modalidades cadastradas), não decoração solta.
 export function AboutSection({ content }: { content: LandingSectionsContent }) {
   if (!content.aboutText) return null
   const accent = content.themeColor || '#f97316'
   const sportsCount = content.courts.length
+  const photo = content.galleryPhotoUrls[0] || content.heroPhotoUrl || aboutFallback
 
   return (
-    <section className="w-full">
-      <div className="max-w-4xl mx-auto py-20 px-4 grid md:grid-cols-[1.3fr_1fr] gap-10 md:gap-14 items-center">
+    <section className="w-full" style={{ background: 'var(--lp-creme)' }}>
+      <div className="max-w-5xl mx-auto py-24 px-4 grid md:grid-cols-[1.05fr_.95fr] gap-14 md:gap-16 items-center">
         <div>
           <EyebrowLabel color={accent}>Conheça a arena</EyebrowLabel>
-          <h2 className="text-3xl font-extrabold text-gray-900 dark:text-gray-50 mb-4 uppercase">Sobre</h2>
-          <p className="text-base text-gray-600 dark:text-gray-300 whitespace-pre-line leading-relaxed">{content.aboutText}</p>
+          <h2 className="text-3xl sm:text-4xl mb-4 uppercase" style={{ color: 'var(--lp-tinta)' }}>Sobre</h2>
+          <p className="text-base whitespace-pre-line leading-relaxed max-w-[56ch]" style={{ color: 'var(--lp-tinta-suave)' }}>
+            {content.aboutText}
+          </p>
         </div>
-        {sportsCount > 0 && (
-          <div
-            className="rounded-2xl p-8 flex flex-col items-center justify-center text-center border"
-            style={{ borderColor: `${accent}33`, background: `${accent}0d` }}
-          >
-            <p
-              className="text-7xl font-extrabold leading-none"
-              style={{ color: accent, fontFamily: "'Big Shoulders Display', sans-serif" }}
+        <div className="relative">
+          <img
+            src={photo}
+            alt=""
+            className="w-full aspect-[4/3.2] object-cover rounded-[18px]"
+            style={{ boxShadow: 'var(--lp-sombra)' }}
+          />
+          {sportsCount > 0 && (
+            <div
+              className="absolute left-5 right-5 -bottom-6 rounded-2xl overflow-hidden flex"
+              style={{ background: 'var(--lp-card)', border: '1px solid var(--lp-linha)', boxShadow: 'var(--lp-sombra)' }}
             >
-              {sportsCount}
-            </p>
-            <p className="text-xs font-bold uppercase tracking-widest mt-2 text-gray-500 dark:text-gray-400">
-              {sportsCount === 1 ? 'Modalidade' : 'Modalidades de areia'}
-            </p>
-          </div>
-        )}
+              <div className="flex-1 py-4 px-3 text-center">
+                <p className="text-2xl leading-none" style={{ color: accent, fontFamily: "'Anton', sans-serif" }}>{sportsCount}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-widest mt-1" style={{ color: 'var(--lp-tinta-suave)' }}>
+                  {sportsCount === 1 ? 'Modalidade' : 'Modalidades'}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   )

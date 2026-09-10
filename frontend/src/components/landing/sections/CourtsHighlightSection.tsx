@@ -8,18 +8,19 @@ export function CourtsHighlightSection({ content }: { content: LandingSectionsCo
   const accent = content.themeColor || '#f97316'
 
   return (
-    <section className="w-full">
-      <div className="max-w-5xl mx-auto py-16 px-4">
+    <section className="w-full" style={{ background: 'var(--lp-creme-2)' }}>
+      <div className="max-w-5xl mx-auto py-24 px-4">
         <EyebrowLabel color={accent}>Escolha seu esporte</EyebrowLabel>
-        <h2 className="text-3xl font-extrabold text-gray-900 dark:text-gray-50 mb-8 uppercase">Nossas quadras</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <h2 className="text-3xl sm:text-4xl mb-10 uppercase" style={{ color: 'var(--lp-tinta)' }}>Nossas quadras</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {content.courts.map((court) => {
             const Card = content.ctaUrl ? 'a' : 'div'
             return (
               <Card
                 key={court.id}
                 {...(content.ctaUrl ? { href: `${content.ctaUrl}?court=${court.id}`, target: '_blank', rel: 'noreferrer' } : {})}
-                className="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden bg-white dark:bg-gray-900 hover:shadow-lg hover:-translate-y-0.5 transition-all block"
+                className="rounded-[20px] overflow-hidden flex flex-col hover:-translate-y-1.5 transition-transform block"
+                style={{ background: 'var(--lp-card)', border: '1px solid var(--lp-linha)', boxShadow: 'var(--lp-sombra)' }}
               >
                 <div className="relative aspect-[4/3] bg-gray-100 dark:bg-gray-800 overflow-hidden">
                   {court.photoId ? (
@@ -37,20 +38,20 @@ export function CourtsHighlightSection({ content }: { content: LandingSectionsCo
                   )}
                   {court.pricePerSlot != null && !Number.isNaN(Number(court.pricePerSlot)) && (
                     <span
-                      className="absolute top-2 right-2 text-xs font-bold text-white px-2.5 py-1 rounded-full shadow-sm"
+                      className="absolute top-4 right-4 text-sm font-semibold text-white px-4 py-1.5 rounded-full"
                       style={{ background: accent }}
                     >
                       R$ {Number(court.pricePerSlot).toFixed(2).replace('.', ',')}/h
                     </span>
                   )}
                 </div>
-                <div className="p-4">
-                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{court.name}</p>
-                  <p className="text-xs font-medium uppercase tracking-wide mt-0.5" style={{ color: accent }}>
-                    <MapPin size={11} className="inline -mt-0.5 mr-1" />{court.type}
+                <div className="p-6">
+                  <p className="text-lg font-semibold" style={{ color: 'var(--lp-tinta)' }}>{court.name}</p>
+                  <p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide mt-2 mb-2" style={{ color: accent }}>
+                    <MapPin size={13} />{court.type}
                   </p>
                   {court.description && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 leading-relaxed">{court.description}</p>
+                    <p className="text-sm leading-relaxed" style={{ color: 'var(--lp-tinta-suave)' }}>{court.description}</p>
                   )}
                 </div>
               </Card>

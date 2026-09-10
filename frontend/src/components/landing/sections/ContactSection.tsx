@@ -17,14 +17,20 @@ export function ContactSection({ content }: { content: LandingSectionsContent })
 
   return (
     <section className="w-full" style={{ background: DEEP_SHADE }}>
-      <div className="max-w-2xl mx-auto py-20 px-4">
-        <h2 className="text-3xl font-extrabold text-white mb-8 uppercase">Contato</h2>
-        <div className="flex flex-col gap-3">
+      <div className="max-w-2xl mx-auto py-24 px-4">
+        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#e0a04a' }}>
+          <svg width="8" height="8" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+            <path d="M5 0L10 10H0L5 0Z" fill="#e0a04a" />
+          </svg>
+          Vem jogar
+        </p>
+        <h2 className="text-3xl sm:text-4xl text-white mb-10 uppercase">Contato</h2>
+        <div className="flex flex-col gap-4">
           {rows.map((row, i) => {
             const inner = (
               <>
-                <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: `${accent}33`, color: accent }}>
-                  <row.icon size={15} />
+                <span className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: `${accent}29`, color: accent }}>
+                  <row.icon size={17} />
                 </span>
                 <span className="text-sm text-white/85">{row.label}</span>
               </>
@@ -37,6 +43,10 @@ export function ContactSection({ content }: { content: LandingSectionsContent })
               <div key={i} className="flex items-center gap-3">{inner}</div>
             )
           })}
+        </div>
+        <div className="mt-16 pt-6 flex justify-between gap-3 flex-wrap text-xs text-white/50" style={{ borderTop: '1px solid rgba(243,236,224,.16)' }}>
+          <span>{content.tenantName}</span>
+          <span>Esporte, amizade e bem-estar</span>
         </div>
       </div>
     </section>

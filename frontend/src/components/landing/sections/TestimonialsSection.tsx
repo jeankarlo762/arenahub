@@ -6,22 +6,26 @@ export function TestimonialsSection({ content }: { content: LandingSectionsConte
   const accent = content.themeColor || '#f97316'
 
   return (
-    <section className="w-full" style={{ background: `${accent}0d` }}>
-      <div className="max-w-4xl mx-auto py-16 px-4">
+    <section className="w-full" style={{ background: 'var(--lp-creme)' }}>
+      <div className="max-w-5xl mx-auto py-24 px-4">
         <EyebrowLabel color={accent}>Quem joga, aprova</EyebrowLabel>
-        <h2 className="text-3xl font-extrabold text-gray-900 dark:text-gray-50 mb-8 uppercase">O que dizem sobre nós</h2>
+        <h2 className="text-3xl sm:text-4xl mb-10 uppercase" style={{ color: 'var(--lp-tinta)' }}>O que dizem sobre nós</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {content.testimonials.map((item, i) => (
-            <div key={i} className="relative bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 pt-8">
+            <figure
+              key={i}
+              className="relative rounded-[18px] p-7 pt-9"
+              style={{ background: 'var(--lp-card)', boxShadow: 'var(--lp-sombra)', margin: 0 }}
+            >
               <span
-                className="absolute -top-3 left-5 text-6xl leading-none select-none"
-                style={{ color: accent, fontFamily: "'Big Shoulders Display', sans-serif" }}
+                className="absolute -top-3 left-5 text-7xl leading-none select-none"
+                style={{ color: accent, fontFamily: 'Georgia, serif' }}
               >
                 &ldquo;
               </span>
-              <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{item.text}</p>
-              <p className="text-xs font-semibold mt-3" style={{ color: accent }}>— {item.author}</p>
-            </div>
+              <blockquote className="text-sm leading-relaxed" style={{ color: 'var(--lp-tinta)', margin: 0 }}>{item.text}</blockquote>
+              <figcaption className="text-sm font-semibold mt-4" style={{ color: accent }}>— {item.author}</figcaption>
+            </figure>
           ))}
         </div>
       </div>

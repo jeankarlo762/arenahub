@@ -94,7 +94,7 @@ export default function PublicLandingPage() {
 
   const content = toContent(page)
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen landing-page-scope">
       <LandingPageView content={content} />
       <FloatingWhatsAppButton content={content} />
       <LandingDarkModeToggle dark={dark} onToggle={toggleDark} accent={content.themeColor || '#f97316'} />
