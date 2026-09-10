@@ -4,48 +4,13 @@ import { Spinner } from '../../components/ui/Spinner'
 import { LandingPageView } from '../../components/landing/sections/LandingPageView'
 import { FloatingWhatsAppButton } from '../../components/landing/sections/FloatingWhatsAppButton'
 import { LandingDarkModeToggle } from '../../components/landing/sections/LandingDarkModeToggle'
+import { usePublicSiteDarkMode } from '../../hooks/usePublicSiteDarkMode'
 import * as landingPageApi from '../../api/landingPage.api'
 import type { LandingSectionsContent } from '../../components/landing/sections/types'
 import type { PublicLandingPage } from '../../types/landingPage'
 
 const LANDING_CREAM_LIGHT = '#fbf7ee'
 const LANDING_CREAM_DARK = '#201811'
-const LANDING_DARK_STORAGE_KEY = 'landingDarkMode'
-
-/** Modo escuro próprio da landing pública — independente do toggle do painel
- * admin (`useUIStore`, key "darkMode"). Quem visita o site é o cliente final,
- * não um admin logado, então o padrão segue a preferência do sistema em vez
- * de herdar o que ficou salvo de uma sessão de admin no mesmo navegador.
- * Restaura a classe "dark" do <html> ao estado anterior quando sai da
- * página, pra não vazar pro resto do app numa SPA. */
-function useLandingDarkMode() {
-  const [dark, setDark] = useState(() => {
-    const saved = localStorage.getItem(LANDING_DARK_STORAGE_KEY)
-    if (saved !== null) return saved === 'true'
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-  })
-
-  useEffect(() => {
-    const original = document.documentElement.classList.contains('dark')
-    return () => {
-      document.documentElement.classList.toggle('dark', original)
-    }
-  }, [])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-  }, [dark])
-
-  const toggle = () => {
-    setDark((d) => {
-      const next = !d
-      localStorage.setItem(LANDING_DARK_STORAGE_KEY, String(next))
-      return next
-    })
-  }
-
-  return { dark, toggle }
-}
 
 /** A cor de "theme-color" também pinta a área de rebote ao rolar além do
  * limite da página (e a barra do navegador no mobile). O app inteiro usa o
@@ -99,7 +64,7 @@ export default function PublicLandingPage() {
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
 
-  const { dark, toggle: toggleDark } = useLandingDarkMode()
+  const { dark, toggle: toggleDark } = usePublicSiteDarkMode()
   useLandingThemeColor(dark)
 
   useEffect(() => {

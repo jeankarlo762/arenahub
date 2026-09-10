@@ -52,14 +52,14 @@ function PlayerPhotoInput({
           }
           input.click()
         }}
-        className="relative shrink-0 w-11 h-11 rounded-full overflow-hidden border-2 border-dashed border-gray-300 hover:border-orange-400 transition-colors group"
+        className="relative shrink-0 w-11 h-11 rounded-full overflow-hidden border-2 border-dashed border-gray-300 dark:border-gray-600 hover:border-orange-400 transition-colors group"
         title="Foto do jogador"
       >
         {player.photo ? (
           <img src={player.photo} alt={player.name} className="w-full h-full object-cover" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gray-100 group-hover:bg-orange-50">
-            <Camera size={16} className="text-gray-400 group-hover:text-orange-400" />
+          <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800 group-hover:bg-orange-50 dark:group-hover:bg-orange-900/20">
+            <Camera size={16} className="text-gray-400 dark:text-gray-500 group-hover:text-orange-400" />
           </div>
         )}
       </button>
@@ -69,14 +69,14 @@ function PlayerPhotoInput({
         placeholder={label}
         value={player.name}
         onChange={(e) => onChange({ ...player, name: e.target.value })}
-        className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200"
+        className="flex-1 px-3 py-2 text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200"
       />
 
       {player.photo && (
         <button
           type="button"
           onClick={() => onChange({ ...player, photo: '' })}
-          className="text-gray-300 hover:text-red-500 transition-colors"
+          className="text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 transition-colors"
           title="Remover foto"
         >
           <X size={14} />
@@ -180,7 +180,7 @@ export function TeamForm({ open, onClose, onSuccess, tournamentId, matchType }: 
         {/* INDIVIDUAL */}
         {matchType === 'INDIVIDUAL' && (
           <div className="flex flex-col gap-3">
-            <p className="text-xs text-gray-500">Clique no círculo para adicionar foto</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Clique no círculo para adicionar foto</p>
             <PlayerPhotoInput
               player={individual}
               label="Nome do participante"
@@ -192,7 +192,7 @@ export function TeamForm({ open, onClose, onSuccess, tournamentId, matchType }: 
         {/* DOUBLES */}
         {matchType === 'DOUBLES' && (
           <div className="flex flex-col gap-3">
-            <p className="text-xs text-gray-500">Os nomes serão combinados. Clique no círculo para foto.</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Os nomes serão combinados. Clique no círculo para foto.</p>
             <PlayerPhotoInput player={doubles[0]} label="Jogador 1" onChange={(v) => setDoubles([v, doubles[1]])} />
             <PlayerPhotoInput player={doubles[1]} label="Jogador 2" onChange={(v) => setDoubles([doubles[0], v])} />
           </div>
@@ -208,7 +208,7 @@ export function TeamForm({ open, onClose, onSuccess, tournamentId, matchType }: 
               placeholder="ex: Areia Quente"
             />
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-2">Jogadores (nome + foto)</p>
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Jogadores (nome + foto)</p>
               <div className="flex flex-col gap-2">
                 {players.map((p, i) => (
                   <div key={i} className="flex items-center gap-2">
@@ -218,7 +218,7 @@ export function TeamForm({ open, onClose, onSuccess, tournamentId, matchType }: 
                       onChange={(v) => updatePlayer(i, v)}
                     />
                     {players.length > 1 && (
-                      <button onClick={() => removePlayer(i)} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors">
+                      <button onClick={() => removePlayer(i)} className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 transition-colors">
                         <X size={16} />
                       </button>
                     )}

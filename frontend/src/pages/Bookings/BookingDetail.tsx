@@ -125,15 +125,15 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Quadra</p>
-              <p className="font-medium">{booking.court?.name ?? '—'}</p>
+              <p className="font-medium text-gray-900 dark:text-gray-100">{booking.court?.name ?? '—'}</p>
             </div>
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Data</p>
-              <p className="font-medium">{formatDate(booking.date)}</p>
+              <p className="font-medium text-gray-900 dark:text-gray-100">{formatDate(booking.date)}</p>
             </div>
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Horário</p>
-              <p className="font-medium">{booking.startTime} – {booking.endTime}</p>
+              <p className="font-medium text-gray-900 dark:text-gray-100">{booking.startTime} – {booking.endTime}</p>
             </div>
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Valor</p>
@@ -144,7 +144,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
             </div>
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Criado em</p>
-              <p className="font-medium">{formatDateTime(booking.createdAt)}</p>
+              <p className="font-medium text-gray-900 dark:text-gray-100">{formatDateTime(booking.createdAt)}</p>
             </div>
           </div>
 
@@ -153,16 +153,16 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <p className="text-gray-500 dark:text-gray-400 text-xs">Nome</p>
-                <p className="font-medium">{booking.customerName}</p>
+                <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>
               </div>
               <div>
                 <p className="text-gray-500 dark:text-gray-400 text-xs">Telefone</p>
-                <p className="font-medium">{booking.customerPhone}</p>
+                <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerPhone}</p>
               </div>
               {booking.customerEmail && (
                 <div className="col-span-2">
                   <p className="text-gray-500 dark:text-gray-400 text-xs">Email</p>
-                  <p className="font-medium">{booking.customerEmail}</p>
+                  <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerEmail}</p>
                 </div>
               )}
             </div>
@@ -180,7 +180,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
             {booking.payment ? (
               <div className="flex items-center justify-between bg-gray-50 dark:bg-gray-800 rounded-lg p-3 text-sm">
                 <div>
-                  <p className="font-medium">{formatCurrency(Number(booking.payment.amount))}</p>
+                  <p className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(Number(booking.payment.amount))}</p>
                   <p className="text-gray-500 dark:text-gray-400 text-xs">{PAYMENT_METHOD_LABELS[booking.payment.method]}</p>
                 </div>
                 <Badge label={booking.payment.status === 'PAID' ? 'Pago' : 'Pendente'} status={booking.payment.status} />

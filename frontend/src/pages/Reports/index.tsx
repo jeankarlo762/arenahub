@@ -158,15 +158,15 @@ export default function ReportsPage() {
                     <div className="flex flex-col gap-3">
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-500 dark:text-gray-400">Total de comandas</span>
-                        <span className="font-semibold">{barStats.orderCount}</span>
+                        <span className="font-semibold text-gray-900 dark:text-gray-100">{barStats.orderCount}</span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-500 dark:text-gray-400">Ticket médio</span>
-                        <span className="font-semibold">{formatCurrency(barStats.avgTicket)}</span>
+                        <span className="font-semibold text-gray-900 dark:text-gray-100">{formatCurrency(barStats.avgTicket)}</span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-500 dark:text-gray-400">Itens vendidos</span>
-                        <span className="font-semibold">{barStats.itemCount}</span>
+                        <span className="font-semibold text-gray-900 dark:text-gray-100">{barStats.itemCount}</span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-500 dark:text-gray-400">Receita total</span>
@@ -193,7 +193,7 @@ export default function ReportsPage() {
                           <div key={i} className="flex items-center justify-between gap-2 text-sm py-1 border-b border-gray-50 dark:border-gray-800 last:border-0">
                             <div className="flex items-center gap-2 min-w-0">
                               <div className="w-5 h-5 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-[10px] font-bold text-orange-600 dark:text-orange-400 shrink-0">{i + 1}</div>
-                              <span className="truncate font-medium">{c.courtName}</span>
+                              <span className="truncate font-medium text-gray-900 dark:text-gray-100">{c.courtName}</span>
                             </div>
                             <span className="shrink-0 text-orange-600 dark:text-orange-400 font-semibold">{formatCurrency(c.estimatedRevenue)}</span>
                           </div>

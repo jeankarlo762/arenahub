@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/Input'
 import toast, { Toaster } from 'react-hot-toast'
 import { formatPhone, formatDuration } from '../../utils/format'
 import { isSlotPast, timesOverlap } from '../../utils/date'
+import { usePublicSiteDarkMode } from '../../hooks/usePublicSiteDarkMode'
 import {
   publicApi,
   createBookingBatchWithCoupon,
@@ -78,6 +79,11 @@ export default function PublicBookingPage() {
   const { slug } = useParams<{ slug: string }>()
   const [searchParams] = useSearchParams()
   const requestedCourtId = searchParams.get('court')
+
+  // Mesma preferência de claro/escuro da Landing Page da arena (chave de
+  // localStorage compartilhada) — sem botão próprio aqui, só herda o que o
+  // cliente já escolheu (ex.: veio clicando num card de quadra na Landing).
+  usePublicSiteDarkMode()
 
   // Lock body scroll while this page is mounted so the outer document never
   // scrolls/bounces — only the inner frame above does.
@@ -310,7 +316,7 @@ export default function PublicBookingPage() {
 
   if (loading) {
     return (
-      <div className={`${PAGE_FRAME} bg-gray-50 flex items-center justify-center`}>
+      <div className={`${PAGE_FRAME} bg-gray-50 dark:bg-[#201811] flex items-center justify-center`}>
         <Spinner size="lg" className="text-orange-500" />
       </div>
     )
@@ -318,8 +324,8 @@ export default function PublicBookingPage() {
 
   if (networkError) {
     return (
-      <div className={`${PAGE_FRAME} bg-gray-50 flex flex-col items-center justify-center gap-4 text-gray-500 px-6 text-center`}>
-        <MapPin size={48} className="text-gray-300" />
+      <div className={`${PAGE_FRAME} bg-gray-50 dark:bg-[#201811] flex flex-col items-center justify-center gap-4 text-gray-500 dark:text-gray-400 px-6 text-center`}>
+        <MapPin size={48} className="text-gray-300 dark:text-gray-600" />
         <p className="text-xl font-semibold">Erro de conexão</p>
         <p className="text-sm">Não foi possível conectar ao servidor. Tente novamente em instantes.</p>
         <button
@@ -334,8 +340,8 @@ export default function PublicBookingPage() {
 
   if (notFound || !tenant) {
     return (
-      <div className={`${PAGE_FRAME} bg-gray-50 flex flex-col items-center justify-center gap-4 text-gray-500 px-6 text-center`}>
-        <MapPin size={48} className="text-gray-300" />
+      <div className={`${PAGE_FRAME} bg-gray-50 dark:bg-[#201811] flex flex-col items-center justify-center gap-4 text-gray-500 dark:text-gray-400 px-6 text-center`}>
+        <MapPin size={48} className="text-gray-300 dark:text-gray-600" />
         <p className="text-xl font-semibold">Página não encontrada</p>
         <p className="text-sm">Este link de agendamento não existe ou foi desativado.</p>
       </div>
@@ -363,7 +369,7 @@ export default function PublicBookingPage() {
 
   return (
     <div
-      className={`${PAGE_FRAME} bg-gradient-to-b from-[var(--accent)]/5 via-gray-50 to-gray-50`}
+      className={`${PAGE_FRAME} bg-gray-50 dark:bg-[#201811]`}
       style={{ '--accent': accent } as CSSProperties}
     >
       <Toaster position="top-center" />
@@ -384,18 +390,18 @@ export default function PublicBookingPage() {
             {steps.map((s, i) => (
               <div key={s} className="flex items-center gap-2">
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
-                  i < stepIndex ? 'bg-[var(--accent)] text-white' : i === stepIndex ? 'bg-[var(--accent)] text-white ring-4 ring-[var(--accent)]/25' : 'bg-gray-200 text-gray-400'
+                  i < stepIndex ? 'bg-[var(--accent)] text-white' : i === stepIndex ? 'bg-[var(--accent)] text-white ring-4 ring-[var(--accent)]/25' : 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500'
                 }`}>
                   {i < stepIndex ? <Check size={14} /> : i + 1}
                 </div>
-                {i < steps.length - 1 && <div className={`w-6 h-0.5 ${i < stepIndex ? 'bg-[var(--accent)]' : 'bg-gray-200'}`} />}
+                {i < steps.length - 1 && <div className={`w-6 h-0.5 ${i < stepIndex ? 'bg-[var(--accent)]' : 'bg-gray-200 dark:bg-gray-700'}`} />}
               </div>
             ))}
           </div>
         )}
 
         {step === 'booking' && courts.length === 0 && (
-          <p className="text-sm text-gray-400 text-center py-10">Nenhuma quadra disponível no momento.</p>
+          <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-10">Nenhuma quadra disponível no momento.</p>
         )}
 
         {/* Step: Choose court + date + slots (multi) */}
@@ -404,8 +410,8 @@ export default function PublicBookingPage() {
             {courts.length > 1 && <CourtSwitcher courts={courts} selectedId={selectedCourt.id} onSelect={switchCourt} />}
 
             <div>
-              <h2 className="text-xl font-bold text-gray-900 leading-tight">{selectedCourt.name}</h2>
-              {selectedCourt.type && <p className="text-sm text-gray-500">{selectedCourt.type}</p>}
+              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-50 leading-tight">{selectedCourt.name}</h2>
+              {selectedCourt.type && <p className="text-sm text-gray-500 dark:text-gray-400">{selectedCourt.type}</p>}
             </div>
 
             <CourtPhotoCarousel court={selectedCourt} />
@@ -419,7 +425,7 @@ export default function PublicBookingPage() {
             <PromotionsBanner promotions={promotions} />
 
             {visibleSlots.some((s) => s.premium) && (
-              <p className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
                 <Flame size={13} className="text-amber-500 shrink-0" />
                 Horários com destaque dourado são <strong>horários mais desejados</strong>.
               </p>
@@ -429,7 +435,7 @@ export default function PublicBookingPage() {
                 reserva (ex.: de 30 em 30 min, ocupando 1h cada), avisa uma vez em
                 vez de repetir o intervalo completo em cada linha da lista. */}
             {selectedCourt.slotInterval != null && selectedCourt.slotInterval < selectedCourt.slotMinutes && (
-              <p className="text-xs text-gray-400 text-center">
+              <p className="text-xs text-gray-400 dark:text-gray-500 text-center">
                 Cada horário reserva {formatDuration(selectedCourt.slotMinutes)} de uso.
               </p>
             )}
@@ -437,7 +443,7 @@ export default function PublicBookingPage() {
             {slotsLoading ? (
               <div className="flex justify-center py-8"><Spinner size="lg" className="text-[var(--accent)]" /></div>
             ) : visibleSlots.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-8">Nenhum horário disponível para esta data.</p>
+              <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-8">Nenhum horário disponível para esta data.</p>
             ) : (
               <div className="flex flex-col">
                 {visibleSlots.map((slot, i) => {
@@ -476,25 +482,25 @@ export default function PublicBookingPage() {
                         }
                         className={`w-full flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all duration-300 ${
                           !slot.available
-                            ? 'bg-gray-50 border-gray-100 cursor-not-allowed'
+                            ? 'bg-gray-50 dark:bg-gray-800/60 border-gray-100 dark:border-gray-700'
                             : coveredBySelection
                             ? 'bg-[var(--accent)]/5 border-[var(--accent)]/20 cursor-not-allowed opacity-70'
                             : isSelected
                             ? 'bg-[var(--accent)]/10 border-[var(--accent)] shadow-sm'
                             : premiumStyle
-                            ? 'bg-amber-50 border-amber-300 hover:border-amber-400'
-                            : 'bg-white border-gray-200 hover:border-[var(--accent)]/40'
-                        }`}
+                            ? 'bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700 hover:border-amber-400'
+                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:border-[var(--accent)]/40'
+                        } ${!slot.available ? 'cursor-not-allowed' : ''}`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
-                            isSelected ? 'bg-green-500' : coveredBySelection ? 'border-2 border-[var(--accent)]/30' : 'border-2 border-gray-300'
+                            isSelected ? 'bg-green-500' : coveredBySelection ? 'border-2 border-[var(--accent)]/30' : 'border-2 border-gray-300 dark:border-gray-600'
                           }`}>
                             {isSelected && <Check size={13} className="text-white" />}
                           </span>
                           <div className="min-w-0">
                             <p className={`font-semibold text-sm whitespace-nowrap transition-all duration-300 ${
-                              !slot.available ? 'text-gray-300' : coveredBySelection ? 'text-[var(--accent)]/70' : 'text-gray-900'
+                              !slot.available ? 'text-gray-300 dark:text-gray-600' : coveredBySelection ? 'text-[var(--accent)]/70' : 'text-gray-900 dark:text-gray-100'
                             }`}>
                               {isSelected ? `${slot.startTime} - ${slot.endTime}` : slot.startTime}
                             </p>
@@ -503,7 +509,7 @@ export default function PublicBookingPage() {
                                 <Flame size={9} /> Mais desejado
                               </span>
                             )}
-                            {!slot.available && <span className="text-[11px] text-gray-300">Ocupado</span>}
+                            {!slot.available && <span className="text-[11px] text-gray-300 dark:text-gray-600">Ocupado</span>}
                             {slot.available && coveringSlot && (
                               <span className="text-[11px] text-[var(--accent)] font-medium">
                                 {coveringSlot.startTime} às {coveringSlot.endTime} · horário selecionado
@@ -520,9 +526,9 @@ export default function PublicBookingPage() {
                           {Number(slot.price) > 0 && (
                             <div>
                               {slot.promo && (
-                                <p className="text-[11px] text-gray-400 line-through">{brl(Number(slot.basePrice))}</p>
+                                <p className="text-[11px] text-gray-400 dark:text-gray-500 line-through">{brl(Number(slot.basePrice))}</p>
                               )}
-                              <p className={`font-bold text-sm ${slot.promo ? 'text-green-600' : 'text-gray-900'}`}>
+                              <p className={`font-bold text-sm ${slot.promo ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-gray-100'}`}>
                                 {brl(Number(slot.price))}
                               </p>
                             </div>
@@ -567,15 +573,15 @@ export default function PublicBookingPage() {
           <div className="flex flex-col gap-4">
             <BackButton onClick={() => setStep('booking')} />
 
-            <div className="bg-white rounded-2xl border border-gray-200 p-4">
-              <p className="text-sm font-semibold text-gray-700 mb-3">Resumo do agendamento</p>
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4">
+              <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Resumo do agendamento</p>
               <div className="flex flex-col gap-2 text-sm">
-                <div className="flex justify-between"><span className="text-gray-500">Quadra</span><span className="font-medium text-gray-900">{selectedCourt.name}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500">Data</span><span className="font-medium text-gray-900">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR')}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500">Duração por horário</span><span className="font-medium text-gray-900">{formatDuration(selectedCourt.slotMinutes)}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 dark:text-gray-400">Quadra</span><span className="font-medium text-gray-900 dark:text-gray-100">{selectedCourt.name}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 dark:text-gray-400">Data</span><span className="font-medium text-gray-900 dark:text-gray-100">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR')}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 dark:text-gray-400">Duração por horário</span><span className="font-medium text-gray-900 dark:text-gray-100">{formatDuration(selectedCourt.slotMinutes)}</span></div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-gray-500 shrink-0">Horários (início às término)</span>
-                  <span className="font-medium text-gray-900 text-right">
+                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Horários (início às término)</span>
+                  <span className="font-medium text-gray-900 dark:text-gray-100 text-right">
                     {chosenSlots.map((s) => (
                       <span key={s.startTime} className="inline-flex items-center gap-0.5 ml-1 whitespace-nowrap">
                         {s.premium && <Flame size={11} className="text-amber-500" />}
@@ -586,24 +592,24 @@ export default function PublicBookingPage() {
                 </div>
                 {chosenSlots.some((s) => s.promo) && (
                   <div className="flex justify-between">
-                    <span className="text-gray-500">Economia</span>
-                    <span className="font-medium text-green-600">
+                    <span className="text-gray-500 dark:text-gray-400">Economia</span>
+                    <span className="font-medium text-green-600 dark:text-green-400">
                       {brl(chosenSlots.reduce((sum, s) => sum + (s.promo ? Number(s.basePrice) - Number(s.price) : 0), 0))}
                     </span>
                   </div>
                 )}
                 {coupon && (
                   <div className="flex justify-between">
-                    <span className="text-gray-500">Cupom {coupon.code} ({coupon.discountPercent}%)</span>
-                    <span className="font-medium text-green-600">− {brl(couponDiscount)}</span>
+                    <span className="text-gray-500 dark:text-gray-400">Cupom {coupon.code} ({coupon.discountPercent}%)</span>
+                    <span className="font-medium text-green-600 dark:text-green-400">− {brl(couponDiscount)}</span>
                   </div>
                 )}
                 {totalPrice > 0 && (
-                  <div className="flex justify-between border-t border-gray-100 pt-2 mt-1">
-                    <span className="text-gray-500">Total</span>
+                  <div className="flex justify-between border-t border-gray-100 dark:border-gray-700 pt-2 mt-1">
+                    <span className="text-gray-500 dark:text-gray-400">Total</span>
                     <span className="font-bold text-[var(--accent)]">
                       {coupon && couponDiscount > 0 && (
-                        <span className="mr-2 text-sm font-medium text-gray-400 line-through">{brl(totalPrice)}</span>
+                        <span className="mr-2 text-sm font-medium text-gray-400 dark:text-gray-500 line-through">{brl(totalPrice)}</span>
                       )}
                       {brl(totalWithCoupon)}
                     </span>
@@ -614,17 +620,17 @@ export default function PublicBookingPage() {
 
             {/* Cupom de desconto */}
             {totalPrice > 0 && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 flex flex-col gap-2">
-                <p className="text-sm font-semibold text-gray-700">Tem um cupom de desconto?</p>
+              <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4 flex flex-col gap-2">
+                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">Tem um cupom de desconto?</p>
                 {coupon ? (
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-3 py-2">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 px-3 py-2">
                     <div className="min-w-0">
-                      <p className="font-mono font-bold tracking-wide text-green-700">{coupon.code}</p>
-                      <p className="text-xs text-green-600">
+                      <p className="font-mono font-bold tracking-wide text-green-700 dark:text-green-400">{coupon.code}</p>
+                      <p className="text-xs text-green-600 dark:text-green-400">
                         {coupon.discountPercent}% de desconto · você economiza {brl(couponDiscount)}
                       </p>
                     </div>
-                    <button type="button" onClick={clearCoupon} className="text-xs font-semibold text-gray-500 hover:text-red-500">
+                    <button type="button" onClick={clearCoupon} className="text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-red-500">
                       Remover
                     </button>
                   </div>
@@ -636,7 +642,7 @@ export default function PublicBookingPage() {
                         onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); setCouponError(null) }}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleApplyCoupon() } }}
                         placeholder="CUPOM"
-                        className="flex-1 rounded-xl border border-gray-200 px-3 py-2.5 text-base font-mono font-bold uppercase tracking-widest text-gray-900 placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-gray-400 focus:border-[var(--accent)] focus:outline-none"
+                        className="flex-1 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2.5 text-base font-mono font-bold uppercase tracking-widest text-gray-900 dark:text-gray-100 placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-[var(--accent)] focus:outline-none"
                       />
                       <Button
                         type="button"
@@ -648,13 +654,13 @@ export default function PublicBookingPage() {
                         Aplicar
                       </Button>
                     </div>
-                    {couponError && <p className="text-xs text-red-500">{couponError}</p>}
+                    {couponError && <p className="text-xs text-red-500 dark:text-red-400">{couponError}</p>}
                   </>
                 )}
               </div>
             )}
 
-            <h2 className="text-lg font-bold text-gray-800">Seus dados</h2>
+            <h2 className="text-lg font-bold text-gray-800 dark:text-gray-100">Seus dados</h2>
             <div className="flex flex-col gap-3">
               <Input
                 label="Nome completo *"
@@ -688,9 +694,9 @@ export default function PublicBookingPage() {
                 type="checkbox"
                 checked={consentGiven}
                 onChange={(e) => setConsentGiven(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-gray-300 accent-[var(--accent)] shrink-0"
+                className="mt-0.5 w-4 h-4 rounded border-gray-300 dark:border-gray-600 accent-[var(--accent)] shrink-0"
               />
-              <span className="text-xs text-gray-500 leading-relaxed">
+              <span className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                 Li e concordo com a{' '}
                 <Link to="/privacidade" target="_blank" className="text-[var(--accent)] underline hover:opacity-80">
                   Política de Privacidade
@@ -717,27 +723,27 @@ export default function PublicBookingPage() {
         {/* Step: Success */}
         {step === 'success' && (
           <div className="flex flex-col items-center gap-6 py-10 text-center">
-            <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center">
+            <div className="w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
               <CheckCircle size={40} className="text-green-500" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-900 mb-2">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-50 mb-2">
                 {confirmedTimes.length > 1 ? `${confirmedTimes.length} agendamentos confirmados!` : 'Agendamento confirmado!'}
               </h2>
-              <p className="text-gray-500 text-sm">
+              <p className="text-gray-500 dark:text-gray-400 text-sm">
                 Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.
               </p>
             </div>
             {selectedCourt && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 w-full text-left">
+              <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4 w-full text-left">
                 <div className="flex flex-col gap-2 text-sm">
-                  <div className="flex justify-between"><span className="text-gray-500">Quadra</span><span className="font-medium text-gray-900">{selectedCourt.name}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Data</span><span className="font-medium text-gray-900">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR')}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-gray-500 shrink-0">Horários confirmados</span><span className="font-medium text-gray-900 text-right">{confirmedTimes.join(', ')}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-500 dark:text-gray-400">Quadra</span><span className="font-medium text-gray-900 dark:text-gray-100">{selectedCourt.name}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-500 dark:text-gray-400">Data</span><span className="font-medium text-gray-900 dark:text-gray-100">{new Date(selectedDate + 'T12:00:00').toLocaleDateString('pt-BR')}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-gray-500 dark:text-gray-400 shrink-0">Horários confirmados</span><span className="font-medium text-gray-900 dark:text-gray-100 text-right">{confirmedTimes.join(', ')}</span></div>
                   {failedTimes.length > 0 && (
-                    <div className="flex justify-between gap-3"><span className="text-red-500 shrink-0">Não confirmados</span><span className="font-medium text-red-600 text-right">{failedTimes.join(', ')}</span></div>
+                    <div className="flex justify-between gap-3"><span className="text-red-500 dark:text-red-400 shrink-0">Não confirmados</span><span className="font-medium text-red-600 dark:text-red-400 text-right">{failedTimes.join(', ')}</span></div>
                   )}
-                  <div className="flex justify-between"><span className="text-gray-500">Nome</span><span className="font-medium text-gray-900">{name}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-500 dark:text-gray-400">Nome</span><span className="font-medium text-gray-900 dark:text-gray-100">{name}</span></div>
                 </div>
               </div>
             )}
@@ -749,12 +755,12 @@ export default function PublicBookingPage() {
       </div>
 
       {/* Footer LGPD */}
-      <div className="border-t border-gray-100 mt-8 py-5 text-center space-y-1">
-        <p className="text-xs text-gray-400">Powered by <span className="font-semibold text-gray-500">ArenaHub</span> · MK Sistemas</p>
-        <p className="text-xs text-gray-300 space-x-2">
-          <Link to="/privacidade" target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 underline transition-colors">Política de Privacidade</Link>
+      <div className="border-t border-gray-100 dark:border-gray-800 mt-8 py-5 text-center space-y-1">
+        <p className="text-xs text-gray-400 dark:text-gray-500">Powered by <span className="font-semibold text-gray-500 dark:text-gray-400">ArenaHub</span> · MK Sistemas</p>
+        <p className="text-xs text-gray-300 dark:text-gray-600 space-x-2">
+          <Link to="/privacidade" target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 dark:hover:text-gray-400 underline transition-colors">Política de Privacidade</Link>
           <span>·</span>
-          <Link to="/termos" target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 underline transition-colors">Termos de Uso</Link>
+          <Link to="/termos" target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 dark:hover:text-gray-400 underline transition-colors">Termos de Uso</Link>
         </p>
       </div>
     </div>
@@ -772,20 +778,20 @@ function PromotionsBanner({ promotions }: { promotions: PublicPromotion[] }) {
   }
 
   return (
-    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-col gap-2">
-      <p className="flex items-center gap-1.5 text-sm font-bold text-amber-800">
+    <div className="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4 flex flex-col gap-2">
+      <p className="flex items-center gap-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">
         <Tag size={14} /> Promoções de hoje
       </p>
       {promotions.map((p) => (
-        <div key={p.id} className="text-sm text-amber-900">
+        <div key={p.id} className="text-sm text-amber-900 dark:text-amber-200">
           <span className="font-semibold">{p.name}</span> — {benefit(p)}
-          {p.startTime && p.endTime && <span className="text-amber-700"> · {p.startTime} às {p.endTime}</span>}
+          {p.startTime && p.endTime && <span className="text-amber-700 dark:text-amber-400"> · {p.startTime} às {p.endTime}</span>}
           {p.items.length > 0 && (
-            <span className="block text-xs text-amber-700">
+            <span className="block text-xs text-amber-700 dark:text-amber-400">
               {p.items.map((i) => i.name).filter(Boolean).join(', ')}
             </span>
           )}
-          {p.description && <span className="block text-xs text-amber-700">{p.description}</span>}
+          {p.description && <span className="block text-xs text-amber-700 dark:text-amber-400">{p.description}</span>}
         </div>
       ))}
     </div>
@@ -817,15 +823,15 @@ function CourtSwitcher({
             className={`shrink-0 flex items-center gap-2 rounded-full border pl-1.5 pr-3.5 py-1.5 text-sm font-semibold transition-colors ${
               selected
                 ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow'
-                : 'border-gray-200 bg-white text-gray-600 hover:border-[var(--accent)]/40'
+                : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:border-[var(--accent)]/40'
             }`}
           >
-            <span className="shrink-0 w-7 h-7 rounded-full overflow-hidden bg-gray-100">
+            <span className="shrink-0 w-7 h-7 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-700">
               {thumb ? (
                 <img src={thumb} alt="" loading="lazy" className="w-full h-full object-cover" />
               ) : (
                 <span className="flex w-full h-full items-center justify-center">
-                  <MapPin size={12} className={selected ? 'text-white/70' : 'text-gray-400'} />
+                  <MapPin size={12} className={selected ? 'text-white/70' : 'text-gray-400 dark:text-gray-500'} />
                 </span>
               )}
             </span>
@@ -846,7 +852,7 @@ function CourtPhotoCarousel({ court }: { court: PublicCourt }) {
 
   if (photos.length === 0) {
     if (!court.imageUrl) return null
-    return <img src={court.imageUrl} alt={court.name} className="w-full h-40 object-cover rounded-2xl bg-gray-100" />
+    return <img src={court.imageUrl} alt={court.name} className="w-full h-40 object-cover rounded-2xl bg-gray-100 dark:bg-gray-800" />
   }
 
   const activePhoto = photos[Math.min(active, photos.length - 1)]
@@ -857,7 +863,7 @@ function CourtPhotoCarousel({ court }: { court: PublicCourt }) {
         src={publicCourtPhotoUrl(activePhoto.id)}
         alt={court.name}
         loading="lazy"
-        className="w-full h-40 object-cover rounded-2xl bg-gray-100"
+        className="w-full h-40 object-cover rounded-2xl bg-gray-100 dark:bg-gray-800"
       />
       {photos.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-1">
@@ -909,13 +915,13 @@ function DateStrip({ value, minDate, onChange }: { value: string; minDate: strin
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-center text-sm font-bold text-gray-800">{monthLabel}</p>
+      <p className="text-center text-sm font-bold text-gray-800 dark:text-gray-100">{monthLabel}</p>
       <div className="flex items-center gap-1">
         <button
           type="button"
           disabled={!canGoPrev}
           onClick={() => shiftWeek(-1)}
-          className="p-1 text-[var(--accent)] disabled:text-gray-300 disabled:cursor-not-allowed"
+          className="p-1 text-[var(--accent)] disabled:text-gray-300 dark:disabled:text-gray-600 disabled:cursor-not-allowed"
         >
           <ChevronLeft size={18} />
         </button>
@@ -932,10 +938,10 @@ function DateStrip({ value, minDate, onChange }: { value: string; minDate: strin
                 onClick={() => onChange(iso)}
                 className={`flex flex-col items-center gap-0.5 rounded-xl py-2 text-xs font-semibold transition-colors ${
                   disabled
-                    ? 'text-gray-300 cursor-not-allowed'
+                    ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
                     : selected
                     ? 'bg-[var(--accent)] text-white shadow'
-                    : 'text-gray-600 hover:bg-[var(--accent)]/10'
+                    : 'text-gray-600 dark:text-gray-300 hover:bg-[var(--accent)]/10'
                 }`}
               >
                 <span className="text-[10px] uppercase opacity-80">{WEEKDAY_SHORT[d.getDay()]}</span>
@@ -957,9 +963,9 @@ function BackButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1.5 self-start rounded-full border border-gray-200 bg-white pl-2 pr-3.5 py-2 text-sm font-semibold text-gray-600 shadow-sm transition-all hover:border-[var(--accent)]/40 hover:text-[var(--accent)] hover:shadow active:scale-95"
+      className="flex items-center gap-1.5 self-start rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 pl-2 pr-3.5 py-2 text-sm font-semibold text-gray-600 dark:text-gray-300 shadow-sm transition-all hover:border-[var(--accent)]/40 hover:text-[var(--accent)] hover:shadow active:scale-95"
     >
-      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-100 text-gray-500">
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
         <ChevronLeft size={14} />
       </span>
       Voltar

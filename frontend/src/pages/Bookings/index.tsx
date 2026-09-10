@@ -195,7 +195,7 @@ export default function BookingsPage() {
     {
       key: 'court',
       header: 'Quadra',
-      cell: (b: Booking) => <span className="font-medium">{b.court?.name ?? '—'}</span>,
+      cell: (b: Booking) => <span className="font-medium text-gray-900 dark:text-gray-100">{b.court?.name ?? '—'}</span>,
     },
     {
       key: 'customer',
@@ -243,7 +243,7 @@ export default function BookingsPage() {
     {
       key: 'price',
       header: 'Valor',
-      cell: (b: Booking) => <span className="font-medium">{formatCurrency(Number(b.totalPrice))}</span>,
+      cell: (b: Booking) => <span className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(Number(b.totalPrice))}</span>,
     },
     {
       key: 'status',
@@ -474,7 +474,7 @@ export default function BookingsPage() {
                     {
                       key: 'valor',
                       header: 'Valor',
-                      cell: (b: Booking) => <span className="font-medium">{formatCurrency(Number(b.totalPrice))}</span>,
+                      cell: (b: Booking) => <span className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(Number(b.totalPrice))}</span>,
                     },
                   ].filter((c, i, arr) => arr.findIndex(x => x.key === c.key) === i)}
                   data={historyBookings}
