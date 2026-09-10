@@ -65,6 +65,13 @@ export interface PublicLandingCourt {
   pricePerSlot: number | null
 }
 
+export interface LandingBusinessHours {
+  dayOfWeek: number
+  openTime: string
+  closeTime: string
+  active: boolean
+}
+
 export interface PublicLandingPage {
   tenantName: string
   bookingSlug: string | null
@@ -84,4 +91,5 @@ export interface PublicLandingPage {
   courts: PublicLandingCourt[]
   differentials: LandingDifferential[]
   testimonials: LandingTestimonial[]
+  businessHours: LandingBusinessHours[]
 }

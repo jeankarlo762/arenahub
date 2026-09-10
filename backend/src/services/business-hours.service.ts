@@ -23,6 +23,22 @@ export async function getDayHours(
   return { openTime: row.openTime, closeTime: row.closeTime, active: row.active }
 }
 
+// Mesmo preenchimento de getBusinessHours, mas para um tenantId explícito —
+// usada pela rota pública da Landing Page (/api/public/site/:slug), que não
+// passa por um request autenticado e por isso não tem getTenantId() disponível.
+export async function getBusinessHoursForTenant(tenantId: string): Promise<DayHours[]> {
+  const rows = await prisma.businessHours.findMany({ where: { tenantId } })
+  return DAYS.map((d) => {
+    const row = rows.find((r) => r.dayOfWeek === d)
+    return {
+      dayOfWeek: d,
+      openTime: row?.openTime ?? DEFAULT.openTime,
+      closeTime: row?.closeTime ?? DEFAULT.closeTime,
+      active: row?.active ?? DEFAULT.active,
+    }
+  })
+}
+
 // Lista os 7 dias (preenchendo com o padrão os que ainda não foram salvos).
 // `tx` opcional: quando chamado de dentro de uma transação do chamador (ex:
 // provisionamento do Pipeline), lê pelo mesmo client pra ver dados ainda não

@@ -1,6 +1,7 @@
 import { prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
 import { UpdateLandingPageInput, AddLandingPageAssetInput } from '../schemas/landing-page.schema'
+import { getBusinessHoursForTenant } from './business-hours.service'
 
 // Mesmos limites já validados em court.service.ts (fotos guardadas como bytea
 // no Postgres — o deploy não tem disco persistente).
@@ -169,6 +170,8 @@ export async function getPublicLandingPage(slug: string) {
   })
   if (!landingPage || !landingPage.published) return null
 
+  const businessHours = await getBusinessHoursForTenant(tenant.id)
+
   let courts: { id: string; name: string; type: string; description: string | null; photoId: string | null; pricePerSlot: number | null }[] = []
   if (landingPage.showCourtsHighlight) {
     const activeCourts = await prisma.court.findMany({
@@ -209,5 +212,6 @@ export async function getPublicLandingPage(slug: string) {
     courts,
     differentials: parseListField<{ title: string; description: string }>(landingPage.differentialsJson),
     testimonials: parseListField<{ text: string; author: string }>(landingPage.testimonialsJson),
+    businessHours,
   }
 }

@@ -9,6 +9,8 @@ import { Spinner } from '../../components/ui/Spinner'
 import { LandingPageView } from '../../components/landing/sections/LandingPageView'
 import * as landingPageApi from '../../api/landingPage.api'
 import * as courtsApi from '../../api/courts.api'
+import * as settingsApi from '../../api/settings.api'
+import type { DayHours } from '../../api/settings.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { LandingImagesField } from './LandingImagesField'
 import { DifferentialsField } from './DifferentialsField'
@@ -41,6 +43,7 @@ export default function LandingPageEditorPage() {
   const [page, setPage] = useState<LandingPageAdmin | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
   const [courts, setCourts] = useState<LandingCourtPreview[]>([])
+  const [businessHours, setBusinessHours] = useState<DayHours[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
@@ -60,6 +63,10 @@ export default function LandingPageEditorPage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    settingsApi.getBusinessHours().then(setBusinessHours).catch(() => setBusinessHours([]))
+  }, [])
 
   useEffect(() => {
     if (!form?.showCourtsHighlight) { setCourts([]); return }
@@ -153,6 +160,7 @@ export default function LandingPageEditorPage() {
     courts,
     differentials: form.differentials ?? [],
     testimonials: form.testimonials ?? [],
+    businessHours,
   }
 
   return (

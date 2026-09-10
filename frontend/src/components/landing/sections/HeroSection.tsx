@@ -49,7 +49,12 @@ export function HeroSection({ content }: { content: LandingSectionsContent }) {
             </span>
           )}
         </div>
-        <h1 className="text-4xl sm:text-6xl uppercase text-white leading-none text-balance">{title}</h1>
+        <h1
+          className="uppercase text-white leading-none text-balance mx-auto"
+          style={{ fontSize: 'clamp(2.6rem, 6.2vw, 5.2rem)', maxWidth: '16ch' }}
+        >
+          {title}
+        </h1>
         {content.heroSubtitle && (
           <p className="text-base sm:text-xl text-[#fdf8ee]/90 max-w-[52ch]">{content.heroSubtitle}</p>
         )}

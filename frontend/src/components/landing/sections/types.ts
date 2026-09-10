@@ -21,6 +21,13 @@ export interface LandingTestimonialPreview {
   author: string
 }
 
+export interface LandingBusinessHoursPreview {
+  dayOfWeek: number
+  openTime: string
+  closeTime: string
+  active: boolean
+}
+
 export interface LandingSectionsContent {
   tenantName: string
   heroTitle: string | null
@@ -41,4 +48,5 @@ export interface LandingSectionsContent {
   courts: LandingCourtPreview[]
   differentials: LandingDifferentialPreview[]
   testimonials: LandingTestimonialPreview[]
+  businessHours: LandingBusinessHoursPreview[]
 }
