@@ -1,19 +1,40 @@
 /* Fonte própria só da Landing Page pública (não afeta o resto do painel) —
-   mesmo par usado no protótipo aprovado: um display forte/condensado pros
-   títulos e uma sans limpa pro corpo do texto, deixa mais "convidativo" do
-   que a fonte padrão do sistema. @import precisa vir antes de tudo no CSS. */
-@import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Work+Sans:wght@400;500;600&display=swap');
+   par aprovado no redesign visual (referência Arena Tribo): Anton pros
+   títulos (display condensado, uppercase) e Rubik pro corpo do texto.
+   @import precisa vir antes de tudo no CSS. */
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Rubik:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 .landing-page-scope {
-  font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #fbf7ee;
+  font-family: 'Rubik', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #faf7ef;
+  /* Paleta do redesign visual (referência Arena Tribo) — tons neutros
+     compartilhados entre as seções da landing pública, além da cor de
+     acento dinâmica por tenant (themeColor, aplicada inline em cada seção). */
+  --lp-creme: #faf7ef;
+  --lp-creme-2: #f8f1e5;
+  --lp-card: #ffffff;
+  --lp-tinta: #121826;
+  --lp-tinta-suave: #5a6270;
+  --lp-verde: #172b2e;
+  --lp-verde-2: #20393c;
+  --lp-linha: rgba(18, 24, 38, 0.12);
+  --lp-sombra: 0 18px 40px -22px rgba(18, 24, 38, 0.4);
 }
 .dark .landing-page-scope {
-  background-color: #201811;
+  background-color: #101c1f;
+  --lp-creme: #101c1f;
+  --lp-creme-2: #152528;
+  --lp-card: #1b3034;
+  --lp-tinta: #f2ece0;
+  --lp-tinta-suave: #9fb2b2;
+  --lp-verde: #0a1416;
+  --lp-verde-2: #132427;
+  --lp-linha: rgba(242, 236, 224, 0.16);
+  --lp-sombra: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
 }
 
 /* Troca de claro/escuro suave em vez de instantânea (botão em
@@ -31,8 +52,9 @@
 }
 .landing-page-scope h1,
 .landing-page-scope h2 {
-  font-family: 'Big Shoulders Display', sans-serif;
-  letter-spacing: 0.01em;
+  font-family: 'Anton', Impact, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.005em;
 }
 
 /* Troca de claro/escuro suave em todo o painel, mesmo efeito da Landing Page
