@@ -57,7 +57,7 @@ export function HeroSection({ content }: { content: LandingSectionsContent }) {
           // cria contraste feio ao redor da imagem. Pendência: revisitar
           // quando houver um jeito de tratar isso por logo (ex.: detectar
           // fundo transparente) em vez de fixar claro pra todo mundo.
-          style={{ background: '#f8f1e5', boxShadow: '0 20px 45px -20px rgba(0,0,0,.7)' }}
+          style={{ background: '#fff', boxShadow: '0 20px 45px -20px rgba(0,0,0,.7)' }}
         >
           {content.logoPhotoUrl ? (
             <img
