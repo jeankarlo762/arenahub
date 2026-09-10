@@ -35,6 +35,21 @@
   letter-spacing: 0.01em;
 }
 
+/* Troca de claro/escuro suave em todo o painel, mesmo efeito da Landing Page
+   pública (ver bloco acima). Diferente de lá, aqui declaro a lista de
+   propriedades explicitamente (só cor, não "all") e uso seletor `*` puro
+   (sem classe) — especificidade zero, então nunca ganha de uma classe do
+   Tailwind (`transition-all`, `duration-300` etc.) já usada em animações
+   próprias do painel (colapso de horário no calendário, drawers, sidebar).
+   Só cobre elementos que hoje trocam de cor sem nenhuma transição própria. */
+@media (prefers-reduced-motion: no-preference) {
+  *, *::before, *::after {
+    transition-property: background-color, border-color, color, fill, stroke;
+    transition-duration: 300ms;
+    transition-timing-function: ease;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
