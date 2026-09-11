@@ -76,7 +76,7 @@ export function HeroSection({ content }: { content: LandingSectionsContent }) {
           // line-height 1 (leading-none) cortava o acento de "experiência" no
           // "A" da linha de cima quando o título quebra em 3 linhas — 1.15 dá
           // respiro suficiente pro acento sem afastar demais as linhas.
-          style={{ fontSize: 'clamp(2.6rem, 6.2vw, 5.2rem)', maxWidth: '16ch', lineHeight: 1.15 }}
+          style={{ fontSize: 'clamp(2.6rem, 6.2vw, 5.2rem)', maxWidth: '16ch', lineHeight: 1.25 }}
         >
           {title}
         </h1>
