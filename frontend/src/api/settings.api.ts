@@ -76,6 +76,28 @@ export async function setTimePeriodActive(id: string, active: boolean): Promise<
   return res.data
 }
 
+// Turnos (Manhã/Tarde/Noite): faixa de horário + preço/promoção próprios.
+export interface Shift {
+  key: 'MANHA' | 'TARDE' | 'NOITE'
+  startTime: string
+  endTime: string
+  active: boolean
+  premium: boolean
+  price: number | null
+  promoPrice: number | null
+  promoLabel: string | null
+}
+
+export async function getShifts(): Promise<Shift[]> {
+  const res = await api.get<Shift[]>('/settings/shifts')
+  return res.data
+}
+
+export async function saveShifts(shifts: Shift[]): Promise<Shift[]> {
+  const res = await api.put<Shift[]>('/settings/shifts', { shifts })
+  return res.data
+}
+
 // Configurações Gerais: liga/desliga funções específicas por módulo
 export async function getFeatureFlags(): Promise<FeatureFlags> {
   const res = await api.get<FeatureFlags>('/settings/feature-flags')

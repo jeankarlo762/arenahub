@@ -7,6 +7,7 @@ import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
 import { getActivePeriods, resolveBookingPricing } from '../services/time-period.service'
+import { getActiveShifts, findShiftForTime } from '../services/shift.service'
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
 import { hasBlockingRentalConflict } from '../services/rental.service'
@@ -81,6 +82,10 @@ interface CreatedBooking {
 async function createValidatedPublicBooking(
   tenant: PublicTenant,
   body: PublicBookingBody,
+  // Envio em lote (vários horários no mesmo request): quantos deles caem no
+  // mesmo turno deste item, calculado pelo chamador sobre o lote inteiro —
+  // sem isso, cada item seria validado isoladamente e nunca veria 2+.
+  shiftCountOverride?: number,
 ): Promise<CreatedBooking> {
   const [dateYear, dateMonth, dateDay] = body.date.split('-').map(Number)
   const parsedDate = new Date(body.date + 'T00:00:00')
@@ -117,10 +122,15 @@ async function createValidatedPublicBooking(
   // Promoções do Marketing que valem nesta quadra/dia entram no mesmo cálculo,
   // para cobrar exatamente o valor que a página exibiu.
   const courtPromotions = await listCourtDiscountPromotions(tenant.id, court.id, body.date)
+  // Turnos (Manhã/Tarde/Noite) — a promoção de cada um só prevalece quando a
+  // reserva cobre 2+ horários dentro dele.
+  const shifts = await getActiveShifts(tenant.id)
   const pricing = resolveBookingPricing(
     periods, court, dayOfWeek, body.startTime, body.endTime,
     (slotPricing, slotStart) => applyPromotionToSlotPrice(slotPricing, pickPromotionForSlot(courtPromotions, slotStart)),
     slotOverrides,
+    shifts,
+    shiftCountOverride,
   )
   const totalPrice = pricing.totalPrice
 
@@ -584,9 +594,24 @@ export async function publicRoutes(app: FastifyInstance) {
     // Reservas criadas no lote — o cupom vale para a soma delas, uma vez só.
     const createdBookings: { id: string; totalPrice: number }[] = []
 
+    // Turnos (Manhã/Tarde/Noite): cada item do lote vira uma reserva
+    // independente, mas a promoção de um turno só prevalece com 2+ horários
+    // dentro dele NO MESMO envio — conta aqui, por quadra+turno, antes do
+    // loop (a validação de cada item roda isolada e não veria os outros).
+    const shifts = await getActiveShifts(tenant.id)
+    const shiftCountByKey = new Map<string, number>()
+    for (const body of items) {
+      const shift = findShiftForTime(shifts, body.startTime)
+      if (!shift) continue
+      const key = `${body.courtId}|${body.date}|${shift.key}`
+      shiftCountByKey.set(key, (shiftCountByKey.get(key) ?? 0) + 1)
+    }
+
     for (const body of items) {
       try {
-        const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body)
+        const shift = findShiftForTime(shifts, body.startTime)
+        const shiftCount = shift ? shiftCountByKey.get(`${body.courtId}|${body.date}|${shift.key}`) : undefined
+        const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body, shiftCount)
 
         results.push({ ok: true, startTime: body.startTime, endTime: body.endTime, booking })
         createdBookings.push({ id: booking.id, totalPrice })

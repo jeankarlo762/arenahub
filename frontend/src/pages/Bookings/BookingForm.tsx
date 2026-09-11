@@ -16,6 +16,7 @@ import * as courtsApi from '../../api/courts.api'
 import * as bookingsApi from '../../api/bookings.api'
 import { formatCurrency, formatPhone } from '../../utils/format'
 import { toInputDate } from '../../utils/date'
+import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 
 const schema = z.object({
   courtId: z.string().min(1, 'Quadra obrigatória'),
@@ -153,14 +154,16 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
     setSlotsError('')
   }
 
-  // O valor de cada horário já vem da disponibilidade com a faixa da arena
-  // aplicada (horário nobre / promoção); o preço da quadra é só o fallback.
-  const fallbackPrice = selectedCourt ? Number(selectedCourt.pricePerSlot) : 0
-  const priceOf = (slot: AvailabilitySlot) => Number(slot.price ?? fallbackPrice)
-
   const chosenSlotsSorted = slots
     .filter((s) => selectedTimes.includes(s.startTime))
     .sort((a, b) => a.startTime.localeCompare(b.startTime))
+
+  // O valor de cada horário já vem da disponibilidade com a faixa da arena
+  // aplicada (horário nobre / promoção); o preço da quadra é só o fallback.
+  // A promoção do turno (Manhã/Tarde/Noite) entra por cima quando a seleção
+  // atual reúne 2+ horários dele — com 1 só, vale o preço normal do turno.
+  const fallbackPrice = selectedCourt ? Number(selectedCourt.pricePerSlot) : 0
+  const priceOf = (slot: AvailabilitySlot) => effectivePriceOf({ ...slot, price: slot.price ?? fallbackPrice }, chosenSlotsSorted)
   const chosenPackages = packages.filter((p) => selectedPackageIds.includes(p.id))
 
   const selectionCount = mode === 'package' ? chosenPackages.length : chosenSlotsSorted.length
@@ -359,47 +362,58 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
                 Nenhum horário disponível nesta data
               </p>
             ) : (
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
-                {slots.map((slot) => {
-                  const isSelected = selectedTimes.includes(slot.startTime)
-                  const isAvailable = slot.available
-                  const premium = isAvailable && slot.premium
-                  return (
-                    <button
-                      key={slot.startTime}
-                      type="button"
-                      disabled={!isAvailable}
-                      onClick={() => isAvailable && toggleSlot(slot.startTime)}
-                      title={premium ? `${slot.periodLabel ?? 'Horário mais desejado'}` : undefined}
-                      className={`rounded-lg px-2 py-2 text-center text-xs font-medium transition-all ${
-                        !isAvailable
-                          ? 'bg-gray-100 dark:bg-gray-700 text-gray-300 dark:text-gray-600 border border-gray-200 dark:border-gray-700 cursor-not-allowed line-through'
-                          : isSelected
-                          ? `bg-orange-500 text-white shadow-sm ${premium ? 'border-2 border-amber-400' : 'border border-orange-500'}`
-                          : premium
-                          ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 hover:bg-amber-100 dark:hover:bg-amber-900/40'
-                          : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 hover:border-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20'
-                      }`}
-                    >
-                      <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
-                        {premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
-                        {slot.startTime} - {slot.endTime}
-                      </span>
-                      {isAvailable && Number(slot.price) > 0 && (
-                        <span className="block text-[10px] leading-tight">
-                          {slot.promo && (
-                            <span className={`line-through mr-1 ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
-                              {formatCurrency(Number(slot.basePrice))}
+              <div className="flex flex-col gap-3">
+                {groupSlotsByShift(slots).map((group) => (
+                  <div key={group.key} className="flex flex-col gap-1.5">
+                    {group.key !== 'OUTROS' || slots.some((s) => s.shiftKey) ? (
+                      <p className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">{group.label}</p>
+                    ) : null}
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                      {group.slots.map((slot) => {
+                        const isSelected = selectedTimes.includes(slot.startTime)
+                        const isAvailable = slot.available
+                        const premium = isAvailable && slot.premium
+                        const displayPrice = isSelected ? priceOf(slot) : Number(slot.price ?? 0)
+                        const showsShiftPromo = isSelected && displayPrice < Number(slot.price ?? 0)
+                        return (
+                          <button
+                            key={slot.startTime}
+                            type="button"
+                            disabled={!isAvailable}
+                            onClick={() => isAvailable && toggleSlot(slot.startTime)}
+                            title={premium ? `${slot.periodLabel ?? 'Horário mais desejado'}` : undefined}
+                            className={`rounded-lg px-2 py-2 text-center text-xs font-medium transition-all ${
+                              !isAvailable
+                                ? 'bg-gray-100 dark:bg-gray-700 text-gray-300 dark:text-gray-600 border border-gray-200 dark:border-gray-700 cursor-not-allowed line-through'
+                                : isSelected
+                                ? `bg-orange-500 text-white shadow-sm ${premium ? 'border-2 border-amber-400' : 'border border-orange-500'}`
+                                : premium
+                                ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                                : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 hover:border-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20'
+                            }`}
+                          >
+                            <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
+                              {premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
+                              {slot.startTime} - {slot.endTime}
                             </span>
-                          )}
-                          <span className={slot.promo && !isSelected ? 'font-semibold text-green-600 dark:text-green-400' : ''}>
-                            {formatCurrency(Number(slot.price))}
-                          </span>
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
+                            {isAvailable && displayPrice > 0 && (
+                              <span className="block text-[10px] leading-tight">
+                                {(slot.promo || showsShiftPromo) && (
+                                  <span className={`line-through mr-1 ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
+                                    {formatCurrency(Number(slot.basePrice ?? slot.price))}
+                                  </span>
+                                )}
+                                <span className={(slot.promo || showsShiftPromo) && !isSelected ? 'font-semibold text-green-600 dark:text-green-400' : ''}>
+                                  {formatCurrency(displayPrice)}
+                                </span>
+                              </span>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 

@@ -1,6 +1,7 @@
 import { prisma, Db } from '../config/database'
 import { timeToMinutes, minutesToTime, closingTimeToMinutes } from '../utils/date'
 import { getFeatureFlags } from './feature-flags.service'
+import { ShiftDTO, findShiftForTime, MIN_SLOTS_FOR_SHIFT_PROMO } from './shift.service'
 
 // Faixas de horário da arena: o dono define períodos livres (13:00–15:00,
 // 13:00–14:00, ...), marca quais são horário nobre (premium), dá um valor
@@ -225,6 +226,12 @@ export interface SlotPricing {
   promoLabel: string | null
   periodLabel: string | null
   periodId: string | null
+  /** Turno (Manhã/Tarde/Noite) em que este horário cai, se algum estiver
+   *  configurado e ativo — usado pra agrupar a grade de horários e pra o
+   *  front decidir quando a promoção do turno passa a valer (2+ selecionados). */
+  shiftKey: string | null
+  shiftPromoPrice: number | null
+  shiftPromoLabel: string | null
 }
 
 // A faixa só se aplica quando o intervalo pedido bate EXATAMENTE com o dela
@@ -269,19 +276,27 @@ export function resolveSlotPricing(
   // Preço individual por horário de início (configurado em Configurações →
   // Horários) — sobrescreve o valor único da quadra quando presente.
   slotOverrides?: Record<string, number>,
+  // Turno (Manhã/Tarde/Noite) em que este horário cai, se algum. Preenche o
+  // preço-base do turno como camada entre o valor da quadra e a Faixa (mais
+  // específica) — a promoção do turno em si é decidida por quem chama (só
+  // prevalece com 2+ horários selecionados dentro do turno), por isso não é
+  // aplicada aqui.
+  shift?: ShiftDTO | null,
 ): SlotPricing {
-  const courtPrice = slotOverrides?.[startTime] ?? toNumber(court.pricePerSlot) ?? 0
+  const courtPrice = slotOverrides?.[startTime] ?? shift?.price ?? toNumber(court.pricePerSlot) ?? 0
   const period = findExactPeriod(periods, court.id, dayOfWeek, startTime, endTime)
+  const shiftInfo = { shiftKey: shift?.key ?? null, shiftPromoPrice: shift?.promoPrice ?? null, shiftPromoLabel: shift?.promoLabel ?? null }
 
   if (!period) {
     return {
       price: courtPrice,
       basePrice: courtPrice,
-      premium: false,
+      premium: shift?.premium ?? false,
       promo: false,
       promoLabel: null,
       periodLabel: null,
       periodId: null,
+      ...shiftInfo,
     }
   }
 
@@ -300,6 +315,29 @@ export function resolveSlotPricing(
     promoLabel: promo ? period.promoLabel : null,
     periodLabel: period.label,
     periodId: period.id,
+    // Faixa (mais específica) já decidiu o preço — o turno não se aplica mais
+    // a este horário, mas o cliente não deixou de estar "dentro" dele; como a
+    // Faixa já resolveu o preço por completo, não expomos a promoção do turno
+    // aqui pra não conflitar com o que já foi decidido.
+    shiftKey: null,
+    shiftPromoPrice: null,
+    shiftPromoLabel: null,
+  }
+}
+
+// Aplica a promoção do turno quando a quantidade de horários selecionados
+// dentro dele atinge o mínimo — chamada por quem já sabe a seleção inteira
+// (disponibilidade não sabe; a reserva pública, que é um intervalo fechado,
+// sabe). Não faz nada se a Faixa já resolveu o preço (shiftKey null).
+export function applyShiftPromo(pricing: SlotPricing, countInShift: number): SlotPricing {
+  if (!pricing.shiftKey || pricing.shiftPromoPrice === null) return pricing
+  if (countInShift < MIN_SLOTS_FOR_SHIFT_PROMO) return pricing
+  if (pricing.shiftPromoPrice >= pricing.price) return pricing
+  return {
+    ...pricing,
+    price: pricing.shiftPromoPrice,
+    promo: true,
+    promoLabel: pricing.shiftPromoLabel,
   }
 }
 
@@ -320,10 +358,28 @@ export function resolveBookingPricing(
   // Não se aplica quando uma faixa bate exatamente (ver acima).
   adjustSlot?: (pricing: SlotPricing, slotStart: string) => SlotPricing,
   slotOverrides?: Record<string, number>,
+  // Turnos ativos (Manhã/Tarde/Noite) — a promoção de cada um só prevalece
+  // quando a reserva cobre 2+ horários dentro dele (ver applyShiftPromo).
+  shifts?: ShiftDTO[],
+  // Quando informado, substitui a contagem por turno calculada aqui dentro —
+  // usado pelo envio em lote do link público, onde cada horário vira uma
+  // reserva independente (uma chamada por item) mas a contagem precisa
+  // considerar TODOS os horários do mesmo envio, não só o desta chamada.
+  shiftCountOverride?: number,
 ): { totalPrice: number; premium: boolean; periodLabel: string | null } {
   const start = timeToMinutes(startTime)
   const end = timeToMinutes(endTime)
   const step = court.slotMinutes > 0 ? court.slotMinutes : 60
+
+  // Pré-passo: quantos horários desta reserva caem em cada turno, pra saber
+  // se a promoção de cada um prevalece (mínimo de 2 dentro do MESMO turno).
+  const countByShiftKey = new Map<string, number>()
+  if (shiftCountOverride === undefined && shifts && shifts.length > 0) {
+    for (let t = start; t < end; t += step) {
+      const shift = findShiftForTime(shifts, minutesToTime(t))
+      if (shift) countByShiftKey.set(shift.key, (countByShiftKey.get(shift.key) ?? 0) + 1)
+    }
+  }
 
   let totalPrice = 0
   let premium = false
@@ -332,8 +388,11 @@ export function resolveBookingPricing(
   for (let t = start; t < end; t += step) {
     const slotEnd = Math.min(t + step, end)
     const slotStart = minutesToTime(t)
-    const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(slotEnd), slotOverrides)
-    const pricing = adjustSlot ? adjustSlot(base, slotStart) : base
+    const shift = shifts ? findShiftForTime(shifts, slotStart) : null
+    const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(slotEnd), slotOverrides, shift)
+    const count = shiftCountOverride ?? (shift ? countByShiftKey.get(shift.key) ?? 0 : 0)
+    const withShiftPromo = applyShiftPromo(base, count)
+    const pricing = adjustSlot ? adjustSlot(withShiftPromo, slotStart) : withShiftPromo
     totalPrice += pricing.price
     if (pricing.premium) premium = true
     if (!periodLabel && pricing.periodLabel) periodLabel = pricing.periodLabel

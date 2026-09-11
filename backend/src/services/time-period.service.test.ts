@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { resolveSlotPricing, resolveBookingPricing, TimePeriodDTO } from './time-period.service'
+import { resolveSlotPricing, resolveBookingPricing, applyShiftPromo, TimePeriodDTO } from './time-period.service'
+import { ShiftDTO } from './shift.service'
 
 const COURT = { id: 'court-1', pricePerSlot: 50, slotMinutes: 30 }
 const DAY = 3 // quarta-feira
@@ -89,5 +90,66 @@ describe('resolveBookingPricing — faixa só vira preço fechado no match exato
     const pricing = resolveBookingPricing(periods, COURT, DAY, '18:30', '21:30', undefined, overrides)
     expect(pricing.totalPrice).toBe(55 + 60 + 70 + 80 + 90 + 95)
     expect(pricing.periodLabel).toBeNull()
+  })
+})
+
+function shift(overrides: Partial<ShiftDTO> = {}): ShiftDTO {
+  return {
+    key: 'NOITE',
+    startTime: '18:00',
+    endTime: '23:00',
+    active: true,
+    premium: false,
+    price: 100,
+    promoPrice: 80,
+    promoLabel: 'Promo da noite',
+    ...overrides,
+  }
+}
+
+describe('applyShiftPromo — só prevalece com o mínimo de horários selecionados no turno', () => {
+  const basePricing = {
+    price: 100, basePrice: 100, premium: false, promo: false, promoLabel: null,
+    periodLabel: null, periodId: null, shiftKey: 'NOITE', shiftPromoPrice: 80, shiftPromoLabel: 'Promo da noite',
+  }
+
+  it('não aplica a promoção com 1 horário selecionado no turno', () => {
+    expect(applyShiftPromo(basePricing, 1).price).toBe(100)
+  })
+
+  it('aplica a promoção do turno com 2+ horários selecionados nele', () => {
+    const result = applyShiftPromo(basePricing, 2)
+    expect(result.price).toBe(80)
+    expect(result.promo).toBe(true)
+    expect(result.promoLabel).toBe('Promo da noite')
+  })
+
+  it('não faz nada quando uma Faixa já resolveu o preço (shiftKey null)', () => {
+    const withPeriod = { ...basePricing, shiftKey: null }
+    expect(applyShiftPromo(withPeriod, 2).price).toBe(100)
+  })
+})
+
+describe('resolveBookingPricing com turnos — reserva contínua cobrindo 2+ horários do mesmo turno', () => {
+  it('usa o preço normal do turno com 1 horário só', () => {
+    const pricing = resolveBookingPricing([], { ...COURT, slotMinutes: 60 }, DAY, '19:00', '20:00', undefined, undefined, [shift()])
+    expect(pricing.totalPrice).toBe(100)
+  })
+
+  it('usa a promoção do turno quando a reserva cobre 2 horários dentro dele', () => {
+    const pricing = resolveBookingPricing([], { ...COURT, slotMinutes: 60 }, DAY, '19:00', '21:00', undefined, undefined, [shift()])
+    expect(pricing.totalPrice).toBe(80 + 80)
+  })
+
+  it('uma Faixa exata continua tendo prioridade sobre o turno', () => {
+    const periods = [period({ startTime: '19:00', endTime: '21:00', price: 300, promoPrice: null })]
+    const pricing = resolveBookingPricing(periods, { ...COURT, slotMinutes: 60 }, DAY, '19:00', '21:00', undefined, undefined, [shift()])
+    expect(pricing.totalPrice).toBe(300)
+  })
+
+  it('shiftCountOverride substitui a contagem natural (uso do envio em lote público)', () => {
+    // Corpo de UM horário só, mas o chamador (lote) sabe que há outro no mesmo turno.
+    const pricing = resolveBookingPricing([], { ...COURT, slotMinutes: 60 }, DAY, '19:00', '20:00', undefined, undefined, [shift()], 2)
+    expect(pricing.totalPrice).toBe(80)
   })
 })

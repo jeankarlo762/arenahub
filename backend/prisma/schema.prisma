@@ -228,6 +228,29 @@ model TimePeriod {
   @@index([unitId])
 }
 
+// Turnos do dia (Manhã/Tarde/Noite) — 3 linhas fixas por tenant (key), cada
+// uma com sua própria faixa de horário (startTime/endTime) e configuração de
+// preço/promoção, independente das Faixas de horário (TimePeriod) acima.
+// Vale para todas as quadras. A promoção de um turno só prevalece quando o
+// cliente seleciona 2+ horários dentro dele (ver MIN_SLOTS_FOR_SHIFT_PROMO em
+// shift.service.ts) — com 1 horário só, vale o preço normal do turno (ou da
+// quadra/Faixa, se o turno não tiver preço próprio definido).
+// key: MANHA | TARDE | NOITE
+model Shift {
+  tenantId   String
+  key        String
+  startTime  String
+  endTime    String
+  active     Boolean  @default(true)
+  premium    Boolean  @default(false)
+  price      Decimal?
+  promoPrice Decimal?
+  promoLabel String?
+  updatedAt  DateTime @updatedAt
+
+  @@id([tenantId, key])
+}
+
 // status: CONFIRMED | CANCELLED | COMPLETED | NO_SHOW
 // source: MANUAL (feito por um operador) | PUBLIC (feito pelo link público de agendamento)
 model Booking {

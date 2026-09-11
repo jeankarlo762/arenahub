@@ -4,6 +4,7 @@ import { generateSlots, timeToMinutes, closingTimeToMinutes } from '../utils/dat
 import { getDayHours } from './business-hours.service'
 import { getActivePeriods, resolveSlotPricing, resolveBookingPricing } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
+import { getActiveShifts, findShiftForTime } from './shift.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -196,6 +197,9 @@ export async function getCourtAvailability(courtId: string, date: string, option
   // Faixas configuradas pela arena (horário nobre, valor próprio, promoção).
   const periods = await getActivePeriods(court.tenantId)
 
+  // Turnos (Manhã/Tarde/Noite) com preço/promoção próprios.
+  const shifts = await getActiveShifts(court.tenantId)
+
   // Preço individual por horário de início (Configurações → Horários).
   const slotOverrides = await getCourtSlotPriceMap(courtId)
 
@@ -241,8 +245,9 @@ export async function getCourtAvailability(courtId: string, date: string, option
     const endTime = `${String(Math.floor(slotEndMin / 60)).padStart(2, '0')}:${String(slotEndMin % 60).padStart(2, '0')}`
 
     // Faixa da arena + promoção do Marketing (a promoção só entra se for mais barata).
+    const shift = findShiftForTime(shifts, slotStart)
     const pricing = applyPromotionToSlotPrice(
-      resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime, slotOverrides),
+      resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime, slotOverrides, shift),
       pickPromotionForSlot(courtPromotions, slotStart),
     )
 
@@ -320,7 +325,7 @@ export async function getCourtAvailability(courtId: string, date: string, option
           return false
         }
       })
-      const pricing = resolveBookingPricing(periods, court, dayOfWeek, p.startTime, p.endTime, undefined, slotOverrides)
+      const pricing = resolveBookingPricing(periods, court, dayOfWeek, p.startTime, p.endTime, undefined, slotOverrides, shifts)
       return {
         id: p.id,
         startTime: p.startTime,

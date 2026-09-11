@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
 import { Spinner } from '../../components/ui/Spinner'
 import { TimePeriodsSection } from './TimePeriodsSection'
+import { ShiftsSection } from './ShiftsSection'
 import * as courtsApi from '../../api/courts.api'
 import type { Court } from '../../types/court'
 
@@ -35,6 +36,8 @@ export function SchedulesTab() {
 
   return (
     <div className="flex flex-col gap-5">
+      <ShiftsSection />
+
       {/* Seletor de quadra */}
       <div className="flex flex-wrap gap-2">
         {courts.map((court) => (

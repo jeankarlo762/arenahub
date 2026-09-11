@@ -4,6 +4,8 @@ import * as businessHoursService from '../services/business-hours.service'
 import * as timePeriodService from '../services/time-period.service'
 import * as featureFlagsService from '../services/feature-flags.service'
 import { FEATURE_FLAG_KEYS } from '../services/feature-flags.service'
+import * as shiftService from '../services/shift.service'
+import { SHIFT_KEYS } from '../services/shift.service'
 import { timePeriodSchema, timePeriodIdParamSchema } from '../schemas/time-period.schema'
 import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { z } from 'zod'
@@ -62,6 +64,40 @@ const featureFlagsSchema = z.object(
   Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, z.boolean().optional()])),
 ) as z.ZodType<Partial<Record<(typeof FEATURE_FLAG_KEYS)[number], boolean>>>
 
+const shiftItemSchema = z.object({
+  key: z.enum(SHIFT_KEYS),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/),
+  endTime: z.string().regex(/^\d{2}:\d{2}$/),
+  active: z.boolean(),
+  premium: z.boolean().default(false),
+  price: z.number().min(0).nullable().optional().transform((v) => v ?? null),
+  promoPrice: z.number().min(0).nullable().optional().transform((v) => v ?? null),
+  promoLabel: z.string().max(60).nullable().optional().transform((v) => v ?? null),
+}).refine((s) => timeToMinutes(s.startTime) < closingTimeToMinutes(s.endTime), {
+  message: 'Horário final deve ser depois do inicial',
+  path: ['endTime'],
+}).refine((s) => s.promoPrice === null || s.price === null || s.promoPrice < s.price, {
+  message: 'Valor promocional deve ser menor que o valor do turno',
+  path: ['promoPrice'],
+})
+
+const shiftsSchema = z.object({
+  shifts: z.array(shiftItemSchema).length(3, 'Informe os 3 turnos').superRefine((shifts, ctx) => {
+    const seen = new Set<string>()
+    shifts.forEach((s, i) => {
+      if (seen.has(s.key)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [i, 'key'], message: `Turno ${s.key} informado mais de uma vez` })
+      }
+      seen.add(s.key)
+    })
+    for (const key of SHIFT_KEYS) {
+      if (!seen.has(key)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [], message: `Faltando configuração do turno ${key}` })
+      }
+    }
+  }),
+})
+
 const feeSchema = z.object({ feePercent: z.number().min(0).max(100) })
 const slugSchema = z.object({ slug: z.string().min(3).max(60).regex(/^[a-z0-9-]+$/, 'Apenas letras minúsculas, números e hífen').optional() })
 
@@ -118,6 +154,17 @@ export async function setTimePeriodActive(
   const { id } = timePeriodIdParamSchema.parse(request.params)
   const { active } = z.object({ active: z.boolean() }).parse(request.body)
   return reply.send(await timePeriodService.setTimePeriodActive(id, active))
+}
+
+// ─── Turnos (Manhã/Tarde/Noite) ─────────────────────────────────────────────
+
+export async function getShifts(_request: FastifyRequest, reply: FastifyReply) {
+  return reply.send(await shiftService.getShifts())
+}
+
+export async function setShifts(request: FastifyRequest, reply: FastifyReply) {
+  const { shifts } = shiftsSchema.parse(request.body)
+  return reply.send(await shiftService.saveShifts(shifts))
 }
 
 // ─── Configurações Gerais (feature flags por módulo) ───────────────────────

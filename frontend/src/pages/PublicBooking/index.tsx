@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/Input'
 import toast, { Toaster } from 'react-hot-toast'
 import { formatPhone, formatDuration } from '../../utils/format'
 import { isSlotPast, timesOverlap } from '../../utils/date'
+import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 import {
   publicApi,
   createBookingBatchWithCoupon,
@@ -54,6 +55,12 @@ interface AvailabilitySlot {
   promo: boolean
   promoLabel?: string | null
   periodLabel?: string | null
+  /** Turno (Manhã/Tarde/Noite) em que este horário cai, se algum estiver
+   *  configurado e ativo — agrupa a grade e habilita a promoção do turno
+   *  quando 2+ horários dele forem selecionados juntos. */
+  shiftKey?: 'MANHA' | 'TARDE' | 'NOITE' | null
+  shiftPromoPrice?: number | null
+  shiftPromoLabel?: string | null
 }
 
 // Faixa de horário ativa cujo preço fechado só vale quando o cliente
@@ -241,10 +248,17 @@ export default function PublicBookingPage() {
         startTime: p.startTime, endTime: p.endTime, price: p.price, basePrice: p.price,
         premium: p.premium, promo: false, promoLabel: null as string | null, label: p.label,
       }))
-    : chosenSlots.map((s) => ({
-        startTime: s.startTime, endTime: s.endTime, price: Number(s.price || 0), basePrice: Number(s.basePrice || 0),
-        premium: s.premium, promo: s.promo, promoLabel: s.promoLabel ?? null, label: s.periodLabel ?? null,
-      }))
+    : chosenSlots.map((s) => {
+        // Promoção do turno (Manhã/Tarde/Noite): prevalece quando a seleção
+        // atual reúne 2+ horários dele — o backend recalcula e cobra o mesmo
+        // valor na criação (ver resolveBookingPricing/shiftCountOverride).
+        const price = effectivePriceOf(s, chosenSlots)
+        const shiftPromo = price < Number(s.price || 0)
+        return {
+          startTime: s.startTime, endTime: s.endTime, price, basePrice: Number(s.basePrice || 0),
+          premium: s.premium, promo: s.promo || shiftPromo, promoLabel: shiftPromo ? (s.shiftPromoLabel ?? null) : (s.promoLabel ?? null), label: s.periodLabel ?? null,
+        }
+      })
 
   const totalPrice = selectionItems.reduce((sum, s) => sum + s.price, 0)
   const couponDiscount = coupon ? Math.min(coupon.discountAmount, totalPrice) : 0
@@ -559,7 +573,12 @@ export default function PublicBookingPage() {
               <p className="text-sm text-gray-400 text-center py-8">Nenhum horário disponível para esta data.</p>
             ) : (
               <div className="flex flex-col">
-                {visibleSlots.map((slot, i) => {
+                {groupSlotsByShift(visibleSlots).map((group) => (
+                <div key={group.key}>
+                  {(group.key !== 'OUTROS' || visibleSlots.some((s) => s.shiftKey)) && (
+                    <p className="text-xs font-bold text-gray-400 uppercase tracking-wide mt-3 mb-1.5 first:mt-0">{group.label}</p>
+                  )}
+                {group.slots.map((slot) => {
                   const isSelected = selectedTimes.includes(slot.startTime)
                   // Um horário já escolhido cobre sua duração inteira (ex.: 10:00
                   // escolhido cobre até 11:00) — qualquer outro horário que caia
@@ -571,13 +590,15 @@ export default function PublicBookingPage() {
                   const coveredBySelection = !!coveringSlot
                   const disabled = !slot.available || coveredBySelection
                   const premiumStyle = slot.premium && !disabled
+                  const displayPrice = isSelected ? effectivePriceOf(slot, chosenSlots) : Number(slot.price)
+                  const showsShiftPromo = isSelected && displayPrice < Number(slot.price)
                   return (
                     // Card "recolhe" (altura/opacidade/escala a zero) quando um
                     // horário selecionado o cobre — dá a impressão de ele
                     // deslizar pra trás do card selecionado, que "engoliu" essa
                     // janela de tempo.
                     <div
-                      key={i}
+                      key={slot.startTime}
                       className={`transition-all duration-300 ease-in-out ${
                         coveredBySelection
                           ? 'overflow-hidden max-h-0 opacity-0 scale-95 -translate-y-2'
@@ -631,18 +652,18 @@ export default function PublicBookingPage() {
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          {slot.promo && slot.available && (
+                          {(slot.promo || showsShiftPromo) && slot.available && (
                             <span className="inline-flex items-center gap-1 mb-0.5 text-[10px] font-bold uppercase text-white bg-green-500 px-1.5 py-0.5 rounded-full">
-                              <Tag size={9} /> {slot.promoLabel ?? 'Promoção'}
+                              <Tag size={9} /> {(showsShiftPromo ? slot.shiftPromoLabel : slot.promoLabel) ?? 'Promoção'}
                             </span>
                           )}
-                          {Number(slot.price) > 0 && (
+                          {displayPrice > 0 && (
                             <div>
-                              {slot.promo && (
-                                <p className="text-[11px] text-gray-400 line-through">{brl(Number(slot.basePrice))}</p>
+                              {(slot.promo || showsShiftPromo) && (
+                                <p className="text-[11px] text-gray-400 line-through">{brl(Number(slot.basePrice ?? slot.price))}</p>
                               )}
-                              <p className={`font-bold text-sm ${slot.promo ? 'text-green-600' : 'text-gray-900'}`}>
-                                {brl(Number(slot.price))}
+                              <p className={`font-bold text-sm ${slot.promo || showsShiftPromo ? 'text-green-600' : 'text-gray-900'}`}>
+                                {brl(displayPrice)}
                               </p>
                             </div>
                           )}
@@ -651,6 +672,8 @@ export default function PublicBookingPage() {
                     </div>
                   )
                 })}
+                </div>
+                ))}
               </div>
             ))}
 
