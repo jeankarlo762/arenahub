@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Loader2, Globe, ExternalLink, Download, Eye } from 'lucide-react'
+import { Loader2, Globe, ExternalLink, Download, Eye, Clock } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
 import { Input } from '../../components/ui/Input'
@@ -17,6 +17,8 @@ import { DifferentialsField } from './DifferentialsField'
 import { TestimonialsField } from './TestimonialsField'
 import type { LandingDifferential, LandingPageAdmin, LandingTestimonial, UpdateLandingPageInput } from '../../types/landingPage'
 import type { LandingCourtPreview, LandingSectionsContent } from '../../components/landing/sections/types'
+
+const DAY_NAMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
 
 type FormState = Omit<UpdateLandingPageInput, 'landingSlug'> & { landingSlug: string }
 
@@ -48,6 +50,7 @@ export default function LandingPageEditorPage() {
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [savingHours, setSavingHours] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   const load = useCallback(async () => {
@@ -127,6 +130,26 @@ export default function LandingPageEditorPage() {
       toast.error(errMsg(err) ?? 'Erro ao exportar projeto')
     } finally {
       setExporting(false)
+    }
+  }
+
+  function updateHour<K extends keyof DayHours>(day: number, key: K, value: DayHours[K]) {
+    setBusinessHours((prev) => prev.map((h) => (h.dayOfWeek === day ? { ...h, [key]: value } : h)))
+  }
+
+  // Mesma configuração usada em Settings → Estabelecimento (settingsApi
+  // getBusinessHours/saveBusinessHours) — atalho aqui pra editar sem sair da
+  // Landing Page, já que o horário aparece na seção Contato da página pública.
+  async function handleSaveHours() {
+    setSavingHours(true)
+    try {
+      const saved = await settingsApi.saveBusinessHours(businessHours)
+      setBusinessHours(saved)
+      toast.success('Horário de funcionamento salvo')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao salvar horário')
+    } finally {
+      setSavingHours(false)
     }
   }
 
@@ -268,6 +291,60 @@ export default function LandingPageEditorPage() {
               <Input label="E-mail" type="email" value={form.contactEmail ?? ''} onChange={(e) => update('contactEmail', e.target.value)} error={fieldErrors.contactEmail} />
               <Input label="WhatsApp" value={form.whatsapp ?? ''} onChange={(e) => update('whatsapp', e.target.value)} placeholder="5511999999999" />
               <Input label="Instagram" value={form.instagram ?? ''} onChange={(e) => update('instagram', e.target.value)} placeholder="@minhaarena" />
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+              <Clock size={16} className="text-gray-400 dark:text-gray-500" />
+              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Horário de funcionamento</p>
+            </div>
+            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">Exibido na seção Contato da página pública. Salva separado do resto — tem botão próprio abaixo.</p>
+            <div className="flex flex-col gap-2">
+              {businessHours.map((h) => (
+                <div
+                  key={h.dayOfWeek}
+                  className={`flex items-center gap-3 p-2.5 rounded-xl border flex-wrap ${
+                    h.active ? 'bg-gray-50 dark:bg-gray-800 border-gray-100 dark:border-gray-700' : 'bg-gray-50/50 dark:bg-gray-800/40 border-gray-100 dark:border-gray-800'
+                  }`}
+                >
+                  <label className="flex items-center gap-2 w-36 shrink-0 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={h.active}
+                      onChange={(e) => updateHour(h.dayOfWeek, 'active', e.target.checked)}
+                      className="w-4 h-4 rounded accent-orange-500"
+                    />
+                    <span className={`text-sm ${h.active ? 'text-gray-700 dark:text-gray-200' : 'text-gray-400 dark:text-gray-500'}`}>
+                      {DAY_NAMES[h.dayOfWeek]}
+                    </span>
+                  </label>
+                  {h.active ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="time"
+                        value={h.openTime}
+                        onChange={(e) => updateHour(h.dayOfWeek, 'openTime', e.target.value)}
+                        className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2.5 py-1 text-sm text-gray-900 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                      />
+                      <span className="text-gray-400 dark:text-gray-500 text-sm">até</span>
+                      <input
+                        type="time"
+                        value={h.closeTime}
+                        onChange={(e) => updateHour(h.dayOfWeek, 'closeTime', e.target.value)}
+                        className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2.5 py-1 text-sm text-gray-900 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                      />
+                    </div>
+                  ) : (
+                    <span className="text-sm text-gray-400 dark:text-gray-500">Fechado</span>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <Button variant="secondary" size="sm" onClick={handleSaveHours} loading={savingHours}>
+                Salvar horário
+              </Button>
             </div>
           </div>
 
