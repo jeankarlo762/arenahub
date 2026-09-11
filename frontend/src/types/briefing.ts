@@ -69,6 +69,7 @@ export interface BriefingBusinessHourItem {
   openTime: string
   closeTime: string
   active: boolean
+  bufferMinutes: number
 }
 
 export type BriefingPaymentMethod = 'CASH' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'PIX' | 'TRANSFER'

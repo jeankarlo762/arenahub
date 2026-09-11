@@ -21,6 +21,12 @@ model Tenant {
   // diferente do link direto de reserva.
   landingSlug   String?  @unique
   modulesConfig String?  // JSON: { "admin": [...], "operator": [...] }
+  // Configurações Gerais (tenant-admin-facing): liga/desliga funções
+  // específicas dentro dos módulos já habilitados (diferente de
+  // modulesConfig, que é a lista de módulos visíveis, controlada pelo super
+  // admin). JSON: { "<flagKey>": boolean }. Chave ausente = usa o padrão em
+  // frontend/src/config/featureFlags.ts.
+  featureFlags  String?
   // Dados cadastrais copiados do PipelineLead na criação do tenant (briefing
   // de Cadastro) — usados no contrato e em relatórios administrativos.
   document      String?  // CNPJ
@@ -78,6 +84,10 @@ model BusinessHours {
   openTime  String  @default("08:00")
   closeTime String  @default("22:00")
   active    Boolean @default(true)
+  // Intervalo (minutos) reservado entre duas reservas consecutivas na mesma
+  // quadra nesse dia — ex.: 15min para limpeza/troca. 0 = sem intervalo
+  // (comportamento de sempre, reservas podem ser encostadas).
+  bufferMinutes Int @default(0)
 
   @@id([tenantId, dayOfWeek])
 }

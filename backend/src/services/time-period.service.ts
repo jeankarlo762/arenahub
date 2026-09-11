@@ -1,5 +1,6 @@
 import { prisma, Db } from '../config/database'
 import { timeToMinutes, minutesToTime, closingTimeToMinutes } from '../utils/date'
+import { getFeatureFlags } from './feature-flags.service'
 
 // Faixas de horário da arena: o dono define períodos livres (13:00–15:00,
 // 13:00–14:00, ...), marca quais são horário nobre (premium), dá um valor
@@ -95,6 +96,11 @@ export async function listTimePeriods(): Promise<TimePeriodDTO[]> {
 // contexto de tenant, por isso o tenantId vem explícito.
 export async function getActivePeriods(tenantId: string | null | undefined): Promise<TimePeriodDTO[]> {
   if (!tenantId) return []
+  // Flag "Faixas de horário" desligada (Configurações → Geral) volta ao valor
+  // padrão da quadra em todos os horários, sem quebrar reservas já feitas
+  // dentro de uma faixa (essas continuam com premium/periodLabel gravados).
+  const { time_periods: timePeriodsEnabled } = await getFeatureFlags(tenantId)
+  if (!timePeriodsEnabled) return []
   const rows = await prisma.timePeriod.findMany({ where: { tenantId, active: true }, orderBy: ORDER_BY })
   return rows.map(serialize)
 }

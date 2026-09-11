@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   X, Mail, Phone, MapPin, FileText as DocIcon, Copy, Pencil, Archive, ArchiveRestore,
-  ExternalLink, Settings, FileText, Send, Download, CheckCircle2, Clock,
+  ExternalLink, Settings, FileText, Send, Download, CheckCircle2, Clock, Zap,
 } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { Button } from '../../../components/ui/Button'
@@ -111,6 +111,10 @@ function buildBriefingSections(
     .sort((a, b) => (a.type === b.type ? 0 : a.type === 'CADASTRO' ? -1 : 1))
 }
 
+function hasTecnicoResponse(responses: briefingApi.BriefingResponse[]): boolean {
+  return responses.some((r) => r.type === 'TECNICO')
+}
+
 function InfoRow({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">{icon}{children}</div>
 }
@@ -216,6 +220,26 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
       toast.error(errMsg(err) ?? 'Erro ao gerar link do briefing')
     } finally {
       setLinkBusy(false)
+    }
+  }
+
+  async function handleAutoConfigure() {
+    if (!lead) return
+    setBusy(true)
+    try {
+      const result = await pipelineApi.autoConfigure(lead.id)
+      apply(result.lead)
+      if (result.generatedPasswords.length > 0) {
+        const text = result.generatedPasswords.map((u) => `${u.name} <${u.email}> — senha: ${u.password}`).join('\n')
+        await navigator.clipboard.writeText(text).catch(() => {})
+        toast.success('Arena provisionada — senhas dos usuários extras copiadas para a área de transferência')
+      } else {
+        toast.success('Arena provisionada com sucesso')
+      }
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao provisionar a arena — corrija manualmente na tela de Configuração')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -408,6 +432,16 @@ export function LeadDetailDrawer({ leadId, open, stages, onClose, onEdit, onUpda
 
               {tab === 'config' && (
                 <div className="flex flex-col gap-4">
+                  {hasTecnicoResponse(briefingResponses) && (
+                    <div className="rounded-xl border border-dashed border-orange-300 bg-orange-50 dark:bg-orange-900/10 p-4 flex flex-col gap-3">
+                      <p className="text-sm text-gray-700 dark:text-gray-300">
+                        Ficha técnica preenchida — provisiona quadras, horários, taxas e produtos do bar automaticamente a partir dela, direto por aqui (sem precisar voltar ao quadro do Pipe).
+                      </p>
+                      <Button size="sm" onClick={handleAutoConfigure} loading={busy} className="self-start">
+                        <Zap size={14} /> Auto configuração
+                      </Button>
+                    </div>
+                  )}
                   {lead.tenantId && lead.tenant ? (
                     <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex flex-col gap-3">
                       <div className="flex items-center gap-2">

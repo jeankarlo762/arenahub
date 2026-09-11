@@ -246,8 +246,13 @@ export async function getCourtAvailability(courtId: string, date: string, option
       pickPromotionForSlot(courtPromotions, slotStart),
     )
 
+    // O intervalo do dia (Configurações → Estabelecimento) estende a janela
+    // ocupada de cada reserva existente pra frente e pra trás, impedindo que o
+    // próximo slot comece colado na reserva anterior (tempo de limpeza/troca).
     const occupiedBy = existingBookings.find(
-      (b) => slotStartMin < timeToMinutes(b.endTime) && slotEndMin > timeToMinutes(b.startTime),
+      (b) =>
+        slotStartMin < timeToMinutes(b.endTime) + hours.bufferMinutes &&
+        slotEndMin > timeToMinutes(b.startTime) - hours.bufferMinutes,
     )
 
     if (!occupiedBy) {

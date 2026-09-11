@@ -2,6 +2,7 @@ import { prisma } from '../config/database'
 import { env } from '../config/env'
 import { sendMessage as sendWhatsApp } from './whatsapp.service'
 import { DEFAULT_WHATSAPP_REMINDER_TEMPLATE, fillWhatsAppTemplate } from './settings.service'
+import { getFeatureFlags } from './feature-flags.service'
 
 // Fuso do Brasil (sem horário de verão desde 2019). Os horários das reservas
 // são digitados no horário local da arena; para saber o instante real usamos -03:00.
@@ -33,6 +34,9 @@ async function runReminderCheck(): Promise<void> {
 
     // Janela de 55–65 min antes do início (o loop roda a cada 5 min).
     if (diffMin < 55 || diffMin > 65) continue
+
+    const { whatsapp_reminder: reminderEnabled } = await getFeatureFlags(b.tenantId)
+    if (!reminderEnabled) continue
 
     try {
       const [tenant, branding] = b.tenantId

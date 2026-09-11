@@ -1,4 +1,5 @@
 import api from './axios'
+import type { FeatureFlags } from '../config/featureFlags'
 
 export interface PaymentFee {
   method: string
@@ -20,6 +21,7 @@ export interface DayHours {
   openTime: string
   closeTime: string
   active: boolean
+  bufferMinutes: number
 }
 
 export async function getBusinessHours(): Promise<DayHours[]> {
@@ -71,5 +73,16 @@ export async function deleteTimePeriod(id: string): Promise<void> {
 
 export async function setTimePeriodActive(id: string, active: boolean): Promise<TimePeriod> {
   const res = await api.patch<TimePeriod>(`/settings/time-periods/${id}/active`, { active })
+  return res.data
+}
+
+// Configurações Gerais: liga/desliga funções específicas por módulo
+export async function getFeatureFlags(): Promise<FeatureFlags> {
+  const res = await api.get<FeatureFlags>('/settings/feature-flags')
+  return res.data
+}
+
+export async function setFeatureFlags(flags: Partial<FeatureFlags>): Promise<FeatureFlags> {
+  const res = await api.put<FeatureFlags>('/settings/feature-flags', flags)
   return res.data
 }

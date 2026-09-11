@@ -173,7 +173,7 @@ export async function createBooking(input: CreateBookingInput) {
       })
 
       const hasConflict = conflicts.some((b) =>
-        timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime),
+        timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime, hours.bufferMinutes),
       )
 
       if (hasConflict) {
@@ -246,6 +246,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
           throw Object.assign(new Error('Quadra não encontrada ou inativa'), { statusCode: 404 })
         }
 
+        let bufferMinutes = 0
         if (court) {
           const hours = await getDayHours(court.tenantId, dayOfWeek)
           if (!hours.active) {
@@ -254,6 +255,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
           if (timeToMinutes(startTime) < timeToMinutes(hours.openTime) || timeToMinutes(endTime) > closingTimeToMinutes(hours.closeTime)) {
             throw Object.assign(new Error('Horário fora do funcionamento do estabelecimento'), { statusCode: 400 })
           }
+          bufferMinutes = hours.bufferMinutes
         }
 
         // Check conflict with active fixed rentals (same as createBooking)
@@ -270,7 +272,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
           select: { startTime: true, endTime: true },
         })
 
-        if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime)))
+        if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime, bufferMinutes)))
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
 
         // Mudou quadra/data/horário: a marcação de horário nobre é recalculada
@@ -324,7 +326,9 @@ export async function updateBookingStatus(id: string, status: string) {
           },
           select: { startTime: true, endTime: true },
         })
-        if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime))) {
+        const court = await tx.court.findUnique({ where: { id: booking.courtId } })
+        const hours = await getDayHours(court?.tenantId, booking.date.getDay())
+        if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime, hours.bufferMinutes))) {
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
         }
       }

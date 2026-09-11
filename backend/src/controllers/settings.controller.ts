@@ -2,6 +2,8 @@ import { FastifyRequest, FastifyReply } from 'fastify'
 import * as settingsService from '../services/settings.service'
 import * as businessHoursService from '../services/business-hours.service'
 import * as timePeriodService from '../services/time-period.service'
+import * as featureFlagsService from '../services/feature-flags.service'
+import { FEATURE_FLAG_KEYS } from '../services/feature-flags.service'
 import { timePeriodSchema, timePeriodIdParamSchema } from '../schemas/time-period.schema'
 import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { z } from 'zod'
@@ -18,6 +20,7 @@ const businessHoursSchema = z.object({
         openTime: z.string().regex(/^\d{2}:\d{2}$/),
         closeTime: z.string().regex(/^\d{2}:\d{2}$/),
         active: z.boolean(),
+        bufferMinutes: z.number().int().min(0).max(120).default(0),
       }),
     )
     .length(7)
@@ -54,6 +57,10 @@ const businessHoursSchema = z.object({
       }
     }),
 })
+
+const featureFlagsSchema = z.object(
+  Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, z.boolean().optional()])),
+) as z.ZodType<Partial<Record<(typeof FEATURE_FLAG_KEYS)[number], boolean>>>
 
 const feeSchema = z.object({ feePercent: z.number().min(0).max(100) })
 const slugSchema = z.object({ slug: z.string().min(3).max(60).regex(/^[a-z0-9-]+$/, 'Apenas letras minúsculas, números e hífen').optional() })
@@ -111,6 +118,17 @@ export async function setTimePeriodActive(
   const { id } = timePeriodIdParamSchema.parse(request.params)
   const { active } = z.object({ active: z.boolean() }).parse(request.body)
   return reply.send(await timePeriodService.setTimePeriodActive(id, active))
+}
+
+// ─── Configurações Gerais (feature flags por módulo) ───────────────────────
+
+export async function getFeatureFlags(_request: FastifyRequest, reply: FastifyReply) {
+  return reply.send(await featureFlagsService.getFeatureFlags())
+}
+
+export async function setFeatureFlags(request: FastifyRequest, reply: FastifyReply) {
+  const flags = featureFlagsSchema.parse(request.body)
+  return reply.send(await featureFlagsService.setFeatureFlags(flags))
 }
 
 export async function getPaymentFees(_request: FastifyRequest, reply: FastifyReply) {

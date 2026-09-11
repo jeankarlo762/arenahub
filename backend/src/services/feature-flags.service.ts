@@ -1,0 +1,44 @@
+import { prisma } from '../config/database'
+import { getTenantId } from '../config/tenant-context'
+
+// Chaves conhecidas de feature flags (Configurações Gerais). Uma chave nova
+// aqui nasce ligada (default true) pra não desabilitar nada de arenas já
+// configuradas — o mesmo princípio do NEW_MODULES_ON_BY_DEFAULT do frontend.
+export const FEATURE_FLAG_KEYS = [
+  'booking_buffer',       // Agendamento: aplica o intervalo entre reservas (Estabelecimento)
+  'time_periods',         // Agendamento: faixas de horário / horário nobre
+  'marketing_promotions', // Marketing: aba de Promoções
+  'marketing_coupons',    // Marketing: aba de Cupons
+  'whatsapp_reminder',    // Notificações: lembrete de presença via WhatsApp
+] as const
+
+export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number]
+export type FeatureFlags = Record<FeatureFlagKey, boolean>
+
+function defaults(): FeatureFlags {
+  return Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, true])) as FeatureFlags
+}
+
+// `tenantIdOverride` permite consultar a flag de um tenant específico fora do
+// contexto de request (ex.: link público de agendamento, sem usuário logado).
+export async function getFeatureFlags(tenantIdOverride?: string | null): Promise<FeatureFlags> {
+  const tenantId = tenantIdOverride ?? getTenantId()
+  if (!tenantId) return defaults()
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { featureFlags: true } })
+  if (!tenant?.featureFlags) return defaults()
+  try {
+    const saved = JSON.parse(tenant.featureFlags) as Partial<FeatureFlags>
+    return { ...defaults(), ...saved }
+  } catch {
+    return defaults()
+  }
+}
+
+export async function setFeatureFlags(flags: Partial<FeatureFlags>): Promise<FeatureFlags> {
+  const tenantId = getTenantId()
+  if (!tenantId) throw Object.assign(new Error('Arena não identificada'), { statusCode: 403 })
+  const current = await getFeatureFlags()
+  const merged = { ...current, ...flags }
+  await prisma.tenant.update({ where: { id: tenantId }, data: { featureFlags: JSON.stringify(merged) } })
+  return merged
+}

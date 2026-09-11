@@ -17,6 +17,7 @@ const navGroups: NavGroup[] = [
       { to: '/superadmin', icon: LayoutDashboard, label: 'Dashboard', end: true },
       { to: '/superadmin/tenants', icon: Building2, label: 'Tenants' },
       { to: '/superadmin/usuarios', icon: UsersRound, label: 'Usuários Tenants' },
+      { to: '/superadmin/clientes', icon: UserCheck, label: 'Clientes' },
     ],
   },
   {
@@ -25,7 +26,6 @@ const navGroups: NavGroup[] = [
       { to: '/superadmin/comercial/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
       { to: '/superadmin/comercial/prospeccao', icon: Target, label: 'Prospecção' },
       { to: '/superadmin/pipeline', icon: Kanban, label: 'Kanban' },
-      { to: '/superadmin/clientes', icon: UserCheck, label: 'Clientes' },
       { to: '/superadmin/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },
       { to: '/superadmin/comercial/configuracoes', icon: Settings, label: 'Configurações' },
     ],

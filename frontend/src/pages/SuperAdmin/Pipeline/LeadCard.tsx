@@ -160,7 +160,7 @@ export function LeadCard({
           </button>
         )}
 
-        {lead.stage === 'FICHA_TECNICA' && hasTecnicoResponse(lead) && (
+        {(lead.stage === 'FICHA_TECNICA' || lead.stage === 'CONFIGURACAO') && hasTecnicoResponse(lead) && (
           <button
             onClick={(e) => { e.stopPropagation(); onAutoConfigure(lead) }}
             className="text-xs font-medium text-white bg-orange-600 hover:bg-orange-700 px-2.5 py-1 rounded-md inline-flex items-center gap-1"

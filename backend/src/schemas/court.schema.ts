@@ -35,6 +35,21 @@ export const updateScheduleSchema = z.object({
   schedules: z.array(scheduleItemSchema),
 })
 
+// Horário de funcionamento do estabelecimento (BusinessHours) — usado tanto
+// pela plataforma (Configurações → Estabelecimento) quanto pelo briefing
+// público (campo BUSINESS_HOURS). Diferente de scheduleItemSchema (Schedule,
+// por quadra): aqui existe o intervalo entre reservas do dia.
+export const dayHoursSchema = z.object({
+  dayOfWeek: z.number().int().min(0).max(6),
+  openTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
+  closeTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
+  active: z.boolean().default(true),
+  bufferMinutes: z.number().int().min(0).max(120).default(0),
+}).refine((d) => timeToMinutes(d.openTime) < closingTimeToMinutes(d.closeTime), {
+  message: 'Horário de abertura deve ser anterior ao fechamento',
+  path: ['closeTime'],
+})
+
 export const availabilityQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD'),
 })

@@ -154,7 +154,7 @@ async function createValidatedPublicBooking(
         select: { startTime: true, endTime: true },
       })
       const hasConflict = conflicts.some((b) =>
-        timesOverlap(body.startTime, body.endTime, b.startTime, b.endTime),
+        timesOverlap(body.startTime, body.endTime, b.startTime, b.endTime, hours.bufferMinutes),
       )
       if (hasConflict) {
         throw Object.assign(new Error('Horário já reservado'), { statusCode: 409 })

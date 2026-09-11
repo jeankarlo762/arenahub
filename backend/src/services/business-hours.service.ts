@@ -1,14 +1,16 @@
 import { prisma, Prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
+import { getFeatureFlags } from './feature-flags.service'
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6]
-const DEFAULT = { openTime: '08:00', closeTime: '22:00', active: true }
+const DEFAULT = { openTime: '08:00', closeTime: '22:00', active: true, bufferMinutes: 0 }
 
 export interface DayHours {
   dayOfWeek: number
   openTime: string
   closeTime: string
   active: boolean
+  bufferMinutes: number
 }
 
 // Horário de um dia específico para um tenant. Se não houver configuração,
@@ -16,11 +18,19 @@ export interface DayHours {
 export async function getDayHours(
   tenantId: string | null | undefined,
   dayOfWeek: number,
-): Promise<{ openTime: string; closeTime: string; active: boolean }> {
+): Promise<{ openTime: string; closeTime: string; active: boolean; bufferMinutes: number }> {
   if (!tenantId) return DEFAULT
   const row = await prisma.businessHours.findFirst({ where: { tenantId, dayOfWeek } })
   if (!row) return DEFAULT
-  return { openTime: row.openTime, closeTime: row.closeTime, active: row.active }
+  // Flag "Intervalo entre reservas" (Configurações → Geral) desligada volta
+  // ao comportamento de sempre, sem intervalo entre reservas.
+  const { booking_buffer: bookingBufferEnabled } = await getFeatureFlags(tenantId)
+  return {
+    openTime: row.openTime,
+    closeTime: row.closeTime,
+    active: row.active,
+    bufferMinutes: bookingBufferEnabled ? row.bufferMinutes : 0,
+  }
 }
 
 // Lista os 7 dias (preenchendo com o padrão os que ainda não foram salvos).
@@ -38,6 +48,7 @@ export async function getBusinessHours(tx?: Prisma.TransactionClient): Promise<D
       openTime: row?.openTime ?? DEFAULT.openTime,
       closeTime: row?.closeTime ?? DEFAULT.closeTime,
       active: row?.active ?? DEFAULT.active,
+      bufferMinutes: row?.bufferMinutes ?? DEFAULT.bufferMinutes,
     }
   })
 }
@@ -56,6 +67,7 @@ export async function setBusinessHours(hours: DayHours[], tx?: Prisma.Transactio
     openTime: h.openTime,
     closeTime: h.closeTime,
     active: h.active,
+    bufferMinutes: h.bufferMinutes,
   }))
 
   if (tx) {

@@ -16,6 +16,10 @@ export async function settingsRoutes(app: FastifyInstance) {
   app.get('/business-hours', settingsController.getBusinessHours)
   app.put('/business-hours', admin, settingsController.setBusinessHours as RouteHandlerMethod)
 
+  // Configurações Gerais: liga/desliga funções específicas por módulo
+  app.get('/feature-flags', settingsController.getFeatureFlags)
+  app.put('/feature-flags', admin, settingsController.setFeatureFlags as RouteHandlerMethod)
+
   // Faixas de horário: horário nobre, valor por faixa e promoção
   app.get('/time-periods', settingsController.listTimePeriods)
   app.post('/time-periods', admin, settingsController.createTimePeriod as RouteHandlerMethod)

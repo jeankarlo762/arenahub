@@ -10,6 +10,7 @@ import * as courtsApi from '../../api/courts.api'
 import type { Court } from '../../types/court'
 import { formatCurrency } from '../../utils/format'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
+import { useFeatureFlag } from '../../hooks/useFeatureFlags'
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
@@ -98,6 +99,7 @@ interface TimePeriodsSectionProps {
  * e no link público de agendamento.
  */
 export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriodsSectionProps = {}) {
+  const timePeriodsEnabled = useFeatureFlag('time_periods')
   const [periods, setPeriods] = useState<TimePeriod[]>([])
   const [courts, setCourts] = useState<Court[]>([])
   const [loading, setLoading] = useState(true)
@@ -362,6 +364,11 @@ export function TimePeriodsSection({ defaultCourtId, filterCourtId }: TimePeriod
       </div>
 
       <div className="px-6 py-5 flex flex-col gap-3">
+        {!timePeriodsEnabled && (
+          <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
+            Função desligada em Configurações → Geral: as faixas abaixo continuam salvas, mas não afetam preço/disponibilidade até serem reativadas.
+          </p>
+        )}
         {loading ? (
           <div className="flex justify-center py-10"><Spinner size="lg" className="text-orange-500" /></div>
         ) : (

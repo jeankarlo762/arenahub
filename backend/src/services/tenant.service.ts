@@ -170,6 +170,34 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
 }
 
 /**
+ * Toda arena precisa ter um Cliente (PipelineLead) associado — normalmente já
+ * existe, porque a arena nasce a partir de um lead que percorreu o funil.
+ * O único caminho que cria uma arena sem lead é a criação direta pelo super
+ * admin (`POST /superadmin/tenants`, fora do Pipe) — chamada só ali, logo
+ * após criar o tenant, pra fechar essa exceção sem duplicar lead nos outros
+ * dois fluxos (briefing de cadastro e provisionamento do Pipeline), que já
+ * chegam aqui a partir de um lead existente.
+ */
+export async function ensureLeadForTenant(
+  tenant: { id: string; name: string; email: string; phone: string | null },
+): Promise<void> {
+  const existing = await prisma.pipelineLead.findUnique({ where: { tenantId: tenant.id } })
+  if (existing) return
+  await prisma.pipelineLead.create({
+    data: {
+      arenaName: tenant.name,
+      contactName: tenant.name,
+      email: tenant.email,
+      phone: tenant.phone ?? '',
+      tenantId: tenant.id,
+      stage: 'ENTREGA_RECENTE',
+      stageChangedAt: new Date(),
+      validatedAt: new Date(),
+    },
+  })
+}
+
+/**
  * Removes a tenant and every record that belongs to it. Used only by the
  * SuperAdmin "excluir arena" action (deliberate, manual) — the temporary-
  * login expiry scheduler deactivates instead of deleting, see
@@ -258,5 +286,28 @@ export async function getTenantDashboardSummary(tenantId: string) {
       bookings: { total: bookingsTotal, thisMonth: bookingsThisMonth },
       bar: { ordersTotal: barOrdersTotal, revenueTotal: Number(barRevenue._sum.amount ?? 0) },
     }
+  })
+}
+
+// Quadras do tenant, pro drawer de Cliente do super admin — permite excluir
+// (soft delete, mesma regra do painel do tenant) quadras inativas direto
+// dali, inclusive até não sobrar nenhuma quadra cadastrada.
+export async function listTenantCourts(tenantId: string) {
+  return tenantStore.run({ tenantId, unitId: null, user: null }, async () => {
+    return prisma.court.findMany({
+      where: { deletedAt: null },
+      select: { id: true, name: true, type: true, active: true, _count: { select: { bookings: true } } },
+      orderBy: { name: 'asc' },
+    })
+  })
+}
+
+export async function deleteTenantCourt(tenantId: string, courtId: string) {
+  return tenantStore.run({ tenantId, unitId: null, user: null }, async () => {
+    const court = await prisma.court.findFirst({ where: { id: courtId, deletedAt: null } })
+    if (!court) {
+      throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
+    }
+    return prisma.court.update({ where: { id: courtId }, data: { active: false, deletedAt: new Date() } })
   })
 }

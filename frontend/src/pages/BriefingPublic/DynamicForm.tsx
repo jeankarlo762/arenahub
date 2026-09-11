@@ -7,6 +7,7 @@ import { Textarea } from '../../components/ui/Textarea'
 import { Select } from '../../components/ui/Select'
 import { cn } from '../../utils/cn'
 import { WEEKDAY_LABELS as WEEKDAY_SHORT, ROLE_LABELS, EMAIL_REGEX, COUPON_CODE_REGEX, PUBLIC_SLUG_REGEX } from '../../constants/shared'
+import { formatPhone, formatCPFCNPJ } from '../../utils/format'
 import {
   BriefingTemplate, BriefingField, BriefingAnswers,
   BriefingCourtItem, BriefingBusinessHourItem, BriefingPaymentFeeItem, BriefingBarProductItem,
@@ -15,7 +16,9 @@ import {
 } from '../../types/briefing'
 
 const DAY_NAMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
-const PAYMENT_METHODS: BriefingPaymentMethod[] = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER']
+// Dinheiro não entra na configuração de taxas (sem taxa de processamento) —
+// continua disponível como forma de pagamento nas telas de reserva/bar/etc.
+const PAYMENT_METHODS: BriefingPaymentMethod[] = ['CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER']
 const METHOD_LABELS: Record<BriefingPaymentMethod, string> = {
   CASH: 'Dinheiro', CREDIT_CARD: 'Cartão de Crédito', DEBIT_CARD: 'Cartão de Débito', PIX: 'PIX', TRANSFER: 'Transferência',
 }
@@ -31,7 +34,7 @@ function parseOptions(field: BriefingField): string[] {
 }
 
 function defaultBusinessHours(): BriefingBusinessHourItem[] {
-  return Array.from({ length: 7 }, (_, d) => ({ dayOfWeek: d, openTime: '08:00', closeTime: '22:00', active: true }))
+  return Array.from({ length: 7 }, (_, d) => ({ dayOfWeek: d, openTime: '08:00', closeTime: '22:00', active: true, bufferMinutes: 0 }))
 }
 
 function defaultPaymentFees(): BriefingPaymentFeeItem[] {
@@ -396,10 +399,21 @@ function BusinessHoursField({ value, onChange }: { value: BriefingBusinessHourIt
             <span className="text-sm text-gray-700">{DAY_NAMES[h.dayOfWeek]}</span>
           </label>
           {h.active ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <input type="time" value={h.openTime} onChange={(e) => update(h.dayOfWeek, { openTime: e.target.value })} className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm" />
               <span className="text-gray-400 text-sm">até</span>
               <input type="time" value={h.closeTime} onChange={(e) => update(h.dayOfWeek, { closeTime: e.target.value })} className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm" />
+              <input
+                type="number"
+                min={0}
+                max={120}
+                step={5}
+                value={h.bufferMinutes}
+                onChange={(e) => update(h.dayOfWeek, { bufferMinutes: Math.max(0, Number(e.target.value) || 0) })}
+                title="Intervalo entre reservas (min)"
+                className="w-16 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm"
+              />
+              <span className="text-xs text-gray-400 whitespace-nowrap">min intervalo</span>
             </div>
           ) : (
             <span className="text-xs text-gray-400">Fechado</span>
@@ -672,7 +686,7 @@ function BusinessInfoField({ value, onChange }: { value: BriefingBusinessInfo; o
       <Input
         label="CNPJ"
         value={value.document ?? ''}
-        onChange={(e) => update({ document: e.target.value })}
+        onChange={(e) => update({ document: formatCPFCNPJ(e.target.value) })}
         placeholder="00.000.000/0000-00"
         error={documentInvalid ? 'CNPJ deve ter 14 dígitos' : undefined}
       />
@@ -685,8 +699,8 @@ function BusinessInfoField({ value, onChange }: { value: BriefingBusinessInfo; o
         placeholder="voce@email.com"
         error={emailInvalid ? 'E-mail inválido' : undefined}
       />
-      <Input label="Telefone 1" type="tel" value={value.phone} onChange={(e) => update({ phone: e.target.value })} placeholder="(11) 99999-9999" />
-      <Input label="Telefone 2 (opcional)" type="tel" value={value.phone2 ?? ''} onChange={(e) => update({ phone2: e.target.value })} placeholder="(11) 99999-9999" />
+      <Input label="Telefone 1" type="tel" value={value.phone} onChange={(e) => update({ phone: formatPhone(e.target.value) })} placeholder="(11) 99999-9999" />
+      <Input label="Telefone 2 (opcional)" type="tel" value={value.phone2 ?? ''} onChange={(e) => update({ phone2: formatPhone(e.target.value) })} placeholder="(11) 99999-9999" />
       <Input label="Endereço (opcional)" value={value.address ?? ''} onChange={(e) => update({ address: e.target.value })} />
     </div>
   )
@@ -699,7 +713,7 @@ function FieldRenderer({ field, value, error, onChange }: { field: BriefingField
     <div className="flex flex-col gap-1.5">
       <div>
         <label className="text-sm font-semibold text-gray-800">
-          {field.label}{field.required && <span className="text-orange-500"> *</span>}
+          {field.label}{(field.required || field.fieldType === 'USERS') && <span className="text-orange-500"> *</span>}
         </label>
         {field.helpText && <p className="text-xs text-gray-400 mt-0.5">{field.helpText}</p>}
       </div>
@@ -808,10 +822,17 @@ export function DynamicForm({ template, submitting, onBack, onSubmit }: DynamicF
     })
   }
 
+  // O campo de usuários é sempre obrigatório (ao menos 1), independente da
+  // configuração do template — a arena não pode ser entregue sem login.
+  function isEffectivelyRequired(field: BriefingField): boolean {
+    return field.required || field.fieldType === 'USERS'
+  }
+
   function validateField(field: BriefingField): boolean {
-    if (field.required && !isRequiredFilled(field, values[field.id])) {
-      setErrors((prev) => ({ ...prev, [field.id]: 'Campo obrigatório' }))
-      toast.error('Preencha esse campo antes de continuar')
+    if (isEffectivelyRequired(field) && !isRequiredFilled(field, values[field.id])) {
+      const message = field.fieldType === 'USERS' ? 'Informe ao menos 1 usuário' : 'Campo obrigatório'
+      setErrors((prev) => ({ ...prev, [field.id]: message }))
+      toast.error(field.fieldType === 'USERS' ? message : 'Preencha esse campo antes de continuar')
       return false
     }
     return true
@@ -838,8 +859,8 @@ export function DynamicForm({ template, submitting, onBack, onSubmit }: DynamicF
   function handleSubmit() {
     const nextErrors: Record<string, string> = {}
     for (const field of template.fields) {
-      if (field.required && !isRequiredFilled(field, values[field.id])) {
-        nextErrors[field.id] = 'Campo obrigatório'
+      if (isEffectivelyRequired(field) && !isRequiredFilled(field, values[field.id])) {
+        nextErrors[field.id] = field.fieldType === 'USERS' ? 'Informe ao menos 1 usuário' : 'Campo obrigatório'
       }
     }
     if (Object.keys(nextErrors).length > 0) {
@@ -852,37 +873,45 @@ export function DynamicForm({ template, submitting, onBack, onSubmit }: DynamicF
     onSubmit(buildAnswers(template, values))
   }
 
+  const progressPct = fields.length > 0 ? Math.round(((pageIndex + 1) / fields.length) * 100) : 0
+
   return (
-    <div className="flex flex-col gap-4 pb-10">
-      <BackButton onClick={goBack} />
+    <div className="flex flex-col gap-5 pb-10">
+      <div className="flex items-center justify-between">
+        <BackButton onClick={goBack} />
+        {fields.length > 0 && (
+          <span className="text-xs font-semibold text-orange-600 bg-orange-50 px-2.5 py-1 rounded-full">
+            {pageIndex + 1} / {fields.length}
+          </span>
+        )}
+      </div>
       <h2 className="text-lg font-bold text-gray-800">{template.name}</h2>
 
       {fields.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">Este formulário ainda não tem perguntas configuradas.</p>
       ) : (
         <>
-          {/* Progresso — uma bolinha por página/campo */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {fields.map((_, i) => (
-              <span
-                key={i}
-                className={cn(
-                  'h-1.5 rounded-full transition-all',
-                  i === pageIndex ? 'w-6 bg-orange-500' : i < pageIndex ? 'w-1.5 bg-orange-300' : 'w-1.5 bg-gray-200',
-                )}
-              />
-            ))}
+          {/* Barra de progresso contínua — mais fácil de escanear que uma
+              fileira de bolinhas quando o formulário tem muitas perguntas. */}
+          <div className="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-orange-400 to-orange-500 transition-all duration-300 ease-out"
+              style={{ width: `${progressPct}%` }}
+            />
           </div>
-          <p className="text-xs text-gray-400">Página {pageIndex + 1} de {fields.length}</p>
 
           {currentField && (
-            <FieldRenderer
+            <div
               key={currentField.id}
-              field={currentField}
-              value={values[currentField.id]}
-              error={errors[currentField.id]}
-              onChange={(v) => setValue(currentField.id, v)}
-            />
+              className="bg-white border border-gray-100 rounded-2xl shadow-sm shadow-gray-200/60 p-5"
+            >
+              <FieldRenderer
+                field={currentField}
+                value={values[currentField.id]}
+                error={errors[currentField.id]}
+                onChange={(v) => setValue(currentField.id, v)}
+              />
+            </div>
           )}
         </>
       )}

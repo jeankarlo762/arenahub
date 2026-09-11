@@ -28,7 +28,7 @@ export function EstablishmentTab() {
   function applyToAll(day: number) {
     const src = hours.find((h) => h.dayOfWeek === day)
     if (!src) return
-    setHours((prev) => prev.map((h) => (h.active ? { ...h, openTime: src.openTime, closeTime: src.closeTime } : h)))
+    setHours((prev) => prev.map((h) => (h.active ? { ...h, openTime: src.openTime, closeTime: src.closeTime, bufferMinutes: src.bufferMinutes } : h)))
     toast.success('Horário replicado para os dias ativos')
   }
 
@@ -99,6 +99,18 @@ export function EstablishmentTab() {
                   onChange={(e) => update(h.dayOfWeek, 'closeTime', e.target.value)}
                   className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-900 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                 />
+                <div className="flex items-center gap-1.5" title="Intervalo entre reservas nesse dia (ex.: tempo de limpeza)">
+                  <input
+                    type="number"
+                    min={0}
+                    max={120}
+                    step={5}
+                    value={h.bufferMinutes}
+                    onChange={(e) => update(h.dayOfWeek, 'bufferMinutes', Math.max(0, Number(e.target.value) || 0))}
+                    className="w-16 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-sm text-gray-900 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  />
+                  <span className="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">min intervalo</span>
+                </div>
                 <button
                   onClick={() => applyToAll(h.dayOfWeek)}
                   className="ml-auto text-xs text-gray-400 hover:text-orange-600 underline transition-colors whitespace-nowrap"
