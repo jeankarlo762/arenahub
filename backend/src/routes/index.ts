@@ -18,7 +18,6 @@ import { briefingRoutes } from './briefing.routes'
 import { publicRoutes } from './public.routes'
 import { auditRoutes } from './audit.routes'
 import { supportRoutes } from './support.routes'
-import { whatsappRoutes } from './whatsapp.routes'
 import { emailRoutes } from './email.routes'
 import { zapsignRoutes } from './zapsign.routes'
 import { marketingRoutes } from './marketing.routes'
@@ -44,7 +43,18 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(publicRoutes, { prefix: '/api/public' })
   app.register(auditRoutes, { prefix: '/api/audit' })
   app.register(supportRoutes, { prefix: '/api/support' })
-  app.register(whatsappRoutes, { prefix: '/api/settings/whatsapp' })
+
+  // Import dinâmico: @whiskeysockets/baileys depende de um binário nativo
+  // (whatsapp-rust-bridge) que pode falhar em algumas plataformas/ambientes
+  // (ex.: Windows sem toolchain de build). Uma falha aqui não pode derrubar
+  // o servidor inteiro — só desativa as rotas de WhatsApp nesta instância.
+  try {
+    const { whatsappRoutes } = await import('./whatsapp.routes')
+    app.register(whatsappRoutes, { prefix: '/api/settings/whatsapp' })
+  } catch (err) {
+    app.log.error({ err }, 'Módulo de WhatsApp (Baileys) não pôde ser carregado — rotas de WhatsApp desativadas nesta instância.')
+  }
+
   app.register(emailRoutes, { prefix: '/api/email' })
   app.register(zapsignRoutes, { prefix: '/api/zapsign' })
   app.register(marketingRoutes, { prefix: '/api/marketing' })

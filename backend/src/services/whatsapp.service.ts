@@ -1,4 +1,3 @@
-import * as baileys from './baileys.service'
 import * as cloud from './whatsapp-cloud.service'
 
 // Despachante único usado por todo o resto do sistema (confirmações,
@@ -6,6 +5,14 @@ import * as cloud from './whatsapp-cloud.service'
 // oficial (Developer ou Coexistência, ambas via whatsapp-cloud.service) ou
 // cai pro Baileys (QR, comportamento de hoje). Mesma assinatura de sempre,
 // então nenhum call site precisa saber qual canal está ativo.
+//
+// Import de baileys.service é dinâmico (só carregado se algum tenant não
+// tiver a API oficial configurada) — esse módulo depende de um binário
+// nativo (@whiskeysockets/baileys -> whatsapp-rust-bridge) que pode falhar
+// em algumas plataformas (ex.: Windows sem toolchain de build). Como
+// whatsapp.service é importado por muita coisa (public.routes, reminders,
+// etc.), um import estático travaria o servidor inteiro nesses ambientes
+// mesmo pra quem nunca usa o canal Baileys.
 export async function sendMessage(tenantId: string, to: string, text: string): Promise<void> {
   // Resolve a config uma vez só — sendCloudMessage reaproveita em vez de
   // consultar o banco de novo pra achar a mesma linha.
@@ -13,5 +20,6 @@ export async function sendMessage(tenantId: string, to: string, text: string): P
   if (cloudConfig) {
     return cloud.sendCloudMessage(tenantId, to, text, cloudConfig)
   }
+  const baileys = await import('./baileys.service')
   return baileys.sendMessage(tenantId, to, text)
 }
