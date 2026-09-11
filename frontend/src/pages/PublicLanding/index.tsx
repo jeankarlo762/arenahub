@@ -34,6 +34,69 @@ function useLandingThemeColor(isDark: boolean) {
   }, [isDark])
 }
 
+/** Título da aba + meta tags (description, Open Graph) com o nome/foto da
+ * própria arena, em vez do "ArenaHub" genérico do index.html. Restaura tudo
+ * ao desmontar, mesmo padrão de useLandingThemeColor.
+ *
+ * Isso melhora a aba do navegador e o botão de compartilhar do próprio
+ * navegador, mas NÃO é suficiente pra corrigir o card de preview quando o
+ * link é colado no WhatsApp/Instagram/etc: esses apps buscam o HTML antes
+ * de qualquer JS rodar (não executam React), então só veem o <title>/meta
+ * genérico do index.html estático. Resolver isso de verdade exigiria
+ * renderizar essas tags no servidor (SSR ou um passo de pré-renderização
+ * pra cada /site/:slug) — fora do escopo desta mudança. */
+function useLandingMetaTags(content: LandingSectionsContent | null) {
+  const originalRef = useRef<{ title: string; tags: { el: Element; content: string | null }[] } | null>(null)
+
+  useEffect(() => {
+    const selectors = [
+      'meta[name="description"]',
+      'meta[property="og:title"]',
+      'meta[property="og:description"]',
+      'meta[property="og:image"]',
+    ]
+    originalRef.current = {
+      title: document.title,
+      tags: selectors.map((sel) => {
+        const el = ensureMetaTag(sel)
+        return { el, content: el.getAttribute('content') }
+      }),
+    }
+    return () => {
+      if (!originalRef.current) return
+      document.title = originalRef.current.title
+      originalRef.current.tags.forEach(({ el, content }) => {
+        if (content === null) el.remove()
+        else el.setAttribute('content', content)
+      })
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!content) return
+    const title = `${content.heroTitle || content.tenantName} | ${content.tenantName}`
+    document.title = title
+    const description = (content.heroSubtitle || content.aboutText || '').slice(0, 160)
+    ensureMetaTag('meta[name="description"]').setAttribute('content', description)
+    ensureMetaTag('meta[property="og:title"]').setAttribute('content', title)
+    ensureMetaTag('meta[property="og:description"]').setAttribute('content', description)
+    if (content.logoPhotoUrl || content.heroPhotoUrl) {
+      ensureMetaTag('meta[property="og:image"]').setAttribute('content', content.heroPhotoUrl || content.logoPhotoUrl || '')
+    }
+  }, [content])
+}
+
+function ensureMetaTag(selector: string): Element {
+  let el = document.querySelector(selector)
+  if (!el) {
+    el = document.createElement('meta')
+    const match = selector.match(/\[(name|property)="([^"]+)"\]/)
+    if (match) el.setAttribute(match[1], match[2])
+    document.head.appendChild(el)
+  }
+  return el
+}
+
 function toContent(page: PublicLandingPage): LandingSectionsContent {
   return {
     tenantName: page.tenantName,
@@ -78,6 +141,9 @@ export default function PublicLandingPage() {
       .finally(() => setLoading(false))
   }, [slug])
 
+  const content = page ? toContent(page) : null
+  useLandingMetaTags(content)
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -86,7 +152,7 @@ export default function PublicLandingPage() {
     )
   }
 
-  if (notFound || !page) {
+  if (notFound || !page || !content) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-2 text-gray-500 dark:text-gray-400 px-4 text-center">
         <p className="text-lg font-semibold">Página não encontrada</p>
@@ -95,7 +161,6 @@ export default function PublicLandingPage() {
     )
   }
 
-  const content = toContent(page)
   return (
     <div className="min-h-screen landing-page-scope">
       <LandingPageView content={content} />
