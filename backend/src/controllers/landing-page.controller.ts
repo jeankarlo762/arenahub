@@ -27,6 +27,10 @@ export async function removeAsset(request: FastifyRequest<{ Params: { assetId: s
   return reply.status(204).send()
 }
 
+export async function getStats(_request: FastifyRequest, reply: FastifyReply) {
+  return reply.send(await landingPageService.getLandingPageStats())
+}
+
 export async function exportProject(_request: FastifyRequest, reply: FastifyReply) {
   const { buffer, filename } = await exportLandingPageZip()
   return reply

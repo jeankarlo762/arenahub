@@ -23,7 +23,7 @@ function darken(hex: string, factor: number): string {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`
 }
 
-export function HeroSection({ content }: { content: LandingSectionsContent }) {
+export function HeroSection({ content, onCtaClick }: { content: LandingSectionsContent; onCtaClick?: () => void }) {
   const accent = content.themeColor || '#f97316'
   const title = content.heroTitle || content.tenantName
   // Sem foto própria cadastrada, cai numa foto ilustrativa (mesma regra de
@@ -88,6 +88,7 @@ export function HeroSection({ content }: { content: LandingSectionsContent }) {
             href={content.ctaUrl}
             target="_blank"
             rel="noreferrer"
+            onClick={onCtaClick}
             className="inline-flex items-center gap-2 rounded-full text-white hover:opacity-90 hover:-translate-y-0.5 transition-all"
             style={{ background: accent, padding: '.95rem 2rem', fontWeight: 600, fontSize: '1.02rem', boxShadow: 'var(--lp-sombra)' }}
           >

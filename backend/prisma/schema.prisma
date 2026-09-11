@@ -1084,3 +1084,15 @@ model LandingPageAsset {
   @@index([landingPageId])
   @@index([tenantId])
 }
+
+// Contador simples de visitas/cliques da Landing Page pública — um evento
+// por linha (baixo volume esperado pra esse tipo de site), agregado sob
+// demanda em landing-page.service.ts. type: VIEW | CTA_CLICK.
+model LandingPageEvent {
+  id        String   @id @default(cuid())
+  tenantId  String
+  type      String
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, type, createdAt])
+}

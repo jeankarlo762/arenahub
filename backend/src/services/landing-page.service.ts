@@ -222,3 +222,28 @@ export async function getPublicLandingPage(slug: string) {
     businessHours,
   }
 }
+
+/** Grava 1 evento (visita ou clique no CTA) pro dono da arena acompanhar.
+ * Resolve o slug pro tenantId sem expor o `id` interno pro cliente público —
+ * mesma checagem de tenant ativo da página pública (não conta evento de
+ * arena desativada). Retorna false quando o slug não corresponde a nada,
+ * pra rota devolver 404 em vez de gravar lixo. */
+export async function recordLandingPageEvent(slug: string, type: 'VIEW' | 'CTA_CLICK'): Promise<boolean> {
+  const tenant = await prisma.tenant.findUnique({ where: { landingSlug: slug }, select: { id: true, active: true } })
+  if (!tenant || !tenant.active) return false
+  await prisma.landingPageEvent.create({ data: { tenantId: tenant.id, type } })
+  return true
+}
+
+/** Contagem de visitas/cliques dos últimos `days` dias — exibido no editor
+ * (painel do admin) pra dar alguma noção de tráfego sem precisar de
+ * ferramenta externa (Analytics etc.). */
+export async function getLandingPageStats(days = 30) {
+  const tenantId = currentTenantId()
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+  const [views, ctaClicks] = await Promise.all([
+    prisma.landingPageEvent.count({ where: { tenantId, type: 'VIEW', createdAt: { gte: since } } }),
+    prisma.landingPageEvent.count({ where: { tenantId, type: 'CTA_CLICK', createdAt: { gte: since } } }),
+  ])
+  return { views, ctaClicks, days }
+}

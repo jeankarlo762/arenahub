@@ -395,6 +395,20 @@ export async function publicRoutes(app: FastifyInstance) {
     return reply.send(page)
   })
 
+  // POST /api/public/site/:slug/event — registra 1 visita ou 1 clique no CTA
+  // da landing page pública, pro admin acompanhar em Landing Page (aba do
+  // painel). Fire-and-forget do lado do front — nunca deve travar a
+  // navegação do visitante, então aqui só valida e grava, sem side effects.
+  const landingEventSchema = z.object({ type: z.enum(['VIEW', 'CTA_CLICK']) })
+  app.post('/site/:slug/event', async (request, reply) => {
+    const { slug } = request.params as { slug: string }
+    const parsed = landingEventSchema.safeParse(request.body)
+    if (!parsed.success) return reply.status(400).send({ message: 'Tipo de evento inválido' })
+    const recorded = await landingPageService.recordLandingPageEvent(slug, parsed.data.type)
+    if (!recorded) return reply.status(404).send({ message: 'Página não encontrada' })
+    return reply.status(204).send()
+  })
+
   // GET /api/public/landing-photos/:id — bytes da imagem da landing page.
   // Mesmo motivo de /court-photos/:id: pública de propósito, servida direto
   // pro <img> sem header de autenticação.

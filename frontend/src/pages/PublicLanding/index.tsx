@@ -136,7 +136,12 @@ export default function PublicLandingPage() {
   useEffect(() => {
     if (!slug) return
     landingPageApi.getPublicLandingPage(slug)
-      .then(setPage)
+      .then((data) => {
+        setPage(data)
+        // 1 visita por carregamento de página — fora do .then de erro, então
+        // só conta quando a página realmente existe e carregou.
+        landingPageApi.trackLandingPageEvent(slug, 'VIEW')
+      })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false))
   }, [slug])
@@ -163,7 +168,7 @@ export default function PublicLandingPage() {
 
   return (
     <div className="min-h-screen landing-page-scope">
-      <LandingPageView content={content} />
+      <LandingPageView content={content} onCtaClick={() => slug && landingPageApi.trackLandingPageEvent(slug, 'CTA_CLICK')} />
       <FloatingWhatsAppButton content={content} />
       <LandingDarkModeToggle dark={dark} onToggle={toggleDark} accent={content.themeColor || '#f97316'} />
     </div>

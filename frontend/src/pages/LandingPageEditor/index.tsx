@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Loader2, Globe, ExternalLink, Download, Eye, Clock } from 'lucide-react'
+import { Loader2, Globe, ExternalLink, Download, Eye, Clock, BarChart3 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
 import { Input } from '../../components/ui/Input'
@@ -11,6 +11,7 @@ import * as landingPageApi from '../../api/landingPage.api'
 import * as courtsApi from '../../api/courts.api'
 import * as settingsApi from '../../api/settings.api'
 import type { DayHours } from '../../api/settings.api'
+import type { LandingPageStats } from '../../api/landingPage.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { LandingImagesField } from './LandingImagesField'
 import { DifferentialsField } from './DifferentialsField'
@@ -46,6 +47,7 @@ export default function LandingPageEditorPage() {
   const [form, setForm] = useState<FormState | null>(null)
   const [courts, setCourts] = useState<LandingCourtPreview[]>([])
   const [businessHours, setBusinessHours] = useState<DayHours[]>([])
+  const [stats, setStats] = useState<LandingPageStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
@@ -69,6 +71,10 @@ export default function LandingPageEditorPage() {
 
   useEffect(() => {
     settingsApi.getBusinessHours().then(setBusinessHours).catch(() => setBusinessHours([]))
+  }, [])
+
+  useEffect(() => {
+    landingPageApi.getLandingPageStats().then(setStats).catch(() => setStats(null))
   }, [])
 
   useEffect(() => {
@@ -214,6 +220,17 @@ export default function LandingPageEditorPage() {
                 </a>
               )}
             </div>
+
+            {page.published && stats && (
+              <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 rounded-xl px-3 py-2">
+                <BarChart3 size={14} className="text-gray-400 dark:text-gray-500 shrink-0" />
+                <span>
+                  <strong className="text-gray-700 dark:text-gray-200">{stats.views}</strong> {stats.views === 1 ? 'visita' : 'visitas'} e{' '}
+                  <strong className="text-gray-700 dark:text-gray-200">{stats.ctaClicks}</strong> {stats.ctaClicks === 1 ? 'clique' : 'cliques'} no botão de reservar
+                  nos últimos {stats.days} dias
+                </span>
+              </div>
+            )}
 
             <Input
               label="Slug (endereço)"

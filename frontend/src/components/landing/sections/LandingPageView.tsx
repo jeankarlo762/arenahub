@@ -20,10 +20,19 @@ import type { LandingSectionsContent } from './types'
  * em cada arquivo), então aqui é só empilhar. `.landing-page-scope`
  * (index.css) aplica a fonte e o fundo creme só da landing page, sem afetar
  * o resto do painel. */
-export function LandingPageView({ content }: { content: LandingSectionsContent }) {
+export function LandingPageView({
+  content,
+  onCtaClick,
+}: {
+  content: LandingSectionsContent
+  /** Chamado ao clicar no CTA do Hero — só a página pública passa isso, pra
+   * contar o clique (ver PublicLanding/index.tsx). Preview do editor não
+   * passa nada, então não conta clique de teste do admin. */
+  onCtaClick?: () => void
+}) {
   return (
     <div className="relative landing-page-scope">
-      <HeroSection content={content} />
+      <HeroSection content={content} onCtaClick={onCtaClick} />
       <AboutSection content={content} />
       <MarqueeStripSection content={content} />
       <DifferentialsSection content={content} />

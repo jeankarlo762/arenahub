@@ -15,4 +15,5 @@ export async function landingPageRoutes(app: FastifyInstance) {
   app.post('/assets', landingPageController.addAsset)
   app.delete('/assets/:assetId', landingPageController.removeAsset)
   app.get('/export', landingPageController.exportProject)
+  app.get('/stats', landingPageController.getStats)
 }
