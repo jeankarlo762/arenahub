@@ -56,5 +56,15 @@
     "@types/nodemailer": "^6.4.24",
     "@types/pdfkit": "^0.13.9",
     "vitest": "^2.1.9"
+  },
+  "allowScripts": {
+    "@prisma/client@5.22.0": true,
+    "@prisma/engines@5.22.0": true,
+    "@whiskeysockets/baileys@7.0.0-rc13": true,
+    "esbuild@0.28.1": true,
+    "esbuild@0.21.5": true,
+    "fsevents@2.3.3": true,
+    "prisma@5.22.0": true,
+    "protobufjs@7.6.6": true
   }
 }
