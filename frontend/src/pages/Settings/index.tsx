@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { MapPin, DollarSign, Users, Plug, Store, AlertTriangle, Clock3 } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { UsersTab } from './UsersTab'
@@ -25,8 +26,15 @@ const ALL_TABS = [
 
 type Tab = (typeof ALL_TABS)[number]['key']
 
+const TAB_KEYS = ALL_TABS.map((t) => t.key)
+
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<Tab>('courts')
+  // Permite abrir direto numa aba específica via link (?tab=establishment) —
+  // usado pelo atalho "editar em Configurações" na Landing Page.
+  const [searchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const initialTab = (TAB_KEYS as readonly string[]).includes(tabParam ?? '') ? (tabParam as Tab) : 'courts'
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab)
   const [courtsReload, setCourtsReload] = useState(0)
   const [alertsCount, setAlertsCount] = useState(0)
 

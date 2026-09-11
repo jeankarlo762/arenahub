@@ -5,7 +5,7 @@ import * as courtsApi from '../services/court.service'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
-import { getDayHours } from '../services/business-hours.service'
+import { getDayHours, getBusinessHoursForTenant } from '../services/business-hours.service'
 import { getActivePeriods, resolveBookingPricing } from '../services/time-period.service'
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
@@ -363,7 +363,13 @@ export async function publicRoutes(app: FastifyInstance) {
       select: { themeColor: true },
     })
 
-    return reply.send({ tenant: { name: tenant.name, themeColor: landingPage?.themeColor ?? null }, courts })
+    // Dias fechados do estabelecimento — o front usa isso só pra desenhar o
+    // seletor de data com os dias sem expediente já "apagados" (evita o
+    // cliente escolher um dia, esperar carregar, e só aí ver "sem
+    // horários"). O bloqueio de verdade continua em getCourtAvailability.
+    const businessHours = await getBusinessHoursForTenant(tenant.id)
+
+    return reply.send({ tenant: { name: tenant.name, themeColor: landingPage?.themeColor ?? null }, courts, businessHours })
   })
 
   // GET /api/public/court-photos/:id — bytes da foto da quadra. Pública de

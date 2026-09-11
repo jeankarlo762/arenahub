@@ -43,6 +43,13 @@ interface TenantInfo {
   themeColor: string | null
 }
 
+interface BusinessDayHours {
+  dayOfWeek: number
+  openTime: string
+  closeTime: string
+  active: boolean
+}
+
 // Vermelho da marca ArenaHub — usado enquanto a arena não escolheu uma cor
 // própria na Landing Page (módulo à parte, ver themeColor em TenantInfo).
 const DEFAULT_ACCENT = '#B80000'
@@ -108,6 +115,7 @@ export default function PublicBookingPage() {
   const [retryKey, setRetryKey] = useState(0)
   const [tenant, setTenant] = useState<TenantInfo | null>(null)
   const [courts, setCourts] = useState<PublicCourt[]>([])
+  const [businessHours, setBusinessHours] = useState<BusinessDayHours[]>([])
 
   const [step, setStep] = useState<Step>('booking')
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
@@ -146,6 +154,7 @@ export default function PublicBookingPage() {
         }
         setTenant(res.data.tenant)
         setCourts(res.data.courts ?? [])
+        setBusinessHours(res.data.businessHours ?? [])
       })
       .catch((err) => {
         if (err?.response?.status === 404) {
@@ -367,6 +376,11 @@ export default function PublicBookingPage() {
   // dentro (inclusive CourtSwitcher/DateStrip/BackButton, mais abaixo neste
   // arquivo) sem precisar passar como prop pra cada componente.
   const accent = tenant.themeColor || DEFAULT_ACCENT
+  // Dias da semana sem expediente — o DateStrip já mostra esses dias
+  // "apagados" em vez do cliente só descobrir depois de escolher a data e
+  // ver "nenhum horário disponível" (a validação de verdade continua no
+  // backend, isso é só pra não confundir na hora de escolher).
+  const closedWeekdays = new Set(businessHours.filter((h) => !h.active).map((h) => h.dayOfWeek))
 
   return (
     <div
@@ -425,6 +439,7 @@ export default function PublicBookingPage() {
             <DateStrip
               value={selectedDate}
               minDate={today}
+              closedWeekdays={closedWeekdays}
               onChange={(d) => { setSelectedDate(d); setSelectedTimes([]) }}
             />
 
@@ -903,7 +918,17 @@ function CourtPhotoCarousel({ court }: { court: PublicCourt }) {
 // (que renderiza em branco em vários WebViews mobile) por um seletor visual
 // com o mesmo padrão do link "Agendei Quadras": mês centralizado no topo,
 // setas para navegar de 7 em 7 dias, dia selecionado em destaque.
-function DateStrip({ value, minDate, onChange }: { value: string; minDate: string; onChange: (date: string) => void }) {
+function DateStrip({
+  value,
+  minDate,
+  closedWeekdays,
+  onChange,
+}: {
+  value: string
+  minDate: string
+  closedWeekdays: Set<number>
+  onChange: (date: string) => void
+}) {
   const [windowStart, setWindowStart] = useState(() => new Date((value || minDate) + 'T00:00:00'))
 
   function toISO(d: Date): string {
@@ -943,17 +968,19 @@ function DateStrip({ value, minDate, onChange }: { value: string; minDate: strin
         <div className="flex-1 grid grid-cols-7 gap-1">
           {days.map((d) => {
             const iso = toISO(d)
-            const disabled = iso < minDate
+            const closed = closedWeekdays.has(d.getDay())
+            const disabled = iso < minDate || closed
             const selected = iso === value
             return (
               <button
                 key={iso}
                 type="button"
                 disabled={disabled}
+                title={closed ? 'Estabelecimento fechado neste dia' : undefined}
                 onClick={() => onChange(iso)}
                 className={`flex flex-col items-center gap-0.5 rounded-xl py-2 text-xs font-semibold transition-colors ${
                   disabled ? 'cursor-not-allowed' : selected ? 'bg-[var(--accent)] text-white shadow' : 'hover:bg-[var(--accent)]/10'
-                }`}
+                } ${closed ? 'line-through' : ''}`}
                 style={disabled ? { color: 'var(--lp-linha)' } : !selected ? { color: 'var(--lp-tinta-suave)' } : undefined}
               >
                 <span className="text-[10px] uppercase opacity-80">{WEEKDAY_SHORT[d.getDay()]}</span>
