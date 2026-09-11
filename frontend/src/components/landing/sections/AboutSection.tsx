@@ -3,15 +3,15 @@ import type { LandingSectionsContent } from './types'
 import aboutFallback from '../../../assets/landing/about-fallback.jpg'
 
 // Layout de 2 colunas (texto | foto com tira de stat sobreposta), inspirado
-// na referência visual da Arena Tribo. A foto não tem campo próprio no
-// admin, então reaproveita a 1ª foto da galeria ou a do Hero antes de cair
-// no fallback ilustrativo — nunca inventa upload novo. O stat sobreposto é
-// real (conta as modalidades cadastradas), não decoração solta.
+// na referência visual da Arena Tribo. Usa a foto dedicada da seção (campo
+// "ABOUT" em LandingImagesField) quando a arena subiu uma; sem isso, cai na
+// 1ª foto da galeria ou a do Hero antes do fallback ilustrativo genérico. O
+// stat sobreposto é real (conta as modalidades cadastradas), não decoração solta.
 export function AboutSection({ content }: { content: LandingSectionsContent }) {
   if (!content.aboutText) return null
   const accent = content.themeColor || '#f97316'
   const sportsCount = content.courts.length
-  const photo = content.galleryPhotoUrls[0] || content.heroPhotoUrl || aboutFallback
+  const photo = content.aboutPhotoUrl || content.galleryPhotoUrls[0] || content.heroPhotoUrl || aboutFallback
 
   const prices = content.courts
     .map((c) => c.pricePerSlot)

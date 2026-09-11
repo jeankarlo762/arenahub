@@ -42,7 +42,7 @@ export const updateLandingPageSchema = z.object({
 // Upload de imagem: mesmo padrão de createCourtPhotoSchema — base64 já
 // redimensionado no navegador, tamanho/mime validados no service.
 export const addLandingPageAssetSchema = z.object({
-  kind: z.enum(['HERO', 'GALLERY', 'LOGO']),
+  kind: z.enum(['HERO', 'GALLERY', 'LOGO', 'ABOUT', 'DIFFERENTIALS']),
   data: z.string().min(1, 'Arquivo obrigatório'),
   mimeType: z.string().min(1, 'Tipo do arquivo obrigatório'),
 })

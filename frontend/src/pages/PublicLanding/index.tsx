@@ -50,6 +50,8 @@ function toContent(page: PublicLandingPage): LandingSectionsContent {
     address: page.address,
     heroPhotoUrl: page.hero ? landingPageApi.landingPhotoUrl(page.hero.id) : null,
     logoPhotoUrl: page.logo ? landingPageApi.landingPhotoUrl(page.logo.id) : null,
+    aboutPhotoUrl: page.aboutPhoto ? landingPageApi.landingPhotoUrl(page.aboutPhoto.id) : null,
+    differentialsPhotoUrl: page.differentialsPhoto ? landingPageApi.landingPhotoUrl(page.differentialsPhoto.id) : null,
     galleryPhotoUrls: page.gallery.map((a) => landingPageApi.landingPhotoUrl(a.id)),
     showCourtsHighlight: page.courts.length > 0,
     courts: page.courts,

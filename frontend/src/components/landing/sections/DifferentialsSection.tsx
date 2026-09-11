@@ -7,12 +7,13 @@ import { TriIcon } from './TriIcon'
 // editorial em vez de cards numerados 01-06: os itens não têm ordem real,
 // então numerar era só decoração — aqui é um marcador triangular (mesma
 // forma do EyebrowLabel) + divisória fina, sem fingir sequência. A foto
-// vertical não tem campo próprio no admin, reaproveita galeria/Hero antes de
+// vertical usa o campo dedicado ("DIFFERENTIALS" em LandingImagesField)
+// quando a arena subiu uma; sem isso, reaproveita galeria/Hero antes de
 // cair no fallback ilustrativo (mesma regra da AboutSection).
 export function DifferentialsSection({ content }: { content: LandingSectionsContent }) {
   if (content.differentials.length === 0) return null
   const accent = content.themeColor || '#f97316'
-  const photo = content.galleryPhotoUrls[1] || content.galleryPhotoUrls[0] || content.heroPhotoUrl || differentialsFallback
+  const photo = content.differentialsPhotoUrl || content.galleryPhotoUrls[1] || content.galleryPhotoUrls[0] || content.heroPhotoUrl || differentialsFallback
 
   return (
     <section className="w-full" style={{ background: accent }}>

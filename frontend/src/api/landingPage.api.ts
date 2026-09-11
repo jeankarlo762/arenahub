@@ -17,7 +17,7 @@ export async function setLandingPagePublished(published: boolean): Promise<Landi
 }
 
 export async function addLandingPageAsset(
-  input: { kind: 'HERO' | 'GALLERY' | 'LOGO'; data: string; mimeType: string },
+  input: { kind: 'HERO' | 'GALLERY' | 'LOGO' | 'ABOUT' | 'DIFFERENTIALS'; data: string; mimeType: string },
 ): Promise<LandingPageAsset> {
   const res = await api.post<LandingPageAsset>('/landing-page/assets', input)
   return res.data

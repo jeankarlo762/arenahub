@@ -1,6 +1,6 @@
 export interface LandingPageAsset {
   id: string
-  kind: 'HERO' | 'GALLERY' | 'LOGO'
+  kind: 'HERO' | 'GALLERY' | 'LOGO' | 'ABOUT' | 'DIFFERENTIALS'
   mimeType: string
   sortOrder: number
   createdAt: string
@@ -87,6 +87,8 @@ export interface PublicLandingPage {
   address: string | null
   hero: { id: string } | null
   logo: { id: string } | null
+  aboutPhoto: { id: string } | null
+  differentialsPhoto: { id: string } | null
   gallery: { id: string }[]
   courts: PublicLandingCourt[]
   differentials: LandingDifferential[]

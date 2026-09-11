@@ -43,6 +43,8 @@ export interface LandingSectionsContent {
   address: string | null
   heroPhotoUrl: string | null
   logoPhotoUrl: string | null
+  aboutPhotoUrl: string | null
+  differentialsPhotoUrl: string | null
   galleryPhotoUrls: string[]
   showCourtsHighlight: boolean
   courts: LandingCourtPreview[]

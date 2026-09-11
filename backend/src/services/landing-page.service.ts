@@ -118,8 +118,8 @@ export async function addAsset(input: AddLandingPageAssetInput) {
     throw Object.assign(new Error('Imagem muito grande (máximo 3 MB)'), { statusCode: 400 })
   }
 
-  if (input.kind === 'HERO' || input.kind === 'LOGO') {
-    // Só uma imagem de capa/logo — substitui a anterior.
+  if (input.kind === 'HERO' || input.kind === 'LOGO' || input.kind === 'ABOUT' || input.kind === 'DIFFERENTIALS') {
+    // Só uma imagem por slot (capa/logo/sobre/diferenciais) — substitui a anterior.
     await prisma.landingPageAsset.deleteMany({ where: { landingPageId: landingPage.id, kind: input.kind } })
   } else {
     const count = await prisma.landingPageAsset.count({ where: { landingPageId: landingPage.id, kind: 'GALLERY' } })
@@ -193,6 +193,11 @@ export async function getPublicLandingPage(slug: string) {
     }))
   }
 
+  const assetOfKind = (kind: string) => {
+    const asset = landingPage.assets.find((a) => a.kind === kind)
+    return asset ? { id: asset.id } : null
+  }
+
   return {
     tenantName: tenant.name,
     bookingSlug: tenant.bookingSlug,
@@ -206,8 +211,10 @@ export async function getPublicLandingPage(slug: string) {
     instagram: landingPage.instagram,
     whatsapp: landingPage.whatsapp,
     address: landingPage.address,
-    hero: landingPage.assets.find((a) => a.kind === 'HERO') ? { id: landingPage.assets.find((a) => a.kind === 'HERO')!.id } : null,
-    logo: landingPage.assets.find((a) => a.kind === 'LOGO') ? { id: landingPage.assets.find((a) => a.kind === 'LOGO')!.id } : null,
+    hero: assetOfKind('HERO'),
+    logo: assetOfKind('LOGO'),
+    aboutPhoto: assetOfKind('ABOUT'),
+    differentialsPhoto: assetOfKind('DIFFERENTIALS'),
     gallery: landingPage.assets.filter((a) => a.kind === 'GALLERY').map((a) => ({ id: a.id })),
     courts,
     differentials: parseListField<{ title: string; description: string }>(landingPage.differentialsJson),

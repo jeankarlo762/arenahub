@@ -162,6 +162,10 @@ export default function LandingPageEditorPage() {
   }
 
   const publicUrl = page.landingSlug ? `${window.location.origin}/site/${page.landingSlug}` : null
+  const photoUrlOfKind = (kind: string) => {
+    const asset = page.assets.find((a) => a.kind === kind)
+    return asset ? landingPageApi.landingPhotoUrl(asset.id) : null
+  }
 
   const previewContent: LandingSectionsContent = {
     tenantName: page.tenantName,
@@ -176,8 +180,10 @@ export default function LandingPageEditorPage() {
     instagram: form.instagram || null,
     whatsapp: form.whatsapp || null,
     address: form.address || null,
-    heroPhotoUrl: page.assets.find((a) => a.kind === 'HERO') ? landingPageApi.landingPhotoUrl(page.assets.find((a) => a.kind === 'HERO')!.id) : null,
-    logoPhotoUrl: page.assets.find((a) => a.kind === 'LOGO') ? landingPageApi.landingPhotoUrl(page.assets.find((a) => a.kind === 'LOGO')!.id) : null,
+    heroPhotoUrl: photoUrlOfKind('HERO'),
+    logoPhotoUrl: photoUrlOfKind('LOGO'),
+    aboutPhotoUrl: photoUrlOfKind('ABOUT'),
+    differentialsPhotoUrl: photoUrlOfKind('DIFFERENTIALS'),
     galleryPhotoUrls: page.assets.filter((a) => a.kind === 'GALLERY').map((a) => landingPageApi.landingPhotoUrl(a.id)),
     showCourtsHighlight: !!form.showCourtsHighlight,
     courts,
