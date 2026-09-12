@@ -254,19 +254,36 @@ async function main() {
   // O card "vs. período anterior" do Financeiro (Financial/index.tsx,
   // getPrevPeriod) NÃO compara com o mês civil anterior — compara com uma
   // janela retroativa do MESMO TAMANHO, colada imediatamente antes do
-  // período filtrado. Com o filtro "Mês" hoje (dia `dayOfMonth`), isso dá:
-  //   janela atual   = [hoje - (dayOfMonth-1) .. hoje]           (offsets)
-  //   janela anterior = [janela atual - dayOfMonth .. -dayOfMonth] (offsets)
-  // As eras abaixo existem pra dar a essas duas janelas específicas volume e
-  // taxa de pagamento DIFERENTES entre si (mais reservas e mais pago agora,
-  // pendência caindo) — sem isso, os 4 cards (Total/Recebido/Pendente/
-  // Transações) crescem todos na mesma proporção, porque vêm da mesma
-  // distribuição de volume ao longo do tempo.
-  const dayOfMonth = Number(todayStr.slice(8, 10))
-  const currWindowStart = -(dayOfMonth - 1)
+  // período filtrado. As eras abaixo existem pra dar a essas duas janelas
+  // específicas volume e taxa de pagamento DIFERENTES entre si (mais
+  // reservas e mais pago agora, pendência caindo) — sem isso, os 4 cards
+  // (Total/Recebido/Pendente/Transações) crescem todos na mesma proporção,
+  // porque vêm da mesma distribuição de volume ao longo do tempo.
+  //
+  // getPrevPeriod usa `new Date(str+'T00:00:00').toISOString()` — isso
+  // arredonda pro fuso LOCAL da máquina e depois converte pra UTC, o que
+  // desloca a janela em 1 dia sempre que o fuso local está à frente de UTC
+  // (ex.: Europa). Replicamos a MESMA conta aqui (em vez de recalcular a
+  // janela "certa" à mão) pra cravar o total exatamente na janela que o
+  // navegador desta máquina realmente vai pedir — senão sobra 1 dia da
+  // alocação exata fora da janela e entra 1 dia aleatório de outra era no
+  // lugar, e as porcentagens saem diferentes do que foi calibrado.
+  function getPrevPeriodLikeFrontend(startStr: string, endStr: string) {
+    const s = new Date(`${startStr}T00:00:00`)
+    const e = new Date(`${endStr}T00:00:00`)
+    const days = Math.round((e.getTime() - s.getTime()) / 86400000) + 1
+    const prevEnd = new Date(s.getTime() - 86400000)
+    const prevStart = new Date(prevEnd.getTime() - (days - 1) * 86400000)
+    return { prevStart: prevStart.toISOString().slice(0, 10), prevEnd: prevEnd.toISOString().slice(0, 10) }
+  }
+  function offsetOf(dateStr: string): number {
+    return Math.round((dateAtBR(dateStr).getTime() - dateAtBR(todayStr).getTime()) / 86400000)
+  }
+  const currWindowStart = offsetOf(monthStartStr)
   const currWindowEnd = 0
-  const prevWindowEnd = currWindowStart - 1
-  const prevWindowStart = prevWindowEnd - (dayOfMonth - 1)
+  const { prevStart: prevStartStr, prevEnd: prevEndStr } = getPrevPeriodLikeFrontend(monthStartStr, todayStr)
+  const prevWindowStart = offsetOf(prevStartStr)
+  const prevWindowEnd = offsetOf(prevEndStr)
 
   type Era = 'OLD' | 'MID' | 'FUTURE'
   function eraOf(offset: number): Era {
@@ -308,14 +325,14 @@ async function main() {
   // Uma reserva completa: quadra/horário/cliente aleatórios, com o viés de
   // turno noite/fim-de-semana de sempre. `payment` null = cancelada (sem
   // Payment, não entra em nenhuma métrica financeira).
-  async function createBooking(dateStr: string, createdAt: Date, payment: 'PAID' | 'PENDING' | null) {
+  async function createBooking(dateStr: string, createdAt: Date, payment: 'PAID' | 'PENDING' | null, courtOverride?: typeof courts[number]) {
     const isWeekend = weekdayOf(dateStr) === 0 || weekdayOf(dateStr) === 6
     const shiftKey = weightedChoice<'MANHA' | 'TARDE' | 'NOITE'>([
       ['NOITE', isWeekend ? 55 : 45],
       ['TARDE', 30],
       ['MANHA', isWeekend ? 15 : 25],
     ])
-    const court = randChoice(courts)
+    const court = courtOverride ?? randChoice(courts)
     const hour = randChoice(HOUR_POOL[shiftKey])
     const startTime = `${String(hour).padStart(2, '0')}:00`
     const endTime = `${String(hour + 1).padStart(2, '0')}:00`
@@ -389,13 +406,10 @@ async function main() {
   }
 
   // ── PREV/CURR: totais exatos, pra calibrar o card "vs. período anterior" ──
-  // O card (Financial/index.tsx, getPrevPeriod) NÃO compara com o mês civil
-  // anterior — compara com uma janela retroativa do MESMO TAMANHO colada
-  // imediatamente antes do período filtrado. Com o filtro "Mês" e hoje no
-  // dia `dayOfMonth`, isso dá:
-  //   janela atual    = [hoje-(dayOfMonth-1) .. hoje]                (12 dias, ex.: 01–12/09)
-  //   janela anterior = [janela atual - dayOfMonth .. -dayOfMonth]   (12 dias, ex.: 20–31/08)
-  // Os totais abaixo foram resolvidos algebricamente (não é chute) pra essas
+  // curr = mês corrente até hoje (colado nos valores reais do filtro "Mês");
+  // prev = calculado por getPrevPeriodLikeFrontend acima, byte a byte igual
+  // ao que o navegador desta máquina pede. Os totais abaixo foram resolvidos
+  // algebricamente (não é chute) pra essas
   // duas janelas específicas caírem nas faixas pedidas: Recebido +20%,
   // Pendente -12%, e o total de transações (+14,7%) dentro de Total[12,22]
   // e Transações[8,18] ao mesmo tempo — Total e Transações usam a MESMA
@@ -414,6 +428,12 @@ async function main() {
     // Payment, então não mexem em nada do card financeiro.
     const cancelledPerDay = allocateIrregular(randInt(8, 14), dateStrs)
 
+    // Rodízio de quadras (não sorteio) pro preço médio pago/pendente sair
+    // igual nas duas janelas — com só ~25 itens por grupo, sorteio livre dava
+    // uma diferença de preço médio aleatória grande o suficiente pra virar o
+    // sinal do percentual de Pendente de uma execução pra outra.
+    let paidCourtIdx = 0
+    let pendingCourtIdx = 0
     for (let i = 0; i < dateStrs.length; i++) {
       const dateStr = dateStrs[i]
       // createdAt = a própria data do jogo (lag 0): janelas de só 12 dias não
@@ -421,8 +441,8 @@ async function main() {
       // empurraria reservas do início da janela pra fora dela sem nada
       // compensando do lado de fora, o que sub-contava a janela na prática.
       const createdAt = dateAtBR(dateStr)
-      for (let p = 0; p < paidPerDay[i]; p++) await createBooking(dateStr, createdAt, 'PAID')
-      for (let p = 0; p < pendingPerDay[i]; p++) await createBooking(dateStr, createdAt, 'PENDING')
+      for (let p = 0; p < paidPerDay[i]; p++) await createBooking(dateStr, createdAt, 'PAID', courts[paidCourtIdx++ % courts.length])
+      for (let p = 0; p < pendingPerDay[i]; p++) await createBooking(dateStr, createdAt, 'PENDING', courts[pendingCourtIdx++ % courts.length])
       for (let p = 0; p < cancelledPerDay[i]; p++) await createBooking(dateStr, createdAt, null)
     }
   }
