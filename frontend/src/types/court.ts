@@ -61,19 +61,6 @@ export interface AvailabilitySlot {
   rental?: { clientName: string }
 }
 
-// Faixa de horário ativa cujo preço fechado só vale quando a seleção cobre o
-// intervalo INTEIRO dela de uma vez (ver backend time-period.service.ts,
-// resolveBookingPricing) — não aparece nos horários individuais.
-export interface AvailabilityPackage {
-  id: string
-  startTime: string
-  endTime: string
-  label: string | null
-  premium: boolean
-  price: number
-  available: boolean
-}
-
 export interface CourtAvailability {
   available: boolean
   reason?: string
@@ -82,7 +69,6 @@ export interface CourtAvailability {
   slotMinutes?: number
   pricePerSlot?: number
   slots: AvailabilitySlot[]
-  packages?: AvailabilityPackage[]
 }
 
 export interface CurrentBooking {

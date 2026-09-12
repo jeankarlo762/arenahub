@@ -1,8 +1,8 @@
 import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
-import { generateSlots, timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { generateSlots, timeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
-import { resolveSlotPricing, resolveBookingPricing, TimePeriodDTO } from './time-period.service'
+import { resolveSlotPricing, TimePeriodDTO } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
 import { getActiveShifts, findShiftForTime, getBufferForTime } from './shift.service'
 import {
@@ -299,44 +299,6 @@ export async function getCourtAvailability(courtId: string, date: string, option
     }
   })
 
-  // "Pacotes" fechados (Faixa promocional): dependiam das Faixas de horário,
-  // removidas — como `periods` agora é sempre vazio, isto nunca gera pacote
-  // nenhum. Mantido (em vez de apagado) só pra não academizar o resto do
-  // fluxo (frontend/booking) que ainda sabe lidar com uma lista vazia.
-  const packages = periods
-    .filter((p) => p.active)
-    .filter((p) => p.courtId === null || p.courtId === court.id)
-    .filter((p) => p.weekdays.length === 0 || p.weekdays.includes(dayOfWeek))
-    .filter((p) =>
-      timeToMinutes(p.startTime) >= timeToMinutes(hours.openTime) &&
-      closingTimeToMinutes(p.endTime) <= closingTimeToMinutes(hours.closeTime),
-    )
-    .map((p) => {
-      const pkgStartMin = timeToMinutes(p.startTime)
-      const pkgEndMin = closingTimeToMinutes(p.endTime)
-      const hasBookingConflict = existingBookings.some(
-        (b) => pkgStartMin < timeToMinutes(b.endTime) && pkgEndMin > timeToMinutes(b.startTime),
-      )
-      const hasRentalConflict = todayRentals.some((r) => {
-        try {
-          const rSlots: { startTime: string; endTime: string }[] = JSON.parse(r.slots)
-          return rSlots.some((rs) => pkgStartMin < timeToMinutes(rs.endTime) && pkgEndMin > timeToMinutes(rs.startTime))
-        } catch {
-          return false
-        }
-      })
-      const pricing = resolveBookingPricing(periods, court, dayOfWeek, p.startTime, p.endTime, undefined, slotOverrides, shifts)
-      return {
-        id: p.id,
-        startTime: p.startTime,
-        endTime: p.endTime,
-        label: p.label,
-        premium: p.premium,
-        price: pricing.totalPrice,
-        available: !hasBookingConflict && !hasRentalConflict,
-      }
-    })
-
   return {
     available: true,
     court: { id: court.id, name: court.name },
@@ -344,7 +306,6 @@ export async function getCourtAvailability(courtId: string, date: string, option
     slotMinutes,
     pricePerSlot: Number(court.pricePerSlot),
     slots: slotsWithStatus,
-    packages,
   }
 }
 

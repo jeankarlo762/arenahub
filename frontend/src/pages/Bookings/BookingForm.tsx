@@ -11,7 +11,7 @@ import { Select } from '../../components/ui/Select'
 import { Textarea } from '../../components/ui/Textarea'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Spinner } from '../../components/ui/Spinner'
-import type { Court, AvailabilitySlot, AvailabilityPackage } from '../../types/court'
+import type { Court, AvailabilitySlot } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 import * as bookingsApi from '../../api/bookings.api'
 import { formatCurrency, formatPhone } from '../../utils/format'
@@ -34,23 +34,17 @@ interface BookingFormProps {
   onClose: () => void
   onSuccess: () => void
   courts: Court[]
-  preSelect?: { courtId: string; date: string; startTimes: string[]; packageIds?: string[] }
+  preSelect?: { courtId: string; date: string; startTimes: string[] }
 }
 
 
 export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: BookingFormProps) {
   const [selectedCourt, setSelectedCourt] = useState<Court | null>(null)
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
-  const [packages, setPackages] = useState<AvailabilityPackage[]>([])
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [selectedTimes, setSelectedTimes] = useState<string[]>([])
-  // Individual: cada horário com seu próprio preço. Faixa promocional: um
-  // pacote fechado (intervalo inteiro + preço fixo). Um exclui o outro.
-  const [mode, setMode] = useState<'package' | 'individual'>('individual')
-  const [selectedPackageIds, setSelectedPackageIds] = useState<string[]>([])
   const [slotsError, setSlotsError] = useState('')
   const [pendingTimes, setPendingTimes] = useState<string[]>([])
-  const [pendingPackageIds, setPendingPackageIds] = useState<string[]>([])
 
   const {
     register,
@@ -69,27 +63,20 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
       reset()
       setSelectedCourt(null)
       setSlots([])
-      setPackages([])
       setSelectedTimes([])
-      setSelectedPackageIds([])
       setSlotsError('')
       setPendingTimes([])
-      setPendingPackageIds([])
     } else if (preSelect) {
       reset({ courtId: preSelect.courtId, date: preSelect.date })
       setPendingTimes(preSelect.startTimes)
-      setPendingPackageIds(preSelect.packageIds ?? [])
     } else {
       // Fresh booking — ensure no fields are pre-filled from a previous open
       reset({ courtId: '', date: '', customerName: '', customerPhone: '', customerEmail: '', notes: '' })
       setSelectedCourt(null)
       setSlots([])
-      setPackages([])
       setSelectedTimes([])
-      setSelectedPackageIds([])
       setSlotsError('')
       setPendingTimes([])
-      setPendingPackageIds([])
     }
   }, [open, reset, preSelect])
 
@@ -97,37 +84,25 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
     const court = courts.find((c) => c.id === courtId) ?? null
     setSelectedCourt(court)
     setSlots([])
-    setPackages([])
     setSelectedTimes([])
-    setSelectedPackageIds([])
   }, [courtId, courts])
 
   useEffect(() => {
     if (!courtId || !date) return
     setLoadingSlots(true)
     setSelectedTimes([])
-    setSelectedPackageIds([])
     courtsApi
       .getCourtAvailability(courtId, date)
       .then((av) => {
         const newSlots = av.slots ?? []
-        const loadedPackages = av.packages ?? []
         setSlots(newSlots)
-        setPackages(loadedPackages)
-        // Faixa promocional é a aba padrão quando a quadra/data tem alguma —
-        // senão cai em Individual, que sempre tem conteúdo.
-        setMode(loadedPackages.some((p) => p.available) ? 'package' : 'individual')
-        if (pendingPackageIds.length > 0) {
-          const validPkgs = pendingPackageIds.filter((id) => loadedPackages.some((p) => p.id === id && p.available))
-          if (validPkgs.length > 0) { setMode('package'); setSelectedPackageIds(validPkgs) }
-          setPendingPackageIds([])
-        } else if (pendingTimes.length > 0) {
+        if (pendingTimes.length > 0) {
           const valid = pendingTimes.filter((t) => newSlots.some((s) => s.startTime === t && s.available))
-          if (valid.length > 0) { setMode('individual'); setSelectedTimes(valid) }
+          if (valid.length > 0) setSelectedTimes(valid)
           setPendingTimes([])
         }
       })
-      .catch(() => { setSlots([]); setPackages([]) })
+      .catch(() => setSlots([]))
       .finally(() => setLoadingSlots(false))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courtId, date])
@@ -137,21 +112,6 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
     setSelectedTimes((prev) =>
       prev.includes(startTime) ? prev.filter((t) => t !== startTime) : [...prev, startTime],
     )
-  }
-
-  function togglePackage(id: string) {
-    setSlotsError('')
-    setSelectedPackageIds((prev) =>
-      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id],
-    )
-  }
-
-  function switchMode(next: 'package' | 'individual') {
-    if (next === mode) return
-    setMode(next)
-    setSelectedTimes([])
-    setSelectedPackageIds([])
-    setSlotsError('')
   }
 
   const chosenSlotsSorted = slots
@@ -164,12 +124,9 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
   // atual reúne 2+ horários dele — com 1 só, vale o preço normal do turno.
   const fallbackPrice = selectedCourt ? Number(selectedCourt.pricePerSlot) : 0
   const priceOf = (slot: AvailabilitySlot) => effectivePriceOf({ ...slot, price: slot.price ?? fallbackPrice }, chosenSlotsSorted)
-  const chosenPackages = packages.filter((p) => selectedPackageIds.includes(p.id))
 
-  const selectionCount = mode === 'package' ? chosenPackages.length : chosenSlotsSorted.length
-  const totalPrice = mode === 'package'
-    ? chosenPackages.reduce((sum, p) => sum + Number(p.price || 0), 0)
-    : chosenSlotsSorted.reduce((sum, s) => sum + priceOf(s), 0)
+  const selectionCount = chosenSlotsSorted.length
+  const totalPrice = chosenSlotsSorted.reduce((sum, s) => sum + priceOf(s), 0)
 
   async function onSubmit(data: FormData) {
     if (selectionCount === 0) {
@@ -177,9 +134,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
       return
     }
 
-    const itemsToCreate = mode === 'package'
-      ? chosenPackages.map((p) => ({ startTime: p.startTime, endTime: p.endTime, totalPrice: p.price }))
-      : chosenSlotsSorted.map((s) => ({ startTime: s.startTime, endTime: s.endTime, totalPrice: priceOf(s) }))
+    const itemsToCreate = chosenSlotsSorted.map((s) => ({ startTime: s.startTime, endTime: s.endTime, totalPrice: priceOf(s) }))
 
     const results = await Promise.allSettled(
       itemsToCreate.map((item) =>
@@ -215,10 +170,10 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
           : `Conflito em ${failedTimes.join(', ')} — não foram reservados`,
       )
       if (ok === 0 && courtId && date) {
-        if (mode === 'individual') setSelectedTimes(failedTimes)
+        setSelectedTimes(failedTimes)
         courtsApi
           .getCourtAvailability(courtId, date)
-          .then((av) => { setSlots(av.slots ?? []); setPackages(av.packages ?? []) })
+          .then((av) => setSlots(av.slots ?? []))
           .catch(() => {})
       }
     }
@@ -286,7 +241,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
               {selectionCount > 1 && (
                 <button
                   type="button"
-                  onClick={() => { setSelectedTimes([]); setSelectedPackageIds([]) }}
+                  onClick={() => setSelectedTimes([])}
                   className="text-xs text-gray-400 dark:text-gray-500 hover:text-red-500 transition-colors"
                 >
                   Limpar seleção
@@ -294,69 +249,11 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
               )}
             </div>
 
-            {/* Faixa promocional (pacote fechado) ou individual (cada horário
-                com seu próprio preço) — um exclui o outro na seleção. */}
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => switchMode('package')}
-                className={`rounded-full py-1.5 text-xs font-semibold transition-colors ${
-                  mode === 'package' ? 'bg-red-600 text-white' : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400'
-                }`}
-              >
-                Faixa promocional
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('individual')}
-                className={`rounded-full py-1.5 text-xs font-semibold transition-colors ${
-                  mode === 'individual' ? 'bg-red-600 text-white' : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400'
-                }`}
-              >
-                Individual
-              </button>
-            </div>
-
             {loadingSlots ? (
               <div className="flex items-center gap-2 py-3">
                 <Spinner size="sm" className="text-orange-500" />
                 <span className="text-sm text-gray-400 dark:text-gray-500">Carregando horários...</span>
               </div>
-            ) : mode === 'package' ? (
-              packages.length === 0 ? (
-                <p className="text-sm text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-center">
-                  Nenhuma faixa promocional disponível nesta data
-                </p>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  {packages.map((pkg) => {
-                    const isSelected = selectedPackageIds.includes(pkg.id)
-                    const disabled = !pkg.available
-                    return (
-                      <button
-                        key={pkg.id}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => !disabled && togglePackage(pkg.id)}
-                        className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-all ${
-                          disabled
-                            ? 'bg-gray-100 dark:bg-gray-700 text-gray-300 dark:text-gray-600 border border-gray-200 dark:border-gray-700 cursor-not-allowed'
-                            : isSelected
-                            ? 'bg-orange-500 text-white shadow-sm border border-orange-500'
-                            : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 hover:border-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20'
-                        }`}
-                      >
-                        <span className="flex items-center gap-1.5 min-w-0">
-                          {pkg.premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
-                          <span className="truncate">{pkg.label ?? `${pkg.startTime} - ${pkg.endTime}`}</span>
-                          {disabled && <span className="text-[10px] shrink-0">(indisponível)</span>}
-                        </span>
-                        {Number(pkg.price) > 0 && <span className="shrink-0">{formatCurrency(Number(pkg.price))}</span>}
-                      </button>
-                    )
-                  })}
-                </div>
-              )
             ) : availableSlots.length === 0 ? (
               <p className="text-sm text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-center">
                 Nenhum horário disponível nesta data
