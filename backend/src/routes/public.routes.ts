@@ -10,6 +10,7 @@ import { resolveBookingPricing, TimePeriodDTO } from '../services/time-period.se
 import { getActiveShifts, findShiftForTime, getBufferForTime } from '../services/shift.service'
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
+import { findOrCreateClientByPhone } from '../services/client.service'
 import { hasBlockingRentalConflict } from '../services/rental.service'
 import { verifyWebhookToken } from '../services/whatsapp-cloud.service'
 import {
@@ -36,7 +37,13 @@ const publicBookingBodySchema = z.object({
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
   endTime: z.string().regex(/^\d{2}:\d{2}$/),
   customerName: z.string().min(1).max(100),
-  customerPhone: z.string().min(1).max(20),
+  // Telefone obrigatório — usado pra identificar/vincular o cliente (ver
+  // findOrCreateClientByPhone) — exige DDD + número (10-11 dígitos), mesma
+  // regra do formulário público.
+  customerPhone: z.string().max(20).refine(
+    (v) => v.replace(/\D/g, '').length >= 10,
+    'Telefone incompleto — informe DDD + número',
+  ),
   customerEmail: z.string().email().optional().or(z.literal('')),
   notes: z.string().max(500).optional(),
   // Cupom de desconto (Marketing). No envio em lote, o cupom do primeiro item
@@ -134,6 +141,15 @@ async function createValidatedPublicBooking(
   )
   const totalPrice = pricing.totalPrice
 
+  // Vincula o cliente pelo telefone (best-effort): casa com um cadastro
+  // existente ou cria um novo — um erro aqui não pode derrubar a reserva.
+  let clientId: string | null = null
+  try {
+    clientId = await findOrCreateClientByPhone(tenant.id, body.customerPhone, body.customerName)
+  } catch (err) {
+    console.error('[Booking] Erro ao vincular cliente pelo telefone:', err)
+  }
+
   try {
     const booking = await prisma.$transaction(async (tx) => {
       // 1) Estabelecimento aberto neste dia e slot dentro do horário de funcionamento
@@ -176,6 +192,7 @@ async function createValidatedPublicBooking(
         data: {
           tenantId: tenant.id,
           courtId: body.courtId,
+          clientId,
           customerName: body.customerName,
           customerPhone: body.customerPhone,
           customerEmail: body.customerEmail || null,
@@ -200,28 +217,6 @@ async function createValidatedPublicBooking(
     }
     throw err
   }
-}
-
-// Auto-cadastro do cliente na plataforma — fire-and-forget, best-effort.
-// Deduplica pelo telefone (comparando só os dígitos significativos).
-// Roda em uma transação serializable para evitar que duas reservas quase
-// simultâneas do mesmo cliente novo criem cadastros duplicados.
-function autoRegisterClient(tenant: PublicTenant, customerName: string, customerPhone: string): void {
-  const phoneDigits = customerPhone.replace(/\D/g, '')
-  const parts = customerName.trim().split(/\s+/)
-  const firstName = parts[0]
-  const lastName = parts.slice(1).join(' ')
-  prisma.$transaction(async (tx) => {
-    const clients = await tx.client.findMany({ where: { tenantId: tenant.id }, select: { phone: true } })
-    const exists = clients.some(
-      (c) => c.phone && c.phone.replace(/\D/g, '').slice(-8) === phoneDigits.slice(-8),
-    )
-    if (exists) return
-    await tx.client.create({
-      data: { tenantId: tenant.id, firstName, lastName, phone: customerPhone },
-    })
-  }, { isolationLevel: 'Serializable' })
-    .catch((err) => console.error('[Cliente] Erro no auto-cadastro:', err))
 }
 
 function formatDatePtBR(date: Date): string {
@@ -495,8 +490,6 @@ export async function publicRoutes(app: FastifyInstance) {
       }
       const totalPrice = coupon ? coupon.totalAfter : fullPrice
 
-      autoRegisterClient(tenant, body.customerName, body.customerPhone)
-
       // Notificação WhatsApp — fire-and-forget, não bloqueia a resposta
       const [day, month, year] = [
         bookingDate.getDate().toString().padStart(2, '0'),
@@ -567,7 +560,6 @@ export async function publicRoutes(app: FastifyInstance) {
 
     const results: ItemResult[] = []
     const confirmed: ConfirmedItem[] = []
-    const registeredPhones = new Set<string>()
     // Reservas criadas no lote — o cupom vale para a soma delas, uma vez só.
     const createdBookings: { id: string; totalPrice: number }[] = []
 
@@ -602,14 +594,6 @@ export async function publicRoutes(app: FastifyInstance) {
           totalPrice,
           premium,
         })
-
-        // Auto-cadastro do cliente — uma vez por telefone único no lote (o
-        // lote normalmente representa um único cliente escolhendo vários
-        // horários, então repetir por item seria trabalho redundante).
-        if (!registeredPhones.has(body.customerPhone)) {
-          registeredPhones.add(body.customerPhone)
-          autoRegisterClient(tenant, body.customerName, body.customerPhone)
-        }
 
         // Notificação por e-mail — mesma lógica do endpoint individual,
         // best-effort e por reserva (só o WhatsApp é consolidado).
