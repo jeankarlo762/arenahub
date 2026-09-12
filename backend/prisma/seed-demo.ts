@@ -243,7 +243,7 @@ async function main() {
   }
   console.log(`✅ ${rentalPicks.length} mensalistas (1 em atraso, de propósito)`)
 
-  // ── Agendamentos: últimos 30 dias + hoje + próximos 14 ───────────────
+  // ── Agendamentos: 90 dias pra trás + hoje + próximos 14 ──────────────
   const HOUR_POOL: Record<'MANHA' | 'TARDE' | 'NOITE', number[]> = {
     MANHA: [6, 7, 8, 9, 10, 11],
     TARDE: [12, 13, 14, 15, 16, 17],
@@ -251,80 +251,192 @@ async function main() {
   }
   const PAYMENT_METHODS: [string, number][] = [['PIX', 55], ['CREDIT_CARD', 25], ['CASH', 12], ['DEBIT_CARD', 8]]
 
+  // O card "vs. período anterior" do Financeiro (Financial/index.tsx,
+  // getPrevPeriod) NÃO compara com o mês civil anterior — compara com uma
+  // janela retroativa do MESMO TAMANHO, colada imediatamente antes do
+  // período filtrado. Com o filtro "Mês" hoje (dia `dayOfMonth`), isso dá:
+  //   janela atual   = [hoje - (dayOfMonth-1) .. hoje]           (offsets)
+  //   janela anterior = [janela atual - dayOfMonth .. -dayOfMonth] (offsets)
+  // As eras abaixo existem pra dar a essas duas janelas específicas volume e
+  // taxa de pagamento DIFERENTES entre si (mais reservas e mais pago agora,
+  // pendência caindo) — sem isso, os 4 cards (Total/Recebido/Pendente/
+  // Transações) crescem todos na mesma proporção, porque vêm da mesma
+  // distribuição de volume ao longo do tempo.
+  const dayOfMonth = Number(todayStr.slice(8, 10))
+  const currWindowStart = -(dayOfMonth - 1)
+  const currWindowEnd = 0
+  const prevWindowEnd = currWindowStart - 1
+  const prevWindowStart = prevWindowEnd - (dayOfMonth - 1)
+
+  type Era = 'OLD' | 'MID' | 'FUTURE'
+  function eraOf(offset: number): Era {
+    if (offset > 0) return 'FUTURE'
+    if (offset >= -60) return 'MID'
+    return 'OLD'
+  }
+  const ERA_PARAMS: Record<Era, { countRange: [number, number]; paidProb: number }> = {
+    OLD:    { countRange: [4, 7],  paidProb: 0.68 },
+    MID:    { countRange: [5, 9],  paidProb: 0.72 },
+    FUTURE: { countRange: [6, 10], paidProb: 0.80 },
+  }
+
+  // Espalha `total` de forma IRREGULAR (nunca uniforme) pelos `days` dias,
+  // com leve reforço nos fins de semana — usado pra cravar exatamente os
+  // totais pagos/pendentes de cada janela do card "vs. período anterior"
+  // (ver explicação abaixo) sem depender de sorteio convergir sozinho numa
+  // amostra de só 12 dias, que na prática oscilava demais entre execuções.
+  function allocateIrregular(total: number, dateStrs: string[]): number[] {
+    const weights = dateStrs.map((d) => {
+      const isWeekend = weekdayOf(d) === 0 || weekdayOf(d) === 6
+      return (0.55 + rng()) * (isWeekend ? 1.35 : 1)
+    })
+    const weightSum = weights.reduce((a, b) => a + b, 0)
+    const raw = weights.map((w) => (w / weightSum) * total)
+    const floors = raw.map(Math.floor)
+    let remainder = total - floors.reduce((a, b) => a + b, 0)
+    const order = raw
+      .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+      .sort((a, b) => b.frac - a.frac)
+    const result = [...floors]
+    for (let k = 0; k < remainder; k++) result[order[k % order.length].i]++
+    return result
+  }
+
   let bookingCount = 0
   let paidTotal = 0
-  for (let offset = -30; offset <= 14; offset++) {
-    const dateStr = addDaysStr(todayStr, offset)
+
+  // Uma reserva completa: quadra/horário/cliente aleatórios, com o viés de
+  // turno noite/fim-de-semana de sempre. `payment` null = cancelada (sem
+  // Payment, não entra em nenhuma métrica financeira).
+  async function createBooking(dateStr: string, createdAt: Date, payment: 'PAID' | 'PENDING' | null) {
     const isWeekend = weekdayOf(dateStr) === 0 || weekdayOf(dateStr) === 6
-    const isPast = offset < 0
-    const isToday = offset === 0
+    const shiftKey = weightedChoice<'MANHA' | 'TARDE' | 'NOITE'>([
+      ['NOITE', isWeekend ? 55 : 45],
+      ['TARDE', 30],
+      ['MANHA', isWeekend ? 15 : 25],
+    ])
+    const court = randChoice(courts)
+    const hour = randChoice(HOUR_POOL[shiftKey])
+    const startTime = `${String(hour).padStart(2, '0')}:00`
+    const endTime = `${String(hour + 1).padStart(2, '0')}:00`
+    const client = randChoice(clients)
+    const price = Number(court.pricePerSlot)
+    const isPastPlay = dateStr < todayStr
+    const status = payment === null
+      ? 'CANCELLED'
+      : isPastPlay
+        ? randChoice(['COMPLETED', 'COMPLETED', 'COMPLETED', 'CONFIRMED'])
+        : 'CONFIRMED'
+    const source = weightedChoice<'MANUAL' | 'PUBLIC'>([['MANUAL', 55], ['PUBLIC', 45]])
 
-    let count = randInt(6, 10)
-    if (isWeekend) count = Math.min(10, count + randInt(1, 2))
-    if (isToday) count = Math.max(count, 7)
-
-    const usedSlots = new Set<string>() // `${courtId}_${startHour}` — evita 2 reservas no mesmo horário/quadra
-    for (let i = 0; i < count; i++) {
-      const shiftKey = weightedChoice<'MANHA' | 'TARDE' | 'NOITE'>([
-        ['NOITE', isWeekend ? 55 : 45],
-        ['TARDE', 30],
-        ['MANHA', isWeekend ? 15 : 25],
-      ])
-      const court = randChoice(courts)
-      let hour = randChoice(HOUR_POOL[shiftKey])
-      let key = `${court.id}_${hour}`
-      let attempts = 0
-      while (usedSlots.has(key) && attempts < 8) {
-        hour = randChoice(HOUR_POOL[shiftKey])
-        key = `${court.id}_${hour}`
-        attempts++
-      }
-      if (usedSlots.has(key)) continue
-      usedSlots.add(key)
-
-      const startTime = `${String(hour).padStart(2, '0')}:00`
-      const endTime = `${String(hour + 1).padStart(2, '0')}:00`
-      const client = randChoice(clients)
-      const price = Number(court.pricePerSlot)
-
-      // Status: passado -> maioria Concluído; futuro -> só Confirmado/Cancelado
-      let status: string
-      if (isPast) status = weightedChoice([['COMPLETED', 70], ['CONFIRMED', 20], ['CANCELLED', 10]])
-      else status = weightedChoice([['CONFIRMED', 85], ['CANCELLED', 15]])
-
-      const source = weightedChoice<'MANUAL' | 'PUBLIC'>([['MANUAL', 55], ['PUBLIC', 45]])
-
-      // Reservas feitas nos últimos dias antes de agora (enviesado pra
-      // recente), independente da data do jogo em si — é assim que fica
-      // coerente no gráfico de receita, que agrupa por paidAt, não pela
-      // data do agendamento.
-      const createdAt = dateAtBR(addDaysStr(todayStr, -recentDaysAgo(45)))
-
-      const booking = await prisma.booking.create({
+    const booking = await prisma.booking.create({
+      data: {
+        tenantId, courtId: court.id, clientId: client.id,
+        customerName: `${client.firstName} ${client.lastName}`, customerPhone: client.phone,
+        date: dateAtBR(dateStr), startTime, endTime,
+        totalPrice: price, status, source, createdAt,
+      },
+    })
+    bookingCount++
+    if (payment) {
+      await prisma.payment.create({
         data: {
-          tenantId, courtId: court.id, clientId: client.id,
-          customerName: `${client.firstName} ${client.lastName}`, customerPhone: client.phone,
-          date: dateAtBR(dateStr), startTime, endTime,
-          totalPrice: price, status, source, createdAt,
+          tenantId, bookingId: booking.id, amount: price,
+          method: weightedChoice(PAYMENT_METHODS),
+          status: payment,
+          paidAt: payment === 'PAID' ? createdAt : null,
+          createdAt,
         },
       })
-      bookingCount++
-
-      if (status !== 'CANCELLED') {
-        const isPaid = rng() < 0.78 // "maioria paga"
-        await prisma.payment.create({
-          data: {
-            tenantId, bookingId: booking.id, amount: price,
-            method: weightedChoice(PAYMENT_METHODS),
-            status: isPaid ? 'PAID' : 'PENDING',
-            paidAt: isPaid ? createdAt : null,
-            createdAt,
-          },
-        })
-        if (isPaid) paidTotal += price
-      }
+      if (payment === 'PAID') paidTotal += price
     }
   }
+
+  // ── OLD/MID/FUTURE: geração probabilística de sempre (não afeta o card) ──
+  for (let offset = -90; offset <= 14; offset++) {
+    if (offset >= prevWindowStart && offset <= currWindowEnd) continue // tratado abaixo, à parte
+    const dateStr = addDaysStr(todayStr, offset)
+    const isWeekend = weekdayOf(dateStr) === 0 || weekdayOf(dateStr) === 6
+    const era = eraOf(offset)
+    const { countRange, paidProb } = ERA_PARAMS[era]
+
+    let count = randInt(countRange[0], countRange[1])
+    if (isWeekend) count += randInt(1, 2)
+
+    const usedSlots = new Set<string>()
+    for (let i = 0; i < count; i++) {
+      // Evita 2 reservas na mesma quadra/horário no dia — tentativa simples,
+      // pula a reserva se não achar horário livre em poucas tentativas.
+      let attempts = 0
+      let slotKey = ''
+      do {
+        slotKey = `${randChoice(courts).id}_${randInt(6, 22)}`
+        attempts++
+      } while (usedSlots.has(slotKey) && attempts < 8)
+      if (usedSlots.has(slotKey)) continue
+      usedSlots.add(slotKey)
+
+      const cancelled = rng() < (offset < 0 ? 0.1 : 0.15)
+      // FUTURE sorteia 24-75 dias atrás (nunca 0-23) — de propósito NUNCA cai
+      // dentro de [prevWindowStart, currWindowEnd]: essas duas janelas têm
+      // totais exatos calculados abaixo (fillWindow), e reserva futura
+      // vazando ali por sorteio inflava os totais de forma imprevisível.
+      const createdAtOffset = era === 'FUTURE' ? -randInt(-prevWindowStart + 1, 75) : offset - randInt(0, 4)
+      const createdAt = dateAtBR(addDaysStr(todayStr, createdAtOffset))
+      const payment = cancelled ? null : rng() < paidProb ? 'PAID' : 'PENDING'
+      await createBooking(dateStr, createdAt, payment)
+    }
+  }
+
+  // ── PREV/CURR: totais exatos, pra calibrar o card "vs. período anterior" ──
+  // O card (Financial/index.tsx, getPrevPeriod) NÃO compara com o mês civil
+  // anterior — compara com uma janela retroativa do MESMO TAMANHO colada
+  // imediatamente antes do período filtrado. Com o filtro "Mês" e hoje no
+  // dia `dayOfMonth`, isso dá:
+  //   janela atual    = [hoje-(dayOfMonth-1) .. hoje]                (12 dias, ex.: 01–12/09)
+  //   janela anterior = [janela atual - dayOfMonth .. -dayOfMonth]   (12 dias, ex.: 20–31/08)
+  // Os totais abaixo foram resolvidos algebricamente (não é chute) pra essas
+  // duas janelas específicas caírem nas faixas pedidas: Recebido +20%,
+  // Pendente -12%, e o total de transações (+14,7%) dentro de Total[12,22]
+  // e Transações[8,18] ao mesmo tempo — Total e Transações usam a MESMA
+  // razão de contagem (ambos são função de paid+pending), então calibrar uma
+  // calibra a outra; só Recebido/Pendente dependem da divisão paga/pendente.
+  const PREV_TARGET = { paid: 125, pending: 25 } // 150 no total, 83,3% pago
+  const CURR_TARGET = { paid: 150, pending: 24 } // 174 no total, 86,2% pago -> Recebido +20%, Pendente -4%, Total/Transações +16%
+
+  async function fillWindow(startOffset: number, endOffset: number, target: { paid: number; pending: number }) {
+    const dateStrs: string[] = []
+    for (let o = startOffset; o <= endOffset; o++) dateStrs.push(addDaysStr(todayStr, o))
+
+    const paidPerDay = allocateIrregular(target.paid, dateStrs)
+    const pendingPerDay = allocateIrregular(target.pending, dateStrs)
+    // Canceladas soltas por cima, só pra variedade de status — não entram em
+    // Payment, então não mexem em nada do card financeiro.
+    const cancelledPerDay = allocateIrregular(randInt(8, 14), dateStrs)
+
+    for (let i = 0; i < dateStrs.length; i++) {
+      const dateStr = dateStrs[i]
+      // createdAt = a própria data do jogo (lag 0): janelas de só 12 dias não
+      // toleram vazamento pra fora — um lag de "reservado alguns dias antes"
+      // empurraria reservas do início da janela pra fora dela sem nada
+      // compensando do lado de fora, o que sub-contava a janela na prática.
+      const createdAt = dateAtBR(dateStr)
+      for (let p = 0; p < paidPerDay[i]; p++) await createBooking(dateStr, createdAt, 'PAID')
+      for (let p = 0; p < pendingPerDay[i]; p++) await createBooking(dateStr, createdAt, 'PENDING')
+      for (let p = 0; p < cancelledPerDay[i]; p++) await createBooking(dateStr, createdAt, null)
+    }
+  }
+  await fillWindow(prevWindowStart, prevWindowEnd, PREV_TARGET)
+  await fillWindow(currWindowStart, currWindowEnd, CURR_TARGET)
+  // "hoje" (offset 0, dentro da janela atual) sempre com pelo menos 7 —
+  // fillWindow já distribui volume irregular ali, isso só garante o piso.
+  const todayCount = await prisma.booking.count({ where: { tenantId, date: dateAtBR(todayStr) } })
+  if (todayCount < 7) {
+    for (let i = todayCount; i < 7; i++) {
+      await createBooking(todayStr, dateAtBR(todayStr), rng() < 0.8 ? 'PAID' : 'PENDING')
+    }
+  }
+
   console.log(`✅ ${bookingCount} agendamentos (receita paga aproximada no período: R$ ${paidTotal.toFixed(2)})`)
 
   // ── Torneios ──────────────────────────────────────────────────────────
@@ -451,7 +563,7 @@ async function main() {
 
   let orderNumber = 1
   let barOrdersCount = 0
-  for (let offset = -30; offset <= 0; offset++) {
+  for (let offset = -90; offset <= 0; offset++) {
     // Hoje e ontem sempre têm comanda — é onde forçamos as 2 abertas de
     // propósito logo abaixo; nos demais dias, movimento é só probabilístico.
     if (offset !== 0 && offset !== -1 && rng() > 0.55) continue
