@@ -1,6 +1,7 @@
 import { prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
 import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { getFeatureFlags } from './feature-flags.service'
 
 // Turnos do dia — 3 chaves fixas, cada uma com sua própria faixa de horário e
 // configuração de preço/promoção (independente das Faixas de horário /
@@ -9,9 +10,10 @@ import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 export const SHIFT_KEYS = ['MANHA', 'TARDE', 'NOITE'] as const
 export type ShiftKey = (typeof SHIFT_KEYS)[number]
 
-// Quantidade mínima de horários selecionados dentro do turno pra a promoção
-// prevalecer sobre o preço normal — com 1 horário só, vale o preço cheio.
-export const MIN_SLOTS_FOR_SHIFT_PROMO = 2
+// A promoção do turno só prevalece quando a seleção reúne EXATAMENTE essa
+// quantidade de horários dentro dele — com 1 horário, ou com 3+, vale o
+// preço normal do turno.
+export const SHIFT_PROMO_SLOT_COUNT = 2
 
 export interface ShiftDTO {
   key: ShiftKey
@@ -22,6 +24,11 @@ export interface ShiftDTO {
   price: number | null
   promoPrice: number | null
   promoLabel: string | null
+  // Intervalo (minutos) entre duas reservas consecutivas dentro deste turno —
+  // substitui o antigo intervalo por dia do Horário de funcionamento
+  // (removido; o estabelecimento agora fica sempre aberto, todo dia, dentro
+  // da união dos turnos ativos).
+  bufferMinutes: number
 }
 
 const DEFAULTS: Record<ShiftKey, { startTime: string; endTime: string }> = {
@@ -37,7 +44,7 @@ function toNumber(value: unknown): number | null {
 }
 
 function defaultShift(key: ShiftKey): ShiftDTO {
-  return { key, ...DEFAULTS[key], active: true, premium: false, price: null, promoPrice: null, promoLabel: null }
+  return { key, ...DEFAULTS[key], active: true, premium: false, price: null, promoPrice: null, promoLabel: null, bufferMinutes: 0 }
 }
 
 interface ShiftRow {
@@ -49,6 +56,7 @@ interface ShiftRow {
   price: unknown
   promoPrice: unknown
   promoLabel: string | null
+  bufferMinutes: number
 }
 
 function serialize(row: ShiftRow): ShiftDTO {
@@ -61,6 +69,7 @@ function serialize(row: ShiftRow): ShiftDTO {
     price: toNumber(row.price),
     promoPrice: toNumber(row.promoPrice),
     promoLabel: row.promoLabel,
+    bufferMinutes: row.bufferMinutes,
   }
 }
 
@@ -84,6 +93,7 @@ export interface SetShiftsInput {
   price: number | null
   promoPrice: number | null
   promoLabel: string | null
+  bufferMinutes: number
 }
 
 export async function saveShifts(shifts: SetShiftsInput[]): Promise<ShiftDTO[]> {
@@ -104,6 +114,7 @@ export async function saveShifts(shifts: SetShiftsInput[]): Promise<ShiftDTO[]> 
           price: s.price,
           promoPrice: s.promoPrice,
           promoLabel: s.promoLabel,
+          bufferMinutes: s.bufferMinutes,
         },
         update: {
           startTime: s.startTime,
@@ -113,6 +124,7 @@ export async function saveShifts(shifts: SetShiftsInput[]): Promise<ShiftDTO[]> 
           price: s.price,
           promoPrice: s.promoPrice,
           promoLabel: s.promoLabel,
+          bufferMinutes: s.bufferMinutes,
         },
       }),
     ),
@@ -121,12 +133,21 @@ export async function saveShifts(shifts: SetShiftsInput[]): Promise<ShiftDTO[]> 
   return getShifts()
 }
 
-// Usada pela disponibilidade/precificação — inclusive pelo link público, que
-// roda sem contexto de tenant, por isso o tenantId vem explícito.
+// Turnos ativos do tenant — fonte única usada tanto pra saber se o
+// estabelecimento está aberto (união dos turnos ativos, ver
+// business-hours.service.ts) quanto pra precificação/agrupamento da grade.
+// Um turno sem preço/promoção configurados simplesmente não altera o valor
+// (ver resolveSlotPricing) — não precisa ser filtrado daqui. Roda sem
+// contexto de tenant (link público), por isso o tenantId vem explícito.
 export async function getActiveShifts(tenantId: string | null | undefined): Promise<ShiftDTO[]> {
   if (!tenantId) return []
   const rows = await prisma.shift.findMany({ where: { tenantId, active: true } })
-  return rows.map(serialize).filter((s) => s.price !== null || s.promoPrice !== null)
+  const shifts = rows.map(serialize)
+  // Flag "Intervalo entre reservas" desligada (Configurações → Geral) zera o
+  // intervalo de todos os turnos — não afeta preço/promoção/duração, só o
+  // buffer entre reservas.
+  const { booking_buffer: bookingBufferEnabled } = await getFeatureFlags(tenantId)
+  return bookingBufferEnabled ? shifts : shifts.map((s) => ({ ...s, bufferMinutes: 0 }))
 }
 
 // Turno cujo intervalo [startTime, endTime) contém o horário de início do
@@ -137,4 +158,11 @@ export function findShiftForTime(shifts: ShiftDTO[], slotStart: string): ShiftDT
   return (
     shifts.find((s) => start >= timeToMinutes(s.startTime) && start < closingTimeToMinutes(s.endTime)) ?? null
   )
+}
+
+// Intervalo (minutos) do turno em que este horário cai — 0 se nenhum turno
+// ativo cobrir esse horário. Usado pra estender a janela ocupada de uma
+// reserva existente (o turno DELA, não o do novo horário sendo checado).
+export function getBufferForTime(shifts: ShiftDTO[], slotStart: string): number {
+  return findShiftForTime(shifts, slotStart)?.bufferMinutes ?? 0
 }

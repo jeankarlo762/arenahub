@@ -16,10 +16,6 @@ model Tenant {
   setupFee      Decimal  @default(0)
   active        Boolean  @default(true)
   bookingSlug   String?  @unique
-  // Slug da landing page (módulo Landing Page) — independente do bookingSlug
-  // acima: uma arena pode querer uma página de apresentação num endereço
-  // diferente do link direto de reserva.
-  landingSlug   String?  @unique
   modulesConfig String?  // JSON: { "admin": [...], "operator": [...] }
   // Configurações Gerais (tenant-admin-facing): liga/desliga funções
   // específicas dentro dos módulos já habilitados (diferente de
@@ -246,6 +242,11 @@ model Shift {
   price      Decimal?
   promoPrice Decimal?
   promoLabel String?
+  // Intervalo (minutos) entre duas reservas consecutivas dentro deste turno —
+  // substitui o antigo intervalo por dia do Horário de funcionamento
+  // (removido; o estabelecimento agora fica sempre aberto, todo dia, dentro
+  // da união dos turnos ativos).
+  bufferMinutes Int @default(0)
   updatedAt  DateTime @updatedAt
 
   @@id([tenantId, key])
@@ -1069,49 +1070,3 @@ model PromotionItem {
   @@index([promotionId])
 }
 
-
-// ─── Landing Page ──────────────────────────────────────────────────────────
-// Página de apresentação pública de cada arena (distinta do link direto de
-// agendamento), montada pelo ADMIN da arena por seções estruturadas e servida
-// em /site/:slug (Tenant.landingSlug). Singleton por tenant.
-model LandingPage {
-  id                  String   @id @default(cuid())
-  tenantId            String   @unique
-  published           Boolean  @default(false)
-  heroTitle           String?
-  heroSubtitle        String?
-  aboutText           String?
-  themeColor          String?  // hex, cor de destaque
-  ctaLabel            String?  // padrão "Reservar horário", linka pro /agendamento/:bookingSlug
-  contactPhone        String?
-  contactEmail        String?
-  instagram           String?
-  whatsapp            String?
-  address             String?
-  // Se true, a seção "Quadras em destaque" lê ao vivo de Court/CourtPhoto
-  // (ativas) em vez de duplicar esse conteúdo aqui.
-  showCourtsHighlight Boolean  @default(true)
-  assets              LandingPageAsset[]
-  updatedAt           DateTime @updatedAt
-  createdAt           DateTime @default(now())
-
-  @@index([tenantId])
-}
-
-// Imagens da landing page (hero + galeria) — guardadas como bytea, mesmo
-// esquema de CourtPhoto (o deploy não tem disco persistente). kind: HERO |
-// GALLERY. Servidas pela rota pública /api/public/landing-photos/:id.
-model LandingPageAsset {
-  id            String      @id @default(cuid())
-  tenantId      String?
-  landingPageId String
-  landingPage   LandingPage @relation(fields: [landingPageId], references: [id], onDelete: Cascade)
-  kind          String
-  mimeType      String
-  data          Bytes
-  sortOrder     Int         @default(0)
-  createdAt     DateTime    @default(now())
-
-  @@index([landingPageId])
-  @@index([tenantId])
-}

@@ -86,6 +86,7 @@ export interface Shift {
   price: number | null
   promoPrice: number | null
   promoLabel: string | null
+  bufferMinutes: number
 }
 
 export async function getShifts(): Promise<Shift[]> {

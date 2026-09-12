@@ -1,7 +1,6 @@
 import { prisma, Db } from '../config/database'
 import { timeToMinutes, minutesToTime, closingTimeToMinutes } from '../utils/date'
-import { getFeatureFlags } from './feature-flags.service'
-import { ShiftDTO, findShiftForTime, MIN_SLOTS_FOR_SHIFT_PROMO } from './shift.service'
+import { ShiftDTO, findShiftForTime, SHIFT_PROMO_SLOT_COUNT } from './shift.service'
 
 // Faixas de horário da arena: o dono define períodos livres (13:00–15:00,
 // 13:00–14:00, ...), marca quais são horário nobre (premium), dá um valor
@@ -95,13 +94,11 @@ export async function listTimePeriods(): Promise<TimePeriodDTO[]> {
 
 // Usada pela disponibilidade — inclusive pelo link público, que roda sem
 // contexto de tenant, por isso o tenantId vem explícito.
+// Sem chamadores — Faixas de horário foram removidas da experiência (só
+// Turnos, ver shift.service.ts). Mantida (junto com o resto do CRUD/schema)
+// só pra não apagar dados de arenas que já tinham faixas configuradas.
 export async function getActivePeriods(tenantId: string | null | undefined): Promise<TimePeriodDTO[]> {
   if (!tenantId) return []
-  // Flag "Faixas de horário" desligada (Configurações → Geral) volta ao valor
-  // padrão da quadra em todos os horários, sem quebrar reservas já feitas
-  // dentro de uma faixa (essas continuam com premium/periodLabel gravados).
-  const { time_periods: timePeriodsEnabled } = await getFeatureFlags(tenantId)
-  if (!timePeriodsEnabled) return []
   const rows = await prisma.timePeriod.findMany({ where: { tenantId, active: true }, orderBy: ORDER_BY })
   return rows.map(serialize)
 }
@@ -326,12 +323,13 @@ export function resolveSlotPricing(
 }
 
 // Aplica a promoção do turno quando a quantidade de horários selecionados
-// dentro dele atinge o mínimo — chamada por quem já sabe a seleção inteira
-// (disponibilidade não sabe; a reserva pública, que é um intervalo fechado,
-// sabe). Não faz nada se a Faixa já resolveu o preço (shiftKey null).
+// dentro dele bate EXATAMENTE a quantidade exigida (2) — chamada por quem já
+// sabe a seleção inteira (disponibilidade não sabe; a reserva pública, que é
+// um intervalo fechado, sabe). Não faz nada se a Faixa já resolveu o preço
+// (shiftKey null).
 export function applyShiftPromo(pricing: SlotPricing, countInShift: number): SlotPricing {
   if (!pricing.shiftKey || pricing.shiftPromoPrice === null) return pricing
-  if (countInShift < MIN_SLOTS_FOR_SHIFT_PROMO) return pricing
+  if (countInShift !== SHIFT_PROMO_SLOT_COUNT) return pricing
   if (pricing.shiftPromoPrice >= pricing.price) return pricing
   return {
     ...pricing,

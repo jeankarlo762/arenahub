@@ -2,7 +2,6 @@
 // Uma flag ausente do backend é tratada como ligada (default true).
 export type FeatureFlagKey =
   | 'booking_buffer'
-  | 'time_periods'
   | 'marketing_promotions'
   | 'marketing_coupons'
   | 'whatsapp_reminder'
@@ -21,12 +20,7 @@ export const FEATURE_FLAG_GROUPS: FeatureFlagGroup[] = [
       {
         key: 'booking_buffer',
         label: 'Intervalo entre reservas',
-        description: 'Aplica o intervalo configurado em Estabelecimento entre duas reservas seguidas na mesma quadra.',
-      },
-      {
-        key: 'time_periods',
-        label: 'Faixas de horário',
-        description: 'Horário mais desejado, valor por período e promoção nas faixas configuradas em Horários.',
+        description: 'Aplica o intervalo configurado em cada turno (Horários) entre duas reservas seguidas na mesma quadra.',
       },
     ],
   },

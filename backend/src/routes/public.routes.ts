@@ -6,8 +6,8 @@ import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date
 import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
-import { getActivePeriods, resolveBookingPricing } from '../services/time-period.service'
-import { getActiveShifts, findShiftForTime } from '../services/shift.service'
+import { resolveBookingPricing, TimePeriodDTO } from '../services/time-period.service'
+import { getActiveShifts, findShiftForTime, getBufferForTime } from '../services/shift.service'
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
 import { hasBlockingRentalConflict } from '../services/rental.service'
@@ -21,7 +21,6 @@ import {
   redeemCoupon,
 } from '../services/marketing.service'
 import * as briefingService from '../services/briefing.service'
-import * as landingPageService from '../services/landing-page.service'
 import * as pipelineService from '../services/pipeline.service'
 import { createLeadSchema } from '../schemas/pipeline.schema'
 import { submitBriefingSchema, briefingTypeParamSchema } from '../schemas/briefing.schema'
@@ -114,16 +113,17 @@ async function createValidatedPublicBooking(
   const bookingDate = new Date(body.date + 'T00:00:00')
   const dayOfWeek = bookingDate.getDay()
 
-  // O valor cobrado segue as faixas configuradas pela arena (valor próprio da
-  // faixa e promoção quando houver); sem faixa, cai no preço da quadra.
-  const periods = await getActivePeriods(tenant.id)
+  // Faixas de horário foram removidas — preço/promoção agora só vêm dos
+  // Turnos (abaixo). `periods` fica vazio pra não quebrar a assinatura de
+  // resolveBookingPricing, que continua aceitando-o.
+  const periods: TimePeriodDTO[] = []
   // Preço individual por horário de início (Configurações → Horários).
   const slotOverrides = await getCourtSlotPriceMap(court.id)
   // Promoções do Marketing que valem nesta quadra/dia entram no mesmo cálculo,
   // para cobrar exatamente o valor que a página exibiu.
   const courtPromotions = await listCourtDiscountPromotions(tenant.id, court.id, body.date)
   // Turnos (Manhã/Tarde/Noite) — a promoção de cada um só prevalece quando a
-  // reserva cobre 2+ horários dentro dele.
+  // reserva cobre exatamente 2 horários dentro dele.
   const shifts = await getActiveShifts(tenant.id)
   const pricing = resolveBookingPricing(
     periods, court, dayOfWeek, body.startTime, body.endTime,
@@ -163,8 +163,10 @@ async function createValidatedPublicBooking(
         },
         select: { startTime: true, endTime: true },
       })
+      // O intervalo do TURNO de cada reserva existente estende a janela
+      // ocupada dela (não o do novo horário sendo checado).
       const hasConflict = conflicts.some((b) =>
-        timesOverlap(body.startTime, body.endTime, b.startTime, b.endTime, hours.bufferMinutes),
+        timesOverlap(body.startTime, body.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)),
       )
       if (hasConflict) {
         throw Object.assign(new Error('Horário já reservado'), { statusCode: 409 })
@@ -384,31 +386,6 @@ export async function publicRoutes(app: FastifyInstance) {
       // pública e feita pra ser embutida em qualquer origem.
       .header('Cross-Origin-Resource-Policy', 'cross-origin')
       .send(photo.data)
-  })
-
-  // GET /api/public/site/:slug — conteúdo público da landing page da arena
-  // (módulo Landing Page, distinto do link de agendamento). Só devolve algo
-  // se estiver publicada e o tenant ativo.
-  app.get('/site/:slug', async (request, reply) => {
-    const { slug } = request.params as { slug: string }
-    const page = await landingPageService.getPublicLandingPage(slug)
-    if (!page) return reply.status(404).send({ message: 'Página não encontrada' })
-    return reply.send(page)
-  })
-
-  // GET /api/public/landing-photos/:id — bytes da imagem da landing page.
-  // Mesmo motivo de /court-photos/:id: pública de propósito, servida direto
-  // pro <img> sem header de autenticação.
-  app.get('/landing-photos/:id', async (request, reply) => {
-    const { id } = request.params as { id: string }
-    const asset = await landingPageService.getAssetRaw(id)
-    if (!asset) return reply.status(404).send({ message: 'Imagem não encontrada' })
-
-    return reply
-      .header('Content-Type', asset.mimeType)
-      .header('Cache-Control', 'public, max-age=31536000, immutable')
-      .header('Cross-Origin-Resource-Policy', 'cross-origin')
-      .send(asset.data)
   })
 
   // GET /api/public/booking/:slug/availability — available slots for a court on a date
@@ -768,7 +745,7 @@ export async function publicRoutes(app: FastifyInstance) {
     return reply.status(201).send(response)
   })
 
-  // POST /api/public/leads — formulário "Tenho interesse" da landing page.
+  // POST /api/public/leads — formulário "Tenho interesse" do site público.
   // Cai direto no Pipeline Comercial do SuperAdmin (etapa CADASTRO), sem
   // depender de e-mail — createdBy fica null (ninguém logado enviou isso).
   app.post('/leads', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
@@ -780,7 +757,7 @@ export async function publicRoutes(app: FastifyInstance) {
       email: z.string().email('E-mail inválido'),
     }).parse(request.body)
 
-    const input = createLeadSchema.parse({ ...body, notes: 'Origem: formulário da landing page' })
+    const input = createLeadSchema.parse({ ...body, notes: 'Origem: formulário do site público' })
     const lead = await pipelineService.createLead(input)
     return reply.status(201).send({ ok: true, id: lead.id })
   })

@@ -5,7 +5,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import * as settingsApi from '../../api/settings.api'
 import type { Shift } from '../../api/settings.api'
-import { SHIFT_KEYS, SHIFT_LABELS, MIN_SLOTS_FOR_SHIFT_PROMO } from '../../utils/shifts'
+import { SHIFT_KEYS, SHIFT_LABELS, SHIFT_PROMO_SLOT_COUNT } from '../../utils/shifts'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 
 const SHIFT_ICONS = { MANHA: Sun, TARDE: Sunset, NOITE: Moon }
@@ -18,6 +18,7 @@ interface Draft {
   price: string
   promoPrice: string
   promoLabel: string
+  bufferMinutes: string
 }
 
 function toDraft(shift: Shift): Draft {
@@ -29,6 +30,7 @@ function toDraft(shift: Shift): Draft {
     price: shift.price === null ? '' : String(shift.price),
     promoPrice: shift.promoPrice === null ? '' : String(shift.promoPrice),
     promoLabel: shift.promoLabel ?? '',
+    bufferMinutes: String(shift.bufferMinutes),
   }
 }
 
@@ -37,11 +39,11 @@ const inputClass =
 const labelClass = 'text-xs font-medium text-gray-600 dark:text-gray-400 block mb-1'
 
 /**
- * Turnos do dia (Manhã/Tarde/Noite) — cada um com sua faixa de horário e sua
- * própria configuração de preço/promoção, independente das Faixas de horário
- * abaixo. A promoção de um turno só prevalece quando o cliente seleciona 2+
- * horários dentro dele (ver MIN_SLOTS_FOR_SHIFT_PROMO); com 1 horário só,
- * vale o preço normal do turno (ou o da quadra, se ele não tiver preço próprio).
+ * Turnos do dia (Manhã/Tarde/Noite) — única configuração de horário da
+ * arena: define quando o estabelecimento funciona (a união dos turnos
+ * ativos) e o preço/promoção/intervalo de cada um. A promoção só prevalece
+ * quando o cliente seleciona EXATAMENTE 2 horários dentro do turno (ver
+ * SHIFT_PROMO_SLOT_COUNT); com 1 horário, ou com 3+, vale o preço normal.
  */
 export function ShiftsSection() {
   const [shifts, setShifts] = useState<Shift[]>([])
@@ -75,7 +77,8 @@ export function ShiftsSection() {
       d.startTime !== s.startTime || d.endTime !== s.endTime || d.active !== s.active || d.premium !== s.premium ||
       (d.price.trim() ? Number(d.price) : null) !== s.price ||
       (d.promoPrice.trim() ? Number(d.promoPrice) : null) !== s.promoPrice ||
-      (d.promoLabel.trim() || null) !== s.promoLabel
+      (d.promoLabel.trim() || null) !== s.promoLabel ||
+      Number(d.bufferMinutes || 0) !== s.bufferMinutes
     )
   })
 
@@ -107,6 +110,7 @@ export function ShiftsSection() {
           price: d.price.trim() ? Number(d.price) : null,
           promoPrice: d.promoPrice.trim() ? Number(d.promoPrice) : null,
           promoLabel: d.promoLabel.trim() || null,
+          bufferMinutes: Math.max(0, Number(d.bufferMinutes) || 0),
         }
       })
       const saved = await settingsApi.saveShifts(payload)
@@ -134,7 +138,7 @@ export function ShiftsSection() {
         <div>
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Turnos (Manhã / Tarde / Noite)</p>
           <p className="text-xs text-gray-400 dark:text-gray-500">
-            Divide a grade de horários por turno. A promoção de cada um só vale ao reservar {MIN_SLOTS_FOR_SHIFT_PROMO}+ horários dentro dele.
+            Define quando a arena funciona e o preço de cada turno. A promoção só vale ao reservar exatamente {SHIFT_PROMO_SLOT_COUNT} horários dentro dele.
           </p>
         </div>
       </div>
@@ -167,7 +171,7 @@ export function ShiftsSection() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div>
                   <label className={labelClass}>Início</label>
                   <input type="time" value={d.startTime} onChange={(e) => setField(key, 'startTime', e.target.value)} className={inputClass} />
@@ -186,8 +190,15 @@ export function ShiftsSection() {
                 <div>
                   <label className={labelClass}>Promocional (R$)</label>
                   <input
-                    type="number" min={0} step={0.01} placeholder={`Ao reservar ${MIN_SLOTS_FOR_SHIFT_PROMO}+`}
+                    type="number" min={0} step={0.01} placeholder={`Ao reservar ${SHIFT_PROMO_SLOT_COUNT}`}
                     value={d.promoPrice} onChange={(e) => setField(key, 'promoPrice', e.target.value)} className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass} title="Intervalo entre reservas nesse turno (ex.: tempo de limpeza)">Intervalo (min)</label>
+                  <input
+                    type="number" min={0} max={120} step={5}
+                    value={d.bufferMinutes} onChange={(e) => setField(key, 'bufferMinutes', e.target.value)} className={inputClass}
                   />
                 </div>
               </div>

@@ -73,6 +73,7 @@ const shiftItemSchema = z.object({
   price: z.number().min(0).nullable().optional().transform((v) => v ?? null),
   promoPrice: z.number().min(0).nullable().optional().transform((v) => v ?? null),
   promoLabel: z.string().max(60).nullable().optional().transform((v) => v ?? null),
+  bufferMinutes: z.number().int().min(0).max(120).default(0),
 }).refine((s) => timeToMinutes(s.startTime) < closingTimeToMinutes(s.endTime), {
   message: 'Horário final deve ser depois do inicial',
   path: ['endTime'],

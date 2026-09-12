@@ -1,12 +1,11 @@
 ﻿import { useEffect, useState } from 'react'
-import { MapPin, DollarSign, Users, Plug, Store, AlertTriangle, Clock3, Sliders } from 'lucide-react'
+import { MapPin, DollarSign, Users, Plug, AlertTriangle, Clock3, Sliders } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { UsersTab } from './UsersTab'
 import { CourtsConfigTab } from './CourtsConfigTab'
 import { CourtsManageSection } from './CourtsManageSection'
 import { PaymentFeesTab } from './PaymentFeesTab'
 import { IntegrationsTab } from './IntegrationsTab'
-import { EstablishmentTab } from './EstablishmentTab'
 import { SchedulesTab } from './SchedulesTab'
 import { AlertsTab } from './AlertsTab'
 import { GeneralTab } from './GeneralTab'
@@ -14,9 +13,10 @@ import * as alertsApi from '../../api/alerts.api'
 
 // A rota /settings já é RequireAdmin (ver App.tsx), então todas as abas
 // abaixo são, na prática, admin-only — sem distinção por aba.
+// "Estabelecimento" (horário de funcionamento por dia) e "Faixas de horário"
+// foram removidos — Horários agora só tem a configuração de Turnos.
 const ALL_TABS = [
   { key: 'general', label: 'Geral', icon: Sliders },
-  { key: 'establishment', label: 'Estabelecimento', icon: Store },
   { key: 'courts', label: 'Quadras', icon: MapPin },
   { key: 'schedules', label: 'Horários', icon: Clock3 },
   { key: 'financial', label: 'Financeiro', icon: DollarSign },
@@ -61,7 +61,6 @@ export default function SettingsPage() {
         </div>
 
         {activeTab === 'general' && <GeneralTab />}
-        {activeTab === 'establishment' && <EstablishmentTab />}
         {activeTab === 'courts' && (
           <div className="flex flex-col gap-4">
             <CourtsManageSection onChange={() => setCourtsReload((n) => n + 1)} />

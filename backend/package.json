@@ -32,13 +32,11 @@
     "@types/node": "^22.9.0",
     "@types/qrcode": "^1.5.6",
     "@whiskeysockets/baileys": "^7.0.0-rc13",
-    "archiver": "^7.0.1",
     "bcryptjs": "^2.4.3",
     "csv-parse": "^5.6.0",
     "dotenv": "^16.4.5",
     "exceljs": "^4.4.0",
     "fastify": "^4.28.1",
-    "isomorphic-git": "^1.41.9",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^6.10.1",
     "pdfkit": "^0.15.2",
@@ -52,7 +50,6 @@
     "fast-uri": "^3.1.2"
   },
   "devDependencies": {
-    "@types/archiver": "^6.0.4",
     "@types/nodemailer": "^6.4.24",
     "@types/pdfkit": "^0.13.9",
     "vitest": "^2.1.9"

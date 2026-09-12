@@ -2,9 +2,9 @@ import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
 import { generateSlots, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
-import { getActivePeriods, resolveSlotPricing, resolveBookingPricing } from './time-period.service'
+import { resolveSlotPricing, resolveBookingPricing, TimePeriodDTO } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
-import { getActiveShifts, findShiftForTime } from './shift.service'
+import { getActiveShifts, findShiftForTime, getBufferForTime } from './shift.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -194,8 +194,10 @@ export async function getCourtAvailability(courtId: string, date: string, option
   const slotInterval = court.slotInterval ?? slotMinutes
   const allSlots = generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
 
-  // Faixas configuradas pela arena (horário nobre, valor próprio, promoção).
-  const periods = await getActivePeriods(court.tenantId)
+  // Faixas de horário foram removidas — preço/promoção agora só vêm dos
+  // Turnos (abaixo). `periods` fica vazio pra não quebrar as assinaturas de
+  // resolveSlotPricing/resolveBookingPricing, que continuam aceitando-o.
+  const periods: TimePeriodDTO[] = []
 
   // Turnos (Manhã/Tarde/Noite) com preço/promoção próprios.
   const shifts = await getActiveShifts(court.tenantId)
@@ -251,14 +253,13 @@ export async function getCourtAvailability(courtId: string, date: string, option
       pickPromotionForSlot(courtPromotions, slotStart),
     )
 
-    // O intervalo do dia (Configurações → Estabelecimento) estende a janela
-    // ocupada de cada reserva existente pra frente e pra trás, impedindo que o
-    // próximo slot comece colado na reserva anterior (tempo de limpeza/troca).
-    const occupiedBy = existingBookings.find(
-      (b) =>
-        slotStartMin < timeToMinutes(b.endTime) + hours.bufferMinutes &&
-        slotEndMin > timeToMinutes(b.startTime) - hours.bufferMinutes,
-    )
+    // O intervalo do TURNO da reserva existente (não do horário sendo
+    // checado) estende a janela ocupada dela pra frente e pra trás,
+    // impedindo que o próximo slot comece colado nela (tempo de limpeza/troca).
+    const occupiedBy = existingBookings.find((b) => {
+      const buffer = getBufferForTime(shifts, b.startTime)
+      return slotStartMin < timeToMinutes(b.endTime) + buffer && slotEndMin > timeToMinutes(b.startTime) - buffer
+    })
 
     if (!occupiedBy) {
       // Check if a rental covers this slot
@@ -298,11 +299,10 @@ export async function getCourtAvailability(courtId: string, date: string, option
     }
   })
 
-  // "Pacotes" fechados: faixas de horário ativas cujo valor só se aplica
-  // quando o cliente escolhe o intervalo INTEIRO de uma vez (ver
-  // resolveBookingPricing) — expostos à parte pra o link público mostrar o
-  // preço fechado certo quando a seleção bater exatamente com uma faixa,
-  // em vez de somar os horários individuais.
+  // "Pacotes" fechados (Faixa promocional): dependiam das Faixas de horário,
+  // removidas — como `periods` agora é sempre vazio, isto nunca gera pacote
+  // nenhum. Mantido (em vez de apagado) só pra não academizar o resto do
+  // fluxo (frontend/booking) que ainda sabe lidar com uma lista vazia.
   const packages = periods
     .filter((p) => p.active)
     .filter((p) => p.courtId === null || p.courtId === court.id)

@@ -5,8 +5,7 @@ import { getTenantId } from '../config/tenant-context'
 // aqui nasce ligada (default true) pra não desabilitar nada de arenas já
 // configuradas — o mesmo princípio do NEW_MODULES_ON_BY_DEFAULT do frontend.
 export const FEATURE_FLAG_KEYS = [
-  'booking_buffer',       // Agendamento: aplica o intervalo entre reservas (Estabelecimento)
-  'time_periods',         // Agendamento: faixas de horário / horário nobre
+  'booking_buffer',       // Agendamento: aplica o intervalo entre reservas (por turno)
   'marketing_promotions', // Marketing: aba de Promoções
   'marketing_coupons',    // Marketing: aba de Cupons
   'whatsapp_reminder',    // Notificações: lembrete de presença via WhatsApp
