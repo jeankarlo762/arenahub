@@ -21,6 +21,12 @@ model Tenant {
   // diferente do link direto de reserva.
   landingSlug   String?  @unique
   modulesConfig String?  // JSON: { "admin": [...], "operator": [...] }
+  // Configurações Gerais (tenant-admin-facing): liga/desliga funções
+  // específicas dentro dos módulos já habilitados (diferente de
+  // modulesConfig, que é a lista de módulos visíveis, controlada pelo super
+  // admin). JSON: { "<flagKey>": boolean }. Chave ausente = usa o padrão em
+  // frontend/src/config/featureFlags.ts.
+  featureFlags  String?
   // Dados cadastrais copiados do PipelineLead na criação do tenant (briefing
   // de Cadastro) — usados no contrato e em relatórios administrativos.
   document      String?  // CNPJ
@@ -78,6 +84,10 @@ model BusinessHours {
   openTime  String  @default("08:00")
   closeTime String  @default("22:00")
   active    Boolean @default(true)
+  // Intervalo (minutos) reservado entre duas reservas consecutivas na mesma
+  // quadra nesse dia — ex.: 15min para limpeza/troca. 0 = sem intervalo
+  // (comportamento de sempre, reservas podem ser encostadas).
+  bufferMinutes Int @default(0)
 
   @@id([tenantId, dayOfWeek])
 }
@@ -216,6 +226,34 @@ model TimePeriod {
 
   @@index([tenantId])
   @@index([unitId])
+}
+
+// Turnos do dia (Manhã/Tarde/Noite) — 3 linhas fixas por tenant (key), cada
+// uma com sua própria faixa de horário (startTime/endTime) e configuração de
+// preço/promoção, independente das Faixas de horário (TimePeriod) acima.
+// Vale para todas as quadras. A promoção de um turno só prevalece quando o
+// cliente seleciona 2+ horários dentro dele (ver MIN_SLOTS_FOR_SHIFT_PROMO em
+// shift.service.ts) — com 1 horário só, vale o preço normal do turno (ou da
+// quadra/Faixa, se o turno não tiver preço próprio definido).
+// key: MANHA | TARDE | NOITE
+model Shift {
+  tenantId   String
+  key        String
+  startTime  String
+  endTime    String
+  active     Boolean  @default(true)
+  premium    Boolean  @default(false)
+  price      Decimal?
+  promoPrice Decimal?
+  promoLabel String?
+  // Intervalo (minutos) entre duas reservas consecutivas dentro deste turno —
+  // substitui o antigo intervalo por dia do Horário de funcionamento
+  // (removido; o estabelecimento agora fica sempre aberto, todo dia, dentro
+  // da união dos turnos ativos).
+  bufferMinutes Int @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@id([tenantId, key])
 }
 
 // status: CONFIRMED | CANCELLED | COMPLETED | NO_SHOW

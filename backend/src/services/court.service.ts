@@ -2,8 +2,9 @@ import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
 import { generateSlots, timeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
-import { getActivePeriods, resolveSlotPricing } from './time-period.service'
+import { resolveSlotPricing, TimePeriodDTO } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
+import { getActiveShifts, findShiftForTime, getBufferForTime } from './shift.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -193,8 +194,13 @@ export async function getCourtAvailability(courtId: string, date: string, option
   const slotInterval = court.slotInterval ?? slotMinutes
   const allSlots = generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
 
-  // Faixas configuradas pela arena (horário nobre, valor próprio, promoção).
-  const periods = await getActivePeriods(court.tenantId)
+  // Faixas de horário foram removidas — preço/promoção agora só vêm dos
+  // Turnos (abaixo). `periods` fica vazio pra não quebrar as assinaturas de
+  // resolveSlotPricing/resolveBookingPricing, que continuam aceitando-o.
+  const periods: TimePeriodDTO[] = []
+
+  // Turnos (Manhã/Tarde/Noite) com preço/promoção próprios.
+  const shifts = await getActiveShifts(court.tenantId)
 
   // Preço individual por horário de início (Configurações → Horários).
   const slotOverrides = await getCourtSlotPriceMap(courtId)
@@ -241,14 +247,19 @@ export async function getCourtAvailability(courtId: string, date: string, option
     const endTime = `${String(Math.floor(slotEndMin / 60)).padStart(2, '0')}:${String(slotEndMin % 60).padStart(2, '0')}`
 
     // Faixa da arena + promoção do Marketing (a promoção só entra se for mais barata).
+    const shift = findShiftForTime(shifts, slotStart)
     const pricing = applyPromotionToSlotPrice(
-      resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime, slotOverrides),
+      resolveSlotPricing(periods, court, dayOfWeek, slotStart, endTime, slotOverrides, shift),
       pickPromotionForSlot(courtPromotions, slotStart),
     )
 
-    const occupiedBy = existingBookings.find(
-      (b) => slotStartMin < timeToMinutes(b.endTime) && slotEndMin > timeToMinutes(b.startTime),
-    )
+    // O intervalo do TURNO da reserva existente (não do horário sendo
+    // checado) estende a janela ocupada dela pra frente e pra trás,
+    // impedindo que o próximo slot comece colado nela (tempo de limpeza/troca).
+    const occupiedBy = existingBookings.find((b) => {
+      const buffer = getBufferForTime(shifts, b.startTime)
+      return slotStartMin < timeToMinutes(b.endTime) + buffer && slotEndMin > timeToMinutes(b.startTime) - buffer
+    })
 
     if (!occupiedBy) {
       // Check if a rental covers this slot

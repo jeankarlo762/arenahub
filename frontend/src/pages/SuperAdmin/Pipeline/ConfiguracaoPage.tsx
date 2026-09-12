@@ -18,7 +18,8 @@ const DAY_NAMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', '
 const METHOD_LABELS: Record<string, string> = {
   CASH: 'Dinheiro', CREDIT_CARD: 'Cartão de Crédito', DEBIT_CARD: 'Cartão de Débito', PIX: 'PIX', TRANSFER: 'Transferência',
 }
-const PAYMENT_METHODS = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER'] as const
+// Dinheiro não tem taxa de processamento — fora da configuração de taxas.
+const PAYMENT_METHODS = ['CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER'] as const
 
 function errMsg(err: unknown): string | undefined {
   return err && typeof err === 'object' && 'response' in err

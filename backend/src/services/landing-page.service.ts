@@ -1,7 +1,7 @@
 import { prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
 import { UpdateLandingPageInput, AddLandingPageAssetInput } from '../schemas/landing-page.schema'
-import { getBusinessHoursForTenant } from './business-hours.service'
+import { getActiveShifts } from './shift.service'
 
 // Mesmos limites já validados em court.service.ts (fotos guardadas como bytea
 // no Postgres — o deploy não tem disco persistente).
@@ -170,7 +170,12 @@ export async function getPublicLandingPage(slug: string) {
   })
   if (!landingPage || !landingPage.published) return null
 
-  const businessHours = await getBusinessHoursForTenant(tenant.id)
+  // Horário de funcionamento por dia da semana foi removido do sistema — a
+  // arena agora fica sempre aberta, todos os dias, dentro dos Turnos ativos
+  // (Configurações → Horários). A landing page mostra esses turnos direto.
+  const shifts = (await getActiveShifts(tenant.id))
+    .map((s) => ({ key: s.key, startTime: s.startTime, endTime: s.endTime }))
+    .sort((a, b) => a.startTime.localeCompare(b.startTime))
 
   let courts: { id: string; name: string; type: string; description: string | null; photoId: string | null; pricePerSlot: number | null }[] = []
   if (landingPage.showCourtsHighlight) {
@@ -219,7 +224,7 @@ export async function getPublicLandingPage(slug: string) {
     courts,
     differentials: parseListField<{ title: string; description: string }>(landingPage.differentialsJson),
     testimonials: parseListField<{ text: string; author: string }>(landingPage.testimonialsJson),
-    businessHours,
+    shifts,
   }
 }
 

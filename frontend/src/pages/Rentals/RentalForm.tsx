@@ -16,7 +16,6 @@ import type { Court } from '../../types/court'
 import * as rentalsApi from '../../api/rentals.api'
 import { errMsg } from '../../utils/apiError'
 import { WEEKDAY_LABELS } from '../../constants/shared'
-import { getBusinessHours } from '../../api/settings.api'
 
 const PLAN_OPTIONS = [
   { value: '', label: 'Selecione um plano' },
@@ -104,9 +103,6 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
   const isEdit = !!rental
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([])
   const [selectedCourtIds, setSelectedCourtIds] = useState<string[]>([])
-  // Dias em que o estabelecimento funciona — é o que limita os dias do
-  // mensalista hoje (o horário deixou de ser por quadra).
-  const [openWeekdays, setOpenWeekdays] = useState<Set<number> | null>(null)
 
   const {
     register, handleSubmit, reset, setValue, watch, control,
@@ -128,27 +124,12 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
     ? addMonths(startDate, PLAN_MONTHS[plan])
     : null
 
-  // Dias liberados: os dias em que a arena abre. Sem configuração (ou enquanto
-  // carrega), todos os dias ficam disponíveis — nunca travar o formulário.
-  const availableDays: Set<number> = openWeekdays ?? new Set([0, 1, 2, 3, 4, 5, 6])
+  // O estabelecimento fica sempre aberto, todo dia da semana (dentro dos
+  // turnos ativos) — não há mais restrição de dia pro mensalista.
+  const availableDays: Set<number> = new Set([0, 1, 2, 3, 4, 5, 6])
 
   // Quadras ativas (mais a quadra da locação em edição, mesmo se inativa).
   const selectableCourts = courts.filter((c) => c.active || selectedCourtIds.includes(c.id))
-
-  // Horário de funcionamento da arena (uma vez por abertura do formulário).
-  useEffect(() => {
-    if (!open) return
-    let cancelled = false
-    getBusinessHours()
-      .then((hours) => {
-        if (cancelled) return
-        const active = hours.filter((h) => h.active).map((h) => h.dayOfWeek)
-        // Nada configurado = arena sem restrição de dia.
-        setOpenWeekdays(active.length > 0 ? new Set(active) : null)
-      })
-      .catch(() => { if (!cancelled) setOpenWeekdays(null) })
-    return () => { cancelled = true }
-  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -183,16 +164,6 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
       })
     }
   }, [open, rental, reset])
-
-  // Se a arena não abre em algum dia já marcado, o dia sai da seleção.
-  useEffect(() => {
-    if (!openWeekdays) return
-    const filtered = selectedWeekdays.filter((d) => openWeekdays.has(d))
-    if (filtered.length !== selectedWeekdays.length) {
-      setSelectedWeekdays(filtered)
-      setValue('weekdays', filtered, { shouldValidate: true })
-    }
-  }, [openWeekdays]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggleCourt(id: string) {
     const updated = selectedCourtIds.includes(id)

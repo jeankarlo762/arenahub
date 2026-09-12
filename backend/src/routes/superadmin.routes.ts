@@ -88,6 +88,10 @@ export async function superAdminRoutes(app: FastifyInstance) {
       ...input,
       expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
     })
+    // Toda arena precisa ter um Cliente (PipelineLead) vinculado — quem nasce
+    // do Pipe/briefing já traz um; esta é a única via que cria a arena direto,
+    // então fecha a exceção aqui.
+    await tenantService.ensureLeadForTenant(tenant)
     return reply.status(reactivated ? 200 : 201).send({ ...tenant, reactivated })
   })
 
@@ -231,6 +235,16 @@ export async function superAdminRoutes(app: FastifyInstance) {
   // Cards informativos do drawer de Cliente (quadras, agendamentos, bar)
   app.get<{ Params: { id: string } }>('/tenants/:id/dashboard-summary', async (req, reply: FastifyReply) => {
     return reply.send(await tenantService.getTenantDashboardSummary(req.params.id))
+  })
+
+  // Lista/exclusão de quadras do tenant a partir do drawer de Cliente — quadra
+  // inativa pode ser excluída (soft delete) mesmo que seja a última.
+  app.get<{ Params: { id: string } }>('/tenants/:id/courts', async (req, reply: FastifyReply) => {
+    return reply.send(await tenantService.listTenantCourts(req.params.id))
+  })
+
+  app.delete<{ Params: { id: string; courtId: string } }>('/tenants/:id/courts/:courtId', async (req, reply: FastifyReply) => {
+    return reply.send(await tenantService.deleteTenantCourt(req.params.id, req.params.courtId))
   })
 
   app.post<{ Params: { id: string } }>('/tenants/:id/users', async (req, reply: FastifyReply) => {

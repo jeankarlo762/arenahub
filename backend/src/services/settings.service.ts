@@ -44,7 +44,12 @@ export function fillWhatsAppTemplate(
     .replace(/\{total\}/g, vars.total)
 }
 
-export const PAYMENT_METHODS = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER'] as const
+// Dinheiro não entra aqui: pagamento em espécie não tem taxa de processamento
+// (diferente de cartão/PIX/transferência via gateway), então não faz sentido
+// configurar uma taxa pra ele — continua sendo um método de pagamento válido
+// em reservas/bar/mensalistas (ver o enum 'method' em booking.schema.ts etc.,
+// que é independente desta lista).
+export const PAYMENT_METHODS = ['CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER'] as const
 
 export async function getPaymentFees() {
   const tenantId = getTenantId()

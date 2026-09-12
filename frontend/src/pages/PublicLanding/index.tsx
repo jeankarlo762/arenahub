@@ -120,7 +120,7 @@ function toContent(page: PublicLandingPage): LandingSectionsContent {
     courts: page.courts,
     differentials: page.differentials,
     testimonials: page.testimonials,
-    businessHours: page.businessHours,
+    shifts: page.shifts,
   }
 }
 

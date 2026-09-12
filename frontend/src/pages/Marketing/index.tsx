@@ -1,20 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Ticket, Megaphone, BarChart2 } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { CouponsTab } from './CouponsTab'
 import { PromotionsTab } from './PromotionsTab'
 import { CouponStatsTab } from './CouponStatsTab'
+import { useFeatureFlags } from '../../hooks/useFeatureFlags'
 
-const TABS = [
-  { key: 'coupons', label: 'Cupons', icon: Ticket },
-  { key: 'promotions', label: 'Promoções', icon: Megaphone },
-  { key: 'stats', label: 'Estatísticas', icon: BarChart2 },
-] as const
+const ALL_TABS = [
+  { key: 'coupons', label: 'Cupons', icon: Ticket, flag: 'marketing_coupons' as const },
+  { key: 'promotions', label: 'Promoções', icon: Megaphone, flag: 'marketing_promotions' as const },
+  { key: 'stats', label: 'Estatísticas', icon: BarChart2, flag: null },
+]
 
-type Tab = (typeof TABS)[number]['key']
+type Tab = (typeof ALL_TABS)[number]['key']
 
 export default function MarketingPage() {
+  const { flags } = useFeatureFlags()
+  const TABS = ALL_TABS.filter((t) => !t.flag || flags[t.flag])
   const [activeTab, setActiveTab] = useState<Tab>('coupons')
+
+  useEffect(() => {
+    if (!TABS.some((t) => t.key === activeTab)) setActiveTab(TABS[0]?.key ?? 'coupons')
+  }, [TABS, activeTab])
 
   return (
     <Layout title="Marketing">

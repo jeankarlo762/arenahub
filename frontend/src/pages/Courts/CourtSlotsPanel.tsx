@@ -7,6 +7,7 @@ import type { Court, AvailabilitySlot, SlotBookingInfo } from '../../types/court
 import * as courtsApi from '../../api/courts.api'
 import { toInputDate, isSlotPast, timesOverlap } from '../../utils/date'
 import { formatCurrency, formatDuration } from '../../utils/format'
+import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 
 interface CourtSlotsPanelProps {
   court: Court
@@ -135,8 +136,10 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
 
   const available = visibleSlots.filter((s) => s.available).length
   const total = visibleSlots.length
-  // Total da seleção pelo valor de cada horário (faixa/promoção da arena).
-  const selectedTotal = chosenSlots.reduce((sum, s) => sum + Number(s.price ?? 0), 0)
+  const selectionCount = chosenSlots.length
+  // Total da seleção — cada horário, com a promoção do turno quando a
+  // seleção reúne 2+ horários dele.
+  const selectedTotal = chosenSlots.reduce((sum, s) => sum + effectivePriceOf(s, chosenSlots), 0)
 
   const quickBadge = () => {
     if (quickLoading) return <Spinner size="sm" className="text-gray-400 dark:text-gray-500" />
@@ -202,78 +205,89 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
               Nenhum horário configurado
             </p>
           ) : (
-            // auto-fill: acompanha a largura do card (1, 2 ou 3 quadras por linha)
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-1.5">
-              {visibleSlots.map((slot) => {
-                const isRented = !slot.available && !!slot.rental
-                const isSelected = slot.available && selectedTimes.includes(slot.startTime)
-                // Um horário já escolhido cobre sua duração inteira — outro
-                // horário dentro dessa janela fica bloqueado pra seleção,
-                // mesmo que o servidor ainda não tenha essa reserva confirmada.
-                const coveringSlot = slot.available && !isSelected
-                  ? chosenSlots.find((s) => timesOverlap(slot.startTime, slot.endTime, s.startTime, s.endTime))
-                  : undefined
-                const coveredBySelection = !!coveringSlot
-                return (
-                  <button
-                    key={slot.startTime}
-                    type="button"
-                    onClick={(e) => handleSlotClick(slot, coveredBySelection, e)}
-                    disabled={coveredBySelection}
-                    title={
-                      coveringSlot
-                        ? `Coberto pelo horário selecionado (${coveringSlot.startTime} às ${coveringSlot.endTime})`
-                        : isRented
-                          ? `Alugado: ${slot.rental?.clientName}`
-                          : slot.premium || slot.promo
-                            ? [slot.premium ? (slot.periodLabel ?? 'Horário mais desejado') : null, slot.promo ? (slot.promoLabel ?? 'Promoção') : null]
-                                .filter(Boolean).join(' · ')
-                            : undefined
-                    }
-                    className={`rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors ${
-                      isSelected
-                        ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
-                        : coveredBySelection
-                          ? 'bg-orange-50/60 dark:bg-orange-900/10 text-orange-400 dark:text-orange-500/70 border border-orange-200 dark:border-orange-800/60 cursor-not-allowed opacity-70'
-                          : slot.available
-                            ? slot.premium
-                              ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40'
-                              : slot.promo
-                                ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-2 border-green-400 dark:border-green-600 cursor-pointer hover:bg-green-100 dark:hover:bg-green-900/40'
-                                : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
-                            : isRented
-                              ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 cursor-default'
-                              : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
-                    }`}
-                  >
-                    <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
-                      {slot.premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
-                      {slot.promo && <Tag size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-green-600 dark:text-green-400'}`} />}
-                      {slot.startTime}
-                    </span>
-                    {coveringSlot ? (
-                      <span className="block text-[9px] leading-tight text-orange-500 dark:text-orange-400/80 whitespace-nowrap">
-                        {coveringSlot.startTime}-{coveringSlot.endTime} sel.
-                      </span>
-                    ) : slot.available && Number(slot.price) > 0 && (
-                      <span className="block text-[10px] leading-tight">
-                        {slot.promo && (
-                          <span className={`line-through mr-1 ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
-                            {formatCurrency(Number(slot.basePrice))}
+            <div className="flex flex-col gap-2.5">
+              {groupSlotsByShift(visibleSlots).map((group) => (
+                <div key={group.key} className="flex flex-col gap-1.5">
+                  {group.key !== 'OUTROS' || visibleSlots.some((s) => s.shiftKey) ? (
+                    <p className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">{group.label}</p>
+                  ) : null}
+                  {/* auto-fill: acompanha a largura do card (1, 2 ou 3 quadras por linha) */}
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-1.5">
+                    {group.slots.map((slot) => {
+                      const isRented = !slot.available && !!slot.rental
+                      const isSelected = slot.available && selectedTimes.includes(slot.startTime)
+                      // Um horário já escolhido cobre sua duração inteira — outro
+                      // horário dentro dessa janela fica bloqueado pra seleção,
+                      // mesmo que o servidor ainda não tenha essa reserva confirmada.
+                      const coveringSlot = slot.available && !isSelected
+                        ? chosenSlots.find((s) => timesOverlap(slot.startTime, slot.endTime, s.startTime, s.endTime))
+                        : undefined
+                      const coveredBySelection = !!coveringSlot
+                      const displayPrice = isSelected ? effectivePriceOf(slot, chosenSlots) : Number(slot.price)
+                      const showsShiftPromo = isSelected && displayPrice < Number(slot.price)
+                      return (
+                        <button
+                          key={slot.startTime}
+                          type="button"
+                          onClick={(e) => handleSlotClick(slot, coveredBySelection, e)}
+                          disabled={coveredBySelection}
+                          title={
+                            coveringSlot
+                              ? `Coberto pelo horário selecionado (${coveringSlot.startTime} às ${coveringSlot.endTime})`
+                              : isRented
+                                ? `Alugado: ${slot.rental?.clientName}`
+                                : slot.premium || slot.promo
+                                  ? [slot.premium ? (slot.periodLabel ?? 'Horário mais desejado') : null, slot.promo ? (slot.promoLabel ?? 'Promoção') : null]
+                                      .filter(Boolean).join(' · ')
+                                  : undefined
+                          }
+                          className={`rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors ${
+                            isSelected
+                              ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
+                              : coveredBySelection
+                                ? 'bg-orange-50/60 dark:bg-orange-900/10 text-orange-400 dark:text-orange-500/70 border border-orange-200 dark:border-orange-800/60 cursor-not-allowed opacity-70'
+                                : slot.available
+                                  ? slot.premium
+                                    ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                                    : slot.promo
+                                      ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-2 border-green-400 dark:border-green-600 cursor-pointer hover:bg-green-100 dark:hover:bg-green-900/40'
+                                      : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
+                                  : isRented
+                                    ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 cursor-default'
+                                    : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
+                          }`}
+                        >
+                          <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
+                            {slot.premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
+                            {(slot.promo || showsShiftPromo) && <Tag size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-green-600 dark:text-green-400'}`} />}
+                            {slot.startTime}
                           </span>
-                        )}
-                        <span className={slot.promo && !isSelected ? 'font-semibold text-green-600 dark:text-green-400' : ''}>
-                          {formatCurrency(Number(slot.price))}
-                        </span>
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
+                          {coveringSlot ? (
+                            <span className="block text-[9px] leading-tight text-orange-500 dark:text-orange-400/80 whitespace-nowrap">
+                              {coveringSlot.startTime}-{coveringSlot.endTime} sel.
+                            </span>
+                          ) : slot.available && displayPrice > 0 && (
+                            <span className="block text-[10px] leading-tight">
+                              {(slot.promo || showsShiftPromo) && (
+                                <span className={`line-through mr-1 ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
+                                  {formatCurrency(Number(slot.basePrice))}
+                                </span>
+                              )}
+                              <span className={(slot.promo || showsShiftPromo) && !isSelected ? 'font-semibold text-green-600 dark:text-green-400' : ''}>
+                                {formatCurrency(displayPrice)}
+                              </span>
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 
-          {selectedTimes.length > 0 && (
+          {selectionCount > 0 && (
             <div className="flex flex-col gap-2">
               {selectedTotal > 0 && (
                 <p className="text-xs text-center text-gray-500 dark:text-gray-400">
@@ -286,7 +300,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                   Limpar
                 </Button>
                 <Button type="button" variant="primary" size="sm" className="flex-1" onClick={handleAgendar}>
-                  Agendar {selectedTimes.length > 1 ? `(${selectedTimes.length})` : ''}
+                  Agendar {selectionCount > 1 ? `(${selectionCount})` : ''}
                 </Button>
               </div>
             </div>

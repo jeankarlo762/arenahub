@@ -3,7 +3,7 @@ import toast from 'react-hot-toast'
 import {
   X, Mail, Phone, MapPin, Copy, ExternalLink, FileText, Send, Download,
   CheckCircle2, LayoutGrid, CalendarDays, Beer, LifeBuoy, KeyRound, Eye, EyeOff,
-  ChevronDown, ChevronUp,
+  ChevronDown, ChevronUp, Trash2,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { Button } from '../../components/ui/Button'
@@ -140,6 +140,8 @@ export function ClienteDetailDrawer({ lead, open, onClose, onUpdated }: {
 
   const [dashboard, setDashboard] = useState<superAdminApi.TenantDashboardSummary | null>(null)
   const [dashboardLoading, setDashboardLoading] = useState(false)
+  const [courts, setCourts] = useState<superAdminApi.TenantCourt[] | null>(null)
+  const [deletingCourtId, setDeletingCourtId] = useState<string | null>(null)
 
   const [tenantUsers, setTenantUsers] = useState<TenantUser[]>([])
   const [usersLoading, setUsersLoading] = useState(false)
@@ -183,6 +185,11 @@ export function ClienteDetailDrawer({ lead, open, onClose, onUpdated }: {
         .catch(() => toast.error('Erro ao carregar o dashboard do cliente'))
         .finally(() => setDashboardLoading(false))
     }
+    if (tab === 'dashboard' && tenantId && !courts) {
+      superAdminApi.listTenantCourts(tenantId)
+        .then(setCourts)
+        .catch(() => toast.error('Erro ao carregar as quadras'))
+    }
     if (tab === 'users' && tenantId && tenantUsers.length === 0 && !usersLoading) {
       setUsersLoading(true)
       superAdminApi.listTenantUsers(tenantId)
@@ -204,10 +211,27 @@ export function ClienteDetailDrawer({ lead, open, onClose, onUpdated }: {
   // dados do cliente anterior por uma fração de segundo.
   useEffect(() => {
     setDashboard(null)
+    setCourts(null)
     setTenantUsers([])
     setTickets([])
     setExpandedTicketId(null)
   }, [lead?.id])
+
+  async function handleDeleteCourt(court: superAdminApi.TenantCourt) {
+    if (!tenantId) return
+    if (!window.confirm(`Excluir a quadra "${court.name}"? Agendamentos e histórico continuam preservados.`)) return
+    setDeletingCourtId(court.id)
+    try {
+      await superAdminApi.deleteTenantCourt(tenantId, court.id)
+      setCourts((prev) => prev?.filter((c) => c.id !== court.id) ?? null)
+      setDashboard((prev) => prev ? { ...prev, courts: { active: prev.courts.active - (court.active ? 1 : 0), total: prev.courts.total - 1 } } : prev)
+      toast.success('Quadra excluída')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao excluir quadra')
+    } finally {
+      setDeletingCourtId(null)
+    }
+  }
 
   async function handleResetPassword(user: TenantUser) {
     const password = resetDrafts[user.id]?.trim()
@@ -412,6 +436,32 @@ export function ClienteDetailDrawer({ lead, open, onClose, onUpdated }: {
                   value={String(dashboard.courts.active)}
                   sub={`${dashboard.courts.total} cadastrada(s) no total`}
                 />
+
+                {courts && courts.length > 0 && (
+                  <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 flex flex-col gap-2">
+                    <p className="text-xs font-medium text-gray-400 uppercase tracking-wide">Gerenciar quadras</p>
+                    {courts.map((court) => (
+                      <div key={court.id} className="flex items-center justify-between gap-2 py-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className={cn('w-2 h-2 rounded-full shrink-0', court.active ? 'bg-green-500' : 'bg-gray-400')} />
+                          <span className="text-sm text-gray-700 dark:text-gray-200 truncate">{court.name}</span>
+                          {!court.active && (
+                            <span className="text-[10px] text-gray-500 bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded-full shrink-0">Inativa</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCourt(court)}
+                          disabled={deletingCourtId === court.id}
+                          title="Excluir quadra"
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50 shrink-0"
+                        >
+                          {deletingCourtId === court.id ? <Spinner size="sm" /> : <Trash2 size={13} />}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <StatCard
                   icon={<CalendarDays size={14} />}
                   label="Agendamentos"

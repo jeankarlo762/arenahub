@@ -3,37 +3,18 @@ import { MapPin, Phone, Mail, Instagram, MessageCircle } from 'lucide-react'
 import { whatsappLink } from './utils'
 import { DEEP_SHADE } from './HeroSection'
 import { TriIcon } from './TriIcon'
-import type { LandingBusinessHoursPreview, LandingSectionsContent } from './types'
+import type { LandingShiftPreview, LandingSectionsContent } from './types'
 
-// Dia da semana no padrão Date.getDay() (0 = domingo), mesmo usado em
-// EstablishmentTab.tsx e no backend (business-hours.service.ts).
-const DAY_LABELS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
+// Turnos (Manhã/Tarde/Noite) — a arena fica aberta todos os dias da semana,
+// dentro desses horários (ver shift.service.ts no backend).
+const SHIFT_LABELS: Record<LandingShiftPreview['key'], string> = {
+  MANHA: 'Manhã',
+  TARDE: 'Tarde',
+  NOITE: 'Noite',
+}
 
-// Agrupa dias consecutivos com o mesmo horário (ex: "Segunda a sexta —
-// 7h às 23h"), igual à referência visual, em vez de listar os 7 dias soltos.
-function groupBusinessHours(hours: LandingBusinessHoursPreview[]): { label: string; value: string }[] {
-  if (hours.length === 0) return []
-  // Semana visual começa na segunda (1) e termina no domingo (0..6 -> 1..6,0)
-  const order = [1, 2, 3, 4, 5, 6, 0]
-  const byDay = new Map(hours.map((h) => [h.dayOfWeek, h]))
-  const fmt = (h: LandingBusinessHoursPreview) => (h.active ? `${h.openTime} às ${h.closeTime}` : 'Fechado')
-
-  const groups: { days: number[]; value: string }[] = []
-  for (const day of order) {
-    const h = byDay.get(day)
-    if (!h) continue
-    const value = fmt(h)
-    const last = groups[groups.length - 1]
-    if (last && last.value === value) last.days.push(day)
-    else groups.push({ days: [day], value })
-  }
-
-  return groups.map((g) => {
-    const label = g.days.length > 1
-      ? `${DAY_LABELS[g.days[0]]} a ${DAY_LABELS[g.days[g.days.length - 1]]}`
-      : DAY_LABELS[g.days[0]]
-    return { label, value: g.value }
-  })
+function groupShiftHours(shifts: LandingShiftPreview[]): { label: string; value: string }[] {
+  return shifts.map((s) => ({ label: SHIFT_LABELS[s.key], value: `${s.startTime} às ${s.endTime}` }))
 }
 
 export function ContactSection({ content }: { content: LandingSectionsContent }) {
@@ -46,7 +27,7 @@ export function ContactSection({ content }: { content: LandingSectionsContent })
     content.instagram && { icon: Instagram, label: content.instagram, href: `https://instagram.com/${content.instagram.replace('@', '')}` },
   ].filter(Boolean) as { icon: typeof MapPin; label: string; href?: string }[]
 
-  const hours = groupBusinessHours(content.businessHours)
+  const hours = groupShiftHours(content.shifts)
 
   if (rows.length === 0) return null
 
@@ -91,7 +72,8 @@ export function ContactSection({ content }: { content: LandingSectionsContent })
           </ul>
           {hours.length > 0 && (
             <div style={{ background: 'var(--lp-verde-2)', borderRadius: '18px', padding: '1.8rem' }}>
-              <h3 style={{ fontSize: '1.15rem', color: accent, marginBottom: '1rem' }}>Horários</h3>
+              <h3 style={{ fontSize: '1.15rem', color: accent, marginBottom: '.2rem' }}>Horários</h3>
+              <p style={{ fontSize: '.8rem', color: 'rgba(243,236,224,.55)', marginBottom: '1rem' }}>Todos os dias</p>
               <dl className="grid" style={{ gridTemplateColumns: 'auto 1fr', gap: '.6rem 1.4rem', fontSize: '.98rem', margin: 0 }}>
                 {hours.map((h) => (
                   <Fragment key={h.label}>

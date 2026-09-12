@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { createCourtSchema, scheduleItemSchema } from './court.schema'
+import { createCourtSchema, dayHoursSchema } from './court.schema'
 import { createProductSchema } from './bar.schema'
 import { timePeriodSchema } from './time-period.schema'
 import { createCouponSchema } from './marketing.schema'
@@ -79,7 +79,7 @@ export const briefingTypeParamSchema = z.enum(['cadastro', 'tecnico']).transform
 // ProvisionBarProduct (frontend/src/types/pipeline.ts) reaproveitando os
 // mesmos schemas já usados pelo provisionamento (pipeline.schema.ts).
 export const courtsListValueSchema = z.array(createCourtSchema)
-export const businessHoursValueSchema = z.array(scheduleItemSchema).length(7, 'Informe os 7 dias da semana')
+export const businessHoursValueSchema = z.array(dayHoursSchema).length(7, 'Informe os 7 dias da semana')
 export const paymentFeesValueSchema = z.array(z.object({
   method: z.enum(PAYMENT_METHODS),
   feePercent: z.number().min(0).max(100),
@@ -93,7 +93,9 @@ export const usersValueSchema = z.array(z.object({
   name: z.string().min(1, 'Nome obrigatório'),
   email: z.string().email('Email inválido'),
   role: z.enum(['ADMIN', 'OPERATOR']),
-}))
+// Ao menos 1 usuário sempre, independente do campo estar marcado como
+// obrigatório no template — a arena não pode ser entregue sem nenhum login.
+})).min(1, 'Informe ao menos 1 usuário')
 
 // Faixas de horário (horário mais desejado/promoção) — courtId nunca vem do
 // briefing (as quadras ainda não existem no momento do preenchimento), então

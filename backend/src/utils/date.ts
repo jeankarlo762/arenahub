@@ -49,17 +49,21 @@ export function generateSlots(
   return slots
 }
 
+// `bufferMinutes` estende a janela do segundo intervalo pra frente e pra trás
+// — usado para impor um intervalo mínimo entre duas reservas consecutivas na
+// mesma quadra (Configurações → Estabelecimento).
 export function timesOverlap(
   start1: string,
   end1: string,
   start2: string,
   end2: string,
+  bufferMinutes = 0,
 ): boolean {
   const s1 = timeToMinutes(start1)
   const e1 = timeToMinutes(end1)
   const s2 = timeToMinutes(start2)
   const e2 = timeToMinutes(end2)
-  return s1 < e2 && e1 > s2
+  return s1 < e2 + bufferMinutes && e1 > s2 - bufferMinutes
 }
 
 // Sáb/dom não contam — sem calendário de feriados (nenhum existe no banco

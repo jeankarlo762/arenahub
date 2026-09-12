@@ -5,10 +5,12 @@ import * as courtsApi from '../services/court.service'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
-import { getDayHours, getBusinessHoursForTenant } from '../services/business-hours.service'
-import { getActivePeriods, resolveBookingPricing } from '../services/time-period.service'
+import { getDayHours } from '../services/business-hours.service'
+import { resolveBookingPricing, TimePeriodDTO } from '../services/time-period.service'
+import { getActiveShifts, findShiftForTime, getBufferForTime } from '../services/shift.service'
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
+import { findOrCreateClientByPhone } from '../services/client.service'
 import { hasBlockingRentalConflict } from '../services/rental.service'
 import { verifyWebhookToken } from '../services/whatsapp-cloud.service'
 import {
@@ -36,7 +38,13 @@ const publicBookingBodySchema = z.object({
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
   endTime: z.string().regex(/^\d{2}:\d{2}$/),
   customerName: z.string().min(1).max(100),
-  customerPhone: z.string().min(1).max(20),
+  // Telefone obrigatório — usado pra identificar/vincular o cliente (ver
+  // findOrCreateClientByPhone) — exige DDD + número (10-11 dígitos), mesma
+  // regra do formulário público.
+  customerPhone: z.string().max(20).refine(
+    (v) => v.replace(/\D/g, '').length >= 10,
+    'Telefone incompleto — informe DDD + número',
+  ),
   customerEmail: z.string().email().optional().or(z.literal('')),
   notes: z.string().max(500).optional(),
   // Cupom de desconto (Marketing). No envio em lote, o cupom do primeiro item
@@ -81,6 +89,10 @@ interface CreatedBooking {
 async function createValidatedPublicBooking(
   tenant: PublicTenant,
   body: PublicBookingBody,
+  // Envio em lote (vários horários no mesmo request): quantos deles caem no
+  // mesmo turno deste item, calculado pelo chamador sobre o lote inteiro —
+  // sem isso, cada item seria validado isoladamente e nunca veria 2+.
+  shiftCountOverride?: number,
 ): Promise<CreatedBooking> {
   const [dateYear, dateMonth, dateDay] = body.date.split('-').map(Number)
   const parsedDate = new Date(body.date + 'T00:00:00')
@@ -109,20 +121,35 @@ async function createValidatedPublicBooking(
   const bookingDate = new Date(body.date + 'T00:00:00')
   const dayOfWeek = bookingDate.getDay()
 
-  // O valor cobrado segue as faixas configuradas pela arena (valor próprio da
-  // faixa e promoção quando houver); sem faixa, cai no preço da quadra.
-  const periods = await getActivePeriods(tenant.id)
+  // Faixas de horário foram removidas — preço/promoção agora só vêm dos
+  // Turnos (abaixo). `periods` fica vazio pra não quebrar a assinatura de
+  // resolveBookingPricing, que continua aceitando-o.
+  const periods: TimePeriodDTO[] = []
   // Preço individual por horário de início (Configurações → Horários).
   const slotOverrides = await getCourtSlotPriceMap(court.id)
   // Promoções do Marketing que valem nesta quadra/dia entram no mesmo cálculo,
   // para cobrar exatamente o valor que a página exibiu.
   const courtPromotions = await listCourtDiscountPromotions(tenant.id, court.id, body.date)
+  // Turnos (Manhã/Tarde/Noite) — a promoção de cada um só prevalece quando a
+  // reserva cobre exatamente 2 horários dentro dele.
+  const shifts = await getActiveShifts(tenant.id)
   const pricing = resolveBookingPricing(
     periods, court, dayOfWeek, body.startTime, body.endTime,
     (slotPricing, slotStart) => applyPromotionToSlotPrice(slotPricing, pickPromotionForSlot(courtPromotions, slotStart)),
     slotOverrides,
+    shifts,
+    shiftCountOverride,
   )
   const totalPrice = pricing.totalPrice
+
+  // Vincula o cliente pelo telefone (best-effort): casa com um cadastro
+  // existente ou cria um novo — um erro aqui não pode derrubar a reserva.
+  let clientId: string | null = null
+  try {
+    clientId = await findOrCreateClientByPhone(tenant.id, body.customerPhone, body.customerName)
+  } catch (err) {
+    console.error('[Booking] Erro ao vincular cliente pelo telefone:', err)
+  }
 
   try {
     const booking = await prisma.$transaction(async (tx) => {
@@ -153,8 +180,10 @@ async function createValidatedPublicBooking(
         },
         select: { startTime: true, endTime: true },
       })
+      // O intervalo do TURNO de cada reserva existente estende a janela
+      // ocupada dela (não o do novo horário sendo checado).
       const hasConflict = conflicts.some((b) =>
-        timesOverlap(body.startTime, body.endTime, b.startTime, b.endTime),
+        timesOverlap(body.startTime, body.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)),
       )
       if (hasConflict) {
         throw Object.assign(new Error('Horário já reservado'), { statusCode: 409 })
@@ -164,6 +193,7 @@ async function createValidatedPublicBooking(
         data: {
           tenantId: tenant.id,
           courtId: body.courtId,
+          clientId,
           customerName: body.customerName,
           customerPhone: body.customerPhone,
           customerEmail: body.customerEmail || null,
@@ -188,28 +218,6 @@ async function createValidatedPublicBooking(
     }
     throw err
   }
-}
-
-// Auto-cadastro do cliente na plataforma — fire-and-forget, best-effort.
-// Deduplica pelo telefone (comparando só os dígitos significativos).
-// Roda em uma transação serializable para evitar que duas reservas quase
-// simultâneas do mesmo cliente novo criem cadastros duplicados.
-function autoRegisterClient(tenant: PublicTenant, customerName: string, customerPhone: string): void {
-  const phoneDigits = customerPhone.replace(/\D/g, '')
-  const parts = customerName.trim().split(/\s+/)
-  const firstName = parts[0]
-  const lastName = parts.slice(1).join(' ')
-  prisma.$transaction(async (tx) => {
-    const clients = await tx.client.findMany({ where: { tenantId: tenant.id }, select: { phone: true } })
-    const exists = clients.some(
-      (c) => c.phone && c.phone.replace(/\D/g, '').slice(-8) === phoneDigits.slice(-8),
-    )
-    if (exists) return
-    await tx.client.create({
-      data: { tenantId: tenant.id, firstName, lastName, phone: customerPhone },
-    })
-  }, { isolationLevel: 'Serializable' })
-    .catch((err) => console.error('[Cliente] Erro no auto-cadastro:', err))
 }
 
 function formatDatePtBR(date: Date): string {
@@ -363,13 +371,7 @@ export async function publicRoutes(app: FastifyInstance) {
       select: { themeColor: true },
     })
 
-    // Dias fechados do estabelecimento — o front usa isso só pra desenhar o
-    // seletor de data com os dias sem expediente já "apagados" (evita o
-    // cliente escolher um dia, esperar carregar, e só aí ver "sem
-    // horários"). O bloqueio de verdade continua em getCourtAvailability.
-    const businessHours = await getBusinessHoursForTenant(tenant.id)
-
-    return reply.send({ tenant: { name: tenant.name, themeColor: landingPage?.themeColor ?? null }, courts, businessHours })
+    return reply.send({ tenant: { name: tenant.name, themeColor: landingPage?.themeColor ?? null }, courts })
   })
 
   // GET /api/public/court-photos/:id — bytes da foto da quadra. Pública de
@@ -537,8 +539,6 @@ export async function publicRoutes(app: FastifyInstance) {
       }
       const totalPrice = coupon ? coupon.totalAfter : fullPrice
 
-      autoRegisterClient(tenant, body.customerName, body.customerPhone)
-
       // Notificação WhatsApp — fire-and-forget, não bloqueia a resposta
       const [day, month, year] = [
         bookingDate.getDate().toString().padStart(2, '0'),
@@ -609,13 +609,27 @@ export async function publicRoutes(app: FastifyInstance) {
 
     const results: ItemResult[] = []
     const confirmed: ConfirmedItem[] = []
-    const registeredPhones = new Set<string>()
     // Reservas criadas no lote — o cupom vale para a soma delas, uma vez só.
     const createdBookings: { id: string; totalPrice: number }[] = []
 
+    // Turnos (Manhã/Tarde/Noite): cada item do lote vira uma reserva
+    // independente, mas a promoção de um turno só prevalece com 2+ horários
+    // dentro dele NO MESMO envio — conta aqui, por quadra+turno, antes do
+    // loop (a validação de cada item roda isolada e não veria os outros).
+    const shifts = await getActiveShifts(tenant.id)
+    const shiftCountByKey = new Map<string, number>()
+    for (const body of items) {
+      const shift = findShiftForTime(shifts, body.startTime)
+      if (!shift) continue
+      const key = `${body.courtId}|${body.date}|${shift.key}`
+      shiftCountByKey.set(key, (shiftCountByKey.get(key) ?? 0) + 1)
+    }
+
     for (const body of items) {
       try {
-        const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body)
+        const shift = findShiftForTime(shifts, body.startTime)
+        const shiftCount = shift ? shiftCountByKey.get(`${body.courtId}|${body.date}|${shift.key}`) : undefined
+        const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body, shiftCount)
 
         results.push({ ok: true, startTime: body.startTime, endTime: body.endTime, booking })
         createdBookings.push({ id: booking.id, totalPrice })
@@ -629,14 +643,6 @@ export async function publicRoutes(app: FastifyInstance) {
           totalPrice,
           premium,
         })
-
-        // Auto-cadastro do cliente — uma vez por telefone único no lote (o
-        // lote normalmente representa um único cliente escolhendo vários
-        // horários, então repetir por item seria trabalho redundante).
-        if (!registeredPhones.has(body.customerPhone)) {
-          registeredPhones.add(body.customerPhone)
-          autoRegisterClient(tenant, body.customerName, body.customerPhone)
-        }
 
         // Notificação por e-mail — mesma lógica do endpoint individual,
         // best-effort e por reserva (só o WhatsApp é consolidado).
@@ -772,7 +778,7 @@ export async function publicRoutes(app: FastifyInstance) {
     return reply.status(201).send(response)
   })
 
-  // POST /api/public/leads — formulário "Tenho interesse" da landing page.
+  // POST /api/public/leads — formulário "Tenho interesse" do site público.
   // Cai direto no Pipeline Comercial do SuperAdmin (etapa CADASTRO), sem
   // depender de e-mail — createdBy fica null (ninguém logado enviou isso).
   app.post('/leads', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
@@ -784,7 +790,7 @@ export async function publicRoutes(app: FastifyInstance) {
       email: z.string().email('E-mail inválido'),
     }).parse(request.body)
 
-    const input = createLeadSchema.parse({ ...body, notes: 'Origem: formulário da landing page' })
+    const input = createLeadSchema.parse({ ...body, notes: 'Origem: formulário do site público' })
     const lead = await pipelineService.createLead(input)
     return reply.status(201).send({ ok: true, id: lead.id })
   })

@@ -1,42 +1,55 @@
 import { prisma, Prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
+import { timeToMinutes, closingTimeToMinutes, minutesToTime } from '../utils/date'
+import { getActiveShifts } from './shift.service'
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6]
-const DEFAULT = { openTime: '08:00', closeTime: '22:00', active: true }
+const DEFAULT = { openTime: '08:00', closeTime: '22:00', active: true, bufferMinutes: 0 }
+const CLOSED = { openTime: '00:00', closeTime: '00:00', active: false, bufferMinutes: 0 }
 
+// Ainda usado pelo provisionamento do Pipeline (briefing técnico) — o
+// cadastro por dia da semana continua existindo ali, só não é mais lido pra
+// decidir se o estabelecimento está aberto (ver getDayHours acima).
 export interface DayHours {
   dayOfWeek: number
   openTime: string
   closeTime: string
   active: boolean
+  bufferMinutes: number
 }
 
-// Horário de um dia específico para um tenant. Se não houver configuração,
-// usa o padrão (aberto 08:00–22:00) para não quebrar arenas ainda não configuradas.
+// O Horário de funcionamento por dia da semana foi removido — o
+// estabelecimento agora fica sempre aberto, todos os dias, dentro da união
+// dos turnos ativos (Configurações → Horários → Turnos). Sem nenhum turno
+// ativo configurado, fica fechado (não há mais um horário padrão a assumir).
+// `dayOfWeek` é ignorado (mantido só pra não mudar a assinatura em quem
+// chama) — turnos valem todo dia da semana igual.
 export async function getDayHours(
   tenantId: string | null | undefined,
-  dayOfWeek: number,
-): Promise<{ openTime: string; closeTime: string; active: boolean }> {
+  _dayOfWeek: number,
+): Promise<{ openTime: string; closeTime: string; active: boolean; bufferMinutes: number }> {
   if (!tenantId) return DEFAULT
-  const row = await prisma.businessHours.findFirst({ where: { tenantId, dayOfWeek } })
-  if (!row) return DEFAULT
-  return { openTime: row.openTime, closeTime: row.closeTime, active: row.active }
-}
+  const shifts = await getActiveShifts(tenantId)
+  if (shifts.length === 0) return CLOSED
 
-// Mesmo preenchimento de getBusinessHours, mas para um tenantId explícito —
-// usada pela rota pública da Landing Page (/api/public/site/:slug), que não
-// passa por um request autenticado e por isso não tem getTenantId() disponível.
-export async function getBusinessHoursForTenant(tenantId: string): Promise<DayHours[]> {
-  const rows = await prisma.businessHours.findMany({ where: { tenantId } })
-  return DAYS.map((d) => {
-    const row = rows.find((r) => r.dayOfWeek === d)
-    return {
-      dayOfWeek: d,
-      openTime: row?.openTime ?? DEFAULT.openTime,
-      closeTime: row?.closeTime ?? DEFAULT.closeTime,
-      active: row?.active ?? DEFAULT.active,
-    }
-  })
+  let minStart = Infinity
+  let maxEnd = -Infinity
+  for (const s of shifts) {
+    minStart = Math.min(minStart, timeToMinutes(s.startTime))
+    maxEnd = Math.max(maxEnd, closingTimeToMinutes(s.endTime))
+  }
+
+  return {
+    openTime: minutesToTime(minStart),
+    // >= 1440 min = meia-noite (fim do dia) — mesma convenção usada em todo o
+    // resto do sistema pro horário de fechamento.
+    closeTime: maxEnd >= 1440 ? '00:00' : minutesToTime(maxEnd),
+    active: true,
+    // O intervalo entre reservas agora é configurado por turno (ver
+    // shift.service.ts getBufferForTime) — quem checa conflito de horário
+    // busca o turno da reserva EXISTENTE e usa o buffer dele, não este valor.
+    bufferMinutes: 0,
+  }
 }
 
 // Lista os 7 dias (preenchendo com o padrão os que ainda não foram salvos).
@@ -54,6 +67,7 @@ export async function getBusinessHours(tx?: Prisma.TransactionClient): Promise<D
       openTime: row?.openTime ?? DEFAULT.openTime,
       closeTime: row?.closeTime ?? DEFAULT.closeTime,
       active: row?.active ?? DEFAULT.active,
+      bufferMinutes: row?.bufferMinutes ?? DEFAULT.bufferMinutes,
     }
   })
 }
@@ -72,6 +86,7 @@ export async function setBusinessHours(hours: DayHours[], tx?: Prisma.Transactio
     openTime: h.openTime,
     closeTime: h.closeTime,
     active: h.active,
+    bufferMinutes: h.bufferMinutes,
   }))
 
   if (tx) {

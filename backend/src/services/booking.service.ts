@@ -1,7 +1,8 @@
 import { prisma } from '../config/database'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
-import { getActivePeriods, resolveBookingPricing } from './time-period.service'
+import { resolveBookingPricing, TimePeriodDTO } from './time-period.service'
+import { getActiveShifts, getBufferForTime } from './shift.service'
 import { notifyNewBookingEmail } from './email.service'
 import { findOrCreateClientByPhone } from './client.service'
 import { hasBlockingRentalConflict } from './rental.service'
@@ -172,18 +173,22 @@ export async function createBooking(input: CreateBookingInput) {
         select: { startTime: true, endTime: true },
       })
 
+      // O intervalo do TURNO de cada reserva existente (não do novo horário)
+      // estende a janela ocupada dela.
+      const shifts = await getActiveShifts(court.tenantId)
       const hasConflict = conflicts.some((b) =>
-        timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime),
+        timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)),
       )
 
       if (hasConflict) {
         throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
       }
 
-      // Etiqueta de horário nobre / faixa aplicada — o valor continua vindo do
+      // Etiqueta de horário nobre / turno aplicado — o valor continua vindo do
       // formulário (o operador pode ajustar), só a marcação é do servidor.
-      const periods = await getActivePeriods(court.tenantId)
-      const pricing = resolveBookingPricing(periods, court, dayOfWeek, input.startTime, input.endTime)
+      // Faixas de horário foram removidas — só os Turnos.
+      const periods: TimePeriodDTO[] = []
+      const pricing = resolveBookingPricing(periods, court, dayOfWeek, input.startTime, input.endTime, undefined, undefined, shifts)
 
       return tx.booking.create({
         data: {
@@ -246,6 +251,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
           throw Object.assign(new Error('Quadra não encontrada ou inativa'), { statusCode: 404 })
         }
 
+        let shifts: Awaited<ReturnType<typeof getActiveShifts>> = []
         if (court) {
           const hours = await getDayHours(court.tenantId, dayOfWeek)
           if (!hours.active) {
@@ -254,6 +260,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
           if (timeToMinutes(startTime) < timeToMinutes(hours.openTime) || timeToMinutes(endTime) > closingTimeToMinutes(hours.closeTime)) {
             throw Object.assign(new Error('Horário fora do funcionamento do estabelecimento'), { statusCode: 400 })
           }
+          shifts = await getActiveShifts(court.tenantId)
         }
 
         // Check conflict with active fixed rentals (same as createBooking)
@@ -270,14 +277,16 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
           select: { startTime: true, endTime: true },
         })
 
-        if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime)))
+        // O intervalo do TURNO de cada reserva existente estende a janela
+        // ocupada dela (não o do novo horário sendo checado).
+        if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime))))
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
 
         // Mudou quadra/data/horário: a marcação de horário nobre é recalculada
-        // para a nova faixa.
+        // para o novo turno. Faixas de horário foram removidas.
         if (court) {
-          const periods = await getActivePeriods(court.tenantId)
-          const pricing = resolveBookingPricing(periods, court, dayOfWeek, startTime, endTime)
+          const periods: TimePeriodDTO[] = []
+          const pricing = resolveBookingPricing(periods, court, dayOfWeek, startTime, endTime, undefined, undefined, shifts)
           premiumUpdate = { premium: pricing.premium, periodLabel: pricing.periodLabel }
         }
       }
@@ -324,7 +333,9 @@ export async function updateBookingStatus(id: string, status: string) {
           },
           select: { startTime: true, endTime: true },
         })
-        if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime))) {
+        const court = await tx.court.findUnique({ where: { id: booking.courtId } })
+        const shifts = await getActiveShifts(court?.tenantId)
+        if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)))) {
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
         }
       }

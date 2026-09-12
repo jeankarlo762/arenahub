@@ -1,5 +1,6 @@
 import { prisma, Db } from '../config/database'
 import { timeToMinutes, minutesToTime, closingTimeToMinutes } from '../utils/date'
+import { ShiftDTO, findShiftForTime, SHIFT_PROMO_SLOT_COUNT } from './shift.service'
 
 // Faixas de horário da arena: o dono define períodos livres (13:00–15:00,
 // 13:00–14:00, ...), marca quais são horário nobre (premium), dá um valor
@@ -93,6 +94,9 @@ export async function listTimePeriods(): Promise<TimePeriodDTO[]> {
 
 // Usada pela disponibilidade — inclusive pelo link público, que roda sem
 // contexto de tenant, por isso o tenantId vem explícito.
+// Sem chamadores — Faixas de horário foram removidas da experiência (só
+// Turnos, ver shift.service.ts). Mantida (junto com o resto do CRUD/schema)
+// só pra não apagar dados de arenas que já tinham faixas configuradas.
 export async function getActivePeriods(tenantId: string | null | undefined): Promise<TimePeriodDTO[]> {
   if (!tenantId) return []
   const rows = await prisma.timePeriod.findMany({ where: { tenantId, active: true }, orderBy: ORDER_BY })
@@ -219,38 +223,47 @@ export interface SlotPricing {
   promoLabel: string | null
   periodLabel: string | null
   periodId: string | null
+  /** Turno (Manhã/Tarde/Noite) em que este horário cai, se algum estiver
+   *  configurado e ativo — usado pra agrupar a grade de horários e pra o
+   *  front decidir quando a promoção do turno passa a valer (2+ selecionados). */
+  shiftKey: string | null
+  shiftPromoPrice: number | null
+  shiftPromoLabel: string | null
 }
 
-function matches(
-  period: TimePeriodDTO,
+// A faixa só se aplica quando o intervalo pedido bate EXATAMENTE com o dela
+// (mesmo início e fim) — não quando só se sobrepõe. Isso é o que garante que
+// o preço de um horário individual (ex.: 19:00–19:30) nunca seja substituído
+// por uma faixa mais larga (ex.: 19:00–21:00): só bate quando o cliente pede
+// o intervalo inteiro da faixa de uma vez. Duas faixas ATIVAS nunca se
+// sobrepõem no mesmo escopo de quadra/dia (ver assertNoOverlap), então no
+// máximo uma pode bater exatamente com um intervalo pedido.
+export function findExactPeriod(
+  periods: TimePeriodDTO[],
   courtId: string,
   dayOfWeek: number,
   startTime: string,
   endTime: string,
-): boolean {
-  if (!period.active) return false
-  if (period.courtId && period.courtId !== courtId) return false
-  if (period.weekdays.length > 0 && !period.weekdays.includes(dayOfWeek)) return false
-  // period.endTime "00:00" = meia-noite (fim do dia) — o mesmo input nativo
-  // de hora usado pra cadastrar a faixa não representa "24:00", então o dono
-  // digita "00:00" pra dizer "até virar o dia".
-  const slotStart = timeToMinutes(startTime)
-  const slotEnd = timeToMinutes(endTime)
-  const periodStart = timeToMinutes(period.startTime)
-  const periodEnd = closingTimeToMinutes(period.endTime)
-  return slotStart < periodEnd && slotEnd > periodStart
+): TimePeriodDTO | null {
+  const start = timeToMinutes(startTime)
+  // "00:00" no fim = meia-noite (fim do dia) — mesma convenção usada no
+  // cadastro da faixa e no horário de funcionamento.
+  const end = closingTimeToMinutes(endTime)
+  return (
+    periods.find((period) => {
+      if (!period.active) return false
+      if (period.courtId && period.courtId !== courtId) return false
+      if (period.weekdays.length > 0 && !period.weekdays.includes(dayOfWeek)) return false
+      return timeToMinutes(period.startTime) === start && closingTimeToMinutes(period.endTime) === end
+    }) ?? null
+  )
 }
 
-// Quando mais de uma faixa cobre o mesmo horário, vence a mais específica:
-// faixa de uma quadra > faixa de todas as quadras; dias escolhidos > todos os
-// dias; e, por fim, a faixa mais curta (a mais "pontual" das duas).
-function moreSpecific(a: TimePeriodDTO, b: TimePeriodDTO): boolean {
-  const score = (p: TimePeriodDTO) => (p.courtId ? 2 : 0) + (p.weekdays.length > 0 ? 1 : 0)
-  if (score(a) !== score(b)) return score(a) > score(b)
-  const span = (p: TimePeriodDTO) => timeToMinutes(p.endTime) - timeToMinutes(p.startTime)
-  return span(a) < span(b)
-}
-
+// Preço de um único horário mostrado na grade de disponibilidade. Uma faixa
+// só entra aqui se cobrir EXATAMENTE esse horário (mesma duração) — uma
+// faixa mais larga (ex.: 19:00–21:00 sobre horários de 30min) não aparece
+// nos cards individuais; ela só vale quando o cliente seleciona o intervalo
+// inteiro de uma vez (ver resolveBookingPricing).
 export function resolveSlotPricing(
   periods: TimePeriodDTO[],
   court: { id: string; pricePerSlot: unknown },
@@ -258,54 +271,80 @@ export function resolveSlotPricing(
   startTime: string,
   endTime: string,
   // Preço individual por horário de início (configurado em Configurações →
-  // Horários) — sobrescreve o valor único da quadra quando presente, antes
-  // de qualquer faixa de horário ser considerada.
+  // Horários) — sobrescreve o valor único da quadra quando presente.
   slotOverrides?: Record<string, number>,
+  // Turno (Manhã/Tarde/Noite) em que este horário cai, se algum. Preenche o
+  // preço-base do turno como camada entre o valor da quadra e a Faixa (mais
+  // específica) — a promoção do turno em si é decidida por quem chama (só
+  // prevalece com 2+ horários selecionados dentro do turno), por isso não é
+  // aplicada aqui.
+  shift?: ShiftDTO | null,
 ): SlotPricing {
-  const courtPrice = slotOverrides?.[startTime] ?? toNumber(court.pricePerSlot) ?? 0
+  const courtPrice = slotOverrides?.[startTime] ?? shift?.price ?? toNumber(court.pricePerSlot) ?? 0
+  const period = findExactPeriod(periods, court.id, dayOfWeek, startTime, endTime)
+  const shiftInfo = { shiftKey: shift?.key ?? null, shiftPromoPrice: shift?.promoPrice ?? null, shiftPromoLabel: shift?.promoLabel ?? null }
 
-  let best: TimePeriodDTO | null = null
-  for (const period of periods) {
-    if (!matches(period, court.id, dayOfWeek, startTime, endTime)) continue
-    if (!best || moreSpecific(period, best)) best = period
-  }
-
-  if (!best) {
+  if (!period) {
     return {
       price: courtPrice,
       basePrice: courtPrice,
-      premium: false,
+      premium: shift?.premium ?? false,
       promo: false,
       promoLabel: null,
       periodLabel: null,
       periodId: null,
+      ...shiftInfo,
     }
   }
 
-  // Uma faixa ativa que dá match sempre se sobrepõe ao valor padrão da
-  // quadra/slotOverride — qualquer preço definido nela (cheio ou
-  // promocional) vira o valor cobrado, incondicionalmente. `promo` aqui é só
-  // um flag de EXIBIÇÃO (mostra o valor cheio riscado) e só liga quando o
-  // promocional é de fato mais barato — não condiciona se a faixa aplica.
-  const basePrice = best.price ?? courtPrice
-  const hasPromo = best.promoPrice !== null
-  const finalPrice = hasPromo ? (best.promoPrice as number) : basePrice
-  const promo = hasPromo && (best.promoPrice as number) < basePrice
+  // `promo` aqui é só um flag de EXIBIÇÃO (mostra o valor cheio riscado) e só
+  // liga quando o promocional é de fato mais barato.
+  const basePrice = period.price ?? courtPrice
+  const hasPromo = period.promoPrice !== null
+  const finalPrice = hasPromo ? (period.promoPrice as number) : basePrice
+  const promo = hasPromo && (period.promoPrice as number) < basePrice
 
   return {
     price: finalPrice,
     basePrice,
-    premium: best.premium,
+    premium: period.premium,
     promo,
-    promoLabel: promo ? best.promoLabel : null,
-    periodLabel: best.label,
-    periodId: best.id,
+    promoLabel: promo ? period.promoLabel : null,
+    periodLabel: period.label,
+    periodId: period.id,
+    // Faixa (mais específica) já decidiu o preço — o turno não se aplica mais
+    // a este horário, mas o cliente não deixou de estar "dentro" dele; como a
+    // Faixa já resolveu o preço por completo, não expomos a promoção do turno
+    // aqui pra não conflitar com o que já foi decidido.
+    shiftKey: null,
+    shiftPromoPrice: null,
+    shiftPromoLabel: null,
+  }
+}
+
+// Aplica a promoção do turno quando a quantidade de horários selecionados
+// dentro dele bate EXATAMENTE a quantidade exigida (2) — chamada por quem já
+// sabe a seleção inteira (disponibilidade não sabe; a reserva pública, que é
+// um intervalo fechado, sabe). Não faz nada se a Faixa já resolveu o preço
+// (shiftKey null).
+export function applyShiftPromo(pricing: SlotPricing, countInShift: number): SlotPricing {
+  if (!pricing.shiftKey || pricing.shiftPromoPrice === null) return pricing
+  if (countInShift !== SHIFT_PROMO_SLOT_COUNT) return pricing
+  if (pricing.shiftPromoPrice >= pricing.price) return pricing
+  return {
+    ...pricing,
+    price: pricing.shiftPromoPrice,
+    promo: true,
+    promoLabel: pricing.shiftPromoLabel,
   }
 }
 
 // Valor/etiqueta de uma reserva inteira (que pode cobrir vários slots da
-// quadra). Soma slot a slot para que uma reserva das 13:00 às 15:00 respeite
-// uma promoção que vale só das 14:00 às 15:00.
+// quadra). Por padrão soma slot a slot — cada horário com seu próprio preço.
+// Exceção: se a reserva pedida cobre EXATAMENTE o intervalo de uma faixa
+// ativa, o valor da faixa (ou o promocional) vale como preço fechado da
+// reserva inteira, substituindo a soma — a faixa é um pacote fechado do
+// bloco, não um desconto por horário.
 export function resolveBookingPricing(
   periods: TimePeriodDTO[],
   court: { id: string; pricePerSlot: unknown; slotMinutes: number },
@@ -314,12 +353,31 @@ export function resolveBookingPricing(
   endTime: string,
   // Gancho opcional para o Marketing aplicar promoções por horário — o mesmo
   // ajuste que a disponibilidade mostra, para cobrar exatamente o exibido.
+  // Não se aplica quando uma faixa bate exatamente (ver acima).
   adjustSlot?: (pricing: SlotPricing, slotStart: string) => SlotPricing,
   slotOverrides?: Record<string, number>,
+  // Turnos ativos (Manhã/Tarde/Noite) — a promoção de cada um só prevalece
+  // quando a reserva cobre 2+ horários dentro dele (ver applyShiftPromo).
+  shifts?: ShiftDTO[],
+  // Quando informado, substitui a contagem por turno calculada aqui dentro —
+  // usado pelo envio em lote do link público, onde cada horário vira uma
+  // reserva independente (uma chamada por item) mas a contagem precisa
+  // considerar TODOS os horários do mesmo envio, não só o desta chamada.
+  shiftCountOverride?: number,
 ): { totalPrice: number; premium: boolean; periodLabel: string | null } {
   const start = timeToMinutes(startTime)
   const end = timeToMinutes(endTime)
   const step = court.slotMinutes > 0 ? court.slotMinutes : 60
+
+  // Pré-passo: quantos horários desta reserva caem em cada turno, pra saber
+  // se a promoção de cada um prevalece (mínimo de 2 dentro do MESMO turno).
+  const countByShiftKey = new Map<string, number>()
+  if (shiftCountOverride === undefined && shifts && shifts.length > 0) {
+    for (let t = start; t < end; t += step) {
+      const shift = findShiftForTime(shifts, minutesToTime(t))
+      if (shift) countByShiftKey.set(shift.key, (countByShiftKey.get(shift.key) ?? 0) + 1)
+    }
+  }
 
   let totalPrice = 0
   let premium = false
@@ -328,11 +386,25 @@ export function resolveBookingPricing(
   for (let t = start; t < end; t += step) {
     const slotEnd = Math.min(t + step, end)
     const slotStart = minutesToTime(t)
-    const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(slotEnd), slotOverrides)
-    const pricing = adjustSlot ? adjustSlot(base, slotStart) : base
+    const shift = shifts ? findShiftForTime(shifts, slotStart) : null
+    const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(slotEnd), slotOverrides, shift)
+    const count = shiftCountOverride ?? (shift ? countByShiftKey.get(shift.key) ?? 0 : 0)
+    const withShiftPromo = applyShiftPromo(base, count)
+    const pricing = adjustSlot ? adjustSlot(withShiftPromo, slotStart) : withShiftPromo
     totalPrice += pricing.price
     if (pricing.premium) premium = true
     if (!periodLabel && pricing.periodLabel) periodLabel = pricing.periodLabel
+  }
+
+  const exactPeriod = findExactPeriod(periods, court.id, dayOfWeek, startTime, endTime)
+  if (exactPeriod) {
+    const basePrice = exactPeriod.price ?? totalPrice
+    const hasPromo = exactPeriod.promoPrice !== null
+    return {
+      totalPrice: hasPromo ? (exactPeriod.promoPrice as number) : basePrice,
+      premium: exactPeriod.premium,
+      periodLabel: exactPeriod.label,
+    }
   }
 
   return { totalPrice, premium, periodLabel }

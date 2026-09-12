@@ -10,7 +10,7 @@ import { LandingPageView } from '../../components/landing/sections/LandingPageVi
 import * as landingPageApi from '../../api/landingPage.api'
 import * as courtsApi from '../../api/courts.api'
 import * as settingsApi from '../../api/settings.api'
-import type { DayHours } from '../../api/settings.api'
+import type { Shift } from '../../api/settings.api'
 import type { LandingPageStats } from '../../api/landingPage.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { LandingImagesField } from './LandingImagesField'
@@ -19,7 +19,7 @@ import { TestimonialsField } from './TestimonialsField'
 import type { LandingDifferential, LandingPageAdmin, LandingTestimonial, UpdateLandingPageInput } from '../../types/landingPage'
 import type { LandingCourtPreview, LandingSectionsContent } from '../../components/landing/sections/types'
 
-const DAY_NAMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
+const SHIFT_NAMES: Record<Shift['key'], string> = { MANHA: 'Manhã', TARDE: 'Tarde', NOITE: 'Noite' }
 
 type FormState = Omit<UpdateLandingPageInput, 'landingSlug'> & { landingSlug: string }
 
@@ -46,7 +46,7 @@ export default function LandingPageEditorPage() {
   const [page, setPage] = useState<LandingPageAdmin | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
   const [courts, setCourts] = useState<LandingCourtPreview[]>([])
-  const [businessHours, setBusinessHours] = useState<DayHours[]>([])
+  const [shifts, setShifts] = useState<Shift[]>([])
   const [stats, setStats] = useState<LandingPageStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -69,7 +69,7 @@ export default function LandingPageEditorPage() {
   useEffect(() => { load() }, [load])
 
   useEffect(() => {
-    settingsApi.getBusinessHours().then(setBusinessHours).catch(() => setBusinessHours([]))
+    settingsApi.getShifts().then(setShifts).catch(() => setShifts([]))
   }, [])
 
   useEffect(() => {
@@ -174,7 +174,7 @@ export default function LandingPageEditorPage() {
     courts,
     differentials: form.differentials ?? [],
     testimonials: form.testimonials ?? [],
-    businessHours,
+    shifts: shifts.filter((s) => s.active).map((s) => ({ key: s.key, startTime: s.startTime, endTime: s.endTime })),
   }
 
   return (
@@ -299,27 +299,27 @@ export default function LandingPageEditorPage() {
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <Clock size={16} className="text-gray-400 dark:text-gray-500" />
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Horário de funcionamento</p>
+              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Horários (Turnos)</p>
             </div>
             <p className="text-xs text-gray-400 dark:text-gray-500 -mt-1">
-              Exibido na seção Contato da página pública. Editado em um só lugar (evita ficar
-              desatualizado) — clique abaixo pra ajustar.
+              A arena fica aberta todos os dias, dentro dos turnos ativos abaixo. Exibido na seção
+              Contato da página pública. Editado em um só lugar (evita ficar desatualizado) —
+              clique abaixo pra ajustar.
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {businessHours.map((h) => (
+              {shifts.filter((s) => s.active).map((s) => (
                 <span
-                  key={h.dayOfWeek}
-                  className={`text-xs px-2.5 py-1 rounded-full border ${
-                    h.active
-                      ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'
-                      : 'bg-gray-50/50 dark:bg-gray-800/40 border-gray-100 dark:border-gray-800 text-gray-400 dark:text-gray-500'
-                  }`}
+                  key={s.key}
+                  className="text-xs px-2.5 py-1 rounded-full border bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
                 >
-                  {DAY_NAMES[h.dayOfWeek].replace('-feira', '')}: {h.active ? `${h.openTime}–${h.closeTime}` : 'fechado'}
+                  {SHIFT_NAMES[s.key]}: {s.startTime}–{s.endTime}
                 </span>
               ))}
+              {shifts.every((s) => !s.active) && (
+                <span className="text-xs text-gray-400 dark:text-gray-500">Nenhum turno ativo — arena fechada.</span>
+              )}
             </div>
-            <a href="/settings?tab=establishment" className="text-sm font-medium text-orange-600 hover:text-orange-700 self-start">
+            <a href="/settings?tab=schedules" className="text-sm font-medium text-orange-600 hover:text-orange-700 self-start">
               Editar em Configurações →
             </a>
           </div>

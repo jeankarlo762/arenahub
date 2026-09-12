@@ -21,11 +21,12 @@ export interface LandingTestimonialPreview {
   author: string
 }
 
-export interface LandingBusinessHoursPreview {
-  dayOfWeek: number
-  openTime: string
-  closeTime: string
-  active: boolean
+// Turnos (Manhã/Tarde/Noite) ativos — substituem o antigo horário por dia da
+// semana. A arena fica sempre aberta, todos os dias, dentro desses turnos.
+export interface LandingShiftPreview {
+  key: 'MANHA' | 'TARDE' | 'NOITE'
+  startTime: string
+  endTime: string
 }
 
 export interface LandingSectionsContent {
@@ -50,5 +51,5 @@ export interface LandingSectionsContent {
   courts: LandingCourtPreview[]
   differentials: LandingDifferentialPreview[]
   testimonials: LandingTestimonialPreview[]
-  businessHours: LandingBusinessHoursPreview[]
+  shifts: LandingShiftPreview[]
 }

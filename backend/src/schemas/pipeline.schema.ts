@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { createCourtSchema, scheduleItemSchema } from './court.schema'
+import { createCourtSchema, dayHoursSchema } from './court.schema'
 import { createProductSchema } from './bar.schema'
 import { timePeriodSchema } from './time-period.schema'
 import { createCouponSchema } from './marketing.schema'
@@ -88,7 +88,7 @@ export const provisionSchema = z.object({
   adminEmail: z.string().email('Email do admin inválido').optional(),
   adminPassword: z.string().min(6, 'Senha mínima 6 caracteres').optional(),
   courts: z.array(createCourtSchema).min(1, 'Cadastre ao menos uma quadra'),
-  businessHours: z.array(scheduleItemSchema).length(7, 'Informe os 7 dias da semana'),
+  businessHours: z.array(dayHoursSchema).length(7, 'Informe os 7 dias da semana'),
   paymentFees: z.array(z.object({
     method: z.enum(PAYMENT_METHODS),
     feePercent: z.number().min(0).max(100),

@@ -8,6 +8,7 @@ import toast, { Toaster } from 'react-hot-toast'
 import { formatPhone, formatDuration } from '../../utils/format'
 import { isSlotPast, timesOverlap } from '../../utils/date'
 import { usePublicSiteDarkMode } from '../../hooks/usePublicSiteDarkMode'
+import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 import {
   publicApi,
   createBookingBatchWithCoupon,
@@ -43,13 +44,6 @@ interface TenantInfo {
   themeColor: string | null
 }
 
-interface BusinessDayHours {
-  dayOfWeek: number
-  openTime: string
-  closeTime: string
-  active: boolean
-}
-
 // Vermelho da marca ArenaHub — usado enquanto a arena não escolheu uma cor
 // própria na Landing Page (módulo à parte, ver themeColor em TenantInfo).
 const DEFAULT_ACCENT = '#B80000'
@@ -67,6 +61,12 @@ interface AvailabilitySlot {
   promo: boolean
   promoLabel?: string | null
   periodLabel?: string | null
+  /** Turno (Manhã/Tarde/Noite) em que este horário cai, se algum estiver
+   *  configurado e ativo — agrupa a grade e habilita a promoção do turno
+   *  quando 2+ horários dele forem selecionados juntos. */
+  shiftKey?: 'MANHA' | 'TARDE' | 'NOITE' | null
+  shiftPromoPrice?: number | null
+  shiftPromoLabel?: string | null
 }
 
 type Step = 'booking' | 'form' | 'success'
@@ -115,7 +115,6 @@ export default function PublicBookingPage() {
   const [retryKey, setRetryKey] = useState(0)
   const [tenant, setTenant] = useState<TenantInfo | null>(null)
   const [courts, setCourts] = useState<PublicCourt[]>([])
-  const [businessHours, setBusinessHours] = useState<BusinessDayHours[]>([])
 
   const [step, setStep] = useState<Step>('booking')
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
@@ -154,7 +153,6 @@ export default function PublicBookingPage() {
         }
         setTenant(res.data.tenant)
         setCourts(res.data.courts ?? [])
-        setBusinessHours(res.data.businessHours ?? [])
       })
       .catch((err) => {
         if (err?.response?.status === 404) {
@@ -193,6 +191,7 @@ export default function PublicBookingPage() {
         params: { courtId: selectedCourt.id, date: selectedDate },
       })
       setSlots(res.data.slots ?? [])
+      setSelectedTimes([])
     } catch {
       setSlots([])
       toast.error('Erro ao carregar horários')
@@ -217,7 +216,20 @@ export default function PublicBookingPage() {
   // somem da lista em vez de aparecer desabilitados como "Encerrado".
   const visibleSlots = slots.filter((s) => !isSlotPast(selectedDate, s.startTime))
   const chosenSlots = visibleSlots.filter((s) => selectedTimes.includes(s.startTime))
-  const totalPrice = chosenSlots.reduce((sum, s) => sum + Number(s.price || 0), 0)
+
+  const selectionItems = chosenSlots.map((s) => {
+    // Promoção do turno (Manhã/Tarde/Noite): prevalece quando a seleção
+    // atual reúne 2+ horários dele — o backend recalcula e cobra o mesmo
+    // valor na criação (ver resolveBookingPricing/shiftCountOverride).
+    const price = effectivePriceOf(s, chosenSlots)
+    const shiftPromo = price < Number(s.price || 0)
+    return {
+      startTime: s.startTime, endTime: s.endTime, price, basePrice: Number(s.basePrice || 0),
+      premium: s.premium, promo: s.promo || shiftPromo, promoLabel: shiftPromo ? (s.shiftPromoLabel ?? null) : (s.promoLabel ?? null), label: s.periodLabel ?? null,
+    }
+  })
+
+  const totalPrice = selectionItems.reduce((sum, s) => sum + s.price, 0)
   const couponDiscount = coupon ? Math.min(coupon.discountAmount, totalPrice) : 0
   const totalWithCoupon = Math.max(0, totalPrice - couponDiscount)
 
@@ -279,22 +291,22 @@ export default function PublicBookingPage() {
 
   async function handleSubmit() {
     if (!validateForm()) return
-    if (chosenSlots.length === 0 || !selectedCourt || !slug) return
+    if (selectionItems.length === 0 || !selectedCourt || !slug) return
     setSubmitting(true)
     try {
-      // Uma única chamada cobrindo todos os horários selecionados — o
-      // backend valida/cria cada um e manda uma notificação consolidada.
+      // Uma única chamada cobrindo todos os horários/pacotes selecionados —
+      // o backend valida/cria cada um e manda uma notificação consolidada.
       const { results, couponError: batchCouponError } = await createBookingBatchWithCoupon(
         slug,
-        chosenSlots.map((slot, index) => ({
+        selectionItems.map((item, index) => ({
           courtId: selectedCourt.id,
           date: selectedDate,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
+          startTime: item.startTime,
+          endTime: item.endTime,
           customerName: name.trim(),
           customerPhone: phone,
           customerEmail: email.trim() || undefined,
-          totalPrice: slot.price,
+          totalPrice: item.price,
           // O cupom vale para o lote inteiro — vai só no primeiro item.
           ...(index === 0 && coupon ? { couponCode: coupon.code } : {}),
         })),
@@ -376,11 +388,6 @@ export default function PublicBookingPage() {
   // dentro (inclusive CourtSwitcher/DateStrip/BackButton, mais abaixo neste
   // arquivo) sem precisar passar como prop pra cada componente.
   const accent = tenant.themeColor || DEFAULT_ACCENT
-  // Dias da semana sem expediente — o DateStrip já mostra esses dias
-  // "apagados" em vez do cliente só descobrir depois de escolher a data e
-  // ver "nenhum horário disponível" (a validação de verdade continua no
-  // backend, isso é só pra não confundir na hora de escolher).
-  const closedWeekdays = new Set(businessHours.filter((h) => !h.active).map((h) => h.dayOfWeek))
 
   return (
     <div
@@ -439,7 +446,6 @@ export default function PublicBookingPage() {
             <DateStrip
               value={selectedDate}
               minDate={today}
-              closedWeekdays={closedWeekdays}
               onChange={(d) => { setSelectedDate(d); setSelectedTimes([]) }}
             />
 
@@ -467,7 +473,12 @@ export default function PublicBookingPage() {
               <p className="text-sm text-center py-8" style={{ color: 'var(--lp-tinta-suave)' }}>Nenhum horário disponível para esta data.</p>
             ) : (
               <div className="flex flex-col">
-                {visibleSlots.map((slot, i) => {
+                {groupSlotsByShift(visibleSlots).map((group) => (
+                <div key={group.key}>
+                  {(group.key !== 'OUTROS' || visibleSlots.some((s) => s.shiftKey)) && (
+                    <p className="text-xs font-bold text-gray-400 uppercase tracking-wide mt-3 mb-1.5 first:mt-0">{group.label}</p>
+                  )}
+                {group.slots.map((slot) => {
                   const isSelected = selectedTimes.includes(slot.startTime)
                   // Um horário já escolhido cobre sua duração inteira (ex.: 10:00
                   // escolhido cobre até 11:00) — qualquer outro horário que caia
@@ -479,13 +490,15 @@ export default function PublicBookingPage() {
                   const coveredBySelection = !!coveringSlot
                   const disabled = !slot.available || coveredBySelection
                   const premiumStyle = slot.premium && !disabled
+                  const displayPrice = isSelected ? effectivePriceOf(slot, chosenSlots) : Number(slot.price)
+                  const showsShiftPromo = isSelected && displayPrice < Number(slot.price)
                   return (
                     // Card "recolhe" (altura/opacidade/escala a zero) quando um
                     // horário selecionado o cobre — dá a impressão de ele
                     // deslizar pra trás do card selecionado, que "engoliu" essa
                     // janela de tempo.
                     <div
-                      key={i}
+                      key={slot.startTime}
                       className={`transition-all duration-300 ease-in-out ${
                         coveredBySelection
                           ? 'overflow-hidden max-h-0 opacity-0 scale-95 -translate-y-2'
@@ -543,18 +556,18 @@ export default function PublicBookingPage() {
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          {slot.promo && slot.available && (
+                          {(slot.promo || showsShiftPromo) && slot.available && (
                             <span className="inline-flex items-center gap-1 mb-0.5 text-[10px] font-bold uppercase text-white bg-green-500 px-1.5 py-0.5 rounded-full">
-                              <Tag size={9} /> {slot.promoLabel ?? 'Promoção'}
+                              <Tag size={9} /> {(showsShiftPromo ? slot.shiftPromoLabel : slot.promoLabel) ?? 'Promoção'}
                             </span>
                           )}
-                          {Number(slot.price) > 0 && (
+                          {displayPrice > 0 && (
                             <div>
-                              {slot.promo && (
-                                <p className="text-[11px] line-through" style={{ color: 'var(--lp-tinta-suave)' }}>{brl(Number(slot.basePrice))}</p>
+                              {(slot.promo || showsShiftPromo) && (
+                                <p className="text-[11px] line-through" style={{ color: 'var(--lp-tinta-suave)' }}>{brl(Number(slot.basePrice ?? slot.price))}</p>
                               )}
-                              <p className={`font-bold text-sm ${slot.promo ? 'text-green-600 dark:text-green-400' : ''}`} style={!slot.promo ? { color: 'var(--lp-tinta)' } : undefined}>
-                                {brl(Number(slot.price))}
+                              <p className={`font-bold text-sm ${slot.promo || showsShiftPromo ? 'text-green-600 dark:text-green-400' : ''}`} style={!(slot.promo || showsShiftPromo) ? { color: 'var(--lp-tinta)' } : undefined}>
+                                {brl(displayPrice)}
                               </p>
                             </div>
                           )}
@@ -563,11 +576,13 @@ export default function PublicBookingPage() {
                     </div>
                   )
                 })}
+                </div>
+                ))}
               </div>
             )}
 
             {/* Sticky summary bar */}
-            {selectedTimes.length > 0 && (
+            {selectionItems.length > 0 && (
               <div
                 className="fixed bottom-0 left-0 right-0 px-4 pb-4 pt-6"
                 style={{ background: 'linear-gradient(to top, var(--lp-creme) 55%, transparent)' }}
@@ -579,12 +594,13 @@ export default function PublicBookingPage() {
                 >
                   <div className="text-left min-w-0">
                     <p className="text-sm font-bold truncate">
-                      {chosenSlots.length === 1
-                        ? `${chosenSlots[0].startTime} às ${chosenSlots[0].endTime}`
-                        : [...chosenSlots].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((s) => s.startTime).join(', ')}
+                      {selectionItems.length === 1
+                        ? `${selectionItems[0].startTime} às ${selectionItems[0].endTime}`
+                        : [...selectionItems].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((s) => s.startTime).join(', ')}
                     </p>
                     <p className="text-xs text-white/80">
-                      {chosenSlots.length > 1 ? `${chosenSlots.length} horários · ` : ''}{brl(totalPrice)}
+                      {selectionItems.length > 1 ? `${selectionItems.length} horários · ` : ''}
+                      {brl(totalPrice)}
                     </p>
                   </div>
                   <span className="flex items-center gap-1 font-semibold text-sm shrink-0">
@@ -597,7 +613,7 @@ export default function PublicBookingPage() {
         )}
 
         {/* Step: Form */}
-        {step === 'form' && selectedCourt && chosenSlots.length > 0 && (
+        {step === 'form' && selectedCourt && selectionItems.length > 0 && (
           <div className="flex flex-col gap-4">
             <BackButton onClick={() => setStep('booking')} />
 
@@ -610,7 +626,7 @@ export default function PublicBookingPage() {
                 <div className="flex justify-between gap-3">
                   <span className="shrink-0" style={{ color: 'var(--lp-tinta-suave)' }}>Horários (início às término)</span>
                   <span className="font-medium text-right" style={{ color: 'var(--lp-tinta)' }}>
-                    {chosenSlots.map((s) => (
+                    {selectionItems.map((s) => (
                       <span key={s.startTime} className="inline-flex items-center gap-0.5 ml-1 whitespace-nowrap">
                         {s.premium && <Flame size={11} className="text-amber-500" />}
                         {s.startTime} às {s.endTime}
@@ -618,11 +634,11 @@ export default function PublicBookingPage() {
                     ))}
                   </span>
                 </div>
-                {chosenSlots.some((s) => s.promo) && (
+                {selectionItems.some((s) => s.promo) && (
                   <div className="flex justify-between">
                     <span style={{ color: 'var(--lp-tinta-suave)' }}>Economia</span>
                     <span className="font-medium text-green-600 dark:text-green-400">
-                      {brl(chosenSlots.reduce((sum, s) => sum + (s.promo ? Number(s.basePrice) - Number(s.price) : 0), 0))}
+                      {brl(selectionItems.reduce((sum, s) => sum + (s.promo ? s.basePrice - s.price : 0), 0))}
                     </span>
                   </div>
                 )}
@@ -743,7 +759,7 @@ export default function PublicBookingPage() {
               className="w-full rounded-full shadow-lg shadow-[var(--accent)]/30 hover:brightness-95 active:scale-[0.98] transition-transform"
             >
               <CheckCircle size={18} />
-              Confirmar {chosenSlots.length > 1 ? `${chosenSlots.length} horários` : 'agendamento'}
+              Confirmar {selectionItems.length > 1 ? `${selectionItems.length} horários` : 'agendamento'}
               {totalWithCoupon > 0 ? ` · ${brl(totalWithCoupon)}` : ''}
             </Button>
           </div>
@@ -921,12 +937,10 @@ function CourtPhotoCarousel({ court }: { court: PublicCourt }) {
 function DateStrip({
   value,
   minDate,
-  closedWeekdays,
   onChange,
 }: {
   value: string
   minDate: string
-  closedWeekdays: Set<number>
   onChange: (date: string) => void
 }) {
   const [windowStart, setWindowStart] = useState(() => new Date((value || minDate) + 'T00:00:00'))
@@ -968,19 +982,17 @@ function DateStrip({
         <div className="flex-1 grid grid-cols-7 gap-1">
           {days.map((d) => {
             const iso = toISO(d)
-            const closed = closedWeekdays.has(d.getDay())
-            const disabled = iso < minDate || closed
+            const disabled = iso < minDate
             const selected = iso === value
             return (
               <button
                 key={iso}
                 type="button"
                 disabled={disabled}
-                title={closed ? 'Estabelecimento fechado neste dia' : undefined}
                 onClick={() => onChange(iso)}
                 className={`flex flex-col items-center gap-0.5 rounded-xl py-2 text-xs font-semibold transition-colors ${
                   disabled ? 'cursor-not-allowed' : selected ? 'bg-[var(--accent)] text-white shadow' : 'hover:bg-[var(--accent)]/10'
-                } ${closed ? 'line-through' : ''}`}
+                }`}
                 style={disabled ? { color: 'var(--lp-linha)' } : !selected ? { color: 'var(--lp-tinta-suave)' } : undefined}
               >
                 <span className="text-[10px] uppercase opacity-80">{WEEKDAY_SHORT[d.getDay()]}</span>
