@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "start": "npx serve dist -s -p $PORT",
+    "start": "node server.mjs",
     "test": "vitest run"
   },
   "dependencies": {
@@ -22,7 +22,7 @@
     "react-hot-toast": "^2.4.1",
     "react-router-dom": "^6.28.0",
     "recharts": "^2.14.1",
-    "serve": "^14.2.4",
+    "serve-handler": "^6.1.7",
     "zod": "^3.23.8",
     "zustand": "^5.0.2"
   },
