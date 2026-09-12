@@ -58,6 +58,8 @@ import AutoBookingPage from './pages/AutoBooking'
 import AuditPage from './pages/Audit'
 import SuporteUserPage from './pages/Suporte'
 import AccountPage from './pages/Account'
+import LandingPageEditorPage from './pages/LandingPageEditor'
+import PublicLandingPage from './pages/PublicLanding'
 import PublicBookingPage from './pages/PublicBooking'
 import BriefingPublicPage from './pages/BriefingPublic'
 import ConfirmPresencePage from './pages/ConfirmPresence'
@@ -184,6 +186,7 @@ export default function App() {
         <Route path="/financial" element={<RequireAdmin><FinancialPage /></RequireAdmin>} />
         <Route path="/marketing" element={<RequireAdmin><MarketingPage /></RequireAdmin>} />
         <Route path="/settings" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
+        <Route path="/landing-page" element={<RequireAdmin><LandingPageEditorPage /></RequireAdmin>} />
         <Route path="/reports" element={<RequireAdmin><ReportsPage /></RequireAdmin>} />
         <Route path="/auto-booking" element={<RequireAdmin><AutoBookingPage /></RequireAdmin>} />
         <Route path="/audit" element={<RequireAdmin><AuditPage /></RequireAdmin>} />
@@ -191,6 +194,7 @@ export default function App() {
         <Route path="/minha-conta" element={<RequireAuth><AccountPage /></RequireAuth>} />
         <Route path="/agendamento/:slug" element={<PublicBookingPage />} />
         <Route path="/booking/:slug" element={<RedirectToAgendamento />} />
+        <Route path="/site/:slug" element={<PublicLandingPage />} />
         <Route path="/briefing/:token" element={<BriefingPublicPage />} />
         <Route path="/confirmar/:id" element={<ConfirmPresencePage />} />
         <Route path="/privacidade" element={<PrivacidadePage />} />

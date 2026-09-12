@@ -14,6 +14,7 @@ export const ALL_MODULES = [
   { key: 'financial',    label: 'Financeiro' },
   { key: 'reports',      label: 'Relatórios' },
   { key: 'marketing',    label: 'Marketing' },
+  { key: 'landingpage',  label: 'Landing Page' },
   { key: 'auto_booking', label: 'Agend. Automático' },
   { key: 'audit',        label: 'Auditoria' },
   { key: 'settings',     label: 'Configurações' },
@@ -27,7 +28,7 @@ export const DEFAULT_MODULES_CONFIG: ModulesConfig = {
 // Módulos criados depois que as arenas já tinham configuração salva. Como a
 // configuração é uma lista de permitidos, sem isso um módulo novo nasceria
 // invisível para todo mundo — o super admin ainda pode desmarcá-lo depois.
-const NEW_MODULES_ON_BY_DEFAULT = ['marketing']
+const NEW_MODULES_ON_BY_DEFAULT = ['marketing', 'landingpage']
 
 export function parseModulesConfig(raw: string | null | undefined): ModulesConfig {
   if (!raw) return DEFAULT_MODULES_CONFIG
