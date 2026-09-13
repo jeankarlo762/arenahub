@@ -967,9 +967,53 @@ model Prospect {
   notes         String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  campaignRecipients CampaignRecipient[]
 
   @@index([status])
   @@index([state])
+}
+
+// Campanha de disparo em massa via WhatsApp (Comercial > Campanha, só
+// Super Admin) — dispara uma mensagem (com variações, escolhida ao acaso
+// por destinatário) pra todos os Prospects com o status escolhido na
+// criação, com um delay aleatório entre cada envio. Usa a mesma conexão
+// Baileys (não-oficial) do resto do sistema, mas com uma sessão própria —
+// ver CAMPAIGN_WA_KEY em campaign.service.ts.
+// status: DRAFT | RUNNING | PAUSED | DONE
+model Campaign {
+  id            String              @id @default(cuid())
+  name          String
+  // JSON string[] — variações da mensagem (ex.: ["Oi", "Opa", "Olá"]); cada
+  // destinatário recebe uma escolhida aleatoriamente.
+  messages      String
+  targetStatus  String
+  delayMinSec   Int                 @default(5)
+  delayMaxSec   Int                 @default(15)
+  status        String              @default("DRAFT")
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  recipients    CampaignRecipient[]
+}
+
+// Um destinatário "congelado" no momento da criação da campanha — editar o
+// Prospect depois não muda o que já foi/será enviado nesta campanha.
+// status: PENDING | SENT | FAILED
+model CampaignRecipient {
+  id          String    @id @default(cuid())
+  campaignId  String
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  prospectId  String?
+  prospect    Prospect? @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  name        String
+  phone       String
+  status      String    @default("PENDING")
+  messageUsed String?
+  sentAt      DateTime?
+  error       String?
+  createdAt   DateTime  @default(now())
+
+  @@index([campaignId])
+  @@index([campaignId, status])
 }
 
 // Trilha de auditoria — registra toda criação/edição/exclusão feita no sistema.

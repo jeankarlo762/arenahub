@@ -1,0 +1,198 @@
+import { prisma } from '../config/database'
+import { CreateCampaignInput } from '../schemas/campaign.schema'
+
+// Sessão de WhatsApp própria da campanha (mesma conexão Baileys/não-oficial
+// do resto do sistema — ver baileys.service.ts — mas isolada num "tenant"
+// sintético, já que quem opera isso é o Super Admin, sem tenantId). Import
+// sempre dinâmico: o módulo depende de um binário nativo que pode falhar em
+// algumas plataformas (mesmo motivo de whatsapp.service.ts).
+const CAMPAIGN_WA_KEY = 'campaign-broadcast'
+
+function notFound(message: string) {
+  return Object.assign(new Error(message), { statusCode: 404 })
+}
+
+function conflict(message: string) {
+  return Object.assign(new Error(message), { statusCode: 409 })
+}
+
+// ─── Conexão WhatsApp da campanha ───────────────────────────────────────────
+
+export async function getWhatsAppStatus() {
+  const baileys = await import('./baileys.service')
+  return baileys.getInfo(CAMPAIGN_WA_KEY)
+}
+
+export async function connectWhatsApp() {
+  const baileys = await import('./baileys.service')
+  await baileys.connect(CAMPAIGN_WA_KEY)
+  return baileys.getInfo(CAMPAIGN_WA_KEY)
+}
+
+export async function disconnectWhatsApp() {
+  const baileys = await import('./baileys.service')
+  await baileys.disconnect(CAMPAIGN_WA_KEY)
+}
+
+// ─── Campanhas ───────────────────────────────────────────────────────────────
+
+type RecipientCounts = { PENDING: number; SENT: number; FAILED: number; total: number }
+
+async function countsByCampaign(campaignIds: string[]): Promise<Record<string, RecipientCounts>> {
+  if (campaignIds.length === 0) return {}
+  const rows = await prisma.campaignRecipient.groupBy({
+    by: ['campaignId', 'status'],
+    where: { campaignId: { in: campaignIds } },
+    _count: { _all: true },
+  })
+  const result: Record<string, RecipientCounts> = {}
+  for (const id of campaignIds) result[id] = { PENDING: 0, SENT: 0, FAILED: 0, total: 0 }
+  for (const row of rows) {
+    const bucket = result[row.campaignId]
+    const status = row.status as 'PENDING' | 'SENT' | 'FAILED'
+    bucket[status] = row._count._all
+    bucket.total += row._count._all
+  }
+  return result
+}
+
+export async function listCampaigns() {
+  const campaigns = await prisma.campaign.findMany({ orderBy: { createdAt: 'desc' } })
+  const counts = await countsByCampaign(campaigns.map((c) => c.id))
+  return campaigns.map((c) => ({
+    ...c,
+    messages: JSON.parse(c.messages) as string[],
+    counts: counts[c.id],
+  }))
+}
+
+export async function getCampaign(id: string) {
+  const campaign = await prisma.campaign.findUnique({
+    where: { id },
+    include: { recipients: { orderBy: { createdAt: 'asc' } } },
+  })
+  if (!campaign) throw notFound('Campanha não encontrada')
+  const counts = (await countsByCampaign([id]))[id]
+  return { ...campaign, messages: JSON.parse(campaign.messages) as string[], counts }
+}
+
+// Nome de exibição de um Prospect no CampaignRecipient — prioriza o contato
+// da pessoa (mais natural numa mensagem 1:1) e cai pro nome da arena.
+function displayName(p: { contactName: string | null; arenaName: string }): string {
+  return p.contactName?.trim() || p.arenaName
+}
+
+export async function createCampaign(input: CreateCampaignInput) {
+  const prospects = await prisma.prospect.findMany({
+    where: { status: input.targetStatus },
+    select: { id: true, whatsapp: true, contactName: true, arenaName: true },
+  })
+  if (prospects.length === 0) {
+    throw Object.assign(new Error(`Nenhum prospect com o status "${input.targetStatus}" no momento`), { statusCode: 400 })
+  }
+
+  const campaign = await prisma.campaign.create({
+    data: {
+      name: input.name,
+      messages: JSON.stringify(input.messages),
+      targetStatus: input.targetStatus,
+      delayMinSec: input.delayMinSec,
+      delayMaxSec: input.delayMaxSec,
+      recipients: {
+        create: prospects.map((p) => ({
+          prospectId: p.id,
+          name: displayName(p),
+          phone: p.whatsapp,
+        })),
+      },
+    },
+    include: { recipients: true },
+  })
+  return { ...campaign, messages: input.messages }
+}
+
+export async function deleteCampaign(id: string) {
+  const campaign = await prisma.campaign.findUnique({ where: { id } })
+  if (!campaign) throw notFound('Campanha não encontrada')
+  if (campaign.status === 'RUNNING') {
+    throw conflict('Pause a campanha antes de excluir')
+  }
+  await prisma.campaign.delete({ where: { id } })
+}
+
+export async function startCampaign(id: string) {
+  const campaign = await prisma.campaign.findUnique({ where: { id } })
+  if (!campaign) throw notFound('Campanha não encontrada')
+  if (campaign.status === 'RUNNING') throw conflict('Campanha já está em andamento')
+  if (campaign.status === 'DONE') throw conflict('Campanha já foi concluída')
+
+  const otherRunning = await prisma.campaign.findFirst({ where: { status: 'RUNNING', id: { not: id } } })
+  if (otherRunning) throw conflict(`Outra campanha ("${otherRunning.name}") já está em andamento — pause-a primeiro`)
+
+  const wa = await getWhatsAppStatus()
+  if (wa.status !== 'connected') throw conflict('Conecte o WhatsApp da campanha antes de iniciar')
+
+  const updated = await prisma.campaign.update({ where: { id }, data: { status: 'RUNNING' } })
+  dispatchLoop(id).catch((err) => console.error(`[Campaign] Erro no loop de disparo (campaign=${id}):`, err))
+  return updated
+}
+
+export async function pauseCampaign(id: string) {
+  const campaign = await prisma.campaign.findUnique({ where: { id } })
+  if (!campaign) throw notFound('Campanha não encontrada')
+  if (campaign.status !== 'RUNNING') throw conflict('Campanha não está em andamento')
+  return prisma.campaign.update({ where: { id }, data: { status: 'PAUSED' } })
+}
+
+// Loop de disparo: um destinatário PENDING por vez, com um delay aleatório
+// (entre delayMinSec e delayMaxSec) entre cada envio — dá tempo humano entre
+// mensagens em vez de um disparo em rajada (mais parecido com uso manual do
+// WhatsApp, e evita derrubar a conexão). Reconsulta o status da campanha no
+// banco a cada volta, então uma pausa pedida por outra request para o loop
+// dentro de, no máximo, um ciclo de delay.
+async function dispatchLoop(campaignId: string): Promise<void> {
+  for (;;) {
+    const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } })
+    if (!campaign || campaign.status !== 'RUNNING') return
+
+    const recipient = await prisma.campaignRecipient.findFirst({
+      where: { campaignId, status: 'PENDING' },
+      orderBy: { createdAt: 'asc' },
+    })
+    if (!recipient) {
+      await prisma.campaign.update({ where: { id: campaignId }, data: { status: 'DONE' } })
+      return
+    }
+
+    const messages: string[] = JSON.parse(campaign.messages)
+    const message = messages[Math.floor(Math.random() * messages.length)]
+
+    const baileys = await import('./baileys.service')
+    const result = await baileys.sendMessage(CAMPAIGN_WA_KEY, recipient.phone, message)
+
+    await prisma.campaignRecipient.update({
+      where: { id: recipient.id },
+      data: {
+        status: result.ok ? 'SENT' : 'FAILED',
+        messageUsed: message,
+        sentAt: result.ok ? new Date() : null,
+        error: result.ok ? null : (result.error ?? 'Falha desconhecida'),
+      },
+    })
+
+    const delaySec = campaign.delayMinSec + Math.random() * (campaign.delayMaxSec - campaign.delayMinSec)
+    await new Promise((resolve) => setTimeout(resolve, delaySec * 1000))
+  }
+}
+
+// Retoma campanhas que ficaram RUNNING no banco mas cujo loop em memória se
+// perdeu (reinício do servidor no meio do disparo) — mesmo padrão do
+// auto-reconnect no fim de baileys.service.ts.
+prisma.campaign
+  .findMany({ where: { status: 'RUNNING' }, select: { id: true } })
+  .then((rows) => {
+    for (const row of rows) {
+      dispatchLoop(row.id).catch((err) => console.error(`[Campaign] Erro ao retomar campanha ${row.id}:`, err))
+    }
+  })
+  .catch(() => { /* tabela ainda não migrada — ignora */ })
