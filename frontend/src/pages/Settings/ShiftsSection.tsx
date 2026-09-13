@@ -92,8 +92,11 @@ export function ShiftsSection() {
       }
       const price = d.price.trim() ? Number(d.price) : null
       const promoPrice = d.promoPrice.trim() ? Number(d.promoPrice) : null
-      if (promoPrice !== null && price !== null && promoPrice >= price) {
-        toast.error(`Turno ${SHIFT_LABELS[key]}: valor promocional deve ser menor que o valor do turno`)
+      // A promoção vale pro combo de SHIFT_PROMO_SLOT_COUNT horários do
+      // turno — comparar com o preço de 1 horário só rejeitava até combos
+      // com desconto de verdade (ex.: 2x90=180, promo de 150 é válida).
+      if (promoPrice !== null && price !== null && promoPrice >= price * SHIFT_PROMO_SLOT_COUNT) {
+        toast.error(`Turno ${SHIFT_LABELS[key]}: valor promocional deve ser menor que o valor do turno x ${SHIFT_PROMO_SLOT_COUNT}`)
         return
       }
     }
