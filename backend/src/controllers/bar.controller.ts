@@ -4,6 +4,7 @@ import * as barService from '../services/bar.service'
 import {
   createProductSchema,
   updateProductSchema,
+  addProductPhotoSchema,
   createOrderSchema,
   updateOrderSchema,
   orderStatusSchema,
@@ -72,6 +73,22 @@ export async function deleteProduct(
   reply: FastifyReply,
 ) {
   return reply.send(await barService.deleteProduct(request.params.id))
+}
+
+export async function setProductPhoto(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const input = addProductPhotoSchema.parse(request.body)
+  return reply.status(201).send(await barService.setProductPhoto(request.params.id, input))
+}
+
+export async function removeProductPhoto(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  await barService.removeProductPhoto(request.params.id)
+  return reply.status(204).send()
 }
 
 // Orders

@@ -11,6 +11,11 @@ export const createProductSchema = z.object({
 
 export const updateProductSchema = createProductSchema.partial()
 
+export const addProductPhotoSchema = z.object({
+  data: z.string().min(1, 'Arquivo obrigatório'),
+  mimeType: z.string().min(1, 'Tipo do arquivo obrigatório'),
+})
+
 export const createOrderSchema = z.object({
   number: z.number().int().positive('Número obrigatório'),
   customerName: z.string().min(1, 'Nome do cliente obrigatório'),

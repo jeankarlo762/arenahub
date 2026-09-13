@@ -283,18 +283,27 @@ export default function BarPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                     {items.map((product) => (
                       <div key={product.id} className={`bg-white dark:bg-gray-900 rounded-xl border p-4 flex items-center justify-between gap-3 ${product.active ? 'border-gray-200 dark:border-gray-700' : 'border-gray-100 dark:border-gray-800 opacity-60'}`}>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{product.name}</p>
-                            {!product.active && <span className="text-xs bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 px-1.5 py-0.5 rounded-full shrink-0">Inativo</span>}
-                          </div>
-                          {product.description && <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{product.description}</p>}
-                          <p className="text-base font-bold text-orange-600 mt-1">{formatCurrency(product.price)}</p>
-                          {product.stockQuantity != null && (
-                            <p className={`text-xs mt-0.5 ${product.stockQuantity === 0 ? 'text-red-500 font-medium' : 'text-gray-400 dark:text-gray-500'}`}>
-                              Estoque: {product.stockQuantity}
-                            </p>
+                        <div className="flex items-center gap-3 min-w-0">
+                          {product.photo && (
+                            <img
+                              src={barApi.productPhotoUrl(product.photo.id)}
+                              alt=""
+                              className="w-12 h-12 rounded-lg object-cover shrink-0 border border-gray-100 dark:border-gray-700"
+                            />
                           )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{product.name}</p>
+                              {!product.active && <span className="text-xs bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 px-1.5 py-0.5 rounded-full shrink-0">Inativo</span>}
+                            </div>
+                            {product.description && <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{product.description}</p>}
+                            <p className="text-base font-bold text-orange-600 mt-1">{formatCurrency(product.price)}</p>
+                            {product.stockQuantity != null && (
+                              <p className={`text-xs mt-0.5 ${product.stockQuantity === 0 ? 'text-red-500 font-medium' : 'text-gray-400 dark:text-gray-500'}`}>
+                                Estoque: {product.stockQuantity}
+                              </p>
+                            )}
+                          </div>
                         </div>
                         <div className="flex gap-1 shrink-0">
                           <button onClick={() => { setEditingProduct(product); setProductFormOpen(true) }} className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-orange-500 transition-colors">

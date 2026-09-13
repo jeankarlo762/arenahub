@@ -16,6 +16,8 @@ export async function barRoutes(app: FastifyInstance) {
   app.post('/products', { preHandler: requireAdmin }, barController.createProduct)
   app.put<{ Params: { id: string } }>('/products/:id', { preHandler: requireAdmin }, barController.updateProduct)
   app.delete<{ Params: { id: string } }>('/products/:id', { preHandler: requireAdmin }, barController.deleteProduct)
+  app.post<{ Params: { id: string } }>('/products/:id/photo', { preHandler: requireAdmin }, barController.setProductPhoto)
+  app.delete<{ Params: { id: string } }>('/products/:id/photo', { preHandler: requireAdmin }, barController.removeProductPhoto)
 
   // Stats
   app.get('/stats', { preHandler: requireAdmin }, barController.getBarStats)

@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../config/database'
 import * as courtsApi from '../services/court.service'
+import * as barService from '../services/bar.service'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
@@ -389,6 +390,21 @@ export async function publicRoutes(app: FastifyInstance) {
       // toda resposta — bloqueia o <img> do painel (outro subdomínio) e do
       // link público de carregar essa imagem. Essa rota é intencionalmente
       // pública e feita pra ser embutida em qualquer origem.
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .send(photo.data)
+  })
+
+  // GET /api/public/bar-product-photos/:id — bytes da foto do produto do bar.
+  // Mesmo motivo de /court-photos/:id: o <img> do painel não manda header de
+  // autenticação, então a rota que serve os bytes precisa ser pública.
+  app.get('/bar-product-photos/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const photo = await barService.getProductPhotoRaw(id)
+    if (!photo) return reply.status(404).send({ message: 'Foto não encontrada' })
+
+    return reply
+      .header('Content-Type', photo.mimeType)
+      .header('Cache-Control', 'public, max-age=31536000, immutable')
       .header('Cross-Origin-Resource-Policy', 'cross-origin')
       .send(photo.data)
   })

@@ -357,11 +357,31 @@ model BarProduct {
   active        Boolean        @default(true)
   items         BarOrderItem[]
   promotionItems PromotionItem[]
+  photo         BarProductPhoto?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
   @@index([tenantId])
   @@index([categoryId])
+  @@index([unitId])
+}
+
+// Foto única do produto (500x500 sugerido) — mesmo padrão de CourtPhoto:
+// guardada no próprio banco (bytea), já que o deploy não tem disco
+// persistente. Um produto tem no máximo uma foto (productId único); trocar a
+// foto substitui a linha em vez de acumular, ao contrário da galeria de
+// CourtPhoto/LandingPageAsset (kind=GALLERY).
+model BarProductPhoto {
+  id        String     @id @default(cuid())
+  tenantId  String?
+  unitId    String?
+  productId String     @unique
+  product   BarProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mimeType  String
+  data      Bytes
+  createdAt DateTime   @default(now())
+
+  @@index([tenantId])
   @@index([unitId])
 }
 
