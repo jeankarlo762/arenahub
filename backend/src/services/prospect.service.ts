@@ -1,5 +1,12 @@
 import { prisma } from '../config/database'
-import { CreateProspectInput, UpdateProspectInput } from '../schemas/prospect.schema'
+import { CreateProspectInput, UpdateProspectInput, ImportProspectsInput } from '../schemas/prospect.schema'
+
+// Só dígitos, pra comparar números digitados de formas diferentes (com/sem
+// +55, espaços, traço, DDI) — mesmo padrão usado em outros pontos do sistema
+// que casam telefone (ex.: client.service.ts normalizePhone).
+function normalizePhone(v: string): string {
+  return v.replace(/\D/g, '')
+}
 
 function notFound(message: string) {
   return Object.assign(new Error(message), { statusCode: 404 })
@@ -42,4 +49,29 @@ export async function updateProspectStatus(id: string, status: string) {
 export async function deleteProspect(id: string) {
   await getProspect(id)
   await prisma.prospect.delete({ where: { id } })
+}
+
+// Cria em lote a partir da prévia de importação (planilha) — pula linhas cujo
+// WhatsApp (normalizado) já existe na base, tanto contra prospects já
+// cadastrados quanto entre linhas duplicadas dentro da própria planilha.
+export async function importProspects(input: ImportProspectsInput) {
+  const existing = await prisma.prospect.findMany({ select: { whatsapp: true } })
+  const seen = new Set(existing.map((p) => normalizePhone(p.whatsapp)))
+
+  const toCreate: CreateProspectInput[] = []
+  let skipped = 0
+  for (const row of input.rows) {
+    const key = normalizePhone(row.whatsapp)
+    if (!key || seen.has(key)) {
+      skipped += 1
+      continue
+    }
+    seen.add(key)
+    toCreate.push(row)
+  }
+
+  if (toCreate.length > 0) {
+    await prisma.prospect.createMany({ data: toCreate })
+  }
+  return { created: toCreate.length, skipped }
 }
