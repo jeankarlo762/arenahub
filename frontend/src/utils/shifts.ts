@@ -33,11 +33,15 @@ export function groupSlotsByShift<T extends { shiftKey?: ShiftKey | null }>(
 
 // Preço efetivo de cada horário SELECIONADO, considerando a promoção do
 // turno quando a seleção atual reúne EXATAMENTE 2 horários dele — com 1 ou
-// com 3+, mantém o preço normal.
+// com 3+, mantém o preço normal. `shiftPromoPrice` é o valor TOTAL do combo
+// (não o de um horário só) — divide por SHIFT_PROMO_SLOT_COUNT pra que a
+// soma dos horários selecionados feche exatamente nesse valor (mesma conta
+// de applyShiftPromo no backend, que efetivamente cobra o que é mostrado aqui).
 export function effectivePriceOf(slot: AvailabilitySlot, selectedSlots: AvailabilitySlot[]): number {
   const basePrice = Number(slot.price ?? 0)
   if (!slot.shiftKey || slot.shiftPromoPrice == null) return basePrice
   const countInShift = selectedSlots.filter((s) => s.shiftKey === slot.shiftKey).length
   if (countInShift !== SHIFT_PROMO_SLOT_COUNT) return basePrice
-  return slot.shiftPromoPrice < basePrice ? slot.shiftPromoPrice : basePrice
+  const perSlotPromoPrice = slot.shiftPromoPrice / SHIFT_PROMO_SLOT_COUNT
+  return perSlotPromoPrice < basePrice ? perSlotPromoPrice : basePrice
 }
