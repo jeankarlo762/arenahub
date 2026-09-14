@@ -73,15 +73,24 @@ function serialize(row: ShiftRow): ShiftDTO {
   }
 }
 
+// Preenche com o padrão (ativo, horário padrão, sem preço) qualquer turno
+// que o tenant ainda não salvou — sem isso, um tenant que nunca abriu
+// Configurações → Horários não tem NENHUMA linha na tabela Shift, e
+// `getActiveShifts` (que só lê o banco) devolveria lista vazia, fechando a
+// arena inteira até alguém salvar os turnos manualmente uma vez.
+function fillDefaults(rows: ShiftRow[]): ShiftDTO[] {
+  return SHIFT_KEYS.map((key) => {
+    const row = rows.find((r) => r.key === key)
+    return row ? serialize(row) : defaultShift(key)
+  })
+}
+
 // Lista os 3 turnos (preenchendo com o padrão os que ainda não foram
 // salvos), pro painel de Configurações → Horários.
 export async function getShifts(): Promise<ShiftDTO[]> {
   const tenantId = getTenantId()
   const rows = tenantId ? await prisma.shift.findMany({ where: { tenantId } }) : []
-  return SHIFT_KEYS.map((key) => {
-    const row = rows.find((r) => r.key === key)
-    return row ? serialize(row) : defaultShift(key)
-  })
+  return fillDefaults(rows)
 }
 
 export interface SetShiftsInput {
@@ -141,13 +150,43 @@ export async function saveShifts(shifts: SetShiftsInput[]): Promise<ShiftDTO[]> 
 // contexto de tenant (link público), por isso o tenantId vem explícito.
 export async function getActiveShifts(tenantId: string | null | undefined): Promise<ShiftDTO[]> {
   if (!tenantId) return []
-  const rows = await prisma.shift.findMany({ where: { tenantId, active: true } })
-  const shifts = rows.map(serialize)
+  // Busca as 3 chaves (não só as marcadas active:true no banco) pra poder
+  // preencher com o padrão as que o tenant nunca salvou — daí filtra active
+  // por cima, já com os defaults aplicados.
+  const rows = await prisma.shift.findMany({ where: { tenantId } })
+  const shifts = fillDefaults(rows).filter((s) => s.active)
   // Flag "Intervalo entre reservas" desligada (Configurações → Geral) zera o
   // intervalo de todos os turnos — não afeta preço/promoção/duração, só o
   // buffer entre reservas.
   const { booking_buffer: bookingBufferEnabled } = await getFeatureFlags(tenantId)
   return bookingBufferEnabled ? shifts : shifts.map((s) => ({ ...s, bufferMinutes: 0 }))
+}
+
+// Lê Court.enabledShiftKeys (JSON) — "[]"/inválido = sem restrição (todos os
+// turnos do tenant valem pra essa quadra).
+export function parseEnabledShiftKeys(raw: string): ShiftKey[] {
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((k): k is ShiftKey => SHIFT_KEYS.includes(k))
+  } catch {
+    return []
+  }
+}
+
+// Turnos ativos do tenant, restritos aos que esta quadra atende
+// (Court.enabledShiftKeys) — "[]" (padrão) não restringe nada, todos os
+// turnos ativos do tenant valem. Fonte usada por disponibilidade,
+// precificação e pela checagem de "estabelecimento aberto" quando uma
+// quadra específica está em jogo.
+export async function getShiftsForCourt(
+  tenantId: string | null | undefined,
+  enabledShiftKeysJson: string,
+): Promise<ShiftDTO[]> {
+  const shifts = await getActiveShifts(tenantId)
+  const allowed = parseEnabledShiftKeys(enabledShiftKeysJson)
+  if (allowed.length === 0) return shifts
+  return shifts.filter((s) => allowed.includes(s.key))
 }
 
 // Turno cujo intervalo [startTime, endTime) contém o horário de início do

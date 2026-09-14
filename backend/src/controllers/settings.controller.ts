@@ -5,7 +5,7 @@ import * as timePeriodService from '../services/time-period.service'
 import * as featureFlagsService from '../services/feature-flags.service'
 import { FEATURE_FLAG_KEYS } from '../services/feature-flags.service'
 import * as shiftService from '../services/shift.service'
-import { SHIFT_KEYS } from '../services/shift.service'
+import { SHIFT_KEYS, SHIFT_PROMO_SLOT_COUNT } from '../services/shift.service'
 import { timePeriodSchema, timePeriodIdParamSchema } from '../schemas/time-period.schema'
 import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { z } from 'zod'
@@ -77,8 +77,11 @@ const shiftItemSchema = z.object({
 }).refine((s) => timeToMinutes(s.startTime) < closingTimeToMinutes(s.endTime), {
   message: 'Horário final deve ser depois do inicial',
   path: ['endTime'],
-}).refine((s) => s.promoPrice === null || s.price === null || s.promoPrice < s.price, {
-  message: 'Valor promocional deve ser menor que o valor do turno',
+}).refine((s) => s.promoPrice === null || s.price === null || s.promoPrice < s.price * SHIFT_PROMO_SLOT_COUNT, {
+  // Promoção vale pro combo de SHIFT_PROMO_SLOT_COUNT horários do turno (ver
+  // shift.service.ts) — comparar com o preço de 1 horário só rejeitava até
+  // combos com desconto de verdade.
+  message: `Valor promocional deve ser menor que o valor do turno x ${SHIFT_PROMO_SLOT_COUNT}`,
   path: ['promoPrice'],
 })
 

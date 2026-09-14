@@ -1,0 +1,96 @@
+import api from './axios'
+import type { ProspectStatus } from './prospect.api'
+
+export type CampaignStatus = 'DRAFT' | 'RUNNING' | 'PAUSED' | 'DONE'
+export type RecipientStatus = 'PENDING' | 'SENT' | 'FAILED'
+
+export interface CampaignRecipientCounts {
+  PENDING: number
+  SENT: number
+  FAILED: number
+  total: number
+}
+
+export interface Campaign {
+  id: string
+  name: string
+  messages: string[]
+  targetStatus: ProspectStatus
+  delayMinSec: number
+  delayMaxSec: number
+  status: CampaignStatus
+  createdAt: string
+  updatedAt: string
+  counts: CampaignRecipientCounts
+}
+
+export interface CampaignRecipient {
+  id: string
+  campaignId: string
+  prospectId: string | null
+  name: string
+  phone: string
+  status: RecipientStatus
+  messageUsed: string | null
+  sentAt: string | null
+  error: string | null
+  createdAt: string
+}
+
+export interface CampaignDetail extends Campaign {
+  recipients: CampaignRecipient[]
+}
+
+export interface WhatsAppInfo {
+  status: 'disconnected' | 'connecting' | 'connected'
+  qr: string | null
+}
+
+export async function getWhatsAppStatus(): Promise<WhatsAppInfo> {
+  const res = await api.get<WhatsAppInfo>('/superadmin/campaigns/whatsapp/status')
+  return res.data
+}
+
+export async function connectWhatsApp(): Promise<WhatsAppInfo> {
+  const res = await api.post<WhatsAppInfo>('/superadmin/campaigns/whatsapp/connect')
+  return res.data
+}
+
+export async function disconnectWhatsApp(): Promise<void> {
+  await api.post('/superadmin/campaigns/whatsapp/disconnect')
+}
+
+export async function listCampaigns(): Promise<Campaign[]> {
+  const res = await api.get<Campaign[]>('/superadmin/campaigns')
+  return res.data
+}
+
+export async function getCampaign(id: string): Promise<CampaignDetail> {
+  const res = await api.get<CampaignDetail>(`/superadmin/campaigns/${id}`)
+  return res.data
+}
+
+export async function createCampaign(data: {
+  name: string
+  messages: string[]
+  targetStatus: ProspectStatus
+  delayMinSec: number
+  delayMaxSec: number
+}): Promise<CampaignDetail> {
+  const res = await api.post<CampaignDetail>('/superadmin/campaigns', data)
+  return res.data
+}
+
+export async function deleteCampaign(id: string): Promise<void> {
+  await api.delete(`/superadmin/campaigns/${id}`)
+}
+
+export async function startCampaign(id: string): Promise<Campaign> {
+  const res = await api.post<Campaign>(`/superadmin/campaigns/${id}/start`)
+  return res.data
+}
+
+export async function pauseCampaign(id: string): Promise<Campaign> {
+  const res = await api.post<Campaign>(`/superadmin/campaigns/${id}/pause`)
+  return res.data
+}

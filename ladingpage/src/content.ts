@@ -45,53 +45,73 @@ export const FEATURES = [
     icon: 'Calendar',
     title: 'Agendamento',
     description: 'Agenda visual por quadra, sem conflito de horário.',
+    explanation: 'Cada quadra tem sua própria grade de horários, com status colorido (livre, ocupado, alugado) atualizado na hora. Marca um horário e o ArenaHub bloqueia automaticamente qualquer conflito — sem dois times confirmados no mesmo lugar.',
+    preview: 'agenda',
   },
   {
     icon: 'Receipt',
     title: 'Comandas',
     description: 'Consumo na mesa lançado e fechado em segundos.',
+    explanation: 'Abre uma comanda por cliente ou por quadra, lança os produtos do bar direto do celular e fecha a conta no cartão, PIX ou dinheiro. Tudo cai automaticamente no financeiro — sem papel, sem esquecer de cobrar.',
+    preview: 'receipt',
   },
   {
     icon: 'DollarSign',
     title: 'Financeiro',
     description: 'Entradas, saídas e quem não pagou, na hora.',
+    explanation: 'Painel com o total do período, o que já entrou, o que está pendente e o número de transações — filtrável por dia, semana, mês ou por origem (quadra, bar, mensalista). Exporta pra planilha quando precisar prestar contas.',
+    preview: 'finance',
   },
   {
     icon: 'BarChart2',
     title: 'Relatórios',
     description: 'Ocupação e faturamento pra decidir com dados.',
+    explanation: 'Veja qual quadra fatura mais, qual horário lota primeiro e como o caixa se comportou nos últimos dias. Decide preço, horário nobre e promoção com número, não com achismo.',
+    preview: 'reports',
   },
   {
     icon: 'UtensilsCrossed',
     title: 'Lanchonete e Bar',
     description: 'Comandas do bar integradas ao caixa. Fecha tudo junto, sem erro.',
+    explanation: 'Cadastra os produtos com preço e foto, controla o estoque e lança tudo na mesma comanda do cliente. Na hora de fechar, o bar já está somado com a quadra — um único pagamento, sem conta perdida no fim da noite.',
+    preview: 'bar',
   },
   {
     icon: 'CalendarCheck',
     title: 'Agendamento automático',
     description: 'Cliente reserva sozinho pelo link, sem precisar te chamar.',
+    explanation: 'Você compartilha um link único da sua arena. O cliente escolhe quadra, dia e horário livre, confirma os dados e pronto — a reserva cai direto na sua agenda, sem passar pelo WhatsApp.',
+    preview: 'booking',
   },
   {
     icon: 'MessageCircle',
     title: 'Notificação WhatsApp',
     description: 'Cliente recebe a confirmação da reserva direto no WhatsApp, na hora.',
+    explanation: 'Assim que a reserva é feita (por você ou pelo link público), o cliente recebe a confirmação automaticamente no WhatsApp — com quadra, dia, horário e valor. Menos "vai que ele esquece", menos no-show.',
+    preview: 'whatsapp',
   },
   {
     icon: 'Repeat',
     title: 'Mensalistas',
     description: 'Horário fixo, cobrança recorrente e controle de quem pagou a mensalidade.',
+    explanation: 'Cadastra o cliente fixo com dia e horário da semana, valor da mensalidade e vencimento. O ArenaHub avisa quem está em atraso — sem precisar abrir uma planilha pra lembrar quem já pagou.',
+    preview: 'rentals',
   },
   {
     icon: 'Users',
     title: 'Gestão de clientes',
     description: 'Histórico, contatos e frequência de cada cliente.',
+    explanation: 'Cada cliente vira um cadastro com telefone, histórico de reservas e frequência. Serve pra identificar quem some, quem é fiel e pra quem vale a pena mandar uma promoção.',
+    preview: 'clients',
   },
   {
     icon: 'Tag',
     title: 'Marketing e cupons',
     description: 'Cupons de desconto e promoções por dia ou horário pra lotar sua agenda.',
+    explanation: 'Cria cupons de desconto pro link público e promoções por turno (ex.: 20% na quadra de terça à tarde). O cliente digita o cupom na hora de reservar e o desconto entra automaticamente no total.',
+    preview: 'coupons',
   },
-];
+] as const;
 
 export const BENEFITS = [
   {

@@ -2,7 +2,7 @@ import { prisma } from '../config/database'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { resolveBookingPricing, TimePeriodDTO } from './time-period.service'
-import { getActiveShifts, getBufferForTime } from './shift.service'
+import { getShiftsForCourt, getBufferForTime } from './shift.service'
 import { notifyNewBookingEmail } from './email.service'
 import { findOrCreateClientByPhone } from './client.service'
 import { hasBlockingRentalConflict } from './rental.service'
@@ -146,10 +146,9 @@ export async function createBooking(input: CreateBookingInput) {
       const bookingDate = new Date(input.date + 'T00:00:00')
       const dayOfWeek = bookingDate.getDay()
 
-      // Estabelecimento precisa estar aberto neste dia (horário único da arena)
-      // e o horário pedido precisa caber dentro do funcionamento — "00:00" no
+      // Horário desta quadra (união dos turnos que ela atende) — "00:00" no
       // fechamento é meia-noite (fim do dia), não o início.
-      const hours = await getDayHours(court.tenantId, dayOfWeek)
+      const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
       if (!hours.active) {
         throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
       }
@@ -175,7 +174,7 @@ export async function createBooking(input: CreateBookingInput) {
 
       // O intervalo do TURNO de cada reserva existente (não do novo horário)
       // estende a janela ocupada dela.
-      const shifts = await getActiveShifts(court.tenantId)
+      const shifts = await getShiftsForCourt(court.tenantId, court.enabledShiftKeys)
       const hasConflict = conflicts.some((b) =>
         timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)),
       )
@@ -251,16 +250,16 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
           throw Object.assign(new Error('Quadra não encontrada ou inativa'), { statusCode: 404 })
         }
 
-        let shifts: Awaited<ReturnType<typeof getActiveShifts>> = []
+        let shifts: Awaited<ReturnType<typeof getShiftsForCourt>> = []
         if (court) {
-          const hours = await getDayHours(court.tenantId, dayOfWeek)
+          const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
           if (!hours.active) {
             throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
           }
           if (timeToMinutes(startTime) < timeToMinutes(hours.openTime) || timeToMinutes(endTime) > closingTimeToMinutes(hours.closeTime)) {
             throw Object.assign(new Error('Horário fora do funcionamento do estabelecimento'), { statusCode: 400 })
           }
-          shifts = await getActiveShifts(court.tenantId)
+          shifts = await getShiftsForCourt(court.tenantId, court.enabledShiftKeys)
         }
 
         // Check conflict with active fixed rentals (same as createBooking)
@@ -334,7 +333,7 @@ export async function updateBookingStatus(id: string, status: string) {
           select: { startTime: true, endTime: true },
         })
         const court = await tx.court.findUnique({ where: { id: booking.courtId } })
-        const shifts = await getActiveShifts(court?.tenantId)
+        const shifts = await getShiftsForCourt(court?.tenantId, court?.enabledShiftKeys ?? '[]')
         if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)))) {
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
         }

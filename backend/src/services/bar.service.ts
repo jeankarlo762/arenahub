@@ -33,11 +33,12 @@ export async function listProducts(activeOnly?: boolean) {
   return prisma.barProduct.findMany({
     where: activeOnly !== undefined ? { active: activeOnly } : undefined,
     orderBy: [{ category: 'asc' }, { name: 'asc' }],
+    include: { photo: { select: { id: true } } },
   })
 }
 
 export async function getProduct(id: string) {
-  const p = await prisma.barProduct.findUnique({ where: { id } })
+  const p = await prisma.barProduct.findUnique({ where: { id }, include: { photo: { select: { id: true } } } })
   if (!p) throw Object.assign(new Error('Produto não encontrado'), { statusCode: 404 })
   return p
 }
@@ -85,6 +86,54 @@ export async function deleteProduct(id: string) {
     return prisma.barProduct.update({ where: { id }, data: { active: false } })
   }
   return prisma.barProduct.delete({ where: { id } })
+}
+
+// ─── Foto do produto ─────────────────────────────────────────────────────────
+// Guardada no próprio banco (bytea), mesmo padrão de CourtPhoto — o deploy
+// não tem disco persistente. Só o id trafega no produto; os bytes saem pela
+// rota pública /api/public/bar-product-photos/:id, que o <img> consome direto.
+
+export const MAX_PRODUCT_PHOTO_BYTES = 3 * 1024 * 1024
+const ALLOWED_PRODUCT_PHOTO_MIME = ['image/jpeg', 'image/png', 'image/webp']
+
+export async function setProductPhoto(productId: string, input: { data: string; mimeType: string }) {
+  await getProduct(productId)
+
+  if (!ALLOWED_PRODUCT_PHOTO_MIME.includes(input.mimeType)) {
+    throw Object.assign(new Error('Formato inválido. Use JPG, PNG ou WEBP'), { statusCode: 400 })
+  }
+
+  const buffer = Buffer.from(input.data, 'base64')
+  if (buffer.length === 0) {
+    throw Object.assign(new Error('Arquivo vazio'), { statusCode: 400 })
+  }
+  if (buffer.length > MAX_PRODUCT_PHOTO_BYTES) {
+    throw Object.assign(new Error('Imagem muito grande (máximo 3 MB)'), { statusCode: 400 })
+  }
+
+  // Produto tem no máximo uma foto — apaga a anterior e cria uma nova (em vez
+  // de dar update na linha existente) pra trocar de id. A rota pública serve
+  // essas bytes com Cache-Control: immutable — sobrescrever os bytes de um id
+  // já visto deixaria quem já visitou preso na foto antiga pra sempre.
+  await prisma.barProductPhoto.deleteMany({ where: { productId } })
+  const photo = await prisma.barProductPhoto.create({
+    data: { productId, mimeType: input.mimeType, data: buffer },
+    select: { id: true, mimeType: true, createdAt: true },
+  })
+  return photo
+}
+
+export async function removeProductPhoto(productId: string) {
+  await getProduct(productId)
+  await prisma.barProductPhoto.deleteMany({ where: { productId } })
+}
+
+/** Bytes da foto — usada pela rota pública, sem contexto de tenant. */
+export async function getProductPhotoRaw(photoId: string) {
+  return prisma.barProductPhoto.findUnique({
+    where: { id: photoId },
+    select: { mimeType: true, data: true },
+  })
 }
 
 // ─── Orders ──────────────────────────────────────────────────────────────────

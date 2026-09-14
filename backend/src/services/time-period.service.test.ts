@@ -109,6 +109,8 @@ function shift(overrides: Partial<ShiftDTO> = {}): ShiftDTO {
 }
 
 describe('applyShiftPromo — só prevalece com EXATAMENTE 2 horários selecionados no turno', () => {
+  // shiftPromoPrice é o valor TOTAL do combo de 2 horários (80), não o preço
+  // de um horário só — cada slot recebe metade (40) pra soma fechar em 80.
   const basePricing = {
     price: 100, basePrice: 100, premium: false, promo: false, promoLabel: null,
     periodLabel: null, periodId: null, shiftKey: 'NOITE', shiftPromoPrice: 80, shiftPromoLabel: 'Promo da noite',
@@ -118,9 +120,9 @@ describe('applyShiftPromo — só prevalece com EXATAMENTE 2 horários seleciona
     expect(applyShiftPromo(basePricing, 1).price).toBe(100)
   })
 
-  it('aplica a promoção do turno com exatamente 2 horários selecionados nele', () => {
+  it('aplica a promoção do turno com exatamente 2 horários selecionados nele (metade do combo por slot)', () => {
     const result = applyShiftPromo(basePricing, 2)
-    expect(result.price).toBe(80)
+    expect(result.price).toBe(40)
     expect(result.promo).toBe(true)
     expect(result.promoLabel).toBe('Promo da noite')
   })
@@ -133,6 +135,11 @@ describe('applyShiftPromo — só prevalece com EXATAMENTE 2 horários seleciona
     const withPeriod = { ...basePricing, shiftKey: null }
     expect(applyShiftPromo(withPeriod, 2).price).toBe(100)
   })
+
+  it('não aplica quando o combo custa igual ou mais que 2 horários no preço normal', () => {
+    const noDiscount = { ...basePricing, shiftPromoPrice: 200 } // 200 >= 100*2
+    expect(applyShiftPromo(noDiscount, 2).price).toBe(100)
+  })
 })
 
 describe('resolveBookingPricing com turnos — a promoção só vale pra reserva de EXATAMENTE 2 horários no mesmo turno', () => {
@@ -141,9 +148,9 @@ describe('resolveBookingPricing com turnos — a promoção só vale pra reserva
     expect(pricing.totalPrice).toBe(100)
   })
 
-  it('usa a promoção do turno quando a reserva cobre exatamente 2 horários dentro dele', () => {
+  it('usa a promoção do turno quando a reserva cobre exatamente 2 horários dentro dele (total fecha no combo configurado)', () => {
     const pricing = resolveBookingPricing([], { ...COURT, slotMinutes: 60 }, DAY, '19:00', '21:00', undefined, undefined, [shift()])
-    expect(pricing.totalPrice).toBe(80 + 80)
+    expect(pricing.totalPrice).toBe(80) // 40 + 40 = valor total do combo, não 80+80
   })
 
   it('volta ao preço normal quando a reserva cobre 3 horários do turno', () => {
@@ -160,6 +167,6 @@ describe('resolveBookingPricing com turnos — a promoção só vale pra reserva
   it('shiftCountOverride substitui a contagem natural (uso do envio em lote público)', () => {
     // Corpo de UM horário só, mas o chamador (lote) sabe que há outro no mesmo turno.
     const pricing = resolveBookingPricing([], { ...COURT, slotMinutes: 60 }, DAY, '19:00', '20:00', undefined, undefined, [shift()], 2)
-    expect(pricing.totalPrice).toBe(80)
+    expect(pricing.totalPrice).toBe(40) // metade do combo (80) — o outro horário do lote soma a outra metade
   })
 })

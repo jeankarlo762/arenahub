@@ -18,8 +18,12 @@ export async function sendMessage(tenantId: string, to: string, text: string): P
   // consultar o banco de novo pra achar a mesma linha.
   const cloudConfig = await cloud.getActiveTenantConfig(tenantId)
   if (cloudConfig) {
-    return cloud.sendCloudMessage(tenantId, to, text, cloudConfig)
+    await cloud.sendCloudMessage(tenantId, to, text, cloudConfig)
+    return
   }
   const baileys = await import('./baileys.service')
-  return baileys.sendMessage(tenantId, to, text)
+  // baileys.sendMessage retorna { ok, error } (usado por campaign.service.ts,
+  // que chama o Baileys direto) — esse despachante genérico continua
+  // Promise<void> pra não mudar a assinatura que todo o resto do sistema usa.
+  await baileys.sendMessage(tenantId, to, text)
 }

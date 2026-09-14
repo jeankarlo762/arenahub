@@ -327,13 +327,19 @@ export function resolveSlotPricing(
 // sabe a seleção inteira (disponibilidade não sabe; a reserva pública, que é
 // um intervalo fechado, sabe). Não faz nada se a Faixa já resolveu o preço
 // (shiftKey null).
+//
+// `shiftPromoPrice` é o valor TOTAL do combo (ex.: R$150 pelas 2 horas), não
+// o preço de cada horário — por isso divide por SHIFT_PROMO_SLOT_COUNT antes
+// de aplicar a este slot; somando os `price` de todos os slots do combo dá
+// de volta exatamente o valor configurado. Comparar o total com o preço de
+// UM horário (em vez de 2) rejeitaria até combos com desconto de verdade.
 export function applyShiftPromo(pricing: SlotPricing, countInShift: number): SlotPricing {
   if (!pricing.shiftKey || pricing.shiftPromoPrice === null) return pricing
   if (countInShift !== SHIFT_PROMO_SLOT_COUNT) return pricing
-  if (pricing.shiftPromoPrice >= pricing.price) return pricing
+  if (pricing.shiftPromoPrice >= pricing.price * SHIFT_PROMO_SLOT_COUNT) return pricing
   return {
     ...pricing,
-    price: pricing.shiftPromoPrice,
+    price: pricing.shiftPromoPrice / SHIFT_PROMO_SLOT_COUNT,
     promo: true,
     promoLabel: pricing.shiftPromoLabel,
   }

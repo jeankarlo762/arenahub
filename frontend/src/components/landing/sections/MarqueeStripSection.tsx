@@ -25,7 +25,7 @@ export function MarqueeStripSection({ content }: { content: LandingSectionsConte
   )
 
   return (
-    <div className="w-full overflow-hidden relative z-10" style={{ margin: '5rem 0 -1rem' }} aria-hidden="true">
+    <div className="w-full relative z-10" style={{ margin: '5rem 0 -1rem', overflowX: 'hidden', overflowY: 'visible' }} aria-hidden="true">
       <div
         className="overflow-hidden"
         style={{ background: 'var(--lp-verde)', transform: 'rotate(-1.6deg) scale(1.06)', padding: '.85rem 0' }}

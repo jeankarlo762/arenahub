@@ -1,0 +1,526 @@
+import { useEffect, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
+import {
+  Megaphone, Plus, Play, Pause, Trash2, X, CheckCircle2, Loader2, XCircle,
+  QrCode, Clock, Users, Send,
+} from 'lucide-react'
+import { SuperAdminLayout } from './SuperAdminLayout'
+import { Spinner } from '../../components/ui/Spinner'
+import { Button } from '../../components/ui/Button'
+import { Input } from '../../components/ui/Input'
+import { Select } from '../../components/ui/Select'
+import { Modal } from '../../components/ui/Modal'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { cn } from '../../utils/cn'
+import { errMsg } from '../../utils/apiError'
+import * as campaignApi from '../../api/campaign.api'
+import type { Campaign, CampaignDetail, CampaignStatus, RecipientStatus, WhatsAppInfo } from '../../api/campaign.api'
+import type { ProspectStatus } from '../../api/prospect.api'
+
+const PROSPECT_STATUS_LABEL: Record<ProspectStatus, string> = {
+  PROSPECT: 'Prospect', CONTACTED: 'Contatado', NOT_INTERESTED: 'Sem interesse', CONVERTED: 'Convertido',
+}
+const PROSPECT_STATUS_OPTIONS: ProspectStatus[] = ['PROSPECT', 'CONTACTED', 'NOT_INTERESTED', 'CONVERTED']
+
+const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = {
+  DRAFT: 'Rascunho', RUNNING: 'Em andamento', PAUSED: 'Pausada', DONE: 'Concluída',
+}
+const CAMPAIGN_STATUS_COLOR: Record<CampaignStatus, string> = {
+  DRAFT: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+  RUNNING: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+  PAUSED: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+  DONE: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+}
+const RECIPIENT_STATUS_LABEL: Record<RecipientStatus, string> = {
+  PENDING: 'Pendente', SENT: 'Enviada', FAILED: 'Falhou',
+}
+const RECIPIENT_STATUS_COLOR: Record<RecipientStatus, string> = {
+  PENDING: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400',
+  SENT: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+  FAILED: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
+}
+
+const WA_STATUS_CONFIG = {
+  connected: { label: 'Conectado', color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400', icon: CheckCircle2 },
+  connecting: { label: 'Aguardando QR', color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400', icon: Loader2 },
+  disconnected: { label: 'Desconectado', color: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400', icon: XCircle },
+}
+
+// ── Conexão WhatsApp da campanha (QR, não-oficial) ──────────────────────────
+function WhatsAppConnectionCard() {
+  const [info, setInfo] = useState<WhatsAppInfo>({ status: 'disconnected', qr: null })
+  const [busy, setBusy] = useState(false)
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  async function refresh() {
+    try { setInfo(await campaignApi.getWhatsAppStatus()) } catch { /* ignore */ }
+  }
+  function startPolling() { stopPolling(); pollRef.current = setInterval(refresh, 3000) }
+  function stopPolling() { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null } }
+
+  useEffect(() => {
+    refresh()
+    return () => stopPolling()
+  }, [])
+
+  useEffect(() => {
+    if (info.status === 'connecting') startPolling()
+    else stopPolling()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info.status])
+
+  async function handleConnect() {
+    setBusy(true)
+    try {
+      await campaignApi.connectWhatsApp()
+      await refresh()
+      toast.success('Escaneie o QR Code com o WhatsApp que vai disparar as campanhas')
+    } catch {
+      toast.error('Erro ao iniciar conexão')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleDisconnect() {
+    setBusy(true)
+    try {
+      await campaignApi.disconnectWhatsApp()
+      setInfo({ status: 'disconnected', qr: null })
+      toast.success('WhatsApp desconectado')
+    } catch {
+      toast.error('Erro ao desconectar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const statusCfg = WA_STATUS_CONFIG[info.status]
+  const StatusIcon = statusCfg.icon
+
+  return (
+    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-green-500/10 flex items-center justify-center shrink-0">
+            <QrCode size={18} className="text-green-600 dark:text-green-400" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">WhatsApp da campanha</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500">Conexão não-oficial (QR Code), separada do WhatsApp de cada arena</p>
+          </div>
+        </div>
+        <span className={cn('inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full', statusCfg.color)}>
+          <StatusIcon size={12} className={info.status === 'connecting' ? 'animate-spin' : ''} />
+          {statusCfg.label}
+        </span>
+      </div>
+
+      {info.status === 'connecting' && (
+        <div className="flex flex-col items-center gap-2 py-2">
+          {info.qr ? (
+            <>
+              <img src={info.qr} alt="QR Code WhatsApp" className="w-44 h-44 rounded-lg border border-gray-200 dark:border-gray-700" />
+              <p className="text-xs text-gray-400 dark:text-gray-500">O QR Code expira em ~60s. Atualizando automaticamente...</p>
+            </>
+          ) : (
+            <div className="flex items-center gap-2 py-6">
+              <Spinner size="sm" />
+              <span className="text-sm text-gray-500 dark:text-gray-400">Gerando QR Code...</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div>
+        {info.status === 'connected' ? (
+          <Button variant="secondary" onClick={handleDisconnect} loading={busy}>Desconectar</Button>
+        ) : (
+          <Button onClick={handleConnect} loading={busy} disabled={info.status === 'connecting'}>
+            {info.status === 'connecting' ? 'Aguardando QR Code...' : 'Conectar WhatsApp'}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Formulário de nova campanha ──────────────────────────────────────────────
+function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
+  const [name, setName] = useState('')
+  const [targetStatus, setTargetStatus] = useState<ProspectStatus>('PROSPECT')
+  const [messages, setMessages] = useState<string[]>([''])
+  const [delayMinSec, setDelayMinSec] = useState('5')
+  const [delayMaxSec, setDelayMaxSec] = useState('15')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setName(''); setTargetStatus('PROSPECT'); setMessages(['']); setDelayMinSec('5'); setDelayMaxSec('15')
+    }
+  }, [open])
+
+  function updateMessage(i: number, value: string) {
+    setMessages((prev) => prev.map((m, idx) => (idx === i ? value : m)))
+  }
+  function addMessage() {
+    if (messages.length >= 20) return
+    setMessages((prev) => [...prev, ''])
+  }
+  function removeMessage(i: number) {
+    setMessages((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev))
+  }
+
+  async function handleSubmit() {
+    const cleanMessages = messages.map((m) => m.trim()).filter(Boolean)
+    if (!name.trim()) { toast.error('Nome da campanha obrigatório'); return }
+    if (cleanMessages.length === 0) { toast.error('Informe ao menos uma mensagem'); return }
+    const min = Number(delayMinSec) || 0
+    const max = Number(delayMaxSec) || 0
+    if (min < 1 || max < 1) { toast.error('Delay deve ser de ao menos 1 segundo'); return }
+    if (max < min) { toast.error('O delay máximo deve ser maior ou igual ao mínimo'); return }
+
+    setSaving(true)
+    try {
+      await campaignApi.createCampaign({
+        name: name.trim(), messages: cleanMessages, targetStatus, delayMinSec: min, delayMaxSec: max,
+      })
+      toast.success('Campanha criada')
+      onCreated()
+      onClose()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao criar campanha')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Nova campanha"
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button onClick={handleSubmit} loading={saving}>Criar campanha</Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Input label="Nome da campanha" value={name} onChange={(e) => setName(e.target.value)} placeholder="ex: Reativação setembro" />
+
+        <Select
+          label="Enviar para prospects com status"
+          value={targetStatus}
+          onChange={(e) => setTargetStatus(e.target.value as ProspectStatus)}
+          options={PROSPECT_STATUS_OPTIONS.map((s) => ({ value: s, label: PROSPECT_STATUS_LABEL[s] }))}
+        />
+
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Mensagens (variações)</label>
+            <span className="text-xs text-gray-400 dark:text-gray-500">{messages.length}/20</span>
+          </div>
+          <p className="text-xs text-gray-400 dark:text-gray-500">
+            Cada destinatário recebe uma dessas mensagens, escolhida ao acaso — ex.: "Oi", "Opa", "Olá".
+          </p>
+          <div className="flex flex-col gap-2">
+            {messages.map((msg, i) => (
+              <div key={i} className="flex items-start gap-2">
+                <textarea
+                  value={msg}
+                  onChange={(e) => updateMessage(i, e.target.value)}
+                  placeholder={`Variação ${i + 1}`}
+                  rows={2}
+                  maxLength={1000}
+                  className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+                />
+                {messages.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeMessage(i)}
+                    className="p-2 text-gray-300 hover:text-red-500 transition-colors shrink-0"
+                    title="Remover variação"
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {messages.length < 20 && (
+            <button
+              type="button"
+              onClick={addMessage}
+              className="self-start inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700"
+            >
+              <Plus size={14} /> Adicionar variação
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <Input
+            label="Delay mínimo (segundos)"
+            type="number" min={1} step={1}
+            value={delayMinSec} onChange={(e) => setDelayMinSec(e.target.value)}
+          />
+          <Input
+            label="Delay máximo (segundos)"
+            type="number" min={1} step={1}
+            value={delayMaxSec} onChange={(e) => setDelayMaxSec(e.target.value)}
+          />
+        </div>
+        <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">
+          Intervalo aleatório entre um envio e o próximo, pra não disparar tudo em rajada.
+        </p>
+      </div>
+    </Modal>
+  )
+}
+
+// ── Detalhe/progresso de uma campanha ────────────────────────────────────────
+function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | null; onClose: () => void }) {
+  const [detail, setDetail] = useState<CampaignDetail | null>(null)
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  async function load() {
+    if (!campaignId) return
+    try {
+      const d = await campaignApi.getCampaign(campaignId)
+      setDetail(d)
+      if (d.status !== 'RUNNING' && pollRef.current) {
+        clearInterval(pollRef.current)
+        pollRef.current = null
+      }
+    } catch {
+      toast.error('Erro ao carregar a campanha')
+    }
+  }
+
+  useEffect(() => {
+    setDetail(null)
+    if (!campaignId) return
+    load()
+    pollRef.current = setInterval(load, 4000)
+    return () => { if (pollRef.current) clearInterval(pollRef.current) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaignId])
+
+  return (
+    <Modal open={!!campaignId} onClose={onClose} title={detail?.name ?? 'Campanha'} size="lg" footer={<Button variant="secondary" onClick={onClose}>Fechar</Button>}>
+      {!detail ? (
+        <div className="flex justify-center py-10"><Spinner size="lg" /></div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full', CAMPAIGN_STATUS_COLOR[detail.status])}>
+              {CAMPAIGN_STATUS_LABEL[detail.status]}
+            </span>
+            <span className="text-xs text-gray-400 dark:text-gray-500">
+              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · Delay {detail.delayMinSec}-{detail.delayMaxSec}s
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 py-2">
+              <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{detail.counts.SENT}</p>
+              <p className="text-[11px] text-gray-400 dark:text-gray-500">Enviadas</p>
+            </div>
+            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 py-2">
+              <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{detail.counts.PENDING}</p>
+              <p className="text-[11px] text-gray-400 dark:text-gray-500">Pendentes</p>
+            </div>
+            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 py-2">
+              <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{detail.counts.FAILED}</p>
+              <p className="text-[11px] text-gray-400 dark:text-gray-500">Falharam</p>
+            </div>
+          </div>
+
+          <div className="max-h-96 overflow-y-auto border border-gray-100 dark:border-gray-800 rounded-lg">
+            <table className="w-full">
+              <thead className="sticky top-0 bg-gray-50 dark:bg-gray-800">
+                <tr>
+                  {['Nome', 'WhatsApp', 'Status', 'Mensagem'].map((h) => (
+                    <th key={h} className="text-left px-3 py-2 text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {detail.recipients.map((r) => (
+                  <tr key={r.id} className="border-t border-gray-50 dark:border-gray-800">
+                    <td className="px-3 py-2 text-xs text-gray-800 dark:text-gray-200">{r.name}</td>
+                    <td className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{r.phone}</td>
+                    <td className="px-3 py-2">
+                      <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full', RECIPIENT_STATUS_COLOR[r.status])} title={r.error ?? undefined}>
+                        {RECIPIENT_STATUS_LABEL[r.status]}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-xs text-gray-400 dark:text-gray-500 max-w-[240px] truncate" title={r.messageUsed ?? ''}>{r.messageUsed ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+// ── Página principal ──────────────────────────────────────────────────────────
+export default function CampanhaPage() {
+  const [campaigns, setCampaigns] = useState<Campaign[]>([])
+  const [loading, setLoading] = useState(true)
+  const [formOpen, setFormOpen] = useState(false)
+  const [detailId, setDetailId] = useState<string | null>(null)
+  const [actingId, setActingId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<Campaign | null>(null)
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  async function load() {
+    try {
+      setCampaigns(await campaignApi.listCampaigns())
+    } catch {
+      toast.error('Erro ao carregar campanhas')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    load()
+    // Enquanto alguma campanha estiver em andamento, atualiza a lista pra
+    // refletir o progresso (contagem de enviadas/pendentes) sem recarregar a
+    // página inteira.
+    pollRef.current = setInterval(load, 5000)
+    return () => { if (pollRef.current) clearInterval(pollRef.current) }
+  }, [])
+
+  async function handleStart(campaign: Campaign) {
+    setActingId(campaign.id)
+    try {
+      await campaignApi.startCampaign(campaign.id)
+      toast.success('Campanha iniciada')
+      await load()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao iniciar campanha')
+    } finally {
+      setActingId(null)
+    }
+  }
+
+  async function handlePause(campaign: Campaign) {
+    setActingId(campaign.id)
+    try {
+      await campaignApi.pauseCampaign(campaign.id)
+      toast.success('Campanha pausada')
+      await load()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao pausar campanha')
+    } finally {
+      setActingId(null)
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleting) return
+    try {
+      await campaignApi.deleteCampaign(deleting.id)
+      setCampaigns((prev) => prev.filter((c) => c.id !== deleting.id))
+      toast.success('Campanha excluída')
+      setDeleting(null)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao excluir campanha')
+    }
+  }
+
+  return (
+    <SuperAdminLayout
+      title="Campanha"
+      subtitle="Disparo em massa de WhatsApp pra prospects, com variação de mensagem e delay entre envios"
+      action={<Button onClick={() => setFormOpen(true)}><Plus size={16} /> Nova campanha</Button>}
+    >
+      <div className="flex flex-col gap-6">
+        <WhatsAppConnectionCard />
+
+        {loading ? (
+          <div className="flex justify-center py-16"><Spinner size="lg" /></div>
+        ) : campaigns.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
+            <Megaphone size={40} className="opacity-30" />
+            <p className="text-sm">Nenhuma campanha criada ainda</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {campaigns.map((c) => {
+              const progress = c.counts.total > 0 ? Math.round(((c.counts.SENT + c.counts.FAILED) / c.counts.total) * 100) : 0
+              return (
+                <div key={c.id} className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{c.name}</p>
+                      <p className="text-xs text-gray-400 dark:text-gray-500">
+                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.messages.length} variação(ões) · delay {c.delayMinSec}-{c.delayMaxSec}s
+                      </p>
+                    </div>
+                    <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full shrink-0', CAMPAIGN_STATUS_COLOR[c.status])}>
+                      {CAMPAIGN_STATUS_LABEL[c.status]}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                    <span className="inline-flex items-center gap-1"><Users size={12} /> {c.counts.total} destinatários</span>
+                    <span className="inline-flex items-center gap-1"><Send size={12} /> {c.counts.SENT} enviadas</span>
+                    {c.counts.FAILED > 0 && <span className="inline-flex items-center gap-1 text-red-500"><XCircle size={12} /> {c.counts.FAILED} falharam</span>}
+                    {c.status === 'RUNNING' && <span className="inline-flex items-center gap-1"><Clock size={12} /> em andamento</span>}
+                  </div>
+
+                  <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                    <div className="h-full bg-orange-500 transition-all" style={{ width: `${progress}%` }} />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <button onClick={() => setDetailId(c.id)} className="text-xs font-semibold text-orange-600 hover:text-orange-700">
+                      Ver detalhes
+                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {(c.status === 'DRAFT' || c.status === 'PAUSED') && (
+                        <Button size="sm" onClick={() => handleStart(c)} loading={actingId === c.id}>
+                          <Play size={13} /> Iniciar
+                        </Button>
+                      )}
+                      {c.status === 'RUNNING' && (
+                        <Button size="sm" variant="secondary" onClick={() => handlePause(c)} loading={actingId === c.id}>
+                          <Pause size={13} /> Pausar
+                        </Button>
+                      )}
+                      {c.status !== 'RUNNING' && (
+                        <button onClick={() => setDeleting(c)} className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors" title="Excluir campanha">
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      <NewCampaignModal open={formOpen} onClose={() => setFormOpen(false)} onCreated={load} />
+      <CampaignDetailModal campaignId={detailId} onClose={() => setDetailId(null)} />
+      <ConfirmDialog
+        open={!!deleting}
+        title="Excluir campanha"
+        message={deleting ? `Excluir a campanha "${deleting.name}"? Essa ação não pode ser desfeita.` : ''}
+        confirmLabel="Excluir"
+        onConfirm={confirmDelete}
+        onClose={() => setDeleting(null)}
+      />
+    </SuperAdminLayout>
+  )
+}

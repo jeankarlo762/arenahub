@@ -9,6 +9,7 @@ export interface BarProduct {
   category?: string
   stockQuantity?: number | null
   active: boolean
+  photo?: { id: string } | null
   createdAt: string
   updatedAt: string
 }

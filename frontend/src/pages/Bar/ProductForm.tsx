@@ -1,4 +1,4 @@
-﻿import { useEffect } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -11,6 +11,7 @@ import type { BarProduct } from '../../types/bar'
 import type { BarCategory } from '../../api/bar.api'
 import * as barApi from '../../api/bar.api'
 import { errMsg } from '../../utils/apiError'
+import { ProductPhotoField, type PendingPhoto } from './ProductPhotoField'
 
 const schema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -39,6 +40,8 @@ export function ProductForm({ open, onClose, onSuccess, product, categories = []
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
   })
+  const [pendingPhoto, setPendingPhoto] = useState<PendingPhoto | null>(null)
+  const [savedPhoto, setSavedPhoto] = useState<{ id: string } | null>(null)
 
   useEffect(() => {
     if (open) {
@@ -48,6 +51,8 @@ export function ProductForm({ open, onClose, onSuccess, product, categories = []
             description: product.description ?? '', stockQuantity: product.stockQuantity != null ? String(product.stockQuantity) : '',
           }
         : { name: '', category: '', price: undefined as unknown as number, costPrice: 0, description: '', stockQuantity: '' })
+      setPendingPhoto(null)
+      setSavedPhoto(product?.photo ?? null)
     }
   }, [open, product, reset])
 
@@ -58,7 +63,14 @@ export function ProductForm({ open, onClose, onSuccess, product, categories = []
         await barApi.updateProduct(product.id, { ...data, stockQuantity })
         toast.success('Produto atualizado')
       } else {
-        await barApi.createProduct({ ...data, stockQuantity })
+        const created = await barApi.createProduct({ ...data, stockQuantity })
+        if (pendingPhoto) {
+          try {
+            await barApi.setProductPhoto(created.id, { data: pendingPhoto.data, mimeType: pendingPhoto.mimeType })
+          } catch {
+            toast.error('Produto criado, mas a foto não pôde ser enviada')
+          }
+        }
         toast.success('Produto cadastrado')
       }
       onSuccess()
@@ -81,6 +93,13 @@ export function ProductForm({ open, onClose, onSuccess, product, categories = []
       }
     >
       <div className="flex flex-col gap-4">
+        <ProductPhotoField
+          productId={product?.id}
+          photo={savedPhoto}
+          pending={pendingPhoto}
+          onPendingChange={setPendingPhoto}
+          onPhotoChange={setSavedPhoto}
+        />
         <Input label="Nome" error={errors.name?.message} {...register('name')} placeholder="ex: Refrigerante, Cerveja" />
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Categoria</label>

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -37,6 +38,12 @@ const commonItems = [
   { to: '/comandas',    icon: ClipboardList,   label: 'Comandas',        module: 'comandas' },
 ]
 
+// Cada página monta seu próprio <Layout> (e portanto sua própria <Sidebar>)
+// em vez de um layout persistente com <Outlet> — então a sidebar inteira
+// remonta a cada troca de rota. Sem isso, o scroll do menu voltava pro topo
+// toda vez que o usuário clicava num item mais abaixo na lista.
+let savedNavScrollTop = 0
+
 const adminItems = [
   { to: '/bar',          icon: Beer,           label: 'Bar',             module: 'bar' },
   { to: '/financial',    icon: DollarSign,     label: 'Financeiro',      module: 'financial' },
@@ -52,6 +59,13 @@ export function Sidebar() {
   const { user, refreshToken, clearAuth, hasModule } = useAuthStore()
   const { sidebarOpen, toggleSidebar, darkMode, toggleDarkMode } = useUIStore()
   const navigate = useNavigate()
+  const navRef = useRef<HTMLElement>(null)
+
+  // Restaura o scroll salvo antes do navegador pintar o novo menu — evita o
+  // "pulo" visível pro topo seguido de um salto de volta pra posição certa.
+  useLayoutEffect(() => {
+    if (navRef.current) navRef.current.scrollTop = savedNavScrollTop
+  }, [])
 
   const isAdmin = user?.role === 'ADMIN'
 
@@ -94,7 +108,12 @@ export function Sidebar() {
           {sidebarOpen && <MTLogo size="lg" />}
         </div>
 
-        <nav className="flex-1 py-4 flex flex-col gap-0.5 overflow-y-auto [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: 'none' }}>
+        <nav
+          ref={navRef}
+          onScroll={(e) => { savedNavScrollTop = e.currentTarget.scrollTop }}
+          className="flex-1 py-4 flex flex-col gap-0.5 overflow-y-auto [&::-webkit-scrollbar]:hidden"
+          style={{ scrollbarWidth: 'none' }}
+        >
           {/* Dashboard — sempre visível */}
           <NavLink
             to="/"

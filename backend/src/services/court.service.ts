@@ -4,7 +4,7 @@ import { generateSlots, timeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { resolveSlotPricing, TimePeriodDTO } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
-import { getActiveShifts, findShiftForTime, getBufferForTime } from './shift.service'
+import { getShiftsForCourt, findShiftForTime, getBufferForTime } from './shift.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -180,27 +180,34 @@ export async function getCourtAvailability(courtId: string, date: string, option
   const dateObj = new Date(date + 'T00:00:00')
   const dayOfWeek = dateObj.getDay()
 
-  // Horário do estabelecimento (aplica-se a todas as quadras).
-  const hours = await getDayHours(court.tenantId, dayOfWeek)
+  // Horário desta quadra — a união dos turnos que ela atende
+  // (Court.enabledShiftKeys; "[]" = todos os turnos ativos do tenant).
+  const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
 
   if (!hours.active) {
     return { available: false, reason: 'Estabelecimento fechado neste dia', slots: [] }
   }
+
+  // Turnos (Manhã/Tarde/Noite) que valem pra esta quadra, com preço/promoção próprios.
+  const shifts = await getShiftsForCourt(court.tenantId, court.enabledShiftKeys)
 
   const slotMinutes = court.slotMinutes
   // Passo entre os horários mostrados — pode ser menor que a duração da
   // reserva (ex.: mostrar de 30 em 30 min, cada reserva ocupando 1h). Sem
   // configurar, cai no comportamento de sempre (passo = duração).
   const slotInterval = court.slotInterval ?? slotMinutes
+  // `hours` é a união (menor início ao maior fim) dos turnos ativos — se eles
+  // não forem contíguos (ex.: Manhã até 12:00, Tarde só a partir de 14:00),
+  // esse intervalo cobre o buraco entre os dois. Filtra pra só sobrar horário
+  // que cai de fato dentro de algum turno ativo — sem isso, o buraco vira
+  // horário "solto" (fora de qualquer turno) na grade, sem preço nem grupo.
   const allSlots = generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
+    .filter((slotStart) => findShiftForTime(shifts, slotStart) !== null)
 
   // Faixas de horário foram removidas — preço/promoção agora só vêm dos
-  // Turnos (abaixo). `periods` fica vazio pra não quebrar as assinaturas de
+  // Turnos (acima). `periods` fica vazio pra não quebrar as assinaturas de
   // resolveSlotPricing/resolveBookingPricing, que continuam aceitando-o.
   const periods: TimePeriodDTO[] = []
-
-  // Turnos (Manhã/Tarde/Noite) com preço/promoção próprios.
-  const shifts = await getActiveShifts(court.tenantId)
 
   // Preço individual por horário de início (Configurações → Horários).
   const slotOverrides = await getCourtSlotPriceMap(courtId)
