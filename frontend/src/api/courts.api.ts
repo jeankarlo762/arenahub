@@ -16,12 +16,15 @@ export async function createCourt(data: Partial<Court>): Promise<Court> {
   return res.data
 }
 
-// `enabledShiftKeys` vem da API como JSON string (ver Court), mas o PUT
-// espera um array de chaves — por isso este payload diverge de `Partial<Court>`
-// só nesse campo.
+// `enabledShiftKeys`/`enabledWeekdays` vêm da API como JSON string (ver
+// Court), mas o PUT espera arrays — por isso este payload diverge de
+// `Partial<Court>` só nesses dois campos.
 export async function updateCourt(
   id: string,
-  data: Partial<Omit<Court, 'enabledShiftKeys'>> & { enabledShiftKeys?: ('MANHA' | 'TARDE' | 'NOITE')[] },
+  data: Partial<Omit<Court, 'enabledShiftKeys' | 'enabledWeekdays'>> & {
+    enabledShiftKeys?: ('MANHA' | 'TARDE' | 'NOITE')[]
+    enabledWeekdays?: number[]
+  },
 ): Promise<Court> {
   const res = await api.put<Court>(`/courts/${id}`, data)
   return res.data

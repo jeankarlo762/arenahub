@@ -155,7 +155,7 @@ async function createValidatedPublicBooking(
   try {
     const booking = await prisma.$transaction(async (tx) => {
       // 1) Quadra aberta neste dia e slot dentro do horário dela (turnos que atende)
-      const hours = await getDayHours(tenant.id, dayOfWeek, court.enabledShiftKeys)
+      const hours = await getDayHours(tenant.id, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
       if (!hours.active) {
         throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
       }

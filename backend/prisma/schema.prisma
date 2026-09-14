@@ -130,6 +130,9 @@ model Court {
   // continuam configurados globalmente em Shift — isto só filtra quais
   // valem PRA ESTA quadra.
   enabledShiftKeys String @default("[]")
+  // Dias da semana em que esta quadra funciona — JSON com os índices
+  // (0=Dom..6=Sáb, ex.: '[1,2,3,4,5]'). "[]" (padrão) = todos os dias.
+  enabledWeekdays String @default("[]")
   // Exclusão do ponto de vista do cliente (some de toda tela/lista/link
   // público), sem apagar a linha do banco nem os agendamentos/locações/
   // torneios que a referenciam — preserva relatórios e histórico. `active`

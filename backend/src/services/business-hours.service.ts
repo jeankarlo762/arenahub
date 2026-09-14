@@ -18,19 +18,20 @@ export interface DayHours {
   bufferMinutes: number
 }
 
-// O Horário de funcionamento por dia da semana foi removido — o
-// estabelecimento (ou uma quadra específica, quando `enabledShiftKeys` é
-// informado) fica sempre aberto, todos os dias, dentro da união dos turnos
-// que valem pra ela (Configurações → Horários → Turnos, restringível por
-// quadra em Configurações da quadra). Sem nenhum turno ativo, fica fechado.
-// `dayOfWeek` é ignorado (mantido só pra não mudar a assinatura em quem
-// chama) — turnos valem todo dia da semana igual.
+// O Horário de funcionamento por dia da semana (BusinessHours) foi removido
+// — o estabelecimento (ou uma quadra específica, quando `enabledShiftKeys`/
+// `enabledWeekdays` são informados) fica aberto dentro da união dos turnos
+// que valem pra ela (Configurações → Horários → Turnos), nos dias da semana
+// que ela atende (Configurações da quadra — "[]" = todos os dias). Sem
+// nenhum turno ativo, ou fora dos dias habilitados, fica fechado.
 export async function getDayHours(
   tenantId: string | null | undefined,
-  _dayOfWeek: number,
+  dayOfWeek: number,
   enabledShiftKeys = '[]',
+  enabledWeekdays = '[]',
 ): Promise<{ openTime: string; closeTime: string; active: boolean; bufferMinutes: number }> {
   if (!tenantId) return DEFAULT
+  if (!isWeekdayEnabled(dayOfWeek, enabledWeekdays)) return CLOSED
   const shifts = await getShiftsForCourt(tenantId, enabledShiftKeys)
   if (shifts.length === 0) return CLOSED
 
@@ -51,6 +52,18 @@ export async function getDayHours(
     // shift.service.ts getBufferForTime) — quem checa conflito de horário
     // busca o turno da reserva EXISTENTE e usa o buffer dele, não este valor.
     bufferMinutes: 0,
+  }
+}
+
+// Lê Court.enabledWeekdays (JSON) — "[]"/inválido = sem restrição (todos os
+// dias valem).
+function isWeekdayEnabled(dayOfWeek: number, enabledWeekdaysJson: string): boolean {
+  try {
+    const parsed = JSON.parse(enabledWeekdaysJson)
+    if (!Array.isArray(parsed) || parsed.length === 0) return true
+    return parsed.includes(dayOfWeek)
+  } catch {
+    return true
   }
 }
 

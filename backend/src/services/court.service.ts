@@ -182,7 +182,7 @@ export async function getCourtAvailability(courtId: string, date: string, option
 
   // Horário desta quadra — a união dos turnos que ela atende
   // (Court.enabledShiftKeys; "[]" = todos os turnos ativos do tenant).
-  const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys)
+  const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
 
   if (!hours.active) {
     return { available: false, reason: 'Estabelecimento fechado neste dia', slots: [] }

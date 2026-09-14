@@ -21,6 +21,9 @@ export const updateCourtSchema = createCourtSchema.partial().extend({
   // Quais turnos esta quadra atende — [] = todos os turnos ativos do tenant,
   // sem restrição (comportamento padrão). Vem como array, guardado como JSON.
   enabledShiftKeys: z.array(z.enum(SHIFT_KEYS)).optional().transform((v) => (v ? JSON.stringify(v) : undefined)),
+  // Dias da semana em que esta quadra funciona — [] = todos os dias, sem
+  // restrição. Vem como array (0=Dom..6=Sáb), guardado como JSON.
+  enabledWeekdays: z.array(z.number().int().min(0).max(6)).optional().transform((v) => (v ? JSON.stringify(v) : undefined)),
 })
 
 export const scheduleItemSchema = z.object({

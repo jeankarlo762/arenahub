@@ -148,7 +148,7 @@ export async function createBooking(input: CreateBookingInput) {
 
       // Horário desta quadra (união dos turnos que ela atende) — "00:00" no
       // fechamento é meia-noite (fim do dia), não o início.
-      const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys)
+      const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
       if (!hours.active) {
         throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
       }
@@ -252,7 +252,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
 
         let shifts: Awaited<ReturnType<typeof getShiftsForCourt>> = []
         if (court) {
-          const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys)
+          const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
           if (!hours.active) {
             throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
           }
