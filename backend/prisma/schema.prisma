@@ -124,6 +124,12 @@ model Court {
   // = slotMinutes, um horário por hora cheia). slotMinutes continua sendo a
   // duração de cada reserva e a base do preço.
   slotInterval Int?
+  // Quais turnos (Manhã/Tarde/Noite) esta quadra atende — JSON com as chaves
+  // (ex.: '["TARDE","NOITE"]'). "[]" (padrão) = todos os turnos ativos do
+  // tenant valem, sem restrição. Os turnos em si (horário/preço/promoção)
+  // continuam configurados globalmente em Shift — isto só filtra quais
+  // valem PRA ESTA quadra.
+  enabledShiftKeys String @default("[]")
   // Exclusão do ponto de vista do cliente (some de toda tela/lista/link
   // público), sem apagar a linha do banco nem os agendamentos/locações/
   // torneios que a referenciam — preserva relatórios e histórico. `active`

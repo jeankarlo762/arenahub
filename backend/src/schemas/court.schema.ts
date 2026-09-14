@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { paginationParamsSchema } from '../utils/pagination'
 import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { SHIFT_KEYS } from '../services/shift.service'
 
 export const createCourtSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -17,6 +18,9 @@ export const createCourtSchema = z.object({
 
 export const updateCourtSchema = createCourtSchema.partial().extend({
   active: z.boolean().optional(),
+  // Quais turnos esta quadra atende — [] = todos os turnos ativos do tenant,
+  // sem restrição (comportamento padrão). Vem como array, guardado como JSON.
+  enabledShiftKeys: z.array(z.enum(SHIFT_KEYS)).optional().transform((v) => (v ? JSON.stringify(v) : undefined)),
 })
 
 export const scheduleItemSchema = z.object({

@@ -4,7 +4,7 @@ import { generateSlots, timeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { resolveSlotPricing, TimePeriodDTO } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
-import { getActiveShifts, findShiftForTime, getBufferForTime } from './shift.service'
+import { getShiftsForCourt, findShiftForTime, getBufferForTime } from './shift.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -180,15 +180,16 @@ export async function getCourtAvailability(courtId: string, date: string, option
   const dateObj = new Date(date + 'T00:00:00')
   const dayOfWeek = dateObj.getDay()
 
-  // Horário do estabelecimento (aplica-se a todas as quadras).
-  const hours = await getDayHours(court.tenantId, dayOfWeek)
+  // Horário desta quadra — a união dos turnos que ela atende
+  // (Court.enabledShiftKeys; "[]" = todos os turnos ativos do tenant).
+  const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys)
 
   if (!hours.active) {
     return { available: false, reason: 'Estabelecimento fechado neste dia', slots: [] }
   }
 
-  // Turnos (Manhã/Tarde/Noite) com preço/promoção próprios.
-  const shifts = await getActiveShifts(court.tenantId)
+  // Turnos (Manhã/Tarde/Noite) que valem pra esta quadra, com preço/promoção próprios.
+  const shifts = await getShiftsForCourt(court.tenantId, court.enabledShiftKeys)
 
   const slotMinutes = court.slotMinutes
   // Passo entre os horários mostrados — pode ser menor que a duração da

@@ -1,7 +1,7 @@
 import { prisma, Prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
 import { timeToMinutes, closingTimeToMinutes, minutesToTime } from '../utils/date'
-import { getActiveShifts } from './shift.service'
+import { getShiftsForCourt } from './shift.service'
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6]
 const DEFAULT = { openTime: '08:00', closeTime: '22:00', active: true, bufferMinutes: 0 }
@@ -19,17 +19,19 @@ export interface DayHours {
 }
 
 // O Horário de funcionamento por dia da semana foi removido — o
-// estabelecimento agora fica sempre aberto, todos os dias, dentro da união
-// dos turnos ativos (Configurações → Horários → Turnos). Sem nenhum turno
-// ativo configurado, fica fechado (não há mais um horário padrão a assumir).
+// estabelecimento (ou uma quadra específica, quando `enabledShiftKeys` é
+// informado) fica sempre aberto, todos os dias, dentro da união dos turnos
+// que valem pra ela (Configurações → Horários → Turnos, restringível por
+// quadra em Configurações da quadra). Sem nenhum turno ativo, fica fechado.
 // `dayOfWeek` é ignorado (mantido só pra não mudar a assinatura em quem
 // chama) — turnos valem todo dia da semana igual.
 export async function getDayHours(
   tenantId: string | null | undefined,
   _dayOfWeek: number,
+  enabledShiftKeys = '[]',
 ): Promise<{ openTime: string; closeTime: string; active: boolean; bufferMinutes: number }> {
   if (!tenantId) return DEFAULT
-  const shifts = await getActiveShifts(tenantId)
+  const shifts = await getShiftsForCourt(tenantId, enabledShiftKeys)
   if (shifts.length === 0) return CLOSED
 
   let minStart = Infinity

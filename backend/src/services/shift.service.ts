@@ -150,6 +150,33 @@ export async function getActiveShifts(tenantId: string | null | undefined): Prom
   return bookingBufferEnabled ? shifts : shifts.map((s) => ({ ...s, bufferMinutes: 0 }))
 }
 
+// Lê Court.enabledShiftKeys (JSON) — "[]"/inválido = sem restrição (todos os
+// turnos do tenant valem pra essa quadra).
+export function parseEnabledShiftKeys(raw: string): ShiftKey[] {
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((k): k is ShiftKey => SHIFT_KEYS.includes(k))
+  } catch {
+    return []
+  }
+}
+
+// Turnos ativos do tenant, restritos aos que esta quadra atende
+// (Court.enabledShiftKeys) — "[]" (padrão) não restringe nada, todos os
+// turnos ativos do tenant valem. Fonte usada por disponibilidade,
+// precificação e pela checagem de "estabelecimento aberto" quando uma
+// quadra específica está em jogo.
+export async function getShiftsForCourt(
+  tenantId: string | null | undefined,
+  enabledShiftKeysJson: string,
+): Promise<ShiftDTO[]> {
+  const shifts = await getActiveShifts(tenantId)
+  const allowed = parseEnabledShiftKeys(enabledShiftKeysJson)
+  if (allowed.length === 0) return shifts
+  return shifts.filter((s) => allowed.includes(s.key))
+}
+
 // Turno cujo intervalo [startTime, endTime) contém o horário de início do
 // slot pedido — "00:00" no fim do turno (Noite) é meia-noite (fim do dia),
 // mesma convenção do horário de funcionamento.

@@ -8,7 +8,7 @@ import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
 import { resolveBookingPricing, TimePeriodDTO } from '../services/time-period.service'
-import { getActiveShifts, findShiftForTime, getBufferForTime } from '../services/shift.service'
+import { getActiveShifts, getShiftsForCourt, findShiftForTime, getBufferForTime } from '../services/shift.service'
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
 import { findOrCreateClientByPhone } from '../services/client.service'
@@ -131,9 +131,9 @@ async function createValidatedPublicBooking(
   // Promoções do Marketing que valem nesta quadra/dia entram no mesmo cálculo,
   // para cobrar exatamente o valor que a página exibiu.
   const courtPromotions = await listCourtDiscountPromotions(tenant.id, court.id, body.date)
-  // Turnos (Manhã/Tarde/Noite) — a promoção de cada um só prevalece quando a
-  // reserva cobre exatamente 2 horários dentro dele.
-  const shifts = await getActiveShifts(tenant.id)
+  // Turnos (Manhã/Tarde/Noite) que valem pra esta quadra — a promoção de cada
+  // um só prevalece quando a reserva cobre exatamente 2 horários dentro dele.
+  const shifts = await getShiftsForCourt(tenant.id, court.enabledShiftKeys)
   const pricing = resolveBookingPricing(
     periods, court, dayOfWeek, body.startTime, body.endTime,
     (slotPricing, slotStart) => applyPromotionToSlotPrice(slotPricing, pickPromotionForSlot(courtPromotions, slotStart)),
@@ -154,8 +154,8 @@ async function createValidatedPublicBooking(
 
   try {
     const booking = await prisma.$transaction(async (tx) => {
-      // 1) Estabelecimento aberto neste dia e slot dentro do horário de funcionamento
-      const hours = await getDayHours(tenant.id, dayOfWeek)
+      // 1) Quadra aberta neste dia e slot dentro do horário dela (turnos que atende)
+      const hours = await getDayHours(tenant.id, dayOfWeek, court.enabledShiftKeys)
       if (!hours.active) {
         throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
       }

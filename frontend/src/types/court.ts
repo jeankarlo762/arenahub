@@ -24,6 +24,8 @@ export interface Court {
   slotMinutes: number
   /** Passo entre os horários mostrados (ex.: 30 = a cada meia hora). null = mesmo que a duração (slotMinutes). */
   slotInterval?: number | null
+  /** Turnos que esta quadra atende, como JSON (ex.: '["TARDE","NOITE"]') — "[]" = todos os turnos ativos do tenant, sem restrição. */
+  enabledShiftKeys: string
   photos?: CourtPhoto[]
   schedules: Schedule[]
   _count?: { bookings: number }
