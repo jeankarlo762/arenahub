@@ -2,6 +2,12 @@ import Logo from '../Logo';
 import { LINKS, BRANDS } from '../../content';
 import { useRouter } from '../../router';
 
+const PAGE_PATH: Record<string, string> = {
+  'mk-core': '/mk-core',
+  'mk-scale': '/mk-scale',
+  'mk-sport-store': '/mk-sport-store',
+};
+
 export default function Footer() {
   const year = new Date().getFullYear();
   const { navigate } = useRouter();
@@ -30,17 +36,24 @@ export default function Footer() {
               Operações
             </p>
             <ul className="flex flex-col gap-2.5">
-              {BRANDS.map((b) => (
-                <li key={b.slug}>
-                  {b.href ? (
-                    <a href={b.href} target="_blank" rel="noopener noreferrer" className="text-sm text-white hover:text-white transition-colors">
-                      {b.name}
-                    </a>
-                  ) : (
-                    <span className="text-sm text-white/60">{b.name}</span>
-                  )}
-                </li>
-              ))}
+              {BRANDS.map((b) => {
+                const internalPath = PAGE_PATH[b.slug];
+                return (
+                  <li key={b.slug}>
+                    {internalPath ? (
+                      <button onClick={() => navigate(internalPath)} className="text-sm text-white hover:text-white transition-colors">
+                        {b.name}
+                      </button>
+                    ) : b.href ? (
+                      <a href={b.href} target="_blank" rel="noopener noreferrer" className="text-sm text-white hover:text-white transition-colors">
+                        {b.name}
+                      </a>
+                    ) : (
+                      <span className="text-sm text-white/60">{b.name}</span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
 

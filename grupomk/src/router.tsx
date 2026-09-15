@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-// Roteador minimalista — só 2 páginas (Home / Sobre nós), não justifica
-// adicionar react-router como dependência.
+// Roteador minimalista — poucas páginas fixas, não justifica adicionar
+// react-router como dependência.
 
 interface RouterContextValue {
   path: string;

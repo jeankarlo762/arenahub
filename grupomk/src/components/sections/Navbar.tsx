@@ -5,7 +5,10 @@ import { LINKS } from '../../content';
 import { useRouter } from '../../router';
 
 const NAV_LINKS = [
-  { label: 'Início', path: '/' },
+  { label: 'Apresentação', path: '/' },
+  { label: 'MK Core', path: '/mk-core' },
+  { label: 'MK Scale', path: '/mk-scale' },
+  { label: 'MK Sport Store', path: '/mk-sport-store' },
   { label: 'Sobre nós', path: '/sobre' },
 ];
 

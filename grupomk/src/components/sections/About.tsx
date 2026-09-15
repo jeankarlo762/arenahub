@@ -1,4 +1,5 @@
 import AnimatedSection from '../AnimatedSection';
+import Wordmark from '../Wordmark';
 import { ABOUT, BRANDS } from '../../content';
 
 export default function About() {
@@ -59,12 +60,9 @@ export default function About() {
             {BRANDS.map((brand, i) => (
               <AnimatedSection key={brand.slug} delay={i * 0.06}>
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 p-6 rounded-2xl border border-white/8 bg-white/[0.02]">
-                  <span
-                    className="text-xl font-black italic uppercase w-40 shrink-0"
-                    style={{ fontFamily: '"Archivo", sans-serif', color: brand.accent, letterSpacing: '-0.02em' }}
-                  >
-                    {brand.name}
-                  </span>
+                  <div className="w-40 shrink-0">
+                    <Wordmark brand={brand} size="sm" />
+                  </div>
                   <p className="text-white/60 text-sm leading-relaxed flex-1">{brand.description}</p>
                 </div>
               </AnimatedSection>
