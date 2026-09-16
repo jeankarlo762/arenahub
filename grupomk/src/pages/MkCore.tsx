@@ -75,10 +75,12 @@ export default function MkCore() {
               MK Core — {brand.category}
             </p>
             <h1
-              className="font-black uppercase leading-[1.05]"
+              className="font-black uppercase leading-[1.15]"
               style={{ fontFamily: '"Archivo", sans-serif', fontSize: 'clamp(1.625rem, 2.8vw, 2.25rem)', letterSpacing: '-0.02em', color: PAPER }}
             >
-              {brand.description}
+              <span className="block">Presença Digital</span>
+              <span className="block">Automação com IA</span>
+              <span className="block">Agente IA para atendimento</span>
             </h1>
             <p className="mt-6 text-base md:text-lg max-w-[42rem]" style={{ color: PAPER, lineHeight: 1.7 }}>
               A frente de posicionamento digital do Grupo MK: site, automação e atendimento — pra quem precisa de uma operação online que converte, não só existe.
