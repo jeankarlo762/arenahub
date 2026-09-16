@@ -139,10 +139,10 @@ export interface ResultItem {
 // de divulgar.
 export const RESULTS: ResultItem[] = [
   { brandSlug: 'arenahub', stat: '+45', label: 'clientes ativos', placeholder: false },
-  { brandSlug: 'arenahub', stat: '+35%', label: 'aumento médio de faturamento', placeholder: false },
-  { brandSlug: 'arenahub', stat: '+38%', label: 'menos no-show (controle de inadimplência)', placeholder: false },
-  { brandSlug: 'arenahub', stat: '+82%', label: 'aumento na taxa de ocupação', placeholder: false },
-  { brandSlug: 'arenahub', stat: '-5min', label: 'no tempo médio por agendamento', placeholder: false },
+  { brandSlug: 'arenahub', stat: '+65%', label: 'aumento médio de faturamento', placeholder: false },
+  { brandSlug: 'arenahub', stat: '+89%', label: 'de confirmação de agendamento', placeholder: false },
+  { brandSlug: 'arenahub', stat: '+89%', label: 'ocupação das quadras', placeholder: false },
+  { brandSlug: 'arenahub', stat: '5min', label: 'é o tempo médio para agendamento', placeholder: false },
   { brandSlug: 'mk-core', stat: '+25', label: 'clientes ativos', placeholder: false },
   { brandSlug: 'mk-core', stat: '+80%', label: 'aumento na visibilidade das quadras', placeholder: false },
   { brandSlug: 'mk-core', stat: '+98%', label: 'tempo de resposta reduzido com autoatendimento', placeholder: false },
