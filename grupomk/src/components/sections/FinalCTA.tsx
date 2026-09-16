@@ -4,17 +4,17 @@ import { LINKS } from '../../content';
 
 export default function FinalCTA() {
   return (
-    <section className="py-24 border-t border-white/8" style={{ background: '#0A0A0A' }}>
+    <section className="gm-themed py-24 border-t gm-border" style={{ background: 'var(--gm-bg)' }}>
       <div className="max-w-3xl mx-auto px-4 md:px-6 text-center">
         <AnimatedSection>
           <h2
-            className="text-4xl md:text-5xl font-black italic uppercase text-white leading-tight"
+            className="text-4xl md:text-5xl font-black italic uppercase gm-text leading-tight"
             style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
           >
             Quer saber qual operação<br />
             <span className="text-brand-red">resolve o seu problema?</span>
           </h2>
-          <p className="text-white/70 text-base mt-5">
+          <p className="gm-text-70 text-base mt-5">
             Fala com a gente — te dizemos direto se faz sentido pro seu negócio.
           </p>
           <a

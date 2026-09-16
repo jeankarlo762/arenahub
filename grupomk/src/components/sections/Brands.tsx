@@ -5,6 +5,7 @@ import { BRANDS } from '../../content';
 import { useRouter } from '../../router';
 
 const PAGE_PATH: Record<string, string> = {
+  arenahub: '/arenahub',
   'mk-core': '/mk-core',
   'mk-scale': '/mk-scale',
   'mk-sport-store': '/mk-sport-store',
@@ -14,7 +15,7 @@ export default function Brands() {
   const { navigate } = useRouter();
 
   return (
-    <section id="operacoes" className="py-24" style={{ background: '#0A0A0A' }}>
+    <section id="operacoes" className="gm-themed py-24" style={{ background: 'var(--gm-bg)' }}>
       <div className="max-w-6xl mx-auto px-4 md:px-6">
         <AnimatedSection className="text-center mb-16">
           <span
@@ -24,7 +25,7 @@ export default function Brands() {
             // NOSSAS OPERAÇÕES
           </span>
           <h2
-            className="text-4xl md:text-5xl font-black italic uppercase text-white mt-4 leading-tight"
+            className="text-4xl md:text-5xl font-black italic uppercase gm-text mt-4 leading-tight"
             style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
           >
             Cada operação resolve<br />
@@ -44,11 +45,11 @@ export default function Brands() {
                 <button
                   type="button"
                   onClick={open}
-                  className="group w-full text-left h-full p-7 rounded-2xl border border-white/8 bg-white/[0.02] hover:bg-white/[0.04] transition-all flex flex-col gap-4"
+                  className="group w-full text-left h-full p-7 rounded-2xl border gm-border gm-surface hover:gm-surface-2 transition-all flex flex-col gap-4"
                 >
                   <div className="flex items-center justify-between">
                     <Wordmark brand={brand} size="sm" />
-                    <ArrowUpRight size={20} className="text-white/40 group-hover:text-white transition-colors shrink-0" />
+                    <ArrowUpRight size={20} className="gm-text-40 group-hover:gm-text transition-colors shrink-0" />
                   </div>
                   <span
                     className="text-[10px] uppercase tracking-widest w-fit px-2 py-1 rounded-full"
@@ -56,8 +57,8 @@ export default function Brands() {
                   >
                     {brand.category}
                   </span>
-                  <p className="text-white font-semibold text-sm">{brand.tagline}</p>
-                  <p className="text-white/60 text-sm leading-relaxed">{brand.description}</p>
+                  <p className="gm-text font-semibold text-sm">{brand.tagline}</p>
+                  <p className="gm-text-60 text-sm leading-relaxed">{brand.description}</p>
                 </button>
               </AnimatedSection>
             );

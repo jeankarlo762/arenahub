@@ -1,8 +1,11 @@
 import { RouterProvider, useRouter } from './router';
+import { ThemeProvider } from './theme';
 import Navbar from './components/sections/Navbar';
 import Footer from './components/sections/Footer';
+import FloatingWhatsApp from './components/FloatingWhatsApp';
 import Home from './pages/Home';
 import Sobre from './pages/Sobre';
+import ArenaHub from './pages/ArenaHub';
 import MkCore from './pages/MkCore';
 import MkScale from './pages/MkScale';
 import MkSportStore from './pages/MkSportStore';
@@ -12,6 +15,8 @@ function Pages() {
   switch (path) {
     case '/sobre':
       return <Sobre />;
+    case '/arenahub':
+      return <ArenaHub />;
     case '/mk-core':
       return <MkCore />;
     case '/mk-scale':
@@ -25,10 +30,13 @@ function Pages() {
 
 export default function App() {
   return (
-    <RouterProvider>
-      <Navbar />
-      <Pages />
-      <Footer />
-    </RouterProvider>
+    <ThemeProvider>
+      <RouterProvider>
+        <Navbar />
+        <Pages />
+        <Footer />
+        <FloatingWhatsApp />
+      </RouterProvider>
+    </ThemeProvider>
   );
 }

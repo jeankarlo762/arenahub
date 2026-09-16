@@ -20,7 +20,7 @@ export default function Logo({ size = 'md', onClick }: LogoProps) {
         MK
       </span>
       <span
-        className={`${s.name} font-semibold text-[#F8F8F8]`}
+        className={`${s.name} font-semibold gm-text`}
         style={{ fontFamily: '"Inter", sans-serif' }}
       >
         Grupo MK

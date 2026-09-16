@@ -12,6 +12,52 @@
   --font-mono: "JetBrains Mono", monospace;
 }
 
+/* Tema claro/escuro — aplicado às seções "de apresentação do grupo"
+   (Navbar, Footer, Home, Sobre). As páginas de marca (BrandPage) mantêm
+   sempre o fundo escuro de identidade, independente do tema escolhido. */
+:root {
+  --gm-bg: #0A0A0A;
+  --gm-bg-alt: #0F1012;
+  --gm-surface: rgba(255, 255, 255, 0.02);
+  --gm-surface-2: rgba(255, 255, 255, 0.04);
+  --gm-border: rgba(255, 255, 255, 0.08);
+  --gm-border-strong: rgba(255, 255, 255, 0.15);
+  --gm-border-soft: rgba(255, 255, 255, 0.05);
+  --gm-text: #F8F8F8;
+  --gm-text-70: rgba(248, 248, 248, 0.7);
+  --gm-text-60: rgba(248, 248, 248, 0.6);
+  --gm-text-40: rgba(248, 248, 248, 0.4);
+  --gm-text-30: rgba(248, 248, 248, 0.3);
+  --gm-navbar-bg: rgba(10, 10, 10, 0.9);
+}
+
+:root[data-theme="light"] {
+  --gm-bg: #F8F8F8;
+  --gm-bg-alt: #EFEFEF;
+  --gm-surface: rgba(10, 10, 10, 0.03);
+  --gm-surface-2: rgba(10, 10, 10, 0.05);
+  --gm-border: rgba(10, 10, 10, 0.1);
+  --gm-border-strong: rgba(10, 10, 10, 0.18);
+  --gm-border-soft: rgba(10, 10, 10, 0.08);
+  --gm-text: #0A0A0A;
+  --gm-text-70: rgba(10, 10, 10, 0.7);
+  --gm-text-60: rgba(10, 10, 10, 0.6);
+  --gm-text-40: rgba(10, 10, 10, 0.45);
+  --gm-text-30: rgba(10, 10, 10, 0.35);
+  --gm-navbar-bg: rgba(248, 248, 248, 0.9);
+}
+
+.gm-text { color: var(--gm-text); }
+.gm-text-70 { color: var(--gm-text-70); }
+.gm-text-60 { color: var(--gm-text-60); }
+.gm-text-40 { color: var(--gm-text-40); }
+.gm-text-30 { color: var(--gm-text-30); }
+.gm-border { border-color: var(--gm-border); }
+.gm-border-strong { border-color: var(--gm-border-strong); }
+.gm-border-soft { border-color: var(--gm-border-soft); }
+.gm-surface { background: var(--gm-surface); }
+.gm-surface-2 { background: var(--gm-surface-2); }
+
 * {
   box-sizing: border-box;
 }
@@ -22,11 +68,12 @@ html {
 
 body {
   margin: 0;
-  background-color: #0A0A0A;
-  color: #F8F8F8;
+  background-color: var(--gm-bg);
+  color: var(--gm-text);
   font-family: "Inter", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 #root {

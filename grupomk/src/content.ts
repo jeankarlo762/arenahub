@@ -19,8 +19,10 @@ export interface Brand {
   slug: string;
   name: string;
   /** Estilo do wordmark (imita as duas cores da logo real, enquanto o
-   *  arquivo de imagem não é adicionado — ver public/logos/). */
-  wordmark: { part1: string; part2: string; color1: string; color2: string };
+   *  arquivo de imagem não é adicionado — ver public/logos/). `stroke1`
+   *  contorna a parte 1 (ex.: preto sobre fundo escuro precisa de contorno
+   *  claro pra não sumir). */
+  wordmark: { part1: string; part2: string; color1: string; color2: string; stroke1?: string };
   tagline: string;
   description: string;
   category: string;
@@ -63,7 +65,7 @@ export const BRANDS: Brand[] = [
   {
     slug: 'mk-scale',
     name: 'MK Scale',
-    wordmark: { part1: 'MK', part2: 'Scale', color1: '#0A0A0A', color2: '#E8262F' },
+    wordmark: { part1: 'MK', part2: 'Scale', color1: '#0A0A0A', color2: '#E8262F', stroke1: '#F8F8F8' },
     tagline: 'Tráfego pago e marketing digital',
     description: 'Gestão de tráfego pago (Meta Ads, Google Ads) e marketing digital para escalar aquisição de cliente com previsibilidade.',
     category: 'Meta Ads & Google Ads',
@@ -92,15 +94,25 @@ export interface ResultItem {
   brandSlug: string;
   stat: string;
   label: string;
-  placeholder: true;
+  /** true = número de EXEMPLO, ainda sem dado real por trás. false = número
+   *  já publicado hoje na comunicação real da operação. */
+  placeholder: boolean;
 }
 
-// Resultados de EXEMPLO — troque pelos números reais de cada operação.
+// Resultados por operação. Os marcados como `placeholder: false` já são
+// números reais usados na comunicação atual do ArenaHub (landing page). Os
+// demais são EXEMPLO — troque pelos números reais de cada operação antes
+// de divulgar.
 export const RESULTS: ResultItem[] = [
-  { brandSlug: 'arenahub', stat: '+00%', label: 'aumento médio de ocupação das arenas clientes (exemplo)', placeholder: true },
-  { brandSlug: 'mk-core', stat: '00', label: 'sites/automações entregues (exemplo)', placeholder: true },
-  { brandSlug: 'mk-scale', stat: '00x', label: 'retorno médio sobre investimento em mídia (exemplo)', placeholder: true },
-  { brandSlug: 'mk-sport-store', stat: '00%', label: 'crescimento de vendas no período (exemplo)', placeholder: true },
+  { brandSlug: 'arenahub', stat: '+35%', label: 'aumento médio de faturamento', placeholder: false },
+  { brandSlug: 'arenahub', stat: '38%', label: 'menos no-show (controle de inadimplência)', placeholder: false },
+  { brandSlug: 'arenahub', stat: '00%', label: 'taxa de ocupação das arenas clientes', placeholder: true },
+  { brandSlug: 'arenahub', stat: '00min', label: 'tempo médio por agendamento', placeholder: true },
+  { brandSlug: 'mk-core', stat: '00%', label: 'aumento na visibilidade das quadras', placeholder: true },
+  { brandSlug: 'mk-core', stat: '00%', label: 'tempo de resposta reduzido com autoatendimento', placeholder: true },
+  { brandSlug: 'mk-scale', stat: '00%', label: 'aumento de reconhecimento em redes sociais', placeholder: true },
+  { brandSlug: 'mk-scale', stat: '00%', label: 'aumento de lucro em 3 meses', placeholder: true },
+  { brandSlug: 'mk-sport-store', stat: '00%', label: 'crescimento de vendas no período', placeholder: true },
 ];
 
 export interface Testimonial {
@@ -108,18 +120,29 @@ export interface Testimonial {
   role: string;
   brandSlug: string;
   quote: string;
-  placeholder: true;
+  /** true = depoimento de EXEMPLO. false = depoimento real já usado hoje
+   *  na comunicação da operação. */
+  placeholder: boolean;
 }
 
-// Depoimentos de EXEMPLO — troque pelos depoimentos reais de clientes antes
-// de publicar. Nomes/cargos abaixo são fictícios de propósito.
+// Depoimentos por operação. O(s) do ArenaHub marcados `placeholder: false`
+// já são depoimentos reais usados na landing page atual (anonimizados por
+// tipo de negócio, como já eram lá). Os demais são EXEMPLO — troque pelos
+// depoimentos reais de clientes antes de publicar.
 export const TESTIMONIALS: Testimonial[] = [
   {
-    name: 'Depoimento de exemplo',
-    role: 'Substitua por um cliente real da ArenaHub',
+    name: 'Dono de arena',
+    role: 'Beach tennis',
     brandSlug: 'arenahub',
-    quote: 'Espaço reservado para um depoimento real de um cliente da ArenaHub — troque este texto antes de publicar.',
-    placeholder: true,
+    quote: 'Antes eu vivia no WhatsApp confirmando horário. Com o agendamento automático, o cliente reserva sozinho e eu só apareço pra abrir a quadra.',
+    placeholder: false,
+  },
+  {
+    name: 'Gestora de quadras',
+    role: 'Futebol society',
+    brandSlug: 'arenahub',
+    quote: 'O controle financeiro mudou a rotina. O sistema mostra quem pagou e quem não pagou — sem constrangimento, sem esquecimento.',
+    placeholder: false,
   },
   {
     name: 'Depoimento de exemplo',
@@ -135,10 +158,29 @@ export const TESTIMONIALS: Testimonial[] = [
     quote: 'Espaço reservado para um depoimento real de um cliente da MK Scale — troque este texto antes de publicar.',
     placeholder: true,
   },
+  {
+    name: 'Depoimento de exemplo',
+    role: 'Substitua por um cliente real da MK Sport Store',
+    brandSlug: 'mk-sport-store',
+    quote: 'Espaço reservado para um depoimento real de um cliente da MK Sport Store — troque este texto antes de publicar.',
+    placeholder: true,
+  },
 ];
 
+// Premissa do grupo: trazer tecnologia pra arena e alavancar o resultado
+// dela em 4 frentes, uma por operação.
+export const PREMISE = {
+  statement: 'Nossa premissa é trazer tecnologia para as arenas e alavancar os resultados com gestão, posicionamento, escala e material.',
+  pillars: [
+    { word: 'Gestão', brandSlug: 'arenahub' },
+    { word: 'Posicionamento', brandSlug: 'mk-core' },
+    { word: 'Escala', brandSlug: 'mk-scale' },
+    { word: 'Material', brandSlug: 'mk-sport-store' },
+  ],
+};
+
 export const ABOUT = {
-  mission: 'Construir e operar produtos digitais que resolvem um problema real de quem empreende — da gestão de um negócio físico à presença e aquisição de clientes online.',
+  mission: 'Trazer tecnologia para as arenas esportivas e alavancar o resultado delas em quatro frentes: gestão, posicionamento, escala e material — cada uma resolvida por uma operação do grupo.',
   pillars: [
     { title: 'Produto', description: 'Cada operação do grupo nasce de um problema concreto de um tipo de negócio — não de uma ideia genérica.' },
     { title: 'Execução', description: 'Time enxuto, decisão rápida, entrega contínua — preferimos lançar e melhorar a planejar demais.' },

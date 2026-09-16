@@ -16,13 +16,21 @@ const SIZES = {
 // nome colorido, em itálico bold) enquanto o arquivo de imagem da logo não
 // é adicionado em public/logos/.
 export default function Wordmark({ brand, size = 'lg' }: WordmarkProps) {
-  const { part1, part2, color1, color2 } = brand.wordmark;
+  const { part1, part2, color1, color2, stroke1 } = brand.wordmark;
   return (
     <span
       className={`${SIZES[size]} font-black italic leading-none inline-flex flex-wrap gap-x-3`}
       style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
     >
-      <span style={{ color: color1 }}>{part1}</span>
+      <span
+        style={
+          stroke1
+            ? { color: color1, WebkitTextStroke: `1.5px ${stroke1}`, paintOrder: 'stroke fill' }
+            : { color: color1 }
+        }
+      >
+        {part1}
+      </span>
       <span style={{ color: color2 }}>{part2}</span>
     </span>
   );

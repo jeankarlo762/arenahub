@@ -4,7 +4,7 @@ import { LINKS } from '../../content';
 
 export default function Hero() {
   return (
-    <section className="relative pt-32 pb-20 md:pt-44 md:pb-28 overflow-hidden" style={{ background: '#0A0A0A' }}>
+    <section className="gm-themed relative pt-32 pb-20 md:pt-44 md:pb-28 overflow-hidden" style={{ background: 'var(--gm-bg)' }}>
       <div
         className="absolute -top-32 -right-32 w-[520px] h-[520px] rounded-full opacity-[0.08] blur-3xl"
         style={{ background: '#B80000' }}
@@ -19,13 +19,13 @@ export default function Hero() {
             // GRUPO MK
           </span>
           <h1
-            className="text-5xl md:text-7xl font-black italic uppercase text-white mt-4 leading-[1.05]"
+            className="text-5xl md:text-7xl font-black italic uppercase gm-text mt-4 leading-[1.05]"
             style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
           >
             Quatro operações.<br />
             <span className="text-brand-red">Um só grupo.</span>
           </h1>
-          <p className="text-white/70 text-base md:text-lg max-w-2xl mx-auto mt-6 leading-relaxed">
+          <p className="gm-text-70 text-base md:text-lg max-w-2xl mx-auto mt-6 leading-relaxed">
             Do software que roda a operação de uma arena esportiva ao tráfego pago que enche a agenda de um cliente —
             o Grupo MK constrói e opera produtos digitais de ponta a ponta.
           </p>
