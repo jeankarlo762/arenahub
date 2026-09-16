@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Globe, LayoutTemplate, Bot, Headset, MessageCircle } from 'lucide-react';
+import { Globe, Database, Palette, Bot, Sparkles, Rocket, MessageCircle } from 'lucide-react';
 import AnimatedSection from '../components/AnimatedSection';
 import { BRANDS, RESULTS, TESTIMONIALS, LINKS, accentText, pageBg } from '../content';
 import { useTheme } from '../theme';
@@ -11,22 +11,30 @@ import { useTheme } from '../theme';
 // fixas, pra funcionar em claro e escuro.
 
 const SERVICE_DETAIL: Record<string, { icon: typeof Globe; blurb: string; featured?: boolean }> = {
-  'Sites institucionais': {
-    icon: Globe,
-    blurb: 'A base: presença digital própria, rápida e construída pra representar o negócio — não um template genérico.',
+  'CRMs personalizados': {
+    icon: Database,
+    blurb: 'Sistemas de gestão feitos do zero para o seu processo de vendas, estoque e equipe.',
     featured: true,
   },
-  'Landing pages': {
-    icon: LayoutTemplate,
-    blurb: 'Página focada numa única conversão — campanha, lançamento ou oferta.',
+  'Sites e landing pages': {
+    icon: Globe,
+    blurb: 'Páginas rápidas, bonitas e integradas aos seus sistemas.',
+  },
+  'Identidade visual': {
+    icon: Palette,
+    blurb: 'Logo, paleta e padrão visual para sua marca se destacar.',
   },
   'Automação com IA': {
     icon: Bot,
-    blurb: 'Fluxos que respondem, qualificam e encaminham sem depender de alguém online o tempo todo.',
+    blurb: 'Tarefas repetitivas resolvidas no automático, com mais tempo pra vender.',
   },
-  'Atendimento automatizado': {
-    icon: Headset,
-    blurb: 'Primeiro contato do cliente resolvido na hora, mesmo fora do horário comercial.',
+  'Agentes de IA': {
+    icon: Sparkles,
+    blurb: 'Assistentes inteligentes que atendem, qualificam e ajudam seus clientes.',
+  },
+  'SaaS': {
+    icon: Rocket,
+    blurb: 'Desenvolvimento de plataformas digitais próprias, do conceito ao lançamento.',
   },
 };
 

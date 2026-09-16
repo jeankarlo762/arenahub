@@ -85,7 +85,7 @@ export const BRANDS: Brand[] = [
     tagline: 'Posicionamento digital',
     description: 'Sites, presença digital e automação com IA para negócios que precisam de uma operação online que realmente converte — do site à automação de atendimento.',
     category: 'Sites & automação com IA',
-    services: ['Sites institucionais', 'Landing pages', 'Automação com IA', 'Atendimento automatizado'],
+    services: ['CRMs personalizados', 'Sites e landing pages', 'Identidade visual', 'Automação com IA', 'Agentes de IA', 'SaaS'],
     href: null,
     accent: '#22D3EE',
     accentTextLight: '#0E7490',
