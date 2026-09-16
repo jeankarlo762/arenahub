@@ -30,12 +30,12 @@ export default function Premise() {
               <AnimatedSection key={p.word} delay={i * 0.08}>
                 <button
                   onClick={() => navigate(PAGE_PATH[p.brandSlug])}
-                  className="group w-full h-full flex flex-col items-center gap-2 p-5 rounded-2xl border-2 gm-surface hover:gm-surface-2 transition-all"
+                  className="group w-full h-full flex flex-col items-center gap-2 p-3 sm:p-5 rounded-2xl border-2 gm-surface hover:gm-surface-2 transition-all overflow-hidden"
                   style={{ borderColor: theme === 'light' ? 'rgba(10,10,10,0.65)' : 'rgba(255,255,255,0.25)' }}
                 >
                   <span
-                    className="text-lg font-black italic uppercase group-hover:opacity-80 transition-opacity"
-                    style={{ fontFamily: '"Archivo", sans-serif', color: accentText(brand, theme) }}
+                    className="font-black italic uppercase text-center leading-tight group-hover:opacity-80 transition-opacity"
+                    style={{ fontFamily: '"Archivo", sans-serif', color: accentText(brand, theme), fontSize: 'clamp(0.9rem, 4vw, 1.125rem)' }}
                   >
                     {p.word}
                   </span>

@@ -3,10 +3,12 @@ import AnimatedSection from '../AnimatedSection';
 import { TESTIMONIALS, BRANDS, accentText } from '../../content';
 import { useTheme } from '../../theme';
 
-// Depoimentos por operação — os marcados "exemplo" em content.ts
-// (placeholder: true) ainda não são reais.
+// Depoimentos reais por operação — os marcados "exemplo" em content.ts
+// (placeholder: true) não aparecem aqui até virem depoimentos de verdade.
 export default function Testimonials() {
   const { theme } = useTheme();
+  const real = TESTIMONIALS.filter((t) => !t.placeholder);
+  if (real.length === 0) return null;
 
   return (
     <section id="depoimentos" className="gm-themed py-24 border-t gm-border" style={{ background: 'var(--gm-bg)' }}>
@@ -27,18 +29,15 @@ export default function Testimonials() {
         </AnimatedSection>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {TESTIMONIALS.map((t, i) => {
+          {real.map((t, i) => {
             const brand = BRANDS.find((b) => b.slug === t.brandSlug);
             return (
               <AnimatedSection key={i} delay={i * 0.1}>
-                <div className={`h-full p-6 rounded-2xl border gm-surface flex flex-col gap-4 ${t.placeholder ? 'border-dashed gm-border-strong' : 'gm-border'}`}>
+                <div className="h-full p-6 rounded-2xl border gm-border gm-surface flex flex-col gap-4">
                   <Quote size={22} style={{ color: brand ? accentText(brand, theme) : '#B80000' }} className="opacity-70" />
                   <p className="gm-text-70 text-sm leading-relaxed italic flex-1">"{t.quote}"</p>
                   <div className="pt-3 border-t gm-border">
-                    <p className="text-sm font-semibold gm-text">
-                      {t.name}
-                      {t.placeholder && <span className="gm-example font-normal"> (exemplo)</span>}
-                    </p>
+                    <p className="text-sm font-semibold gm-text">{t.name}</p>
                     <p className="text-xs gm-text-40">{t.role}</p>
                   </div>
                 </div>

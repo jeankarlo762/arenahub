@@ -13,7 +13,7 @@ export default function BrandPage({ slug }: { slug: string }) {
   if (!brand) return null;
 
   const results = RESULTS.filter((r) => r.brandSlug === slug);
-  const testimonials = TESTIMONIALS.filter((t) => t.brandSlug === slug);
+  const testimonials = TESTIMONIALS.filter((t) => t.brandSlug === slug && !t.placeholder);
   const accent = accentText(brand, theme);
 
   return (
