@@ -138,14 +138,18 @@ export interface ResultItem {
 // demais são EXEMPLO — troque pelos números reais de cada operação antes
 // de divulgar.
 export const RESULTS: ResultItem[] = [
+  { brandSlug: 'arenahub', stat: '+45', label: 'clientes ativos', placeholder: false },
   { brandSlug: 'arenahub', stat: '+35%', label: 'aumento médio de faturamento', placeholder: false },
   { brandSlug: 'arenahub', stat: '+38%', label: 'menos no-show (controle de inadimplência)', placeholder: false },
-  { brandSlug: 'arenahub', stat: '+00%', label: 'taxa de ocupação das arenas clientes', placeholder: true },
-  { brandSlug: 'arenahub', stat: '+00min', label: 'tempo médio por agendamento', placeholder: true },
+  { brandSlug: 'arenahub', stat: '+82%', label: 'aumento na taxa de ocupação', placeholder: false },
+  { brandSlug: 'arenahub', stat: '-5min', label: 'no tempo médio por agendamento', placeholder: false },
+  { brandSlug: 'mk-core', stat: '+25', label: 'clientes ativos', placeholder: false },
   { brandSlug: 'mk-core', stat: '+80%', label: 'aumento na visibilidade das quadras', placeholder: false },
   { brandSlug: 'mk-core', stat: '+98%', label: 'tempo de resposta reduzido com autoatendimento', placeholder: false },
+  { brandSlug: 'mk-scale', stat: '+35', label: 'clientes ativos', placeholder: false },
   { brandSlug: 'mk-scale', stat: '+78%', label: 'aumento de reconhecimento em redes sociais', placeholder: false },
   { brandSlug: 'mk-scale', stat: '+68%', label: 'aumento de lucro em 3 meses', placeholder: false },
+  { brandSlug: 'mk-sport-store', stat: '+25', label: 'clientes com o combo MK — contrataram todas as nossas áreas', placeholder: false },
   { brandSlug: 'mk-sport-store', stat: '+45', label: 'arenas clientes', placeholder: false },
   { brandSlug: 'mk-sport-store', stat: '+120', label: 'atletas usando produtos MK Sport', placeholder: false },
 ];
