@@ -44,7 +44,7 @@ export const FEATURES = [
 export const BENEFITS = [
   {
     icon: 'TrendingUp',
-    stat: '+35%',
+    stat: '+65%',
     statLabel: 'de faturamento médio',
     title: 'Mais dinheiro entrando',
     description: 'Quadra vazia é prejuízo. Com agendamento online 24h, o cliente reserva às 23h de sábado sem te chamar — e a agenda amanhece cheia.',
@@ -58,8 +58,8 @@ export const BENEFITS = [
   },
   {
     icon: 'Users',
-    stat: '38%',
-    statLabel: 'menos no-show',
+    stat: '+89%',
+    statLabel: 'de confirmação de agendamento',
     title: 'Horário que não vira prejuízo',
     description: 'Toda reserva fica registrada e o horário ocupado some na hora — acabou o double booking e o buraco na agenda por esquecimento.',
   },
