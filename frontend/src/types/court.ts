@@ -55,10 +55,11 @@ export interface AvailabilitySlot {
   promoLabel?: string | null
   periodLabel?: string | null
   periodId?: string | null
-  /** Turno (Manhã/Tarde/Noite) em que este horário cai, se algum estiver
-   *  configurado e ativo — agrupa a grade e habilita a promoção do turno
-   *  quando 2+ horários dele forem selecionados juntos. */
-  shiftKey?: 'MANHA' | 'TARDE' | 'NOITE' | null
+  /** Turno em que este horário cai, se algum estiver configurado e ativo —
+   *  agrupa a grade e habilita a promoção do turno quando 2+ horários dele
+   *  forem selecionados juntos. */
+  shiftKey?: string | null
+  shiftName?: string | null
   shiftPromoPrice?: number | null
   shiftPromoLabel?: string | null
   booking?: SlotBookingInfo

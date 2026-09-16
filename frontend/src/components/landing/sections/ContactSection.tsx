@@ -5,16 +5,10 @@ import { DEEP_SHADE } from './HeroSection'
 import { TriIcon } from './TriIcon'
 import type { LandingShiftPreview, LandingSectionsContent } from './types'
 
-// Turnos (Manhã/Tarde/Noite) — a arena fica aberta todos os dias da semana,
-// dentro desses horários (ver shift.service.ts no backend).
-const SHIFT_LABELS: Record<LandingShiftPreview['key'], string> = {
-  MANHA: 'Manhã',
-  TARDE: 'Tarde',
-  NOITE: 'Noite',
-}
-
+// Turnos — a arena fica aberta todos os dias da semana, dentro desses
+// horários (ver shift.service.ts no backend).
 function groupShiftHours(shifts: LandingShiftPreview[]): { label: string; value: string }[] {
-  return shifts.map((s) => ({ label: SHIFT_LABELS[s.key], value: `${s.startTime} às ${s.endTime}` }))
+  return shifts.map((s) => ({ label: s.name, value: `${s.startTime} às ${s.endTime}` }))
 }
 
 export function ContactSection({ content }: { content: LandingSectionsContent }) {

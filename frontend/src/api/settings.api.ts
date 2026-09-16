@@ -76,9 +76,11 @@ export async function setTimePeriodActive(id: string, active: boolean): Promise<
   return res.data
 }
 
-// Turnos (Manhã/Tarde/Noite): faixa de horário + preço/promoção próprios.
+// Turnos: criados/editados/excluídos livremente pelo tenant, cada um com
+// faixa de horário e preço/promoção próprios.
 export interface Shift {
-  key: 'MANHA' | 'TARDE' | 'NOITE'
+  key: string
+  name: string
   startTime: string
   endTime: string
   active: boolean
@@ -87,16 +89,28 @@ export interface Shift {
   promoPrice: number | null
   promoLabel: string | null
   bufferMinutes: number
+  sortOrder: number
 }
+
+export type ShiftInput = Omit<Shift, 'key' | 'sortOrder'>
 
 export async function getShifts(): Promise<Shift[]> {
   const res = await api.get<Shift[]>('/settings/shifts')
   return res.data
 }
 
-export async function saveShifts(shifts: Shift[]): Promise<Shift[]> {
-  const res = await api.put<Shift[]>('/settings/shifts', { shifts })
+export async function createShift(input: ShiftInput): Promise<Shift> {
+  const res = await api.post<Shift>('/settings/shifts', input)
   return res.data
+}
+
+export async function updateShift(key: string, input: ShiftInput): Promise<Shift> {
+  const res = await api.put<Shift>(`/settings/shifts/${encodeURIComponent(key)}`, input)
+  return res.data
+}
+
+export async function deleteShift(key: string): Promise<void> {
+  await api.delete(`/settings/shifts/${encodeURIComponent(key)}`)
 }
 
 // Configurações Gerais: liga/desliga funções específicas por módulo

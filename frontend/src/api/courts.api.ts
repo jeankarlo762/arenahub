@@ -22,7 +22,7 @@ export async function createCourt(data: Partial<Court>): Promise<Court> {
 export async function updateCourt(
   id: string,
   data: Partial<Omit<Court, 'enabledShiftKeys' | 'enabledWeekdays'>> & {
-    enabledShiftKeys?: ('MANHA' | 'TARDE' | 'NOITE')[]
+    enabledShiftKeys?: string[]
     enabledWeekdays?: number[]
   },
 ): Promise<Court> {

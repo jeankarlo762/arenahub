@@ -21,10 +21,11 @@ export interface LandingTestimonialPreview {
   author: string
 }
 
-// Turnos (Manhã/Tarde/Noite) ativos — substituem o antigo horário por dia da
-// semana. A arena fica sempre aberta, todos os dias, dentro desses turnos.
+// Turnos ativos — substituem o antigo horário por dia da semana. A arena
+// fica sempre aberta, todos os dias, dentro desses turnos.
 export interface LandingShiftPreview {
-  key: 'MANHA' | 'TARDE' | 'NOITE'
+  key: string
+  name: string
   startTime: string
   endTime: string
 }

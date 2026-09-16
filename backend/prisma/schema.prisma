@@ -244,10 +244,15 @@ model TimePeriod {
 // cliente seleciona 2+ horários dentro dele (ver MIN_SLOTS_FOR_SHIFT_PROMO em
 // shift.service.ts) — com 1 horário só, vale o preço normal do turno (ou da
 // quadra/Faixa, se o turno não tiver preço próprio definido).
-// key: MANHA | TARDE | NOITE
+// key: identificador gerado (cuid) — não é mais um enum fixo; o tenant pode
+// criar/renomear/excluir turnos livremente. Tenants antigos (Manhã/Tarde/
+// Noite) mantêm key='MANHA'/'TARDE'/'NOITE' por compatibilidade, mas isso já
+// não tem significado especial pro app, só histórico.
 model Shift {
   tenantId   String
   key        String
+  // Nome exibido pro turno (ex.: "Manhã", "Happy hour", "Extra sexta à noite").
+  name       String   @default("Turno")
   startTime  String
   endTime    String
   active     Boolean  @default(true)
@@ -260,6 +265,8 @@ model Shift {
   // (removido; o estabelecimento agora fica sempre aberto, todo dia, dentro
   // da união dos turnos ativos).
   bufferMinutes Int @default(0)
+  // Ordem de exibição no painel — turnos novos entram no fim da lista.
+  sortOrder  Int      @default(0)
   updatedAt  DateTime @updatedAt
 
   @@id([tenantId, key])
