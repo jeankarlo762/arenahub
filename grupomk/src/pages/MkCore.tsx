@@ -1,12 +1,14 @@
 import { motion } from 'framer-motion';
 import { Globe, LayoutTemplate, Bot, Headset, MessageCircle } from 'lucide-react';
 import AnimatedSection from '../components/AnimatedSection';
-import { BRANDS, RESULTS, TESTIMONIALS, LINKS } from '../content';
+import { BRANDS, RESULTS, TESTIMONIALS, LINKS, accentText, pageBg } from '../content';
+import { useTheme } from '../theme';
 
 // Página dedicada da MK Core — não usa o template genérico BrandPage.
 // Paleta e copy vêm de content.ts (Brand "mk-core"), tratadas como fonte
-// da verdade: pageBg #060B1A, accent #22D3EE, ctaText #0A0A0A já eram os
-// valores reais gravados ali antes desta página existir.
+// da verdade: pageBg/pageBgLight, accent #22D3EE, ctaText #0A0A0A.
+// Todas as cores abaixo são derivadas do tema ativo (useTheme) em vez de
+// fixas, pra funcionar em claro e escuro.
 
 const SERVICE_DETAIL: Record<string, { icon: typeof Globe; blurb: string; featured?: boolean }> = {
   'Sites institucionais': {
@@ -28,17 +30,29 @@ const SERVICE_DETAIL: Record<string, { icon: typeof Globe; blurb: string; featur
   },
 };
 
-const ACCENT = '#22D3EE';
-const BG = '#060B1A';
-const BG_ALT = '#0B1329';
 const INK = '#0A0A0A';
-const PAPER = '#F8F8F8';
+const ACCENT = '#22D3EE'; // usado só como FUNDO (botão, badge) — mesmo valor nos dois temas
 
 export default function MkCore() {
   const brand = BRANDS.find((b) => b.slug === 'mk-core')!;
   const results = RESULTS.filter((r) => r.brandSlug === 'mk-core');
   const testimonial = TESTIMONIALS.find((t) => t.brandSlug === 'mk-core');
   const services = brand.services.map((s) => ({ name: s, ...SERVICE_DETAIL[s] })).filter((s) => s.icon);
+
+  const { theme } = useTheme();
+  const light = theme === 'light';
+  const BG = pageBg(brand, theme);
+  const BG_ALT = light ? '#FFFFFF' : '#0B1329';
+  const PAPER = light ? '#0A0A0A' : '#F8F8F8';
+  const ACCENT_TEXT = accentText(brand, theme);
+  const BORDER = light ? 'rgba(10,10,10,0.1)' : 'rgba(255,255,255,0.06)';
+  const TEXT_60 = light ? 'rgba(10,10,10,0.62)' : 'rgba(248,248,248,0.6)';
+  const TEXT_55 = light ? 'rgba(10,10,10,0.58)' : 'rgba(248,248,248,0.55)';
+  const TEXT_40 = light ? 'rgba(10,10,10,0.45)' : 'rgba(248,248,248,0.4)';
+  const SKEL_1 = light ? 'rgba(10,10,10,0.14)' : 'rgba(255,255,255,0.1)';
+  const SKEL_2 = light ? 'rgba(10,10,10,0.07)' : 'rgba(255,255,255,0.05)';
+  const SKEL_3 = light ? 'rgba(10,10,10,0.06)' : 'rgba(255,255,255,0.04)';
+  const DOT = light ? 'rgba(10,10,10,0.18)' : 'rgba(248,248,248,0.15)';
 
   return (
     <div style={{ background: BG, color: PAPER }}>
@@ -56,17 +70,17 @@ export default function MkCore() {
           >
             <p
               className="text-sm font-medium mb-5"
-              style={{ color: ACCENT, fontFamily: '"Inter", sans-serif' }}
+              style={{ color: ACCENT_TEXT, fontFamily: '"Inter", sans-serif' }}
             >
               MK Core — {brand.category}
             </p>
             <h1
               className="font-black uppercase leading-[1.05]"
-              style={{ fontFamily: '"Archivo", sans-serif', fontSize: 'clamp(2.25rem, 4.5vw, 3.5rem)', letterSpacing: '-0.02em', color: PAPER }}
+              style={{ fontFamily: '"Archivo", sans-serif', fontSize: 'clamp(1.625rem, 2.8vw, 2.25rem)', letterSpacing: '-0.02em', color: PAPER }}
             >
               {brand.description}
             </h1>
-            <p className="mt-6 text-base md:text-lg max-w-[42rem]" style={{ color: 'rgba(248,248,248,0.65)', lineHeight: 1.7 }}>
+            <p className="mt-6 text-base md:text-lg max-w-[42rem]" style={{ color: PAPER, lineHeight: 1.7 }}>
               A frente de posicionamento digital do Grupo MK: site, automação e atendimento — pra quem precisa de uma operação online que converte, não só existe.
             </p>
             <motion.a
@@ -92,22 +106,22 @@ export default function MkCore() {
           >
             <div
               className="rounded-xl overflow-hidden border"
-              style={{ background: BG_ALT, borderColor: 'rgba(34,211,238,0.18)', boxShadow: `0 30px 60px -20px rgba(6,11,26,0.8)` }}
+              style={{ background: BG_ALT, borderColor: light ? 'rgba(14,116,144,0.25)' : 'rgba(34,211,238,0.18)', boxShadow: light ? '0 30px 60px -25px rgba(10,10,10,0.25)' : '0 30px 60px -20px rgba(6,11,26,0.8)' }}
             >
-              <div className="flex items-center gap-1.5 px-4 py-3 border-b" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-                <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'rgba(248,248,248,0.15)' }} />
-                <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'rgba(248,248,248,0.15)' }} />
-                <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'rgba(248,248,248,0.15)' }} />
-                <div className="ml-3 flex-1 h-5 rounded" style={{ background: 'rgba(255,255,255,0.04)' }} />
+              <div className="flex items-center gap-1.5 px-4 py-3 border-b" style={{ borderColor: BORDER }}>
+                <span className="w-2.5 h-2.5 rounded-full" style={{ background: DOT }} />
+                <span className="w-2.5 h-2.5 rounded-full" style={{ background: DOT }} />
+                <span className="w-2.5 h-2.5 rounded-full" style={{ background: DOT }} />
+                <div className="ml-3 flex-1 h-5 rounded" style={{ background: SKEL_3 }} />
               </div>
               <div className="p-6 flex flex-col gap-3">
-                <div className="h-4 w-2/3 rounded" style={{ background: 'rgba(255,255,255,0.1)' }} />
-                <div className="h-3 w-full rounded" style={{ background: 'rgba(255,255,255,0.05)' }} />
-                <div className="h-3 w-5/6 rounded" style={{ background: 'rgba(255,255,255,0.05)' }} />
+                <div className="h-4 w-2/3 rounded" style={{ background: SKEL_1 }} />
+                <div className="h-3 w-full rounded" style={{ background: SKEL_2 }} />
+                <div className="h-3 w-5/6 rounded" style={{ background: SKEL_2 }} />
                 <div className="grid grid-cols-3 gap-2 mt-2">
-                  <div className="h-14 rounded" style={{ background: 'rgba(255,255,255,0.05)' }} />
-                  <div className="h-14 rounded" style={{ background: 'rgba(255,255,255,0.05)' }} />
-                  <div className="h-14 rounded" style={{ background: 'rgba(255,255,255,0.05)' }} />
+                  <div className="h-14 rounded" style={{ background: SKEL_2 }} />
+                  <div className="h-14 rounded" style={{ background: SKEL_2 }} />
+                  <div className="h-14 rounded" style={{ background: SKEL_2 }} />
                 </div>
               </div>
             </div>
@@ -115,14 +129,14 @@ export default function MkCore() {
             {/* Bolha de automação */}
             <motion.div
               className="absolute -bottom-5 -left-5 flex items-center gap-2.5 pl-3 pr-4 py-2.5 rounded-full border"
-              style={{ background: BG, borderColor: 'rgba(34,211,238,0.35)', boxShadow: `0 12px 30px -10px rgba(34,211,238,0.35)` }}
+              style={{ background: BG_ALT, borderColor: light ? 'rgba(14,116,144,0.35)' : 'rgba(34,211,238,0.35)', boxShadow: '0 12px 30px -10px rgba(34,211,238,0.35)' }}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.9 }}
             >
               <span className="relative flex w-2 h-2">
-                <span className="absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping" style={{ background: ACCENT }} />
-                <span className="relative inline-flex rounded-full w-2 h-2" style={{ background: ACCENT }} />
+                <span className="absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping" style={{ background: ACCENT_TEXT }} />
+                <span className="relative inline-flex rounded-full w-2 h-2" style={{ background: ACCENT_TEXT }} />
               </span>
               <span className="text-xs font-medium" style={{ color: PAPER, fontFamily: '"Inter", sans-serif' }}>
                 Atendimento automático ativo
@@ -133,7 +147,7 @@ export default function MkCore() {
       </section>
 
       {/* O que fazemos — lista editorial com hierarquia, não grid de cards iguais */}
-      <section className="py-20 border-t" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+      <section className="py-20 border-t" style={{ borderColor: BORDER }}>
         <div className="max-w-4xl mx-auto px-4 md:px-6">
           <AnimatedSection>
             <h2
@@ -151,17 +165,17 @@ export default function MkCore() {
                 <AnimatedSection key={s.name} delay={i * 0.05}>
                   <div
                     className={`flex items-start gap-5 py-6 ${i > 0 ? 'border-t' : ''}`}
-                    style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+                    style={{ borderColor: BORDER }}
                   >
                     <div
                       className="shrink-0 flex items-center justify-center rounded-lg"
                       style={{
                         width: s.featured ? 56 : 44,
                         height: s.featured ? 56 : 44,
-                        background: s.featured ? ACCENT : 'rgba(34,211,238,0.1)',
+                        background: s.featured ? ACCENT : (light ? 'rgba(14,116,144,0.12)' : 'rgba(34,211,238,0.1)'),
                       }}
                     >
-                      <Icon size={s.featured ? 26 : 20} style={{ color: s.featured ? INK : ACCENT }} />
+                      <Icon size={s.featured ? 26 : 20} style={{ color: s.featured ? INK : ACCENT_TEXT }} />
                     </div>
                     <div>
                       <h3
@@ -174,7 +188,7 @@ export default function MkCore() {
                       >
                         {s.name}
                       </h3>
-                      <p className="max-w-[42rem]" style={{ color: 'rgba(248,248,248,0.6)', lineHeight: 1.7, fontSize: s.featured ? '1rem' : '0.9375rem' }}>
+                      <p className="max-w-[42rem]" style={{ color: TEXT_60, lineHeight: 1.7, fontSize: s.featured ? '1rem' : '0.9375rem' }}>
                         {s.blurb}
                       </p>
                     </div>
@@ -188,38 +202,38 @@ export default function MkCore() {
 
       {/* Prova — resultados + depoimento num bloco assimétrico só, peso por credibilidade */}
       {(results.length > 0 || testimonial) && (
-        <section className="py-20 border-t" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        <section className="py-20 border-t" style={{ borderColor: BORDER }}>
           <div className="max-w-4xl mx-auto px-4 md:px-6">
             <AnimatedSection className="grid md:grid-cols-[0.9fr_1.1fr] gap-8 items-stretch">
               {results.length > 0 && (
-                <div className="flex flex-col justify-center gap-8 p-8 rounded-xl" style={{ background: BG_ALT }}>
+                <div className="flex flex-col justify-center gap-8 p-8 rounded-xl border" style={{ background: BG_ALT, borderColor: BORDER }}>
                   {results.map((r) => (
                     <div key={r.label}>
                       <p
                         className="font-black leading-none"
-                        style={{ fontFamily: '"Archivo", sans-serif', fontSize: '2.75rem', color: ACCENT }}
+                        style={{ fontFamily: '"Archivo", sans-serif', fontSize: '2.75rem', color: ACCENT_TEXT }}
                       >
                         {r.stat}
                       </p>
-                      <p className="text-sm mt-2" style={{ color: 'rgba(248,248,248,0.55)' }}>
+                      <p className="text-sm mt-2" style={{ color: TEXT_55 }}>
                         {r.label}
-                        {r.placeholder && <span style={{ color: 'rgba(251,191,36,0.75)' }}> (exemplo)</span>}
+                        {r.placeholder && <span className="gm-example"> (exemplo)</span>}
                       </p>
                     </div>
                   ))}
                 </div>
               )}
               {testimonial && (
-                <div className="p-8 rounded-xl flex flex-col justify-center gap-5" style={{ background: BG_ALT }}>
+                <div className="p-8 rounded-xl flex flex-col justify-center gap-5 border" style={{ background: BG_ALT, borderColor: BORDER }}>
                   <p className="text-lg md:text-xl leading-relaxed" style={{ color: PAPER, fontStyle: 'italic' }}>
                     "{testimonial.quote}"
                   </p>
                   <div>
                     <p className="text-sm font-semibold" style={{ color: PAPER }}>
                       {testimonial.name}
-                      {testimonial.placeholder && <span style={{ color: 'rgba(251,191,36,0.75)', fontWeight: 400 }}> (exemplo)</span>}
+                      {testimonial.placeholder && <span className="gm-example" style={{ fontWeight: 400 }}> (exemplo)</span>}
                     </p>
-                    <p className="text-xs mt-0.5" style={{ color: 'rgba(248,248,248,0.4)' }}>{testimonial.role}</p>
+                    <p className="text-xs mt-0.5" style={{ color: TEXT_40 }}>{testimonial.role}</p>
                   </div>
                 </div>
               )}
@@ -229,12 +243,12 @@ export default function MkCore() {
       )}
 
       {/* CTA final — barra compacta, não repete o hero */}
-      <section className="py-16 border-t" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+      <section className="py-16 border-t" style={{ borderColor: BORDER }}>
         <div className="max-w-4xl mx-auto px-4 md:px-6">
           <AnimatedSection>
             <div
-              className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 p-8 md:p-10 rounded-xl"
-              style={{ background: `linear-gradient(120deg, ${BG_ALT}, ${BG})` }}
+              className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 p-8 md:p-10 rounded-xl border"
+              style={{ background: light ? `linear-gradient(120deg, #FFFFFF, ${BG})` : `linear-gradient(120deg, ${BG_ALT}, ${BG})`, borderColor: BORDER }}
             >
               <div>
                 <h2
@@ -243,7 +257,7 @@ export default function MkCore() {
                 >
                   Quer sua operação online convertendo de verdade?
                 </h2>
-                <p className="mt-2 text-sm md:text-base" style={{ color: 'rgba(248,248,248,0.6)' }}>
+                <p className="mt-2 text-sm md:text-base" style={{ color: TEXT_60 }}>
                   Conte o que sua empresa precisa — site, automação ou atendimento — e a gente diz o caminho certo.
                 </p>
               </div>

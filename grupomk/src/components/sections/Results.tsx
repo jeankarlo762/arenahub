@@ -1,15 +1,17 @@
-import { AlertTriangle } from 'lucide-react';
 import AnimatedSection from '../AnimatedSection';
-import { RESULTS, BRANDS } from '../../content';
+import { RESULTS, BRANDS, accentText } from '../../content';
+import { useTheme } from '../../theme';
 
-// Seção de resultados por operação — os números abaixo são PLACEHOLDER
-// (ver content.ts). Ficam marcados como "exemplo" na própria tela de
-// propósito, até serem substituídos pelos números reais de cada operação.
+// Seção de resultados por operação, uma coluna por marca — os números
+// marcados "exemplo" em content.ts (placeholder: true) ainda não são
+// reais; os demais já são números publicados hoje pela operação.
 export default function Results() {
+  const { theme } = useTheme();
+
   return (
     <section className="gm-themed py-24 border-t gm-border" style={{ background: 'var(--gm-bg)' }}>
       <div className="max-w-6xl mx-auto px-4 md:px-6">
-        <AnimatedSection className="text-center mb-10">
+        <AnimatedSection className="text-center mb-14">
           <span
             className="text-xs text-brand-red uppercase tracking-widest"
             style={{ fontFamily: '"JetBrains Mono", monospace' }}
@@ -25,37 +27,40 @@ export default function Results() {
           </h2>
         </AnimatedSection>
 
-        <AnimatedSection delay={0.1} className="max-w-xl mx-auto mb-12 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
-          <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
-          <p className="text-xs text-amber-200/90 leading-relaxed">
-            Números marcados "exemplo" ainda não são reais — substitua pelo resultado real de cada operação antes de divulgar.
-          </p>
-        </AnimatedSection>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {RESULTS.map((r, i) => {
-            const brand = BRANDS.find((b) => b.slug === r.brandSlug);
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {BRANDS.map((brand, i) => {
+            const results = RESULTS.filter((r) => r.brandSlug === brand.slug);
+            if (results.length === 0) return null;
             return (
-              <AnimatedSection key={`${r.brandSlug}-${i}`} delay={i * 0.05}>
-                <div className="text-center p-5 rounded-xl border gm-border gm-surface h-full flex flex-col justify-between gap-2">
-                  <div>
-                    <p
-                      className="text-3xl md:text-4xl font-black italic"
-                      style={{ fontFamily: '"Archivo", sans-serif', color: brand?.accent ?? '#B80000' }}
+              <AnimatedSection key={brand.slug} delay={i * 0.08}>
+                <div className="h-full rounded-xl border gm-border gm-surface overflow-hidden flex flex-col">
+                  <div className="px-4 py-3 border-b gm-border">
+                    <span
+                      className="text-[10px] uppercase tracking-widest font-semibold"
+                      style={{ fontFamily: '"JetBrains Mono", monospace', color: accentText(brand, theme) }}
                     >
-                      {r.stat}
-                    </p>
-                    <p className="gm-text-60 text-xs mt-2 leading-snug">
-                      {r.label}
-                      {r.placeholder && <span className="text-amber-400/80"> (exemplo)</span>}
-                    </p>
+                      {brand.name}
+                    </span>
                   </div>
-                  <span
-                    className="text-[9px] uppercase tracking-widest gm-text-30 mt-2"
-                    style={{ fontFamily: '"JetBrains Mono", monospace' }}
-                  >
-                    {brand?.name}
-                  </span>
+                  <div className="flex flex-col flex-1">
+                    {results.map((r, j) => (
+                      <div
+                        key={r.label}
+                        className={`p-4 text-center flex-1 flex flex-col justify-center ${j > 0 ? 'border-t gm-border' : ''}`}
+                      >
+                        <p
+                          className="text-2xl md:text-3xl font-black italic"
+                          style={{ fontFamily: '"Archivo", sans-serif', color: accentText(brand, theme) }}
+                        >
+                          {r.stat}
+                        </p>
+                        <p className="gm-text-60 text-xs mt-2 leading-snug">
+                          {r.label}
+                          {r.placeholder && <span className="gm-example"> (exemplo)</span>}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </AnimatedSection>
             );

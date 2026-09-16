@@ -22,7 +22,19 @@ export interface Brand {
    *  arquivo de imagem não é adicionado — ver public/logos/). `stroke1`
    *  contorna a parte 1 (ex.: preto sobre fundo escuro precisa de contorno
    *  claro pra não sumir). */
-  wordmark: { part1: string; part2: string; color1: string; color2: string; stroke1?: string };
+  wordmark: {
+    part1: string;
+    part2: string;
+    color1: string;
+    color2: string;
+    stroke1?: string;
+    /** Variantes pro tema claro. Sem elas, cai no valor do tema escuro —
+     *  o que quebra pra marcas com part1/part2 claros (branco), por isso
+     *  arenahub/mk-core/mk-sport-store definem a sua. */
+    color1Light?: string;
+    color2Light?: string;
+    stroke1Light?: string;
+  };
   tagline: string;
   description: string;
   category: string;
@@ -31,15 +43,31 @@ export interface Brand {
   accent: string;
   /** Cor de texto legível sobre `accent` (branco pra acentos escuros/saturados, preto pra acentos claros). */
   ctaText: string;
-  /** Fundo da página dedicada da marca — combina com a logo real. */
+  /** Fundo da página dedicada da marca no tema escuro — combina com a logo real. */
   pageBg: string;
+  /** Fundo da página dedicada da marca no tema claro. */
+  pageBgLight: string;
+  /** Variante do `accent` usada como cor de TEXTO/ícone sobre o fundo claro,
+   *  quando o accent original não tem contraste suficiente em cima de branco
+   *  (ex.: prata/ciano claro). Se ausente, usa `accent` mesmo. */
+  accentTextLight?: string;
+}
+
+/** Cor do accent pra usar como TEXTO/ícone, considerando o tema ativo. */
+export function accentText(brand: Brand, theme: 'light' | 'dark'): string {
+  return theme === 'light' ? (brand.accentTextLight ?? brand.accent) : brand.accent;
+}
+
+/** Fundo da página dedicada da marca, considerando o tema ativo. */
+export function pageBg(brand: Brand, theme: 'light' | 'dark'): string {
+  return theme === 'light' ? brand.pageBgLight : brand.pageBg;
 }
 
 export const BRANDS: Brand[] = [
   {
     slug: 'arenahub',
     name: 'ArenaHub',
-    wordmark: { part1: 'Arena', part2: 'Hub', color1: '#F8F8F8', color2: '#B80000' },
+    wordmark: { part1: 'Arena', part2: 'Hub', color1: '#F8F8F8', color2: '#B80000', color1Light: '#0A0A0A' },
     tagline: 'Gestão para arenas e quadras esportivas',
     description: 'Sistema completo de agendamento, comandas, financeiro e mensalistas para donos de arena — a quadra no automático, do agendamento online ao caixa do bar.',
     category: 'Software de gestão',
@@ -48,19 +76,22 @@ export const BRANDS: Brand[] = [
     accent: '#B80000',
     ctaText: '#F8F8F8',
     pageBg: '#0A0A0A',
+    pageBgLight: '#F8F8F8',
   },
   {
     slug: 'mk-core',
     name: 'MK Core',
-    wordmark: { part1: 'MK', part2: 'Core', color1: '#F8F8F8', color2: '#22D3EE' },
+    wordmark: { part1: 'MK', part2: 'Core', color1: '#F8F8F8', color2: '#22D3EE', color1Light: '#0A0A0A', color2Light: '#0E7490' },
     tagline: 'Posicionamento digital',
     description: 'Sites, presença digital e automação com IA para negócios que precisam de uma operação online que realmente converte — do site à automação de atendimento.',
     category: 'Sites & automação com IA',
     services: ['Sites institucionais', 'Landing pages', 'Automação com IA', 'Atendimento automatizado'],
     href: null,
     accent: '#22D3EE',
+    accentTextLight: '#0E7490',
     ctaText: '#0A0A0A',
     pageBg: '#060B1A',
+    pageBgLight: '#F3FBFD',
   },
   {
     slug: 'mk-scale',
@@ -74,19 +105,22 @@ export const BRANDS: Brand[] = [
     accent: '#E8262F',
     ctaText: '#F8F8F8',
     pageBg: '#111214',
+    pageBgLight: '#FCF4F4',
   },
   {
     slug: 'mk-sport-store',
     name: 'MK Sport Store',
-    wordmark: { part1: 'MK-Sport', part2: 'Store', color1: '#F8F8F8', color2: '#F8F8F8' },
+    wordmark: { part1: 'MK-Sport', part2: 'Store', color1: '#F8F8F8', color2: '#F8F8F8', color1Light: '#0A0A0A', color2Light: '#52525B' },
     tagline: 'E-commerce esportivo e fitness',
     description: 'Loja online de artigos esportivos e fitness para atletas — do equipamento ao suplemento, numa experiência de compra pensada pra quem treina.',
     category: 'E-commerce',
     services: ['Artigos esportivos', 'Linha fitness', 'Curadoria pra atleta', 'Entrega nacional'],
     href: null,
     accent: '#D4D4D8',
+    accentTextLight: '#52525B',
     ctaText: '#0A0A0A',
     pageBg: '#1C1C1E',
+    pageBgLight: '#F5F5F6',
   },
 ];
 

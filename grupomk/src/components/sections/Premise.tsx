@@ -1,6 +1,7 @@
 import AnimatedSection from '../AnimatedSection';
-import { PREMISE, BRANDS } from '../../content';
+import { PREMISE, BRANDS, accentText } from '../../content';
 import { useRouter } from '../../router';
+import { useTheme } from '../../theme';
 
 const PAGE_PATH: Record<string, string> = {
   arenahub: '/arenahub',
@@ -11,12 +12,13 @@ const PAGE_PATH: Record<string, string> = {
 
 export default function Premise() {
   const { navigate } = useRouter();
+  const { theme } = useTheme();
 
   return (
     <section className="gm-themed py-20 border-t gm-border" style={{ background: 'var(--gm-bg)' }}>
       <div className="max-w-4xl mx-auto px-4 md:px-6 text-center">
         <AnimatedSection>
-          <p className="gm-text/80 text-lg md:text-xl leading-relaxed max-w-2xl mx-auto">
+          <p className="gm-text-70 text-lg md:text-xl leading-relaxed max-w-2xl mx-auto">
             {PREMISE.statement}
           </p>
         </AnimatedSection>
@@ -28,11 +30,12 @@ export default function Premise() {
               <AnimatedSection key={p.word} delay={i * 0.08}>
                 <button
                   onClick={() => navigate(PAGE_PATH[p.brandSlug])}
-                  className="group w-full h-full flex flex-col items-center gap-2 p-5 rounded-2xl border gm-border gm-surface hover:gm-surface-2 transition-all"
+                  className="group w-full h-full flex flex-col items-center gap-2 p-5 rounded-2xl border-2 gm-surface hover:gm-surface-2 transition-all"
+                  style={{ borderColor: theme === 'light' ? 'rgba(10,10,10,0.65)' : 'rgba(255,255,255,0.25)' }}
                 >
                   <span
                     className="text-lg font-black italic uppercase group-hover:opacity-80 transition-opacity"
-                    style={{ fontFamily: '"Archivo", sans-serif', color: brand.accent }}
+                    style={{ fontFamily: '"Archivo", sans-serif', color: accentText(brand, theme) }}
                   >
                     {p.word}
                   </span>

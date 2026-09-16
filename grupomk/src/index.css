@@ -58,6 +58,11 @@
 .gm-surface { background: var(--gm-surface); }
 .gm-surface-2 { background: var(--gm-surface-2); }
 
+/* Tag "(exemplo)" em conteúdo placeholder — precisa de um amber diferente
+   por tema pra manter contraste (claro no escuro, escuro no claro). */
+.gm-example { color: #FBBF24; }
+:root[data-theme="light"] .gm-example { color: #B45309; }
+
 * {
   box-sizing: border-box;
 }

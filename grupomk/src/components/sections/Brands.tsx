@@ -1,8 +1,9 @@
 import { ArrowUpRight } from 'lucide-react';
 import AnimatedSection from '../AnimatedSection';
 import Wordmark from '../Wordmark';
-import { BRANDS } from '../../content';
+import { BRANDS, accentText } from '../../content';
 import { useRouter } from '../../router';
+import { useTheme } from '../../theme';
 
 const PAGE_PATH: Record<string, string> = {
   arenahub: '/arenahub',
@@ -13,6 +14,7 @@ const PAGE_PATH: Record<string, string> = {
 
 export default function Brands() {
   const { navigate } = useRouter();
+  const { theme } = useTheme();
 
   return (
     <section id="operacoes" className="gm-themed py-24" style={{ background: 'var(--gm-bg)' }}>
@@ -53,7 +55,7 @@ export default function Brands() {
                   </div>
                   <span
                     className="text-[10px] uppercase tracking-widest w-fit px-2 py-1 rounded-full"
-                    style={{ fontFamily: '"JetBrains Mono", monospace', color: brand.accent, background: `${brand.accent}1A` }}
+                    style={{ fontFamily: '"JetBrains Mono", monospace', color: accentText(brand, theme), background: `${brand.accent}1A` }}
                   >
                     {brand.category}
                   </span>
