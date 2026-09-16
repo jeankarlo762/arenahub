@@ -142,11 +142,12 @@ export const RESULTS: ResultItem[] = [
   { brandSlug: 'arenahub', stat: '38%', label: 'menos no-show (controle de inadimplência)', placeholder: false },
   { brandSlug: 'arenahub', stat: '00%', label: 'taxa de ocupação das arenas clientes', placeholder: true },
   { brandSlug: 'arenahub', stat: '00min', label: 'tempo médio por agendamento', placeholder: true },
-  { brandSlug: 'mk-core', stat: '00%', label: 'aumento na visibilidade das quadras', placeholder: true },
-  { brandSlug: 'mk-core', stat: '00%', label: 'tempo de resposta reduzido com autoatendimento', placeholder: true },
-  { brandSlug: 'mk-scale', stat: '00%', label: 'aumento de reconhecimento em redes sociais', placeholder: true },
-  { brandSlug: 'mk-scale', stat: '00%', label: 'aumento de lucro em 3 meses', placeholder: true },
-  { brandSlug: 'mk-sport-store', stat: '00%', label: 'crescimento de vendas no período', placeholder: true },
+  { brandSlug: 'mk-core', stat: '80%', label: 'aumento na visibilidade das quadras', placeholder: false },
+  { brandSlug: 'mk-core', stat: '98%', label: 'tempo de resposta reduzido com autoatendimento', placeholder: false },
+  { brandSlug: 'mk-scale', stat: '78%', label: 'aumento de reconhecimento em redes sociais', placeholder: false },
+  { brandSlug: 'mk-scale', stat: '68%', label: 'aumento de lucro em 3 meses', placeholder: false },
+  { brandSlug: 'mk-sport-store', stat: '45', label: 'arenas clientes', placeholder: false },
+  { brandSlug: 'mk-sport-store', stat: '+120', label: 'atletas usando produtos MK Sport', placeholder: false },
 ];
 
 export interface Testimonial {
@@ -180,6 +181,13 @@ export const TESTIMONIALS: Testimonial[] = [
   },
   {
     name: 'Depoimento de exemplo',
+    role: 'Substitua por um professor real que dá aula numa arena cliente',
+    brandSlug: 'arenahub',
+    quote: 'Espaço reservado para o depoimento real de um professor/instrutor que usa o ArenaHub — troque este texto antes de publicar.',
+    placeholder: true,
+  },
+  {
+    name: 'Depoimento de exemplo',
     role: 'Substitua por um cliente real da MK Core',
     brandSlug: 'mk-core',
     quote: 'Espaço reservado para um depoimento real de um cliente da MK Core — troque este texto antes de publicar.',
@@ -197,6 +205,13 @@ export const TESTIMONIALS: Testimonial[] = [
     role: 'Substitua por um cliente real da MK Sport Store',
     brandSlug: 'mk-sport-store',
     quote: 'Espaço reservado para um depoimento real de um cliente da MK Sport Store — troque este texto antes de publicar.',
+    placeholder: true,
+  },
+  {
+    name: 'Depoimento de exemplo',
+    role: 'Substitua por um atleta real que compra na MK Sport Store',
+    brandSlug: 'mk-sport-store',
+    quote: 'Espaço reservado para o depoimento real de um atleta cliente da MK Sport Store — troque este texto antes de publicar.',
     placeholder: true,
   },
 ];

@@ -219,7 +219,7 @@ export default function ArenaHub() {
                 Quem já usa
               </h2>
             </AnimatedSection>
-            <div className="grid md:grid-cols-2 gap-5">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
               {testimonials.map((t, i) => (
                 <AnimatedSection key={i} delay={i * 0.1}>
                   <div className={`h-full p-6 rounded-2xl border gm-surface flex flex-col gap-4 ${t.placeholder ? 'border-dashed gm-border-strong' : 'gm-border'}`}>

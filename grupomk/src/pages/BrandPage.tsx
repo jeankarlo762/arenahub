@@ -13,7 +13,7 @@ export default function BrandPage({ slug }: { slug: string }) {
   if (!brand) return null;
 
   const results = RESULTS.filter((r) => r.brandSlug === slug);
-  const testimonial = TESTIMONIALS.find((t) => t.brandSlug === slug);
+  const testimonials = TESTIMONIALS.filter((t) => t.brandSlug === slug);
   const accent = accentText(brand, theme);
 
   return (
@@ -97,22 +97,27 @@ export default function BrandPage({ slug }: { slug: string }) {
         </section>
       )}
 
-      {/* Depoimento */}
-      {testimonial && (
+      {/* Depoimentos */}
+      {testimonials.length > 0 && (
         <section className="py-16 border-t gm-border">
-          <div className="max-w-2xl mx-auto px-4 md:px-6">
-            <AnimatedSection>
-              <div className={`p-6 rounded-2xl gm-surface flex flex-col gap-4 border ${testimonial.placeholder ? 'border-dashed gm-border-strong' : 'gm-border'}`}>
-                <Quote size={22} style={{ color: accent }} className="opacity-70" />
-                <p className="gm-text-70 text-sm leading-relaxed italic">"{testimonial.quote}"</p>
-                <div className="pt-3 border-t gm-border">
-                  <p className="text-sm font-semibold gm-text">
-                    {testimonial.name}
-                    {testimonial.placeholder && <span className="gm-example font-normal"> (exemplo)</span>}
-                  </p>
-                  <p className="text-xs gm-text-40">{testimonial.role}</p>
+          <div className="max-w-4xl mx-auto px-4 md:px-6">
+            <AnimatedSection className={`grid gap-5 ${testimonials.length > 1 ? 'md:grid-cols-2' : 'max-w-2xl mx-auto'}`}>
+              {testimonials.map((testimonial, i) => (
+                <div
+                  key={i}
+                  className={`p-6 rounded-2xl gm-surface flex flex-col gap-4 border ${testimonial.placeholder ? 'border-dashed gm-border-strong' : 'gm-border'}`}
+                >
+                  <Quote size={22} style={{ color: accent }} className="opacity-70" />
+                  <p className="gm-text-70 text-sm leading-relaxed italic">"{testimonial.quote}"</p>
+                  <div className="pt-3 border-t gm-border">
+                    <p className="text-sm font-semibold gm-text">
+                      {testimonial.name}
+                      {testimonial.placeholder && <span className="gm-example font-normal"> (exemplo)</span>}
+                    </p>
+                    <p className="text-xs gm-text-40">{testimonial.role}</p>
+                  </div>
                 </div>
-              </div>
+              ))}
             </AnimatedSection>
           </div>
         </section>
