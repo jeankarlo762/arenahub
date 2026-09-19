@@ -18,6 +18,10 @@ export const listLeadsQuerySchema = z.object({
   status: z.enum(STATUS_CONTATO).optional(),
 })
 
+export const exportLeadsQuerySchema = listLeadsQuerySchema.extend({
+  format: z.enum(['csv', 'xlsx']),
+})
+
 export const updateLeadStatusSchema = z.object({
   status: z.enum(STATUS_CONTATO),
 })

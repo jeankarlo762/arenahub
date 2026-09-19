@@ -5,7 +5,7 @@ import { parse as parseCsv } from 'csv-parse/sync'
 import { authenticate, requireSuperAdmin } from '../middlewares/auth'
 import * as leadService from '../services/lead.service'
 import {
-  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadStatusSchema, importLeadsSchema,
+  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadStatusSchema, importLeadsSchema, exportLeadsQuerySchema,
 } from '../schemas/lead.schema'
 
 const MAX_IMPORT_ROWS = 5000
@@ -117,6 +117,16 @@ export async function leadRoutes(app: FastifyInstance) {
   app.get('/', async (req: FastifyRequest, reply: FastifyReply) => {
     const filters = listLeadsQuerySchema.parse(req.query)
     return reply.send(await leadService.listLeads(filters))
+  })
+
+  // Baixa os leads de uma aba (com os filtros da tela) em CSV ou XLSX.
+  app.get('/export', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { format, ...filters } = exportLeadsQuerySchema.parse(req.query)
+    const file = await leadService.exportLeads(filters, format)
+    return reply
+      .header('Content-Type', file.contentType)
+      .header('Content-Disposition', `attachment; filename="${file.filename}"`)
+      .send(file.body)
   })
 
   app.post('/buscar', async (req: FastifyRequest, reply: FastifyReply) => {

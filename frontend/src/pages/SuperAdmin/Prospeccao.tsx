@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle } from 'lucide-react'
+import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle, Download } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
@@ -177,6 +177,7 @@ export default function ProspeccaoPage() {
   const [contatoFilter, setContatoFilter] = useState<StatusContato | ''>('')
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
+  const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null)
   const [importing, setImporting] = useState(false)
   const [confirmingImport, setConfirmingImport] = useState(false)
   const [preview, setPreview] = useState<{ rows: PreviewRow[]; totalRows: number; truncated: boolean } | null>(null)
@@ -299,6 +300,21 @@ export default function ProspeccaoPage() {
     }
   }
 
+  async function handleExport(format: 'csv' | 'xlsx') {
+    if (!active) return
+    setExporting(format)
+    try {
+      await leadApi.exportLeads(active.id, format, {
+        statusSite: siteFilter || undefined,
+        status: contatoFilter || undefined,
+      })
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao exportar')
+    } finally {
+      setExporting(null)
+    }
+  }
+
   const filtered = useMemo(
     () => leads.filter((l) => (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter)),
     [leads, siteFilter, contatoFilter],
@@ -311,6 +327,12 @@ export default function ProspeccaoPage() {
       action={
         <>
           <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
+          <Button variant="secondary" onClick={() => handleExport('csv')} loading={exporting === 'csv'} disabled={!active || exporting !== null || leads.length === 0}>
+            <Download size={15} /> CSV
+          </Button>
+          <Button variant="secondary" onClick={() => handleExport('xlsx')} loading={exporting === 'xlsx'} disabled={!active || exporting !== null || leads.length === 0}>
+            <Download size={15} /> XLSX
+          </Button>
           <Button variant="secondary" onClick={() => fileInputRef.current?.click()} loading={importing} disabled={!active}>
             <Upload size={15} /> Importar planilha
           </Button>

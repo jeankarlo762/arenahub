@@ -55,6 +55,25 @@ export async function listLeads(nichoId: string): Promise<Lead[]> {
   return res.data
 }
 
+// Baixa a planilha dos leads da aba (respeitando os filtros informados).
+export async function exportLeads(
+  nichoId: string,
+  format: 'csv' | 'xlsx',
+  filters: { statusSite?: StatusSite; status?: StatusContato } = {},
+): Promise<void> {
+  const res = await api.get<Blob>('/superadmin/leads/export', {
+    params: { nichoId, format, ...filters },
+    responseType: 'blob',
+  })
+  const match = /filename="([^"]+)"/.exec(String(res.headers['content-disposition'] ?? ''))
+  const url = URL.createObjectURL(res.data)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = match?.[1] ?? `leads.${format}`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 export async function buscarLeads(nichoId: string, cidades: string): Promise<BuscaResultado> {
   const res = await api.post<BuscaResultado>('/superadmin/leads/buscar', { nichoId, cidades })
   return res.data

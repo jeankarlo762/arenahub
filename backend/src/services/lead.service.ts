@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs'
 import { prisma } from '../config/database'
 import { parseCidades, searchPlaces, PlaceResult } from './places.service'
 import { classifySite } from './site-classifier.service'
@@ -49,6 +50,71 @@ export async function updateLeadStatus(id: string, status: string) {
   const lead = await prisma.prospect.findUnique({ where: { id }, select: { id: true } })
   if (!lead) throw httpError(404, 'Lead não encontrado')
   return prisma.prospect.update({ where: { id }, data: { status } })
+}
+
+const SITE_LABEL: Record<string, string> = {
+  sem_nada: 'Sem nada',
+  redireciona_rede: 'Redireciona p/ rede',
+  so_link_rede: 'Só link de rede',
+  site_proprio: 'Site próprio',
+}
+const CONTATO_LABEL: Record<string, string> = {
+  nao_contatado: 'Não contatado', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
+}
+
+const EXPORT_HEADERS = [
+  'Nome', 'Cidade', 'Estado', 'Endereço', 'WhatsApp', 'Instagram', 'Site', 'Situação do site',
+  'Avaliação', 'Nº de avaliações', 'Google Maps', 'Status de contato',
+]
+
+// Neutraliza fórmulas (=, +, -, @) ao abrir no Excel — mesmo padrão do CSV de Bookings.
+function safeCell(value: string): string {
+  return /^[=+\-@]/.test(value) ? `'${value}` : value
+}
+
+// Exporta os leads de uma aba (respeitando os filtros da tela) em CSV ou XLSX.
+export async function exportLeads(filters: { nichoId: string; statusSite?: string; status?: string }, format: 'csv' | 'xlsx') {
+  const nicho = await prisma.nicho.findUnique({ where: { id: filters.nichoId }, select: { nome: true } })
+  if (!nicho) throw httpError(404, 'Aba não encontrada')
+
+  const leads = await listLeads(filters)
+  const rows: (string | number)[][] = leads.map((l) => [
+    safeCell(l.arenaName),
+    safeCell(l.city ?? ''),
+    l.state ?? '',
+    safeCell(l.address ?? ''),
+    safeCell(l.whatsapp ?? ''),
+    safeCell(l.instagram ?? ''),
+    safeCell(l.website ?? ''),
+    SITE_LABEL[l.statusSite] ?? l.statusSite,
+    l.avaliacao ?? '',
+    l.numAvaliacoes ?? '',
+    l.googleMapsUrl ?? '',
+    CONTATO_LABEL[l.status] ?? l.status,
+  ])
+
+  const slug = nicho.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'leads'
+  const filename = `leads-${slug}.${format}`
+
+  if (format === 'csv') {
+    const csv = [EXPORT_HEADERS, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\r\n')
+    return { filename, contentType: 'text/csv; charset=utf-8', body: Buffer.from('﻿' + csv, 'utf-8') }
+  }
+
+  const workbook = new ExcelJS.Workbook()
+  // Nome da aba do Excel: máx. 31 caracteres e sem \ / ? * [ ] :
+  const sheet = workbook.addWorksheet(nicho.nome.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Leads')
+  sheet.addRow(EXPORT_HEADERS).font = { bold: true }
+  rows.forEach((r) => sheet.addRow(r))
+  sheet.columns.forEach((col, i) => {
+    const longest = Math.max(EXPORT_HEADERS[i].length, ...rows.map((r) => String(r[i]).length))
+    col.width = Math.min(Math.max(longest + 2, 10), 50)
+  })
+  sheet.views = [{ state: 'frozen', ySplit: 1 }]
+  const body = Buffer.from(await workbook.xlsx.writeBuffer())
+  return { filename, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body }
 }
 
 async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
