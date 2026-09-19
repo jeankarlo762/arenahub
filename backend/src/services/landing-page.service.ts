@@ -174,7 +174,7 @@ export async function getPublicLandingPage(slug: string) {
   // arena agora fica sempre aberta, todos os dias, dentro dos Turnos ativos
   // (Configurações → Horários). A landing page mostra esses turnos direto.
   const shifts = (await getActiveShifts(tenant.id))
-    .map((s) => ({ key: s.key, startTime: s.startTime, endTime: s.endTime }))
+    .map((s) => ({ key: s.key, name: s.name, startTime: s.startTime, endTime: s.endTime }))
     .sort((a, b) => a.startTime.localeCompare(b.startTime))
 
   let courts: { id: string; name: string; type: string; description: string | null; photoId: string | null; pricePerSlot: number | null }[] = []

@@ -1,5 +1,5 @@
 import api from './axios'
-import type { ProspectStatus } from './prospect.api'
+import type { StatusContato } from './lead.api'
 
 export type CampaignStatus = 'DRAFT' | 'RUNNING' | 'PAUSED' | 'DONE'
 export type RecipientStatus = 'PENDING' | 'SENT' | 'FAILED'
@@ -15,7 +15,9 @@ export interface Campaign {
   id: string
   name: string
   messages: string[]
-  targetStatus: ProspectStatus
+  targetStatus: StatusContato
+  nichoId: string | null
+  nichoNome: string | null
   delayMinSec: number
   delayMaxSec: number
   status: CampaignStatus
@@ -73,7 +75,8 @@ export async function getCampaign(id: string): Promise<CampaignDetail> {
 export async function createCampaign(data: {
   name: string
   messages: string[]
-  targetStatus: ProspectStatus
+  targetStatus: StatusContato
+  nichoId?: string | null
   delayMinSec: number
   delayMaxSec: number
 }): Promise<CampaignDetail> {

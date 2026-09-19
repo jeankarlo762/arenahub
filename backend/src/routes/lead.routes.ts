@@ -3,21 +3,20 @@ import multipart from '@fastify/multipart'
 import ExcelJS from 'exceljs'
 import { parse as parseCsv } from 'csv-parse/sync'
 import { authenticate, requireSuperAdmin } from '../middlewares/auth'
-import * as prospectService from '../services/prospect.service'
+import * as leadService from '../services/lead.service'
 import {
-  createProspectSchema, updateProspectSchema, updateProspectStatusSchema, listProspectsQuerySchema,
-  importProspectsSchema,
-} from '../schemas/prospect.schema'
+  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadStatusSchema, importLeadsSchema,
+} from '../schemas/lead.schema'
 
 const MAX_IMPORT_ROWS = 5000
 
-type ProspectField =
+type LeadField =
   | 'arenaName' | 'state' | 'city' | 'address' | 'contactName' | 'whatsapp'
   | 'instagram' | 'website' | 'googleMapsUrl' | 'sports' | 'courtsInfo' | 'currentSystem'
 
 // Alias de cabeçalho (case-insensitive) — planilhas de prospecção variam
 // muito no nome das colunas. Mesmo padrão de pipeline.routes.ts.
-const HEADER_ALIASES: Record<string, ProspectField> = {
+const HEADER_ALIASES: Record<string, LeadField> = {
   'nome da arena': 'arenaName', arena: 'arenaName', nome: 'arenaName',
   estado: 'state', uf: 'state',
   cidade: 'city',
@@ -32,7 +31,7 @@ const HEADER_ALIASES: Record<string, ProspectField> = {
   'sistema atual': 'currentSystem', sistema: 'currentSystem',
 }
 
-interface ParsedProspectRow {
+interface ParsedLeadRow {
   arenaName: string
   state: string | null
   city: string | null
@@ -48,7 +47,7 @@ interface ParsedProspectRow {
   warnings: string[]
 }
 
-function rowsFromAoa(aoa: unknown[][]): { rows: ParsedProspectRow[]; totalRows: number; truncated: boolean } {
+function rowsFromAoa(aoa: unknown[][]): { rows: ParsedLeadRow[]; totalRows: number; truncated: boolean } {
   if (aoa.length === 0) return { rows: [], totalRows: 0, truncated: false }
   const [headerRow, ...dataRows] = aoa
   const columns = headerRow.map((h) => {
@@ -59,7 +58,7 @@ function rowsFromAoa(aoa: unknown[][]): { rows: ParsedProspectRow[]; totalRows: 
   const nonEmptyRows = dataRows.filter((row) => row.some((cell) => String(cell ?? '').trim() !== ''))
 
   const rows = nonEmptyRows.slice(0, MAX_IMPORT_ROWS).map((row) => {
-    const rec: Partial<Record<ProspectField, string>> = {}
+    const rec: Partial<Record<LeadField, string>> = {}
     columns.forEach((field, idx) => {
       if (!field) return
       const raw = String(row[idx] ?? '').trim()
@@ -90,35 +89,44 @@ function rowsFromAoa(aoa: unknown[][]): { rows: ParsedProspectRow[]; totalRows: 
   return { rows, totalRows: nonEmptyRows.length, truncated: nonEmptyRows.length > MAX_IMPORT_ROWS }
 }
 
-export async function prospectRoutes(app: FastifyInstance) {
+export async function nichoRoutes(app: FastifyInstance) {
+  app.addHook('preHandler', authenticate)
+  app.addHook('preHandler', requireSuperAdmin)
+
+  app.get('/', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await leadService.listNichos())
+  })
+
+  app.post('/', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { nome } = createNichoSchema.parse(req.body)
+    return reply.status(201).send(await leadService.createNicho(nome))
+  })
+
+  app.delete<{ Params: { id: string } }>('/:id', async (req, reply: FastifyReply) => {
+    await leadService.deleteNicho(req.params.id)
+    return reply.status(204).send()
+  })
+}
+
+export async function leadRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
   app.addHook('preHandler', requireSuperAdmin)
 
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024 } })
 
   app.get('/', async (req: FastifyRequest, reply: FastifyReply) => {
-    const filters = listProspectsQuerySchema.parse(req.query)
-    return reply.send(await prospectService.listProspects(filters))
+    const filters = listLeadsQuerySchema.parse(req.query)
+    return reply.send(await leadService.listLeads(filters))
   })
 
-  app.post('/', async (req: FastifyRequest, reply: FastifyReply) => {
-    const input = createProspectSchema.parse(req.body)
-    return reply.status(201).send(await prospectService.createProspect(input))
+  app.post('/buscar', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { nichoId, cidades } = buscarLeadsSchema.parse(req.body)
+    return reply.send(await leadService.buscarLeads(nichoId, cidades))
   })
 
   app.patch<{ Params: { id: string } }>('/:id', async (req, reply: FastifyReply) => {
-    const input = updateProspectSchema.parse(req.body)
-    return reply.send(await prospectService.updateProspect(req.params.id, input))
-  })
-
-  app.patch<{ Params: { id: string } }>('/:id/status', async (req, reply: FastifyReply) => {
-    const { status } = updateProspectStatusSchema.parse(req.body)
-    return reply.send(await prospectService.updateProspectStatus(req.params.id, status))
-  })
-
-  app.delete<{ Params: { id: string } }>('/:id', async (req, reply: FastifyReply) => {
-    await prospectService.deleteProspect(req.params.id)
-    return reply.status(204).send()
+    const { status } = updateLeadStatusSchema.parse(req.body)
+    return reply.send(await leadService.updateLeadStatus(req.params.id, status))
   })
 
   // Parse de planilha (.csv/.xlsx) pra prévia — nada é persistido aqui.
@@ -153,10 +161,10 @@ export async function prospectRoutes(app: FastifyInstance) {
     return reply.send(rowsFromAoa(aoa))
   })
 
-  // Confirma a importação: cria os Prospects a partir das linhas já revisadas
-  // pelo usuário na prévia — pula duplicados por WhatsApp.
+  // Confirma a importação: cria os leads da aba a partir das linhas já
+  // revisadas pelo usuário na prévia — pula duplicados por WhatsApp.
   app.post('/import', async (req: FastifyRequest, reply: FastifyReply) => {
-    const input = importProspectsSchema.parse(req.body)
-    return reply.send(await prospectService.importProspects(input))
+    const input = importLeadsSchema.parse(req.body)
+    return reply.send(await leadService.importLeads(input))
   })
 }

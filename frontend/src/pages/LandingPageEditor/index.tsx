@@ -174,7 +174,7 @@ export default function LandingPageEditorPage() {
     courts,
     differentials: form.differentials ?? [],
     testimonials: form.testimonials ?? [],
-    shifts: shifts.filter((s) => s.active).map((s) => ({ key: s.key, startTime: s.startTime, endTime: s.endTime })),
+    shifts: shifts.filter((s) => s.active).map((s) => ({ key: s.key, name: s.name, startTime: s.startTime, endTime: s.endTime })),
   }
 
   return (

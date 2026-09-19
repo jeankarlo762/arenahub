@@ -227,6 +227,7 @@ export interface SlotPricing {
    *  configurado e ativo — usado pra agrupar a grade de horários e pra o
    *  front decidir quando a promoção do turno passa a valer (2+ selecionados). */
   shiftKey: string | null
+  shiftName: string | null
   shiftPromoPrice: number | null
   shiftPromoLabel: string | null
 }
@@ -282,7 +283,7 @@ export function resolveSlotPricing(
 ): SlotPricing {
   const courtPrice = slotOverrides?.[startTime] ?? shift?.price ?? toNumber(court.pricePerSlot) ?? 0
   const period = findExactPeriod(periods, court.id, dayOfWeek, startTime, endTime)
-  const shiftInfo = { shiftKey: shift?.key ?? null, shiftPromoPrice: shift?.promoPrice ?? null, shiftPromoLabel: shift?.promoLabel ?? null }
+  const shiftInfo = { shiftKey: shift?.key ?? null, shiftName: shift?.name ?? null, shiftPromoPrice: shift?.promoPrice ?? null, shiftPromoLabel: shift?.promoLabel ?? null }
 
   if (!period) {
     return {
@@ -317,6 +318,7 @@ export function resolveSlotPricing(
     // Faixa já resolveu o preço por completo, não expomos a promoção do turno
     // aqui pra não conflitar com o que já foi decidido.
     shiftKey: null,
+    shiftName: null,
     shiftPromoPrice: null,
     shiftPromoLabel: null,
   }

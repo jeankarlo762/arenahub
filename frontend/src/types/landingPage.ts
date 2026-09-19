@@ -66,7 +66,8 @@ export interface PublicLandingCourt {
 }
 
 export interface LandingShiftHours {
-  key: 'MANHA' | 'TARDE' | 'NOITE'
+  key: string
+  name: string
   startTime: string
   endTime: string
 }

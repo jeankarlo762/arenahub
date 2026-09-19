@@ -7,16 +7,15 @@ import type { Court } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 import * as settingsApi from '../../api/settings.api'
 import type { Shift } from '../../api/settings.api'
-import { SHIFT_KEYS, SHIFT_LABELS, type ShiftKey } from '../../utils/shifts'
 import { WEEKDAY_LABELS } from '../../constants/shared'
 import { formatCurrency } from '../../utils/format'
 
 const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6]
 
-function parseEnabledShiftKeys(raw: string): ShiftKey[] {
+function parseEnabledShiftKeys(raw: string): string[] {
   try {
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((k): k is ShiftKey => SHIFT_KEYS.includes(k)) : []
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string' && k.length > 0) : []
   } catch {
     return []
   }
@@ -48,7 +47,7 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
   const [shiftsLoading, setShiftsLoading] = useState(false)
   // [] = sem restrição (todos os turnos ativos valem) — mesmo significado do
   // "[]" vindo da API, mas aqui já resolvido pras chaves realmente ativas.
-  const [enabledShiftKeys, setEnabledShiftKeys] = useState<ShiftKey[]>([])
+  const [enabledShiftKeys, setEnabledShiftKeys] = useState<string[]>([])
   const [enabledWeekdays, setEnabledWeekdays] = useState<number[]>(ALL_WEEKDAYS)
 
   useEffect(() => {
@@ -70,7 +69,7 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
       .finally(() => setShiftsLoading(false))
   }, [open, court.pricePerSlot, court.slotMinutes, court.slotInterval, court.enabledShiftKeys, court.enabledWeekdays])
 
-  function toggleShift(key: ShiftKey) {
+  function toggleShift(key: string) {
     setEnabledShiftKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
   }
 
@@ -213,7 +212,7 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                     className="w-4 h-4 rounded accent-orange-500"
                   />
                   <div className="flex-1 min-w-0">
-                    <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{SHIFT_LABELS[shift.key]}</span>
+                    <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{shift.name}</span>
                     <span className="text-xs text-gray-400 dark:text-gray-500 ml-2">
                       {shift.startTime} – {shift.endTime}{!shift.active ? ' · desativado' : ''}
                     </span>

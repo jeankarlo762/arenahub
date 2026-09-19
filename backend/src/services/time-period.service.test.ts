@@ -96,6 +96,7 @@ describe('resolveBookingPricing — faixa só vira preço fechado no match exato
 function shift(overrides: Partial<ShiftDTO> = {}): ShiftDTO {
   return {
     key: 'NOITE',
+    name: 'Noite',
     startTime: '18:00',
     endTime: '23:00',
     active: true,
@@ -104,6 +105,7 @@ function shift(overrides: Partial<ShiftDTO> = {}): ShiftDTO {
     promoPrice: 80,
     promoLabel: 'Promo da noite',
     bufferMinutes: 0,
+    sortOrder: 0,
     ...overrides,
   }
 }
@@ -113,7 +115,7 @@ describe('applyShiftPromo — só prevalece com EXATAMENTE 2 horários seleciona
   // de um horário só — cada slot recebe metade (40) pra soma fechar em 80.
   const basePricing = {
     price: 100, basePrice: 100, premium: false, promo: false, promoLabel: null,
-    periodLabel: null, periodId: null, shiftKey: 'NOITE', shiftPromoPrice: 80, shiftPromoLabel: 'Promo da noite',
+    periodLabel: null, periodId: null, shiftKey: 'NOITE', shiftName: 'Noite', shiftPromoPrice: 80, shiftPromoLabel: 'Promo da noite',
   }
 
   it('não aplica a promoção com 1 horário selecionado no turno', () => {

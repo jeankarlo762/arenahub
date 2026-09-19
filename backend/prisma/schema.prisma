@@ -244,10 +244,15 @@ model TimePeriod {
 // cliente seleciona 2+ horários dentro dele (ver MIN_SLOTS_FOR_SHIFT_PROMO em
 // shift.service.ts) — com 1 horário só, vale o preço normal do turno (ou da
 // quadra/Faixa, se o turno não tiver preço próprio definido).
-// key: MANHA | TARDE | NOITE
+// key: identificador gerado (cuid) — não é mais um enum fixo; o tenant pode
+// criar/renomear/excluir turnos livremente. Tenants antigos (Manhã/Tarde/
+// Noite) mantêm key='MANHA'/'TARDE'/'NOITE' por compatibilidade, mas isso já
+// não tem significado especial pro app, só histórico.
 model Shift {
   tenantId   String
   key        String
+  // Nome exibido pro turno (ex.: "Manhã", "Happy hour", "Extra sexta à noite").
+  name       String   @default("Turno")
   startTime  String
   endTime    String
   active     Boolean  @default(true)
@@ -260,6 +265,8 @@ model Shift {
   // (removido; o estabelecimento agora fica sempre aberto, todo dia, dentro
   // da união dos turnos ativos).
   bufferMinutes Int @default(0)
+  // Ordem de exibição no painel — turnos novos entram no fim da lista.
+  sortOrder  Int      @default(0)
   updatedAt  DateTime @updatedAt
 
   @@id([tenantId, key])
@@ -954,25 +961,45 @@ model BriefingResponse {
   @@index([leadId])
 }
 
-// Base de prospecção (Comercial > Prospecção): contatos ainda não engajados,
-// importados de planilhas de pesquisa de mercado — anterior a virar um
-// PipelineLead de verdade. status: PROSPECT | CONTACTED | NOT_INTERESTED |
-// CONVERTED.
+// Aba (nicho de negócio) da Prospecção: "Clínica de Estética", "Advogados"...
+// Cada nicho tem a sua própria lista de leads.
+model Nicho {
+  id        String     @id @default(cuid())
+  nome      String     @unique
+  createdAt DateTime   @default(now())
+  leads     Prospect[]
+  campaigns Campaign[]
+}
+
+// Lead da Prospecção (Comercial > Prospecção): contatos ainda não engajados,
+// vindos de planilha ou da busca no Google Places — anterior a virar um
+// PipelineLead de verdade. Campos de texto validados no zod (padrão do projeto):
+// statusSite: sem_nada | so_link_rede | redireciona_rede | site_proprio
+// status (contato): nao_contatado | contatado | negociando | fechado | recusado
+// nichoId é opcional no banco (o start de produção usa db push); o script
+// db:migrate-prospects preenche os registros antigos.
 model Prospect {
   id            String   @id @default(cuid())
+  placeId       String?  @unique
+  nichoId       String?
+  nicho         Nicho?   @relation(fields: [nichoId], references: [id], onDelete: Cascade)
   arenaName     String
   state         String?
   city          String?
   address       String?
   contactName   String?
-  whatsapp      String
+  whatsapp      String?
   instagram     String?
   website       String?
+  destinoReal   String?
+  statusSite    String   @default("sem_nada")
+  avaliacao     Float?
+  numAvaliacoes Int?
   googleMapsUrl String?
   sports        String?
   courtsInfo    String?
   currentSystem String?
-  status        String   @default("PROSPECT")
+  status        String   @default("nao_contatado")
   notes         String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -980,6 +1007,7 @@ model Prospect {
 
   @@index([status])
   @@index([state])
+  @@index([nichoId, statusSite])
 }
 
 // Campanha de disparo em massa via WhatsApp (Comercial > Campanha, só
@@ -996,6 +1024,12 @@ model Campaign {
   // destinatário recebe uma escolhida aleatoriamente.
   messages      String
   targetStatus  String
+  // Nicho escolhido na criação; null = todos os nichos ou nicho apagado depois
+  // (nesse caso o nichoNome continua preenchido).
+  nichoId       String?
+  nicho         Nicho?              @relation(fields: [nichoId], references: [id], onDelete: SetNull)
+  // Snapshot do nome do nicho na criação: o rótulo sobrevive à exclusão da aba.
+  nichoNome     String?
   delayMinSec   Int                 @default(5)
   delayMaxSec   Int                 @default(15)
   status        String              @default("DRAFT")
