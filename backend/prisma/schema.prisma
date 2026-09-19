@@ -1030,6 +1030,8 @@ model Campaign {
   nicho         Nicho?              @relation(fields: [nichoId], references: [id], onDelete: SetNull)
   // Snapshot do nome do nicho na criação: o rótulo sobrevive à exclusão da aba.
   nichoNome     String?
+  // Cidade escolhida na criação; null = todas as cidades.
+  cidade        String?
   delayMinSec   Int                 @default(5)
   delayMaxSec   Int                 @default(15)
   status        String              @default("DRAFT")

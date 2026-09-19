@@ -34,9 +34,22 @@ export async function deleteNicho(id: string) {
 
 // ── Leads ──────────────────────────────────────────────────────────────
 
-export async function listLeads(filters: { nichoId: string; statusSite?: string; status?: string }) {
+interface LeadFilters { nichoId: string; statusSite?: string; status?: string; cidade?: string }
+
+// Cidades distintas que têm lead (de um nicho ou de todos) — alimenta os filtros por cidade.
+export async function listCidades(nichoId?: string) {
+  const rows = await prisma.prospect.findMany({
+    where: { city: { not: null }, ...(nichoId ? { nichoId } : {}) },
+    select: { city: true },
+    distinct: ['city'],
+    orderBy: { city: 'asc' },
+  })
+  return rows.map((r) => r.city as string)
+}
+
+export async function listLeads(filters: LeadFilters) {
   const leads = await prisma.prospect.findMany({
-    where: { nichoId: filters.nichoId, statusSite: filters.statusSite, status: filters.status },
+    where: { nichoId: filters.nichoId, statusSite: filters.statusSite, status: filters.status, city: filters.cidade },
   })
   return leads.sort(
     (a, b) =>
@@ -73,7 +86,7 @@ function safeCell(value: string): string {
 }
 
 // Exporta os leads de uma aba (respeitando os filtros da tela) em CSV ou XLSX.
-export async function exportLeads(filters: { nichoId: string; statusSite?: string; status?: string }, format: 'csv' | 'xlsx') {
+export async function exportLeads(filters: LeadFilters, format: 'csv' | 'xlsx') {
   const nicho = await prisma.nicho.findUnique({ where: { id: filters.nichoId }, select: { nome: true } })
   if (!nicho) throw httpError(404, 'Aba não encontrada')
 

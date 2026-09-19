@@ -9,6 +9,8 @@ export const createCampaignSchema = z.object({
   targetStatus: z.enum(STATUS_CONTATO),
   // Opcional: restringe os destinatários a um nicho; sem valor = todos os nichos.
   nichoId: z.string().min(1).nullish(),
+  // Opcional: restringe os destinatários a uma cidade; sem valor = todas as cidades.
+  cidade: z.string().trim().min(1).nullish(),
   delayMinSec: z.number().int().min(1, 'Mínimo de 1 segundo').max(3600).default(5),
   delayMaxSec: z.number().int().min(1, 'Mínimo de 1 segundo').max(3600).default(15),
 }).refine((d) => d.delayMaxSec >= d.delayMinSec, {

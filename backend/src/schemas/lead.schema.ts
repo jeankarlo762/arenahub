@@ -16,6 +16,11 @@ export const listLeadsQuerySchema = z.object({
   nichoId: z.string().min(1, 'nichoId obrigatório'),
   statusSite: z.enum(STATUS_SITE).optional(),
   status: z.enum(STATUS_CONTATO).optional(),
+  cidade: z.string().trim().min(1).optional(),
+})
+
+export const listCidadesQuerySchema = z.object({
+  nichoId: z.string().min(1).optional(),
 })
 
 export const exportLeadsQuerySchema = listLeadsQuerySchema.extend({

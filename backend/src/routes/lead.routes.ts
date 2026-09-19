@@ -5,7 +5,7 @@ import { parse as parseCsv } from 'csv-parse/sync'
 import { authenticate, requireSuperAdmin } from '../middlewares/auth'
 import * as leadService from '../services/lead.service'
 import {
-  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadStatusSchema, importLeadsSchema, exportLeadsQuerySchema,
+  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadStatusSchema, importLeadsSchema, exportLeadsQuerySchema, listCidadesQuerySchema,
 } from '../schemas/lead.schema'
 
 const MAX_IMPORT_ROWS = 5000
@@ -117,6 +117,12 @@ export async function leadRoutes(app: FastifyInstance) {
   app.get('/', async (req: FastifyRequest, reply: FastifyReply) => {
     const filters = listLeadsQuerySchema.parse(req.query)
     return reply.send(await leadService.listLeads(filters))
+  })
+
+  // Cidades que têm lead — de um nicho (?nichoId=) ou de todos.
+  app.get('/cidades', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { nichoId } = listCidadesQuerySchema.parse(req.query)
+    return reply.send(await leadService.listCidades(nichoId))
   })
 
   // Baixa os leads de uma aba (com os filtros da tela) em CSV ou XLSX.

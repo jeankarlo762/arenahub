@@ -175,6 +175,7 @@ export default function ProspeccaoPage() {
   const [buscando, setBuscando] = useState(false)
   const [siteFilter, setSiteFilter] = useState<StatusSite | ''>('')
   const [contatoFilter, setContatoFilter] = useState<StatusContato | ''>('')
+  const [cidadeFilter, setCidadeFilter] = useState('')
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
   const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null)
@@ -204,6 +205,7 @@ export default function ProspeccaoPage() {
   useEffect(() => {
     setSiteFilter('')
     setContatoFilter('')
+    setCidadeFilter('')
     if (activeId) loadLeads(activeId)
     else setLeads([])
   }, [activeId])
@@ -307,6 +309,7 @@ export default function ProspeccaoPage() {
       await leadApi.exportLeads(active.id, format, {
         statusSite: siteFilter || undefined,
         status: contatoFilter || undefined,
+        cidade: cidadeFilter || undefined,
       })
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao exportar')
@@ -315,9 +318,15 @@ export default function ProspeccaoPage() {
     }
   }
 
+  const cidadesDisponiveis = useMemo(
+    () => [...new Set(leads.map((l) => l.city).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [leads],
+  )
+
   const filtered = useMemo(
-    () => leads.filter((l) => (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter)),
-    [leads, siteFilter, contatoFilter],
+    () => leads.filter((l) =>
+      (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter) && (!cidadeFilter || l.city === cidadeFilter)),
+    [leads, siteFilter, contatoFilter, cidadeFilter],
   )
 
   return (
@@ -415,6 +424,10 @@ export default function ProspeccaoPage() {
                 <option value="">Todas as situações de site</option>
                 {SITE_OPTIONS.map((s) => <option key={s} value={s}>{SITE_LABEL[s]}</option>)}
               </select>
+              <select value={cidadeFilter} onChange={(e) => setCidadeFilter(e.target.value)} className={selectClass} aria-label="Filtrar por cidade">
+                <option value="">Todas as cidades</option>
+                {cidadesDisponiveis.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
               <select value={contatoFilter} onChange={(e) => setContatoFilter(e.target.value as StatusContato | '')} className={selectClass} aria-label="Filtrar por status de contato">
                 <option value="">Todos os status de contato</option>
                 {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
@@ -438,7 +451,7 @@ export default function ProspeccaoPage() {
                   <table className="w-full">
                     <thead>
                       <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
-                        {['Negócio', 'Local', 'Telefone', 'Site', 'Contato', ''].map((h) => (
+                        {['Negócio', 'Cidade', 'Endereço', 'Telefone', 'Site', 'Contato', ''].map((h) => (
                           <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
                         ))}
                       </tr>
@@ -456,8 +469,11 @@ export default function ProspeccaoPage() {
                                 </span>
                               )}
                             </td>
+                            <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                              {[l.city, l.state].filter(Boolean).join(' - ') || '—'}
+                            </td>
                             <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 max-w-[240px] truncate" title={l.address ?? ''}>
-                              {l.address ?? ([l.city, l.state].filter(Boolean).join(' - ') || '—')}
+                              {l.address ?? '—'}
                             </td>
                             <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{l.whatsapp ?? '—'}</td>
                             <td className="px-5 py-4 text-sm">

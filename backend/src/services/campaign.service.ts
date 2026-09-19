@@ -93,11 +93,12 @@ export async function createCampaign(input: CreateCampaignInput) {
       status: input.targetStatus,
       whatsapp: { not: null },
       ...(nicho ? { nichoId: nicho.id } : {}),
+      ...(input.cidade ? { city: input.cidade } : {}),
     },
     select: { id: true, whatsapp: true, contactName: true, arenaName: true },
   })
   if (prospects.length === 0) {
-    const escopo = nicho ? ` no nicho "${nicho.nome}"` : ''
+    const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.cidade ? ` em ${input.cidade}` : '')
     throw Object.assign(new Error(`Nenhum lead com o status "${input.targetStatus}"${escopo} no momento`), { statusCode: 400 })
   }
 
@@ -108,6 +109,7 @@ export async function createCampaign(input: CreateCampaignInput) {
       targetStatus: input.targetStatus,
       nichoId: nicho?.id ?? null,
       nichoNome: nicho?.nome ?? null,
+      cidade: input.cidade ?? null,
       delayMinSec: input.delayMinSec,
       delayMaxSec: input.delayMaxSec,
       recipients: {

@@ -50,6 +50,12 @@ export async function deleteNicho(id: string): Promise<void> {
   await api.delete(`/superadmin/nichos/${id}`)
 }
 
+// Cidades que têm lead — de um nicho ou de todos (sem nichoId).
+export async function listCidades(nichoId?: string): Promise<string[]> {
+  const res = await api.get<string[]>('/superadmin/leads/cidades', { params: nichoId ? { nichoId } : {} })
+  return res.data
+}
+
 export async function listLeads(nichoId: string): Promise<Lead[]> {
   const res = await api.get<Lead[]>('/superadmin/leads', { params: { nichoId } })
   return res.data
@@ -59,7 +65,7 @@ export async function listLeads(nichoId: string): Promise<Lead[]> {
 export async function exportLeads(
   nichoId: string,
   format: 'csv' | 'xlsx',
-  filters: { statusSite?: StatusSite; status?: StatusContato } = {},
+  filters: { statusSite?: StatusSite; status?: StatusContato; cidade?: string } = {},
 ): Promise<void> {
   const res = await api.get<Blob>('/superadmin/leads/export', {
     params: { nichoId, format, ...filters },

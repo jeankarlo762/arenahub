@@ -152,6 +152,8 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
   const [targetStatus, setTargetStatus] = useState<StatusContato>('nao_contatado')
   const [nichoId, setNichoId] = useState('')
   const [nichos, setNichos] = useState<Nicho[]>([])
+  const [cidade, setCidade] = useState('')
+  const [cidades, setCidades] = useState<string[]>([])
   const [messages, setMessages] = useState<string[]>([''])
   const [delayMinSec, setDelayMinSec] = useState('5')
   const [delayMaxSec, setDelayMaxSec] = useState('15')
@@ -159,7 +161,7 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
 
   useEffect(() => {
     if (open) {
-      setName(''); setTargetStatus('nao_contatado'); setNichoId(''); setMessages(['']); setDelayMinSec('5'); setDelayMaxSec('15')
+      setName(''); setTargetStatus('nao_contatado'); setNichoId(''); setCidade(''); setMessages(['']); setDelayMinSec('5'); setDelayMaxSec('15')
     }
   }, [open])
 
@@ -167,6 +169,13 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
     if (!open) return
     leadApi.listNichos().then(setNichos).catch(() => toast.error('Erro ao carregar os nichos'))
   }, [open])
+
+  // Cidades disponíveis dependem do nicho escolhido; trocar o nicho zera a cidade.
+  useEffect(() => {
+    if (!open) return
+    setCidade('')
+    leadApi.listCidades(nichoId || undefined).then(setCidades).catch(() => toast.error('Erro ao carregar as cidades'))
+  }, [open, nichoId])
 
   function updateMessage(i: number, value: string) {
     setMessages((prev) => prev.map((m, idx) => (idx === i ? value : m)))
@@ -191,7 +200,7 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
     setSaving(true)
     try {
       await campaignApi.createCampaign({
-        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, delayMinSec: min, delayMaxSec: max,
+        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, cidade: cidade || null, delayMinSec: min, delayMaxSec: max,
       })
       toast.success('Campanha criada')
       onCreated()
@@ -231,6 +240,12 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
             value={nichoId}
             onChange={(e) => setNichoId(e.target.value)}
             options={[{ value: '', label: 'Todos os nichos' }, ...nichos.map((n) => ({ value: n.id, label: n.nome }))]}
+          />
+          <Select
+            label="Cidade"
+            value={cidade}
+            onChange={(e) => setCidade(e.target.value)}
+            options={[{ value: '', label: 'Todas as cidades' }, ...cidades.map((c) => ({ value: c, label: c }))]}
           />
         </div>
 
@@ -336,7 +351,7 @@ function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | nul
               {CAMPAIGN_STATUS_LABEL[detail.status]}
             </span>
             <span className="text-xs text-gray-400 dark:text-gray-500">
-              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · Delay {detail.delayMinSec}-{detail.delayMaxSec}s
+              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.cidade ?? 'Todas as cidades'} · Delay {detail.delayMinSec}-{detail.delayMaxSec}s
             </span>
           </div>
 
@@ -479,7 +494,7 @@ export default function CampanhaPage() {
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{c.name}</p>
                       <p className="text-xs text-gray-400 dark:text-gray-500">
-                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.messages.length} variação(ões) · delay {c.delayMinSec}-{c.delayMaxSec}s
+                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {c.delayMinSec}-{c.delayMaxSec}s
                       </p>
                     </div>
                     <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full shrink-0', CAMPAIGN_STATUS_COLOR[c.status])}>
