@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   Megaphone, Plus, Play, Pause, Trash2, X, CheckCircle2, Loader2, XCircle,
-  QrCode, Clock, Users, Send,
+  QrCode, Clock, Users, Send, Copy,
 } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
@@ -146,8 +146,15 @@ function WhatsAppConnectionCard() {
   )
 }
 
-// ── Formulário de nova campanha ──────────────────────────────────────────────
-function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
+// Campanhas novas têm delay único (min = max); as antigas podem ter intervalo.
+function delayLabel(c: { delayMinSec: number; delayMaxSec: number }): string {
+  return c.delayMinSec === c.delayMaxSec ? `${c.delayMinSec}s` : `${c.delayMinSec}-${c.delayMaxSec}s`
+}
+
+// ── Formulário de nova campanha (ou cópia de uma existente via `duplicateFrom`) ──
+function NewCampaignModal({
+  open, duplicateFrom, onClose, onCreated,
+}: { open: boolean; duplicateFrom: Campaign | null; onClose: () => void; onCreated: () => void }) {
   const [name, setName] = useState('')
   const [targetStatus, setTargetStatus] = useState<StatusContato>('nao_contatado')
   const [nichoId, setNichoId] = useState('')
@@ -155,15 +162,26 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
   const [cidade, setCidade] = useState('')
   const [cidades, setCidades] = useState<string[]>([])
   const [messages, setMessages] = useState<string[]>([''])
-  const [delayMinSec, setDelayMinSec] = useState('5')
-  const [delayMaxSec, setDelayMaxSec] = useState('15')
+  const [delaySec, setDelaySec] = useState('5')
   const [saving, setSaving] = useState(false)
+  // Cidade da campanha copiada: só dá pra aplicar depois que a lista de cidades do nicho carrega.
+  const pendingCidade = useRef<string | null>(null)
 
   useEffect(() => {
-    if (open) {
-      setName(''); setTargetStatus('nao_contatado'); setNichoId(''); setCidade(''); setMessages(['']); setDelayMinSec('5'); setDelayMaxSec('15')
+    if (!open) return
+    if (duplicateFrom) {
+      setName(`${duplicateFrom.name} (cópia)`)
+      setTargetStatus(duplicateFrom.targetStatus)
+      setNichoId(duplicateFrom.nichoId ?? '')
+      setMessages(duplicateFrom.messages.length ? duplicateFrom.messages : [''])
+      setDelaySec(String(duplicateFrom.delayMaxSec))
+      pendingCidade.current = duplicateFrom.cidade
+    } else {
+      setName(''); setTargetStatus('nao_contatado'); setNichoId(''); setMessages(['']); setDelaySec('5')
+      pendingCidade.current = null
     }
-  }, [open])
+    setCidade('')
+  }, [open, duplicateFrom])
 
   useEffect(() => {
     if (!open) return
@@ -173,8 +191,18 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
   // Cidades disponíveis dependem do nicho escolhido; trocar o nicho zera a cidade.
   useEffect(() => {
     if (!open) return
+    let cancelled = false
     setCidade('')
-    leadApi.listCidades(nichoId || undefined).then(setCidades).catch(() => toast.error('Erro ao carregar as cidades'))
+    leadApi.listCidades(nichoId || undefined)
+      .then((list) => {
+        if (cancelled) return
+        setCidades(list)
+        const wanted = pendingCidade.current
+        pendingCidade.current = null
+        if (wanted && list.includes(wanted)) setCidade(wanted)
+      })
+      .catch(() => { if (!cancelled) toast.error('Erro ao carregar as cidades') })
+    return () => { cancelled = true }
   }, [open, nichoId])
 
   function updateMessage(i: number, value: string) {
@@ -192,15 +220,13 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
     const cleanMessages = messages.map((m) => m.trim()).filter(Boolean)
     if (!name.trim()) { toast.error('Nome da campanha obrigatório'); return }
     if (cleanMessages.length === 0) { toast.error('Informe ao menos uma mensagem'); return }
-    const min = Number(delayMinSec) || 0
-    const max = Number(delayMaxSec) || 0
-    if (min < 1 || max < 1) { toast.error('Delay deve ser de ao menos 1 segundo'); return }
-    if (max < min) { toast.error('O delay máximo deve ser maior ou igual ao mínimo'); return }
+    const delay = Number(delaySec) || 0
+    if (delay < 1) { toast.error('Delay deve ser de ao menos 1 segundo'); return }
 
     setSaving(true)
     try {
       await campaignApi.createCampaign({
-        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, cidade: cidade || null, delayMinSec: min, delayMaxSec: max,
+        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, cidade: cidade || null, delaySec: delay,
       })
       toast.success('Campanha criada')
       onCreated()
@@ -216,7 +242,7 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
     <Modal
       open={open}
       onClose={onClose}
-      title="Nova campanha"
+      title={duplicateFrom ? 'Duplicar campanha' : 'Nova campanha'}
       size="lg"
       footer={
         <>
@@ -292,20 +318,13 @@ function NewCampaignModal({ open, onClose, onCreated }: { open: boolean; onClose
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <Input
-            label="Delay mínimo (segundos)"
-            type="number" min={1} step={1}
-            value={delayMinSec} onChange={(e) => setDelayMinSec(e.target.value)}
-          />
-          <Input
-            label="Delay máximo (segundos)"
-            type="number" min={1} step={1}
-            value={delayMaxSec} onChange={(e) => setDelayMaxSec(e.target.value)}
-          />
-        </div>
+        <Input
+          label="Delay entre envios (segundos)"
+          type="number" min={1} step={1}
+          value={delaySec} onChange={(e) => setDelaySec(e.target.value)}
+        />
         <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">
-          Intervalo aleatório entre um envio e o próximo, pra não disparar tudo em rajada.
+          Tempo de espera entre um envio e o próximo, pra não disparar tudo em rajada.
         </p>
       </div>
     </Modal>
@@ -351,7 +370,7 @@ function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | nul
               {CAMPAIGN_STATUS_LABEL[detail.status]}
             </span>
             <span className="text-xs text-gray-400 dark:text-gray-500">
-              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.cidade ?? 'Todas as cidades'} · Delay {detail.delayMinSec}-{detail.delayMaxSec}s
+              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}
             </span>
           </div>
 
@@ -406,6 +425,7 @@ export default function CampanhaPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
+  const [duplicateFrom, setDuplicateFrom] = useState<Campaign | null>(null)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [actingId, setActingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Campaign | null>(null)
@@ -472,7 +492,7 @@ export default function CampanhaPage() {
     <SuperAdminLayout
       title="Campanha"
       subtitle="Disparo em massa de WhatsApp pra prospects, com variação de mensagem e delay entre envios"
-      action={<Button onClick={() => setFormOpen(true)}><Plus size={16} /> Nova campanha</Button>}
+      action={<Button onClick={() => { setDuplicateFrom(null); setFormOpen(true) }}><Plus size={16} /> Nova campanha</Button>}
     >
       <div className="flex flex-col gap-6">
         <WhatsAppConnectionCard />
@@ -494,7 +514,7 @@ export default function CampanhaPage() {
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{c.name}</p>
                       <p className="text-xs text-gray-400 dark:text-gray-500">
-                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {c.delayMinSec}-{c.delayMaxSec}s
+                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}
                       </p>
                     </div>
                     <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full shrink-0', CAMPAIGN_STATUS_COLOR[c.status])}>
@@ -528,6 +548,14 @@ export default function CampanhaPage() {
                           <Pause size={13} /> Pausar
                         </Button>
                       )}
+                      <button
+                        onClick={() => { setDuplicateFrom(c); setFormOpen(true) }}
+                        className="p-1.5 rounded-lg text-gray-300 hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
+                        title="Duplicar campanha"
+                        aria-label={`Duplicar campanha ${c.name}`}
+                      >
+                        <Copy size={14} />
+                      </button>
                       {c.status !== 'RUNNING' && (
                         <button onClick={() => setDeleting(c)} className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors" title="Excluir campanha">
                           <Trash2 size={14} />
@@ -542,7 +570,7 @@ export default function CampanhaPage() {
         )}
       </div>
 
-      <NewCampaignModal open={formOpen} onClose={() => setFormOpen(false)} onCreated={load} />
+      <NewCampaignModal open={formOpen} duplicateFrom={duplicateFrom} onClose={() => setFormOpen(false)} onCreated={load} />
       <CampaignDetailModal campaignId={detailId} onClose={() => setDetailId(null)} />
       <ConfirmDialog
         open={!!deleting}

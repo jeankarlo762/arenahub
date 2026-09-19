@@ -11,11 +11,8 @@ export const createCampaignSchema = z.object({
   nichoId: z.string().min(1).nullish(),
   // Opcional: restringe os destinatários a uma cidade; sem valor = todas as cidades.
   cidade: z.string().trim().min(1).nullish(),
-  delayMinSec: z.number().int().min(1, 'Mínimo de 1 segundo').max(3600).default(5),
-  delayMaxSec: z.number().int().min(1, 'Mínimo de 1 segundo').max(3600).default(15),
-}).refine((d) => d.delayMaxSec >= d.delayMinSec, {
-  message: 'O delay máximo deve ser maior ou igual ao mínimo',
-  path: ['delayMaxSec'],
+  // Intervalo fixo entre um envio e o próximo.
+  delaySec: z.number().int().min(1, 'Mínimo de 1 segundo').max(3600).default(5),
 })
 
 export type CreateCampaignInput = z.infer<typeof createCampaignSchema>

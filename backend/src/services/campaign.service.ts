@@ -110,8 +110,10 @@ export async function createCampaign(input: CreateCampaignInput) {
       nichoId: nicho?.id ?? null,
       nichoNome: nicho?.nome ?? null,
       cidade: input.cidade ?? null,
-      delayMinSec: input.delayMinSec,
-      delayMaxSec: input.delayMaxSec,
+      // Delay único: as colunas min/max continuam no banco (campanhas antigas usam
+      // intervalo aleatório), mas as novas gravam o mesmo valor nas duas.
+      delayMinSec: input.delaySec,
+      delayMaxSec: input.delaySec,
       recipients: {
         create: prospects.map((p) => ({
           prospectId: p.id,

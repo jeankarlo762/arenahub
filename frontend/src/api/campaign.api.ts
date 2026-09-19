@@ -79,8 +79,7 @@ export async function createCampaign(data: {
   targetStatus: StatusContato
   nichoId?: string | null
   cidade?: string | null
-  delayMinSec: number
-  delayMaxSec: number
+  delaySec: number
 }): Promise<CampaignDetail> {
   const res = await api.post<CampaignDetail>('/superadmin/campaigns', data)
   return res.data
