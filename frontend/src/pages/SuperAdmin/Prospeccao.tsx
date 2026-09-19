@@ -1,65 +1,142 @@
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Search, Target, Phone, Instagram as InstagramIcon, Trash2, MapPin, Globe } from 'lucide-react'
+import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
-import * as prospectApi from '../../api/prospect.api'
-import type { Prospect, ProspectStatus } from '../../api/prospect.api'
+import * as leadApi from '../../api/lead.api'
+import type { Lead, Nicho, StatusContato, StatusSite } from '../../api/lead.api'
 
-const STATUS_LABEL: Record<ProspectStatus, string> = {
-  PROSPECT: 'Prospect', CONTACTED: 'Contatado', NOT_INTERESTED: 'Sem interesse', CONVERTED: 'Convertido',
+const SITE_LABEL: Record<StatusSite, string> = {
+  sem_nada: 'Sem nada',
+  redireciona_rede: 'Redireciona p/ rede',
+  so_link_rede: 'Só link de rede',
+  site_proprio: 'Site próprio',
 }
-const STATUS_COLOR: Record<ProspectStatus, string> = {
-  PROSPECT: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-  CONTACTED: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  NOT_INTERESTED: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
-  CONVERTED: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+const SITE_COLOR: Record<StatusSite, string> = {
+  sem_nada: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+  redireciona_rede: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+  so_link_rede: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
+  site_proprio: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
 }
-const STATUS_OPTIONS: ProspectStatus[] = ['PROSPECT', 'CONTACTED', 'NOT_INTERESTED', 'CONVERTED']
+const SITE_OPTIONS: StatusSite[] = ['sem_nada', 'redireciona_rede', 'so_link_rede', 'site_proprio']
 
-function whatsappLink(raw: string): string {
-  const digits = raw.split('/')[0].replace(/\D/g, '')
-  return `https://wa.me/${digits.startsWith('55') ? digits : `55${digits}`}`
+const CONTATO_LABEL: Record<StatusContato, string> = {
+  nao_contatado: 'Não contatado', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
+}
+const CONTATO_COLOR: Record<StatusContato, string> = {
+  nao_contatado: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+  contatado: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+  negociando: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+  fechado: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+  recusado: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
+}
+const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contatado', 'negociando', 'fechado', 'recusado']
+
+const selectClass = 'text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-3 py-2.5 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
+const inputClass = 'w-full text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 px-3 py-2.5 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
+
+function whatsappLink(lead: Lead): string | null {
+  if (!lead.whatsapp) return null
+  const digits = lead.whatsapp.replace(/\D/g, '')
+  if (!digits) return null
+  const msg = `Olá! Encontrei a ${lead.arenaName} no Google e queria conversar rapidinho sobre a presença digital de vocês. Posso falar com o responsável?`
+  return `https://wa.me/${digits.startsWith('55') ? digits : `55${digits}`}?text=${encodeURIComponent(msg)}`
 }
 
 export default function ProspeccaoPage() {
-  const [prospects, setProspects] = useState<Prospect[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<ProspectStatus | ''>('')
-  const [updatingId, setUpdatingId] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState<Prospect | null>(null)
+  const [nichos, setNichos] = useState<Nicho[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [loadingNichos, setLoadingNichos] = useState(true)
+  const [leads, setLeads] = useState<Lead[]>([])
+  const [loadingLeads, setLoadingLeads] = useState(false)
 
-  async function load() {
-    setLoading(true)
+  const [creating, setCreating] = useState(false)
+  const [newNome, setNewNome] = useState('')
+  const [deletingNicho, setDeletingNicho] = useState<Nicho | null>(null)
+
+  const [cidades, setCidades] = useState('')
+  const [buscando, setBuscando] = useState(false)
+  const [siteFilter, setSiteFilter] = useState<StatusSite | ''>('')
+  const [contatoFilter, setContatoFilter] = useState<StatusContato | ''>('')
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
+
+  useEffect(() => {
+    leadApi.listNichos()
+      .then((list) => { setNichos(list); setActiveId(list[0]?.id ?? null) })
+      .catch(() => toast.error('Erro ao carregar as abas'))
+      .finally(() => setLoadingNichos(false))
+  }, [])
+
+  async function loadLeads(nichoId: string) {
+    setLoadingLeads(true)
     try {
-      setProspects(await prospectApi.listProspects())
+      setLeads(await leadApi.listLeads(nichoId))
     } catch {
-      toast.error('Erro ao carregar a base de prospecção')
+      toast.error('Erro ao carregar os leads')
     } finally {
-      setLoading(false)
+      setLoadingLeads(false)
     }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    setSiteFilter('')
+    setContatoFilter('')
+    if (activeId) loadLeads(activeId)
+    else setLeads([])
+  }, [activeId])
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return prospects.filter((p) => {
-      if (statusFilter && p.status !== statusFilter) return false
-      if (!q) return true
-      return p.arenaName.toLowerCase().includes(q) || (p.city ?? '').toLowerCase().includes(q) || p.whatsapp.includes(q)
-    })
-  }, [prospects, search, statusFilter])
+  const active = nichos.find((n) => n.id === activeId) ?? null
 
-  async function handleStatusChange(prospect: Prospect, status: ProspectStatus) {
-    setUpdatingId(prospect.id)
+  async function handleCreateNicho() {
+    const nome = newNome.trim()
+    if (!nome) return
     try {
-      const updated = await prospectApi.updateProspectStatus(prospect.id, status)
-      setProspects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+      const nicho = await leadApi.createNicho(nome)
+      setNichos((prev) => [...prev, nicho])
+      setActiveId(nicho.id)
+      setNewNome('')
+      setCreating(false)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao criar a aba')
+    }
+  }
+
+  async function confirmDeleteNicho() {
+    if (!deletingNicho) return
+    try {
+      await leadApi.deleteNicho(deletingNicho.id)
+      const rest = nichos.filter((n) => n.id !== deletingNicho.id)
+      setNichos(rest)
+      if (activeId === deletingNicho.id) setActiveId(rest[0]?.id ?? null)
+      toast.success('Aba apagada')
+      setDeletingNicho(null)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao apagar a aba')
+    }
+  }
+
+  async function handleBuscar() {
+    if (!active || !cidades.trim()) return
+    setBuscando(true)
+    try {
+      const r = await leadApi.buscarLeads(active.id, cidades)
+      toast.success(`${r.novos} novo(s) lead(s) · ${r.duplicados} já existiam`)
+      await loadLeads(active.id)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro na busca')
+    } finally {
+      setBuscando(false)
+    }
+  }
+
+  async function handleContatoChange(lead: Lead, status: StatusContato) {
+    setUpdatingId(lead.id)
+    try {
+      const updated = await leadApi.updateLeadStatus(lead.id, status)
+      setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao atualizar status')
     } finally {
@@ -67,140 +144,181 @@ export default function ProspeccaoPage() {
     }
   }
 
-  async function confirmDelete() {
-    if (!deleting) return
-    try {
-      await prospectApi.deleteProspect(deleting.id)
-      setProspects((prev) => prev.filter((p) => p.id !== deleting.id))
-      toast.success('Contato removido')
-      setDeleting(null)
-    } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao remover')
-    }
-  }
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { ALL: prospects.length }
-    for (const p of prospects) c[p.status] = (c[p.status] ?? 0) + 1
-    return c
-  }, [prospects])
+  const filtered = useMemo(
+    () => leads.filter((l) => (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter)),
+    [leads, siteFilter, contatoFilter],
+  )
 
   return (
-    <SuperAdminLayout title="Prospecção" subtitle="Base de contatos pra prospecção comercial — ainda não são leads do Pipeline">
+    <SuperAdminLayout title="Prospecção" subtitle="Busque negócios por nicho e cidade e veja quem precisa de um site">
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setStatusFilter('')}
-            className={cn('text-xs font-medium px-3 py-1.5 rounded-full border transition-colors',
-              statusFilter === '' ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-200 dark:border-gray-700 text-gray-500 hover:border-orange-300')}
-          >
-            Todos ({counts.ALL ?? 0})
-          </button>
-          {STATUS_OPTIONS.map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={cn('text-xs font-medium px-3 py-1.5 rounded-full border transition-colors',
-                statusFilter === s ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-200 dark:border-gray-700 text-gray-500 hover:border-orange-300')}
+        {/* Abas por nicho */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-gray-700 pb-3">
+          {loadingNichos ? <Spinner size="sm" /> : nichos.map((n) => (
+            <div
+              key={n.id}
+              className={cn('group inline-flex items-center gap-1 rounded-full border text-sm font-medium transition-colors',
+                n.id === activeId ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-200 dark:border-gray-700 text-gray-500 hover:border-orange-300')}
             >
-              {STATUS_LABEL[s]} ({counts[s] ?? 0})
-            </button>
+              <button onClick={() => setActiveId(n.id)} className="pl-3.5 pr-1.5 py-1.5">{n.nome}</button>
+              <button
+                onClick={() => setDeletingNicho(n)}
+                className="pr-2.5 py-1.5 opacity-60 hover:opacity-100"
+                title="Apagar aba"
+                aria-label={`Apagar aba ${n.nome}`}
+              >
+                <X size={13} />
+              </button>
+            </div>
           ))}
-        </div>
-
-        <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar por arena, cidade ou WhatsApp..."
-            className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30 outline-none"
-          />
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-          {loading ? (
-            <div className="flex items-center justify-center py-16 gap-3">
-              <Spinner size="md" />
-              <span className="text-sm text-gray-400 dark:text-gray-500">Carregando prospecção...</span>
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500">
-              <Target size={40} className="opacity-30" />
-              <p className="text-sm">{search || statusFilter ? 'Nenhum contato encontrado' : 'Nenhum contato na base de prospecção'}</p>
-            </div>
+          {creating ? (
+            <form onSubmit={(e) => { e.preventDefault(); handleCreateNicho() }} className="inline-flex items-center gap-1.5">
+              <input
+                autoFocus
+                value={newNome}
+                onChange={(e) => setNewNome(e.target.value)}
+                placeholder="Nome do nicho"
+                maxLength={80}
+                className="text-sm rounded-full border border-orange-300 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-3.5 py-1.5 outline-none focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30"
+              />
+              <button type="submit" className="p-1.5 rounded-full bg-orange-500 text-white" title="Criar aba" aria-label="Criar aba"><Check size={14} /></button>
+              <button type="button" onClick={() => { setCreating(false); setNewNome('') }} className="p-1.5 rounded-full text-gray-400 hover:text-gray-600" title="Cancelar" aria-label="Cancelar"><X size={14} /></button>
+            </form>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
-                    {['Arena', 'Local', 'WhatsApp', 'Esportes', 'Sistema atual', 'Status', ''].map((h) => (
-                      <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((p) => (
-                    <tr key={p.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                      <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
-                        {p.arenaName}
-                        <span className="inline-flex items-center gap-1 ml-1.5 align-middle">
-                          {p.instagram && (
-                            <a href={`https://instagram.com/${p.instagram.replace('@', '')}`} target="_blank" rel="noreferrer" className="text-gray-300 hover:text-orange-500" title={p.instagram}>
-                              <InstagramIcon size={12} />
-                            </a>
-                          )}
-                          {p.website && (
-                            <a href={p.website.startsWith('http') ? p.website : `https://${p.website}`} target="_blank" rel="noreferrer" className="text-gray-300 hover:text-orange-500" title={p.website}>
-                              <Globe size={12} />
-                            </a>
-                          )}
-                          {p.googleMapsUrl && (
-                            <a href={p.googleMapsUrl} target="_blank" rel="noreferrer" className="text-gray-300 hover:text-orange-500" title="Ver no Google Maps">
-                              <MapPin size={12} />
-                            </a>
-                          )}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400" title={p.address ?? ''}>{[p.city, p.state].filter(Boolean).join(' - ') || '—'}</td>
-                      <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">
-                        <a href={whatsappLink(p.whatsapp)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-orange-600">
-                          <Phone size={12} className="text-gray-400" />{p.whatsapp}
-                        </a>
-                      </td>
-                      <td className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400 max-w-[220px] truncate" title={p.sports ?? ''}>{p.sports ?? '—'}</td>
-                      <td className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">{p.currentSystem ?? '—'}</td>
-                      <td className="px-5 py-4 text-sm">
-                        <select
-                          value={p.status}
-                          disabled={updatingId === p.id}
-                          onChange={(e) => handleStatusChange(p, e.target.value as ProspectStatus)}
-                          className={cn('text-xs font-semibold rounded-full px-2.5 py-1 border-0 outline-none cursor-pointer', STATUS_COLOR[p.status])}
-                        >
-                          {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-                        </select>
-                      </td>
-                      <td className="px-5 py-4 text-right">
-                        <button onClick={() => setDeleting(p)} className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors" title="Remover contato">
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <button
+              onClick={() => setCreating(true)}
+              className="inline-flex items-center gap-1 text-sm font-medium px-3.5 py-1.5 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-gray-500 hover:border-orange-400 hover:text-orange-600"
+            >
+              <Plus size={14} /> Nova aba
+            </button>
           )}
         </div>
+
+        {!active ? (
+          !loadingNichos && (
+            <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500">
+              <Target size={40} className="opacity-30" />
+              <p className="text-sm">Crie uma aba com o nicho que você quer prospectar, por exemplo "Clínica de Estética".</p>
+            </div>
+          )
+        ) : (
+          <>
+            <form onSubmit={(e) => { e.preventDefault(); handleBuscar() }} className="flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+                <input
+                  value={cidades}
+                  onChange={(e) => setCidades(e.target.value)}
+                  placeholder="Cidades separadas por vírgula. Ex: Tubarão, Itajaí - SC"
+                  className={cn(inputClass, 'pl-9')}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={buscando || !cidades.trim()}
+                className="inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white px-5 py-2.5"
+              >
+                {buscando && <Spinner size="sm" />}{buscando ? 'Buscando...' : 'Buscar'}
+              </button>
+            </form>
+
+            <div className="flex flex-wrap gap-2">
+              <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value as StatusSite | '')} className={selectClass} aria-label="Filtrar por situação do site">
+                <option value="">Todas as situações de site</option>
+                {SITE_OPTIONS.map((s) => <option key={s} value={s}>{SITE_LABEL[s]}</option>)}
+              </select>
+              <select value={contatoFilter} onChange={(e) => setContatoFilter(e.target.value as StatusContato | '')} className={selectClass} aria-label="Filtrar por status de contato">
+                <option value="">Todos os status de contato</option>
+                {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
+              </select>
+              <span className="self-center text-xs text-gray-400 dark:text-gray-500">{filtered.length} de {leads.length} leads</span>
+            </div>
+
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+              {loadingLeads ? (
+                <div className="flex items-center justify-center py-16 gap-3">
+                  <Spinner size="md" />
+                  <span className="text-sm text-gray-400 dark:text-gray-500">Carregando leads...</span>
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500">
+                  <Target size={40} className="opacity-30" />
+                  <p className="text-sm">{leads.length ? 'Nenhum lead com esses filtros' : 'Nenhum lead nessa aba ainda. Busque por uma ou mais cidades.'}</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
+                        {['Negócio', 'Local', 'Telefone', 'Site', 'Contato', ''].map((h) => (
+                          <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filtered.map((l) => {
+                        const wa = whatsappLink(l)
+                        return (
+                          <tr key={l.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                            <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
+                              {l.arenaName}
+                              {l.avaliacao != null && (
+                                <span className="ml-2 inline-flex items-center gap-0.5 text-xs font-normal text-gray-500 dark:text-gray-400">
+                                  <Star size={11} className="text-amber-400 fill-amber-400" />{l.avaliacao.toFixed(1)} ({l.numAvaliacoes ?? 0})
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 max-w-[240px] truncate" title={l.address ?? ''}>
+                              {l.address ?? ([l.city, l.state].filter(Boolean).join(' - ') || '—')}
+                            </td>
+                            <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{l.whatsapp ?? '—'}</td>
+                            <td className="px-5 py-4 text-sm">
+                              <span className={cn('inline-block text-xs font-semibold rounded-full px-2.5 py-1', SITE_COLOR[l.statusSite])}>{SITE_LABEL[l.statusSite]}</span>
+                              {l.destinoReal && (
+                                <a href={l.destinoReal} target="_blank" rel="noreferrer" className="ml-1.5 align-middle text-gray-300 hover:text-orange-500" title={l.destinoReal}>
+                                  <Globe size={12} className="inline" />
+                                </a>
+                              )}
+                            </td>
+                            <td className="px-5 py-4 text-sm">
+                              <select
+                                value={l.status}
+                                disabled={updatingId === l.id}
+                                onChange={(e) => handleContatoChange(l, e.target.value as StatusContato)}
+                                aria-label={`Status de contato de ${l.arenaName}`}
+                                className={cn('text-xs font-semibold rounded-full px-2.5 py-1 border-0 outline-none cursor-pointer', CONTATO_COLOR[l.status])}
+                              >
+                                {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
+                              </select>
+                            </td>
+                            <td className="px-5 py-4 text-right">
+                              {wa ? (
+                                <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white px-3 py-1.5 whitespace-nowrap">
+                                  <MessageCircle size={13} /> Chamar no WhatsApp
+                                </a>
+                              ) : (
+                                <span className="text-xs text-gray-300 dark:text-gray-600">Sem telefone</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       <ConfirmDialog
-        open={!!deleting}
-        title="Remover contato"
-        message={deleting ? `Remover "${deleting.arenaName}" da base de prospecção?` : ''}
-        confirmLabel="Remover"
-        onConfirm={confirmDelete}
-        onClose={() => setDeleting(null)}
+        open={!!deletingNicho}
+        title="Apagar aba"
+        message={deletingNicho ? `Apagar a aba "${deletingNicho.nome}" e todos os leads dela?` : ''}
+        confirmLabel="Apagar"
+        onConfirm={confirmDeleteNicho}
+        onClose={() => setDeletingNicho(null)}
       />
     </SuperAdminLayout>
   )

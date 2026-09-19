@@ -1,0 +1,66 @@
+import api from './axios'
+
+export type StatusSite = 'sem_nada' | 'so_link_rede' | 'redireciona_rede' | 'site_proprio'
+export type StatusContato = 'nao_contatado' | 'contatado' | 'negociando' | 'fechado' | 'recusado'
+
+export interface Nicho {
+  id: string
+  nome: string
+  createdAt: string
+}
+
+export interface Lead {
+  id: string
+  placeId: string | null
+  nichoId: string | null
+  arenaName: string
+  city: string | null
+  state: string | null
+  address: string | null
+  whatsapp: string | null
+  instagram: string | null
+  website: string | null
+  destinoReal: string | null
+  statusSite: StatusSite
+  avaliacao: number | null
+  numAvaliacoes: number | null
+  googleMapsUrl: string | null
+  status: StatusContato
+  createdAt: string
+}
+
+export interface BuscaResultado {
+  cidades: string[]
+  encontrados: number
+  novos: number
+  duplicados: number
+}
+
+export async function listNichos(): Promise<Nicho[]> {
+  const res = await api.get<Nicho[]>('/superadmin/nichos')
+  return res.data
+}
+
+export async function createNicho(nome: string): Promise<Nicho> {
+  const res = await api.post<Nicho>('/superadmin/nichos', { nome })
+  return res.data
+}
+
+export async function deleteNicho(id: string): Promise<void> {
+  await api.delete(`/superadmin/nichos/${id}`)
+}
+
+export async function listLeads(nichoId: string): Promise<Lead[]> {
+  const res = await api.get<Lead[]>('/superadmin/leads', { params: { nichoId } })
+  return res.data
+}
+
+export async function buscarLeads(nichoId: string, cidades: string): Promise<BuscaResultado> {
+  const res = await api.post<BuscaResultado>('/superadmin/leads/buscar', { nichoId, cidades })
+  return res.data
+}
+
+export async function updateLeadStatus(id: string, status: StatusContato): Promise<Lead> {
+  const res = await api.patch<Lead>(`/superadmin/leads/${id}`, { status })
+  return res.data
+}
