@@ -16,6 +16,8 @@ export interface Campaign {
   name: string
   messages: string[]
   targetStatus: StatusContato
+  nichoId: string | null
+  nichoNome: string | null
   delayMinSec: number
   delayMaxSec: number
   status: CampaignStatus
@@ -74,6 +76,7 @@ export async function createCampaign(data: {
   name: string
   messages: string[]
   targetStatus: StatusContato
+  nichoId?: string | null
   delayMinSec: number
   delayMaxSec: number
 }): Promise<CampaignDetail> {

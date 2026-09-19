@@ -83,12 +83,22 @@ function displayName(p: { contactName: string | null; arenaName: string }): stri
 }
 
 export async function createCampaign(input: CreateCampaignInput) {
+  const nicho = input.nichoId
+    ? await prisma.nicho.findUnique({ where: { id: input.nichoId }, select: { id: true, nome: true } })
+    : null
+  if (input.nichoId && !nicho) throw notFound('Nicho não encontrado')
+
   const prospects = await prisma.prospect.findMany({
-    where: { status: input.targetStatus, whatsapp: { not: null } },
+    where: {
+      status: input.targetStatus,
+      whatsapp: { not: null },
+      ...(nicho ? { nichoId: nicho.id } : {}),
+    },
     select: { id: true, whatsapp: true, contactName: true, arenaName: true },
   })
   if (prospects.length === 0) {
-    throw Object.assign(new Error(`Nenhum prospect com o status "${input.targetStatus}" no momento`), { statusCode: 400 })
+    const escopo = nicho ? ` no nicho "${nicho.nome}"` : ''
+    throw Object.assign(new Error(`Nenhum lead com o status "${input.targetStatus}"${escopo} no momento`), { statusCode: 400 })
   }
 
   const campaign = await prisma.campaign.create({
@@ -96,6 +106,8 @@ export async function createCampaign(input: CreateCampaignInput) {
       name: input.name,
       messages: JSON.stringify(input.messages),
       targetStatus: input.targetStatus,
+      nichoId: nicho?.id ?? null,
+      nichoNome: nicho?.nome ?? null,
       delayMinSec: input.delayMinSec,
       delayMaxSec: input.delayMaxSec,
       recipients: {

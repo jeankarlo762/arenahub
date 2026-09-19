@@ -7,6 +7,8 @@ export const createCampaignSchema = z.object({
   // recebe uma escolhida ao acaso.
   messages: z.array(z.string().min(1, 'Mensagem vazia').max(1000)).min(1, 'Informe ao menos uma mensagem').max(20),
   targetStatus: z.enum(STATUS_CONTATO),
+  // Opcional: restringe os destinatários a um nicho; sem valor = todos os nichos.
+  nichoId: z.string().min(1).nullish(),
   delayMinSec: z.number().int().min(1, 'Mínimo de 1 segundo').max(3600).default(5),
   delayMaxSec: z.number().int().min(1, 'Mínimo de 1 segundo').max(3600).default(15),
 }).refine((d) => d.delayMaxSec >= d.delayMinSec, {
