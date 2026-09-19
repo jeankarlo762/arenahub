@@ -26,16 +26,20 @@ const SITE_COLOR: Record<StatusSite, string> = {
 const SITE_OPTIONS: StatusSite[] = ['sem_nada', 'redireciona_rede', 'so_link_rede', 'site_proprio']
 
 const CONTATO_LABEL: Record<StatusContato, string> = {
-  nao_contatado: 'Não contatado', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
+  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
+  negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
 const CONTATO_COLOR: Record<StatusContato, string> = {
   nao_contatado: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-  contatado: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+  contato_1: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400',
+  contato_2: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400',
+  contato_3: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
+  sem_retorno: 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
   negociando: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
   fechado: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
   recusado: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
 }
-const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contatado', 'negociando', 'fechado', 'recusado']
+const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'sem_retorno', 'negociando', 'fechado', 'recusado']
 
 const PAGE_SIZES = [25, 50, 100, 200]
 const NOTA_OPTIONS = [3, 3.5, 4, 4.5]

@@ -8,6 +8,14 @@ import { CreateCampaignInput } from '../schemas/campaign.schema'
 // algumas plataformas (mesmo motivo de whatsapp.service.ts).
 const CAMPAIGN_WA_KEY = 'campaign-broadcast'
 
+// Cadência: cada mensagem enviada por uma campanha empurra o lead pro próximo status.
+const NEXT_CONTATO: Record<string, string> = {
+  nao_contatado: 'contato_1',
+  contato_1: 'contato_2',
+  contato_2: 'contato_3',
+  contato_3: 'sem_retorno',
+}
+
 function notFound(message: string) {
   return Object.assign(new Error(message), { statusCode: 404 })
 }
@@ -195,6 +203,16 @@ async function dispatchLoop(campaignId: string): Promise<void> {
         error: result.ok ? null : (result.error ?? 'Falha desconhecida'),
       },
     })
+
+    // Só avança se o lead ainda está no status que a campanha mirava — não
+    // sobrescreve uma mudança manual feita depois da criação da campanha.
+    const next = NEXT_CONTATO[campaign.targetStatus]
+    if (result.ok && next && recipient.prospectId) {
+      await prisma.prospect.updateMany({
+        where: { id: recipient.prospectId, status: campaign.targetStatus },
+        data: { status: next },
+      })
+    }
 
     const delaySec = campaign.delayMinSec + Math.random() * (campaign.delayMaxSec - campaign.delayMinSec)
     await new Promise((resolve) => setTimeout(resolve, delaySec * 1000))

@@ -19,9 +19,10 @@ import type { Campaign, CampaignDetail, CampaignStatus, RecipientStatus, WhatsAp
 import type { Nicho, StatusContato } from '../../api/lead.api'
 
 const PROSPECT_STATUS_LABEL: Record<StatusContato, string> = {
-  nao_contatado: 'Não contatado', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
+  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
+  negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
-const PROSPECT_STATUS_OPTIONS: StatusContato[] = ['nao_contatado', 'contatado', 'negociando', 'fechado', 'recusado']
+const PROSPECT_STATUS_OPTIONS: StatusContato[] = ['nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'sem_retorno', 'negociando', 'fechado', 'recusado']
 
 const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = {
   DRAFT: 'Rascunho', RUNNING: 'Em andamento', PAUSED: 'Pausada', DONE: 'Concluída',

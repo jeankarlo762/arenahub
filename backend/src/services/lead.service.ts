@@ -96,7 +96,8 @@ const SITE_LABEL: Record<string, string> = {
   site_proprio: 'Site próprio',
 }
 const CONTATO_LABEL: Record<string, string> = {
-  nao_contatado: 'Não contatado', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
+  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
+  negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
 
 const EXPORT_HEADERS = [

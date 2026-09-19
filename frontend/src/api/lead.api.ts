@@ -1,7 +1,8 @@
 import api from './axios'
 
 export type StatusSite = 'sem_nada' | 'so_link_rede' | 'redireciona_rede' | 'site_proprio'
-export type StatusContato = 'nao_contatado' | 'contatado' | 'negociando' | 'fechado' | 'recusado'
+export type StatusContato =
+  | 'nao_contatado' | 'contato_1' | 'contato_2' | 'contato_3' | 'sem_retorno' | 'negociando' | 'fechado' | 'recusado'
 
 export interface Nicho {
   id: string

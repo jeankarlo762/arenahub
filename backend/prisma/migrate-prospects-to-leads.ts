@@ -13,7 +13,7 @@ const prisma = new PrismaClient()
 
 const STATUS_MAP: Record<string, string> = {
   PROSPECT: 'nao_contatado',
-  CONTACTED: 'contatado',
+  CONTACTED: 'contato_1',
   NOT_INTERESTED: 'recusado',
   CONVERTED: 'fechado',
 }

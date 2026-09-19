@@ -975,7 +975,7 @@ model Nicho {
 // vindos de planilha ou da busca no Google Places — anterior a virar um
 // PipelineLead de verdade. Campos de texto validados no zod (padrão do projeto):
 // statusSite: sem_nada | so_link_rede | redireciona_rede | site_proprio
-// status (contato): nao_contatado | contatado | negociando | fechado | recusado
+// status (contato): nao_contatado | contato_1 | contato_2 | contato_3 | sem_retorno | negociando | fechado | recusado
 // nichoId é opcional no banco (o start de produção usa db push); o script
 // db:migrate-prospects preenche os registros antigos.
 model Prospect {

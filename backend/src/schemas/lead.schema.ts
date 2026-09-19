@@ -1,7 +1,11 @@
 import { z } from 'zod'
 
 export const STATUS_SITE = ['sem_nada', 'so_link_rede', 'redireciona_rede', 'site_proprio'] as const
-export const STATUS_CONTATO = ['nao_contatado', 'contatado', 'negociando', 'fechado', 'recusado'] as const
+// Ordem = ordem de exibição. A cadência da campanha avança nao_contatado -> contato_1 -> contato_2 ->
+// contato_3 -> sem_retorno; negociando/fechado/recusado são marcados à mão.
+export const STATUS_CONTATO = [
+  'nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'sem_retorno', 'negociando', 'fechado', 'recusado',
+] as const
 
 export const createNichoSchema = z.object({
   nome: z.string().trim().min(1, 'Nome do nicho obrigatório').max(80),
