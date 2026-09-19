@@ -38,6 +38,7 @@ const CONTATO_COLOR: Record<StatusContato, string> = {
 const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contatado', 'negociando', 'fechado', 'recusado']
 
 const PAGE_SIZES = [25, 50, 100, 200]
+const NOTA_OPTIONS = [3, 3.5, 4, 4.5]
 
 const selectClass = 'text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-3 py-2.5 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
 const inputClass = 'w-full text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 px-3 py-2.5 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
@@ -178,6 +179,12 @@ export default function ProspeccaoPage() {
   const [siteFilter, setSiteFilter] = useState<StatusSite | ''>('')
   const [contatoFilter, setContatoFilter] = useState<StatusContato | ''>('')
   const [cidadeFilter, setCidadeFilter] = useState('')
+  const [notaMin, setNotaMin] = useState('')
+  const [avalMin, setAvalMin] = useState('')
+  const [avalMax, setAvalMax] = useState('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(50)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
@@ -210,6 +217,9 @@ export default function ProspeccaoPage() {
     setSiteFilter('')
     setContatoFilter('')
     setCidadeFilter('')
+    setNotaMin('')
+    setAvalMin('')
+    setAvalMax('')
     if (activeId) loadLeads(activeId)
     else setLeads([])
   }, [activeId])
@@ -314,6 +324,9 @@ export default function ProspeccaoPage() {
         statusSite: siteFilter || undefined,
         status: contatoFilter || undefined,
         cidade: cidadeFilter || undefined,
+        avaliacaoMin: notaMin !== '' ? Number(notaMin) : undefined,
+        numAvaliacoesMin: avalMin !== '' ? Number(avalMin) : undefined,
+        numAvaliacoesMax: avalMax !== '' ? Number(avalMax) : undefined,
       })
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao exportar')
@@ -329,8 +342,11 @@ export default function ProspeccaoPage() {
 
   const filtered = useMemo(
     () => leads.filter((l) =>
-      (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter) && (!cidadeFilter || l.city === cidadeFilter)),
-    [leads, siteFilter, contatoFilter, cidadeFilter],
+      (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter) && (!cidadeFilter || l.city === cidadeFilter) &&
+      (notaMin === '' || (l.avaliacao != null && l.avaliacao >= Number(notaMin))) &&
+      (avalMin === '' || (l.numAvaliacoes != null && l.numAvaliacoes >= Number(avalMin))) &&
+      (avalMax === '' || (l.numAvaliacoes != null && l.numAvaliacoes <= Number(avalMax)))),
+    [leads, siteFilter, contatoFilter, cidadeFilter, notaMin, avalMin, avalMax],
   )
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
@@ -341,7 +357,48 @@ export default function ProspeccaoPage() {
   )
 
   // Filtro, aba ou tamanho de página novos voltam pra primeira página.
-  useEffect(() => { setPage(1) }, [siteFilter, contatoFilter, cidadeFilter, activeId, pageSize])
+  useEffect(() => { setPage(1) }, [siteFilter, contatoFilter, cidadeFilter, notaMin, avalMin, avalMax, activeId, pageSize])
+
+  // Seleção vale só pro conjunto filtrado atual: mudar filtro ou aba limpa, pra nunca
+  // excluir um lead que o usuário não está vendo.
+  useEffect(() => { setSelected(new Set()) }, [siteFilter, contatoFilter, cidadeFilter, notaMin, avalMin, avalMax, activeId])
+
+  const pageAllSelected = pageLeads.length > 0 && pageLeads.every((l) => selected.has(l.id))
+  const allFilteredSelected = filtered.length > 0 && filtered.every((l) => selected.has(l.id))
+
+  function toggleLead(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  function togglePage() {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (pageAllSelected) pageLeads.forEach((l) => next.delete(l.id))
+      else pageLeads.forEach((l) => next.add(l.id))
+      return next
+    })
+  }
+
+  async function confirmDeleteSelected() {
+    const ids = [...selected]
+    setDeleting(true)
+    try {
+      const count = await leadApi.deleteLeads(ids)
+      const gone = new Set(ids)
+      setLeads((prev) => prev.filter((l) => !gone.has(l.id)))
+      setSelected(new Set())
+      setConfirmingDelete(false)
+      toast.success(`${count} lead(s) excluído(s)`)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao excluir os leads')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   return (
     <SuperAdminLayout
@@ -446,11 +503,30 @@ export default function ProspeccaoPage() {
                 <option value="">Todos os status de contato</option>
                 {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
               </select>
+              <select value={notaMin} onChange={(e) => setNotaMin(e.target.value)} className={selectClass} aria-label="Filtrar por nota mínima">
+                <option value="">Qualquer nota</option>
+                {NOTA_OPTIONS.map((n) => <option key={n} value={n}>Nota {n.toFixed(1)}+</option>)}
+              </select>
+              <input type="number" min={0} value={avalMin} onChange={(e) => setAvalMin(e.target.value)} placeholder="Aval. mín." aria-label="Mínimo de avaliações" className={cn(selectClass, 'w-28')} />
+              <input type="number" min={0} value={avalMax} onChange={(e) => setAvalMax(e.target.value)} placeholder="Aval. máx." aria-label="Máximo de avaliações" className={cn(selectClass, 'w-28')} />
               <span className="self-center text-xs text-gray-400 dark:text-gray-500">{filtered.length} de {leads.length} leads</span>
               <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} className={cn(selectClass, 'ml-auto')} aria-label="Leads por página">
                 {PAGE_SIZES.map((n) => <option key={n} value={n}>{n} por página</option>)}
               </select>
             </div>
+
+            {selected.size > 0 && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-orange-200 dark:border-orange-900/40 bg-orange-50 dark:bg-orange-900/10 px-4 py-2.5">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-200">{selected.size} selecionado(s)</span>
+                {!allFilteredSelected && (
+                  <button onClick={() => setSelected(new Set(filtered.map((l) => l.id)))} className="text-sm font-medium text-orange-600 hover:underline">
+                    Selecionar todos os {filtered.length} filtrados
+                  </button>
+                )}
+                <button onClick={() => setSelected(new Set())} className="text-sm text-gray-500 hover:underline">Limpar seleção</button>
+                <Button variant="danger" className="ml-auto" onClick={() => setConfirmingDelete(true)}>Excluir selecionados</Button>
+              </div>
+            )}
 
             <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
               {loadingLeads ? (
@@ -468,6 +544,9 @@ export default function ProspeccaoPage() {
                   <table className="w-full">
                     <thead>
                       <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
+                        <th className="pl-5 py-3 w-8">
+                          <input type="checkbox" checked={pageAllSelected} onChange={togglePage} aria-label="Selecionar todos desta página" className="w-4 h-4 rounded accent-orange-500" />
+                        </th>
                         {['Negócio', 'Cidade', 'Endereço', 'Telefone', 'Site', 'Contato', ''].map((h) => (
                           <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
                         ))}
@@ -478,6 +557,9 @@ export default function ProspeccaoPage() {
                         const wa = whatsappLink(l)
                         return (
                           <tr key={l.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                            <td className="pl-5 py-4">
+                              <input type="checkbox" checked={selected.has(l.id)} onChange={() => toggleLead(l.id)} aria-label={`Selecionar ${l.arenaName}`} className="w-4 h-4 rounded accent-orange-500" />
+                            </td>
                             <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
                               {l.arenaName}
                               {l.avaliacao != null && (
@@ -555,6 +637,16 @@ export default function ProspeccaoPage() {
         confirmLabel="Apagar"
         onConfirm={confirmDeleteNicho}
         onClose={() => setDeletingNicho(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmingDelete}
+        title="Excluir leads"
+        message={`Excluir ${selected.size} lead(s) selecionado(s)? Essa ação não pode ser desfeita.`}
+        confirmLabel="Excluir"
+        loading={deleting}
+        onConfirm={confirmDeleteSelected}
+        onClose={() => setConfirmingDelete(false)}
       />
 
       <ImportPreviewModal

@@ -34,7 +34,15 @@ export async function deleteNicho(id: string) {
 
 // ── Leads ──────────────────────────────────────────────────────────────
 
-interface LeadFilters { nichoId: string; statusSite?: string; status?: string; cidade?: string }
+interface LeadFilters {
+  nichoId: string
+  statusSite?: string
+  status?: string
+  cidade?: string
+  avaliacaoMin?: number
+  numAvaliacoesMin?: number
+  numAvaliacoesMax?: number
+}
 
 // Cidades distintas que têm lead (de um nicho ou de todos) — alimenta os filtros por cidade.
 export async function listCidades(nichoId?: string) {
@@ -49,7 +57,16 @@ export async function listCidades(nichoId?: string) {
 
 export async function listLeads(filters: LeadFilters) {
   const leads = await prisma.prospect.findMany({
-    where: { nichoId: filters.nichoId, statusSite: filters.statusSite, status: filters.status, city: filters.cidade },
+    where: {
+      nichoId: filters.nichoId,
+      statusSite: filters.statusSite,
+      status: filters.status,
+      city: filters.cidade,
+      ...(filters.avaliacaoMin != null ? { avaliacao: { gte: filters.avaliacaoMin } } : {}),
+      ...(filters.numAvaliacoesMin != null || filters.numAvaliacoesMax != null
+        ? { numAvaliacoes: { gte: filters.numAvaliacoesMin, lte: filters.numAvaliacoesMax } }
+        : {}),
+    },
   })
   return leads.sort(
     (a, b) =>
@@ -57,6 +74,13 @@ export async function listLeads(filters: LeadFilters) {
       (b.avaliacao ?? 0) - (a.avaliacao ?? 0) ||
       (b.numAvaliacoes ?? 0) - (a.numAvaliacoes ?? 0),
   )
+}
+
+// Exclui leads em lote. Destinatários de campanhas já criadas não são afetados
+// (CampaignRecipient guarda nome/telefone próprios; o vínculo só vira null).
+export async function deleteLeads(ids: string[]) {
+  const { count } = await prisma.prospect.deleteMany({ where: { id: { in: ids } } })
+  return { deleted: count }
 }
 
 export async function updateLeadStatus(id: string, status: string) {

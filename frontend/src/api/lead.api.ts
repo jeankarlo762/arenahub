@@ -61,11 +61,24 @@ export async function listLeads(nichoId: string): Promise<Lead[]> {
   return res.data
 }
 
+// Exclui vários leads de uma vez; devolve quantos foram removidos.
+export async function deleteLeads(ids: string[]): Promise<number> {
+  const res = await api.post<{ deleted: number }>('/superadmin/leads/delete-many', { ids })
+  return res.data.deleted
+}
+
 // Baixa a planilha dos leads da aba (respeitando os filtros informados).
 export async function exportLeads(
   nichoId: string,
   format: 'csv' | 'xlsx',
-  filters: { statusSite?: StatusSite; status?: StatusContato; cidade?: string } = {},
+  filters: {
+    statusSite?: StatusSite
+    status?: StatusContato
+    cidade?: string
+    avaliacaoMin?: number
+    numAvaliacoesMin?: number
+    numAvaliacoesMax?: number
+  } = {},
 ): Promise<void> {
   const res = await api.get<Blob>('/superadmin/leads/export', {
     params: { nichoId, format, ...filters },

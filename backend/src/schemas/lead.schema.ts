@@ -17,6 +17,14 @@ export const listLeadsQuerySchema = z.object({
   statusSite: z.enum(STATUS_SITE).optional(),
   status: z.enum(STATUS_CONTATO).optional(),
   cidade: z.string().trim().min(1).optional(),
+  // Filtros de avaliação do Google: nota mínima e faixa de nº de avaliações.
+  avaliacaoMin: z.coerce.number().min(0).max(5).optional(),
+  numAvaliacoesMin: z.coerce.number().int().min(0).optional(),
+  numAvaliacoesMax: z.coerce.number().int().min(0).optional(),
+})
+
+export const deleteLeadsSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1, 'Selecione ao menos um lead').max(5000),
 })
 
 export const listCidadesQuerySchema = z.object({

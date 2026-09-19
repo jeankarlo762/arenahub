@@ -5,7 +5,7 @@ import { parse as parseCsv } from 'csv-parse/sync'
 import { authenticate, requireSuperAdmin } from '../middlewares/auth'
 import * as leadService from '../services/lead.service'
 import {
-  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadStatusSchema, importLeadsSchema, exportLeadsQuerySchema, listCidadesQuerySchema,
+  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadStatusSchema, importLeadsSchema, exportLeadsQuerySchema, listCidadesQuerySchema, deleteLeadsSchema,
 } from '../schemas/lead.schema'
 
 const MAX_IMPORT_ROWS = 5000
@@ -117,6 +117,12 @@ export async function leadRoutes(app: FastifyInstance) {
   app.get('/', async (req: FastifyRequest, reply: FastifyReply) => {
     const filters = listLeadsQuerySchema.parse(req.query)
     return reply.send(await leadService.listLeads(filters))
+  })
+
+  // Exclui vários leads de uma vez (seleção na tabela).
+  app.post('/delete-many', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { ids } = deleteLeadsSchema.parse(req.body)
+    return reply.send(await leadService.deleteLeads(ids))
   })
 
   // Cidades que têm lead — de um nicho (?nichoId=) ou de todos.
