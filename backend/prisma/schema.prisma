@@ -1032,6 +1032,8 @@ model Campaign {
   nichoNome     String?
   // Cidade escolhida na criação; null = todas as cidades.
   cidade        String?
+  // Máximo de destinatários escolhidos na criação (1–5000); null = sem limite.
+  limite        Int?
   delayMinSec   Int                 @default(5)
   delayMaxSec   Int                 @default(15)
   status        String              @default("DRAFT")

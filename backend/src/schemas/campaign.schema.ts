@@ -11,6 +11,8 @@ export const createCampaignSchema = z.object({
   nichoId: z.string().min(1).nullish(),
   // Opcional: restringe os destinatários a uma cidade; sem valor = todas as cidades.
   cidade: z.string().trim().min(1).nullish(),
+  // Máximo de envios da campanha (0 a 5000); 0 = sem limite.
+  limite: z.number().int().min(0, 'Mínimo 0').max(5000, 'Máximo 5000').default(0),
   // Intervalo fixo entre um envio e o próximo.
   delaySec: z.number().int().min(1, 'Mínimo de 1 segundo').max(3600).default(5),
 })

@@ -19,6 +19,7 @@ export interface Campaign {
   nichoId: string | null
   nichoNome: string | null
   cidade: string | null
+  limite: number | null
   delayMinSec: number
   delayMaxSec: number
   status: CampaignStatus
@@ -79,6 +80,7 @@ export async function createCampaign(data: {
   targetStatus: StatusContato
   nichoId?: string | null
   cidade?: string | null
+  limite: number
   delaySec: number
 }): Promise<CampaignDetail> {
   const res = await api.post<CampaignDetail>('/superadmin/campaigns', data)

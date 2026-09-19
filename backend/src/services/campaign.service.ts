@@ -1,5 +1,6 @@
 import { prisma } from '../config/database'
 import { CreateCampaignInput } from '../schemas/campaign.schema'
+import { compareLeads } from './lead.service'
 
 // Sessão de WhatsApp própria da campanha (mesma conexão Baileys/não-oficial
 // do resto do sistema — ver baileys.service.ts — mas isolada num "tenant"
@@ -96,19 +97,22 @@ export async function createCampaign(input: CreateCampaignInput) {
     : null
   if (input.nichoId && !nicho) throw notFound('Nicho não encontrado')
 
-  const prospects = await prisma.prospect.findMany({
+  const found = await prisma.prospect.findMany({
     where: {
       status: input.targetStatus,
       whatsapp: { not: null },
       ...(nicho ? { nichoId: nicho.id } : {}),
       ...(input.cidade ? { city: input.cidade } : {}),
     },
-    select: { id: true, whatsapp: true, contactName: true, arenaName: true },
+    select: { id: true, whatsapp: true, contactName: true, arenaName: true, statusSite: true, avaliacao: true, numAvaliacoes: true },
   })
-  if (prospects.length === 0) {
+  if (found.length === 0) {
     const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.cidade ? ` em ${input.cidade}` : '')
     throw Object.assign(new Error(`Nenhum lead com o status "${input.targetStatus}"${escopo} no momento`), { statusCode: 400 })
   }
+
+  // Com limite, leva os primeiros N na ordem da tabela de Prospecção (melhores primeiro).
+  const prospects = input.limite > 0 ? found.sort(compareLeads).slice(0, input.limite) : found
 
   const campaign = await prisma.campaign.create({
     data: {
@@ -118,6 +122,7 @@ export async function createCampaign(input: CreateCampaignInput) {
       nichoId: nicho?.id ?? null,
       nichoNome: nicho?.nome ?? null,
       cidade: input.cidade ?? null,
+      limite: input.limite > 0 ? input.limite : null,
       // Delay único: as colunas min/max continuam no banco (campanhas antigas usam
       // intervalo aleatório), mas as novas gravam o mesmo valor nas duas.
       delayMinSec: input.delaySec,

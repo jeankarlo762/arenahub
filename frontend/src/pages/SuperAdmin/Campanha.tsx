@@ -164,6 +164,7 @@ function NewCampaignModal({
   const [cidades, setCidades] = useState<string[]>([])
   const [messages, setMessages] = useState<string[]>([''])
   const [delaySec, setDelaySec] = useState('5')
+  const [limite, setLimite] = useState('0')
   const [saving, setSaving] = useState(false)
   // Cidade da campanha copiada: só dá pra aplicar depois que a lista de cidades do nicho carrega.
   const pendingCidade = useRef<string | null>(null)
@@ -176,9 +177,10 @@ function NewCampaignModal({
       setNichoId(duplicateFrom.nichoId ?? '')
       setMessages(duplicateFrom.messages.length ? duplicateFrom.messages : [''])
       setDelaySec(String(duplicateFrom.delayMaxSec))
+      setLimite(String(duplicateFrom.limite ?? 0))
       pendingCidade.current = duplicateFrom.cidade
     } else {
-      setName(''); setTargetStatus('nao_contatado'); setNichoId(''); setMessages(['']); setDelaySec('5')
+      setName(''); setTargetStatus('nao_contatado'); setNichoId(''); setMessages(['']); setDelaySec('5'); setLimite('0')
       pendingCidade.current = null
     }
     setCidade('')
@@ -223,11 +225,13 @@ function NewCampaignModal({
     if (cleanMessages.length === 0) { toast.error('Informe ao menos uma mensagem'); return }
     const delay = Number(delaySec) || 0
     if (delay < 1) { toast.error('Delay deve ser de ao menos 1 segundo'); return }
+    const limiteNum = Number(limite)
+    if (!Number.isInteger(limiteNum) || limiteNum < 0 || limiteNum > 5000) { toast.error('O limite deve ser um número de 0 a 5000'); return }
 
     setSaving(true)
     try {
       await campaignApi.createCampaign({
-        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, cidade: cidade || null, delaySec: delay,
+        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, cidade: cidade || null, limite: limiteNum, delaySec: delay,
       })
       toast.success('Campanha criada')
       onCreated()
@@ -327,6 +331,15 @@ function NewCampaignModal({
         <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">
           Tempo de espera entre um envio e o próximo, pra não disparar tudo em rajada.
         </p>
+
+        <Input
+          label="Limite de envios (0 a 5000)"
+          type="number" min={0} max={5000} step={1}
+          value={limite} onChange={(e) => setLimite(e.target.value)}
+        />
+        <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">
+          Máximo de leads que entram na campanha, dos melhores para os piores (menos site, mais avaliações). 0 = sem limite.
+        </p>
       </div>
     </Modal>
   )
@@ -371,7 +384,7 @@ function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | nul
               {CAMPAIGN_STATUS_LABEL[detail.status]}
             </span>
             <span className="text-xs text-gray-400 dark:text-gray-500">
-              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}
+              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}{detail.limite ? ` · Limite ${detail.limite}` : ''}
             </span>
           </div>
 
@@ -515,7 +528,7 @@ export default function CampanhaPage() {
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{c.name}</p>
                       <p className="text-xs text-gray-400 dark:text-gray-500">
-                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}
+                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
                       </p>
                     </div>
                     <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full shrink-0', CAMPAIGN_STATUS_COLOR[c.status])}>

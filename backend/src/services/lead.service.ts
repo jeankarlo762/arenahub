@@ -55,6 +55,18 @@ export async function listCidades(nichoId?: string) {
   return rows.map((r) => r.city as string)
 }
 
+// Ordem da tabela de Prospecção: mais chance de precisar de site primeiro, depois nota e nº de avaliações.
+export function compareLeads(
+  a: { statusSite: string; avaliacao: number | null; numAvaliacoes: number | null },
+  b: { statusSite: string; avaliacao: number | null; numAvaliacoes: number | null },
+): number {
+  return (
+    (SITE_RANK[a.statusSite] ?? 9) - (SITE_RANK[b.statusSite] ?? 9) ||
+    (b.avaliacao ?? 0) - (a.avaliacao ?? 0) ||
+    (b.numAvaliacoes ?? 0) - (a.numAvaliacoes ?? 0)
+  )
+}
+
 export async function listLeads(filters: LeadFilters) {
   const leads = await prisma.prospect.findMany({
     where: {
@@ -68,12 +80,7 @@ export async function listLeads(filters: LeadFilters) {
         : {}),
     },
   })
-  return leads.sort(
-    (a, b) =>
-      (SITE_RANK[a.statusSite] ?? 9) - (SITE_RANK[b.statusSite] ?? 9) ||
-      (b.avaliacao ?? 0) - (a.avaliacao ?? 0) ||
-      (b.numAvaliacoes ?? 0) - (a.numAvaliacoes ?? 0),
-  )
+  return leads.sort(compareLeads)
 }
 
 // Exclui leads em lote. Destinatários de campanhas já criadas não são afetados
