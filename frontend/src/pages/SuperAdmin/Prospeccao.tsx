@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle, Download } from 'lucide-react'
+import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle, Download, ChevronLeft, ChevronRight } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
@@ -36,6 +36,8 @@ const CONTATO_COLOR: Record<StatusContato, string> = {
   recusado: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
 }
 const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contatado', 'negociando', 'fechado', 'recusado']
+
+const PAGE_SIZES = [25, 50, 100, 200]
 
 const selectClass = 'text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-3 py-2.5 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
 const inputClass = 'w-full text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 px-3 py-2.5 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
@@ -176,6 +178,8 @@ export default function ProspeccaoPage() {
   const [siteFilter, setSiteFilter] = useState<StatusSite | ''>('')
   const [contatoFilter, setContatoFilter] = useState<StatusContato | ''>('')
   const [cidadeFilter, setCidadeFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
   const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null)
@@ -329,6 +333,16 @@ export default function ProspeccaoPage() {
     [leads, siteFilter, contatoFilter, cidadeFilter],
   )
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const pageLeads = useMemo(
+    () => filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [filtered, currentPage, pageSize],
+  )
+
+  // Filtro, aba ou tamanho de página novos voltam pra primeira página.
+  useEffect(() => { setPage(1) }, [siteFilter, contatoFilter, cidadeFilter, activeId, pageSize])
+
   return (
     <SuperAdminLayout
       title="Prospecção"
@@ -433,6 +447,9 @@ export default function ProspeccaoPage() {
                 {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
               </select>
               <span className="self-center text-xs text-gray-400 dark:text-gray-500">{filtered.length} de {leads.length} leads</span>
+              <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} className={cn(selectClass, 'ml-auto')} aria-label="Leads por página">
+                {PAGE_SIZES.map((n) => <option key={n} value={n}>{n} por página</option>)}
+              </select>
             </div>
 
             <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
@@ -457,7 +474,7 @@ export default function ProspeccaoPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filtered.map((l) => {
+                      {pageLeads.map((l) => {
                         const wa = whatsappLink(l)
                         return (
                           <tr key={l.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
@@ -509,6 +526,21 @@ export default function ProspeccaoPage() {
                       })}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {!loadingLeads && filtered.length > pageSize && (
+                <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-gray-100 dark:border-gray-800">
+                  <p className="text-xs text-gray-400 dark:text-gray-500">
+                    {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filtered.length)} de {filtered.length} · Página {currentPage} de {totalPages}
+                  </p>
+                  <div className="flex gap-2">
+                    <button onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">
+                      <ChevronLeft size={14} /> Anterior
+                    </button>
+                    <button onClick={() => setPage(currentPage + 1)} disabled={currentPage >= totalPages} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">
+                      Próxima <ChevronRight size={14} />
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
