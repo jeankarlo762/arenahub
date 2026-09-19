@@ -14,8 +14,8 @@ import * as alertsApi from '../../api/alerts.api'
 
 // A rota /settings já é RequireAdmin (ver App.tsx), então todas as abas
 // abaixo são, na prática, admin-only — sem distinção por aba.
-// "Estabelecimento" (horário de funcionamento por dia) e "Faixas de horário"
-// foram removidos — Horários agora só tem a configuração de Turnos.
+// "Faixas de horário" foi removida — Horários tem Dias da semana (quando o
+// estabelecimento atende) e Turnos (horário/preço dentro de cada dia aberto).
 const ALL_TABS = [
   { key: 'general', label: 'Geral', icon: Sliders },
   { key: 'courts', label: 'Quadras', icon: MapPin },

@@ -7,9 +7,11 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6]
 const DEFAULT = { openTime: '08:00', closeTime: '22:00', active: true, bufferMinutes: 0 }
 const CLOSED = { openTime: '00:00', closeTime: '00:00', active: false, bufferMinutes: 0 }
 
-// Ainda usado pelo provisionamento do Pipeline (briefing técnico) — o
-// cadastro por dia da semana continua existindo ali, só não é mais lido pra
-// decidir se o estabelecimento está aberto (ver getDayHours acima).
+// `active` decide se o estabelecimento atende naquele dia da semana (ver
+// getDayHours abaixo). `openTime`/`closeTime`/`bufferMinutes` continuam
+// gravados por compatibilidade com o provisionamento do Pipeline (briefing
+// técnico), mas não influenciam mais o horário efetivo — esse vem da união
+// dos Turnos (Configurações → Horários → Turnos).
 export interface DayHours {
   dayOfWeek: number
   openTime: string
@@ -18,12 +20,13 @@ export interface DayHours {
   bufferMinutes: number
 }
 
-// O Horário de funcionamento por dia da semana (BusinessHours) foi removido
-// — o estabelecimento (ou uma quadra específica, quando `enabledShiftKeys`/
+// O estabelecimento (ou uma quadra específica, quando `enabledShiftKeys`/
 // `enabledWeekdays` são informados) fica aberto dentro da união dos turnos
 // que valem pra ela (Configurações → Horários → Turnos), nos dias da semana
-// que ela atende (Configurações da quadra — "[]" = todos os dias). Sem
-// nenhum turno ativo, ou fora dos dias habilitados, fica fechado.
+// que ela atende (Configurações da quadra — "[]" = todos os dias) E que o
+// estabelecimento como um todo atende (Configurações → Horários → Dias da
+// semana, BusinessHours.active). Sem nenhum turno ativo, fora dos dias
+// habilitados na quadra, ou num dia fechado no estabelecimento, fica fechado.
 export async function getDayHours(
   tenantId: string | null | undefined,
   dayOfWeek: number,
@@ -32,6 +35,7 @@ export async function getDayHours(
 ): Promise<{ openTime: string; closeTime: string; active: boolean; bufferMinutes: number }> {
   if (!tenantId) return DEFAULT
   if (!isWeekdayEnabled(dayOfWeek, enabledWeekdays)) return CLOSED
+  if (!(await isEstablishmentOpenOnDay(tenantId, dayOfWeek))) return CLOSED
   const shifts = await getShiftsForCourt(tenantId, enabledShiftKeys)
   if (shifts.length === 0) return CLOSED
 
@@ -53,6 +57,18 @@ export async function getDayHours(
     // busca o turno da reserva EXISTENTE e usa o buffer dele, não este valor.
     bufferMinutes: 0,
   }
+}
+
+// Dia fechado no cadastro geral (Configurações → Horários → Dias da semana)
+// derruba o estabelecimento inteiro nesse dia, mesmo que a quadra em questão
+// não tenha nenhuma restrição própria. Sem linha salva pra esse dia, o
+// padrão é aberto (mesmo default de `getBusinessHours`).
+async function isEstablishmentOpenOnDay(tenantId: string, dayOfWeek: number): Promise<boolean> {
+  const row = await prisma.businessHours.findUnique({
+    where: { tenantId_dayOfWeek: { tenantId, dayOfWeek } },
+    select: { active: true },
+  })
+  return row?.active ?? DEFAULT.active
 }
 
 // Lê Court.enabledWeekdays (JSON) — "[]"/inválido = sem restrição (todos os
