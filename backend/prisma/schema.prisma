@@ -124,6 +124,15 @@ model Court {
   // = slotMinutes, um horário por hora cheia). slotMinutes continua sendo a
   // duração de cada reserva e a base do preço.
   slotInterval Int?
+  // Quais turnos (Manhã/Tarde/Noite) esta quadra atende — JSON com as chaves
+  // (ex.: '["TARDE","NOITE"]'). "[]" (padrão) = todos os turnos ativos do
+  // tenant valem, sem restrição. Os turnos em si (horário/preço/promoção)
+  // continuam configurados globalmente em Shift — isto só filtra quais
+  // valem PRA ESTA quadra.
+  enabledShiftKeys String @default("[]")
+  // Dias da semana em que esta quadra funciona — JSON com os índices
+  // (0=Dom..6=Sáb, ex.: '[1,2,3,4,5]'). "[]" (padrão) = todos os dias.
+  enabledWeekdays String @default("[]")
   // Exclusão do ponto de vista do cliente (some de toda tela/lista/link
   // público), sem apagar a linha do banco nem os agendamentos/locações/
   // torneios que a referenciam — preserva relatórios e histórico. `active`
@@ -235,10 +244,15 @@ model TimePeriod {
 // cliente seleciona 2+ horários dentro dele (ver MIN_SLOTS_FOR_SHIFT_PROMO em
 // shift.service.ts) — com 1 horário só, vale o preço normal do turno (ou da
 // quadra/Faixa, se o turno não tiver preço próprio definido).
-// key: MANHA | TARDE | NOITE
+// key: identificador gerado (cuid) — não é mais um enum fixo; o tenant pode
+// criar/renomear/excluir turnos livremente. Tenants antigos (Manhã/Tarde/
+// Noite) mantêm key='MANHA'/'TARDE'/'NOITE' por compatibilidade, mas isso já
+// não tem significado especial pro app, só histórico.
 model Shift {
   tenantId   String
   key        String
+  // Nome exibido pro turno (ex.: "Manhã", "Happy hour", "Extra sexta à noite").
+  name       String   @default("Turno")
   startTime  String
   endTime    String
   active     Boolean  @default(true)
@@ -251,6 +265,8 @@ model Shift {
   // (removido; o estabelecimento agora fica sempre aberto, todo dia, dentro
   // da união dos turnos ativos).
   bufferMinutes Int @default(0)
+  // Ordem de exibição no painel — turnos novos entram no fim da lista.
+  sortOrder  Int      @default(0)
   updatedAt  DateTime @updatedAt
 
   @@id([tenantId, key])
@@ -357,11 +373,31 @@ model BarProduct {
   active        Boolean        @default(true)
   items         BarOrderItem[]
   promotionItems PromotionItem[]
+  photo         BarProductPhoto?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
   @@index([tenantId])
   @@index([categoryId])
+  @@index([unitId])
+}
+
+// Foto única do produto (500x500 sugerido) — mesmo padrão de CourtPhoto:
+// guardada no próprio banco (bytea), já que o deploy não tem disco
+// persistente. Um produto tem no máximo uma foto (productId único); trocar a
+// foto substitui a linha em vez de acumular, ao contrário da galeria de
+// CourtPhoto/LandingPageAsset (kind=GALLERY).
+model BarProductPhoto {
+  id        String     @id @default(cuid())
+  tenantId  String?
+  unitId    String?
+  productId String     @unique
+  product   BarProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mimeType  String
+  data      Bytes
+  createdAt DateTime   @default(now())
+
+  @@index([tenantId])
   @@index([unitId])
 }
 
@@ -966,10 +1002,54 @@ model Prospect {
   notes         String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  campaignRecipients CampaignRecipient[]
 
   @@index([status])
   @@index([state])
   @@index([nichoId, statusSite])
+}
+
+// Campanha de disparo em massa via WhatsApp (Comercial > Campanha, só
+// Super Admin) — dispara uma mensagem (com variações, escolhida ao acaso
+// por destinatário) pra todos os Prospects com o status escolhido na
+// criação, com um delay aleatório entre cada envio. Usa a mesma conexão
+// Baileys (não-oficial) do resto do sistema, mas com uma sessão própria —
+// ver CAMPAIGN_WA_KEY em campaign.service.ts.
+// status: DRAFT | RUNNING | PAUSED | DONE
+model Campaign {
+  id            String              @id @default(cuid())
+  name          String
+  // JSON string[] — variações da mensagem (ex.: ["Oi", "Opa", "Olá"]); cada
+  // destinatário recebe uma escolhida aleatoriamente.
+  messages      String
+  targetStatus  String
+  delayMinSec   Int                 @default(5)
+  delayMaxSec   Int                 @default(15)
+  status        String              @default("DRAFT")
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  recipients    CampaignRecipient[]
+}
+
+// Um destinatário "congelado" no momento da criação da campanha — editar o
+// Prospect depois não muda o que já foi/será enviado nesta campanha.
+// status: PENDING | SENT | FAILED
+model CampaignRecipient {
+  id          String    @id @default(cuid())
+  campaignId  String
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  prospectId  String?
+  prospect    Prospect? @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  name        String
+  phone       String
+  status      String    @default("PENDING")
+  messageUsed String?
+  sentAt      DateTime?
+  error       String?
+  createdAt   DateTime  @default(now())
+
+  @@index([campaignId])
+  @@index([campaignId, status])
 }
 
 // Trilha de auditoria — registra toda criação/edição/exclusão feita no sistema.

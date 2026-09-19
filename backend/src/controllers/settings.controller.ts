@@ -5,7 +5,7 @@ import * as timePeriodService from '../services/time-period.service'
 import * as featureFlagsService from '../services/feature-flags.service'
 import { FEATURE_FLAG_KEYS } from '../services/feature-flags.service'
 import * as shiftService from '../services/shift.service'
-import { SHIFT_KEYS } from '../services/shift.service'
+import { SHIFT_PROMO_SLOT_COUNT } from '../services/shift.service'
 import { timePeriodSchema, timePeriodIdParamSchema } from '../schemas/time-period.schema'
 import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { z } from 'zod'
@@ -65,7 +65,7 @@ const featureFlagsSchema = z.object(
 ) as z.ZodType<Partial<Record<(typeof FEATURE_FLAG_KEYS)[number], boolean>>>
 
 const shiftItemSchema = z.object({
-  key: z.enum(SHIFT_KEYS),
+  name: z.string().min(1, 'Nome do turno obrigatório').max(40),
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
   endTime: z.string().regex(/^\d{2}:\d{2}$/),
   active: z.boolean(),
@@ -77,27 +77,15 @@ const shiftItemSchema = z.object({
 }).refine((s) => timeToMinutes(s.startTime) < closingTimeToMinutes(s.endTime), {
   message: 'Horário final deve ser depois do inicial',
   path: ['endTime'],
-}).refine((s) => s.promoPrice === null || s.price === null || s.promoPrice < s.price, {
-  message: 'Valor promocional deve ser menor que o valor do turno',
+}).refine((s) => s.promoPrice === null || s.price === null || s.promoPrice < s.price * SHIFT_PROMO_SLOT_COUNT, {
+  // Promoção vale pro combo de SHIFT_PROMO_SLOT_COUNT horários do turno (ver
+  // shift.service.ts) — comparar com o preço de 1 horário só rejeitava até
+  // combos com desconto de verdade.
+  message: `Valor promocional deve ser menor que o valor do turno x ${SHIFT_PROMO_SLOT_COUNT}`,
   path: ['promoPrice'],
 })
 
-const shiftsSchema = z.object({
-  shifts: z.array(shiftItemSchema).length(3, 'Informe os 3 turnos').superRefine((shifts, ctx) => {
-    const seen = new Set<string>()
-    shifts.forEach((s, i) => {
-      if (seen.has(s.key)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [i, 'key'], message: `Turno ${s.key} informado mais de uma vez` })
-      }
-      seen.add(s.key)
-    })
-    for (const key of SHIFT_KEYS) {
-      if (!seen.has(key)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [], message: `Faltando configuração do turno ${key}` })
-      }
-    }
-  }),
-})
+const shiftKeyParamSchema = z.object({ key: z.string().min(1) })
 
 const feeSchema = z.object({ feePercent: z.number().min(0).max(100) })
 const slugSchema = z.object({ slug: z.string().min(3).max(60).regex(/^[a-z0-9-]+$/, 'Apenas letras minúsculas, números e hífen').optional() })
@@ -157,15 +145,27 @@ export async function setTimePeriodActive(
   return reply.send(await timePeriodService.setTimePeriodActive(id, active))
 }
 
-// ─── Turnos (Manhã/Tarde/Noite) ─────────────────────────────────────────────
+// ─── Turnos ─────────────────────────────────────────────────────────────────
 
 export async function getShifts(_request: FastifyRequest, reply: FastifyReply) {
   return reply.send(await shiftService.getShifts())
 }
 
-export async function setShifts(request: FastifyRequest, reply: FastifyReply) {
-  const { shifts } = shiftsSchema.parse(request.body)
-  return reply.send(await shiftService.saveShifts(shifts))
+export async function createShift(request: FastifyRequest, reply: FastifyReply) {
+  const input = shiftItemSchema.parse(request.body)
+  return reply.status(201).send(await shiftService.createShift(input))
+}
+
+export async function updateShift(request: FastifyRequest, reply: FastifyReply) {
+  const { key } = shiftKeyParamSchema.parse(request.params)
+  const input = shiftItemSchema.parse(request.body)
+  return reply.send(await shiftService.updateShift(key, input))
+}
+
+export async function deleteShift(request: FastifyRequest, reply: FastifyReply) {
+  const { key } = shiftKeyParamSchema.parse(request.params)
+  await shiftService.deleteShift(key)
+  return reply.status(204).send()
 }
 
 // ─── Configurações Gerais (feature flags por módulo) ───────────────────────

@@ -26,6 +26,13 @@ function publicCourtPhotoUrl(photoId: string): string {
   return `${base}/api/public/court-photos/${photoId}`
 }
 
+// Logo da arena (mesma escolhida no editor da Landing Page, módulo à parte)
+// — bytes servidos pela mesma rota pública dos assets dela.
+function publicLogoUrl(logoId: string): string {
+  const base = import.meta.env.VITE_API_URL ?? ''
+  return `${base}/api/public/landing-photos/${logoId}`
+}
+
 interface PublicCourt {
   id: string
   name: string
@@ -42,6 +49,7 @@ interface PublicCourt {
 interface TenantInfo {
   name: string
   themeColor: string | null
+  logoId: string | null
 }
 
 // Vermelho da marca ArenaHub — usado enquanto a arena não escolheu uma cor
@@ -61,10 +69,11 @@ interface AvailabilitySlot {
   promo: boolean
   promoLabel?: string | null
   periodLabel?: string | null
-  /** Turno (Manhã/Tarde/Noite) em que este horário cai, se algum estiver
-   *  configurado e ativo — agrupa a grade e habilita a promoção do turno
-   *  quando 2+ horários dele forem selecionados juntos. */
-  shiftKey?: 'MANHA' | 'TARDE' | 'NOITE' | null
+  /** Turno em que este horário cai, se algum estiver configurado e ativo —
+   *  agrupa a grade e habilita a promoção do turno quando 2+ horários dele
+   *  forem selecionados juntos. */
+  shiftKey?: string | null
+  shiftName?: string | null
   shiftPromoPrice?: number | null
   shiftPromoLabel?: string | null
 }
@@ -398,9 +407,17 @@ export default function PublicBookingPage() {
 
       {/* Header */}
       <div className="px-4 py-8 text-center text-white" style={{ background: 'linear-gradient(160deg, var(--accent), #172b2e)' }}>
-        <div className="w-14 h-14 rounded-[16px] bg-white/15 backdrop-blur flex items-center justify-center mx-auto mb-3">
-          <CalendarDays size={26} className="text-white" />
-        </div>
+        {tenant.logoId ? (
+          <img
+            src={publicLogoUrl(tenant.logoId)}
+            alt={tenant.name}
+            className="w-14 h-14 rounded-[16px] object-cover bg-white mx-auto mb-3"
+          />
+        ) : (
+          <div className="w-14 h-14 rounded-[16px] bg-white/15 backdrop-blur flex items-center justify-center mx-auto mb-3">
+            <CalendarDays size={26} className="text-white" />
+          </div>
+        )}
         <h1 className="uppercase leading-none" style={{ fontSize: 'clamp(1.4rem, 4vw, 1.9rem)' }}>{tenant.name}</h1>
         <p className="text-sm text-white/80 mt-1">Agendamento online</p>
       </div>

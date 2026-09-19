@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check } from 'lucide-react'
+import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
+import { Button } from '../../components/ui/Button'
+import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
 import * as leadApi from '../../api/lead.api'
-import type { Lead, Nicho, StatusContato, StatusSite } from '../../api/lead.api'
+import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow } from '../../api/lead.api'
 
 const SITE_LABEL: Record<StatusSite, string> = {
   sem_nada: 'Sem nada',
@@ -46,6 +48,118 @@ function whatsappLink(lead: Lead): string | null {
   return `https://wa.me/${digits.startsWith('55') ? digits : `55${digits}`}?text=${encodeURIComponent(msg)}`
 }
 
+type PreviewRow = ImportLeadRow & { include: boolean }
+
+// Prévia da planilha importada — lista editável antes de confirmar. Linhas
+// com problema (sem nome da arena ou WhatsApp) vêm desmarcadas por padrão,
+// mas o usuário pode corrigir o campo na hora e marcar pra incluir.
+function ImportPreviewModal({
+  open, rows, totalRows, truncated, onClose, onConfirm, confirming,
+}: {
+  open: boolean
+  rows: PreviewRow[]
+  totalRows: number
+  truncated: boolean
+  onClose: () => void
+  onConfirm: (rows: PreviewRow[]) => void
+  confirming: boolean
+}) {
+  const [edited, setEdited] = useState<PreviewRow[]>(rows)
+
+  useEffect(() => { setEdited(rows) }, [rows])
+
+  function updateRow(idx: number, patch: Partial<PreviewRow>) {
+    setEdited((prev) => prev.map((r, i) => {
+      if (i !== idx) return r
+      const next = { ...r, ...patch }
+      const warnings: string[] = []
+      if (!next.arenaName.trim()) warnings.push('Nome não encontrado')
+      if (!next.whatsapp.trim()) warnings.push('WhatsApp não encontrado')
+      return { ...next, warnings }
+    }))
+  }
+
+  const includedCount = edited.filter((r) => r.include).length
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Importar planilha de leads"
+      size="xl"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={confirming}>Cancelar</Button>
+          <Button onClick={() => onConfirm(edited)} loading={confirming} disabled={includedCount === 0}>
+            Importar {includedCount} contato(s)
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          {totalRows} linha(s) encontrada(s){truncated ? ' (limitado às primeiras 5000)' : ''}. Linhas com aviso vêm
+          desmarcadas — corrija o campo ou desmarque a linha pra pular na importação. Duplicados por WhatsApp (já
+          cadastrados, ou repetidos na própria planilha) são ignorados automaticamente.
+        </p>
+
+        <div className="max-h-[55vh] overflow-y-auto border border-gray-100 dark:border-gray-800 rounded-lg">
+          <table className="w-full">
+            <thead className="sticky top-0 bg-gray-50 dark:bg-gray-800">
+              <tr>
+                {['', 'Negócio', 'WhatsApp', 'Cidade/UF', 'Contato', ''].map((h) => (
+                  <th key={h} className="text-left px-2 py-2 text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {edited.map((row, i) => (
+                <tr key={i} className="border-t border-gray-50 dark:border-gray-800">
+                  <td className="px-2 py-1.5">
+                    <input
+                      type="checkbox"
+                      checked={row.include}
+                      onChange={(e) => updateRow(i, { include: e.target.checked })}
+                      className="w-4 h-4 rounded accent-orange-500"
+                    />
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <input
+                      value={row.arenaName}
+                      onChange={(e) => updateRow(i, { arenaName: e.target.value })}
+                      className="w-40 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-xs text-gray-900 dark:text-gray-100 focus:border-orange-400 outline-none"
+                    />
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <input
+                      value={row.whatsapp}
+                      onChange={(e) => updateRow(i, { whatsapp: e.target.value })}
+                      className="w-32 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-xs text-gray-900 dark:text-gray-100 focus:border-orange-400 outline-none"
+                    />
+                  </td>
+                  <td className="px-2 py-1.5 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                    {[row.city, row.state].filter(Boolean).join(' - ') || '—'}
+                  </td>
+                  <td className="px-2 py-1.5 text-xs text-gray-500 dark:text-gray-400 max-w-[140px] truncate" title={row.contactName ?? ''}>
+                    {row.contactName ?? '—'}
+                  </td>
+                  <td className="px-2 py-1.5">
+                    {row.warnings.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400" title={row.warnings.join(', ')}>
+                        <AlertTriangle size={11} /> {row.warnings.join(', ')}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 export default function ProspeccaoPage() {
   const [nichos, setNichos] = useState<Nicho[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -62,6 +176,11 @@ export default function ProspeccaoPage() {
   const [siteFilter, setSiteFilter] = useState<StatusSite | ''>('')
   const [contatoFilter, setContatoFilter] = useState<StatusContato | ''>('')
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+
+  const [importing, setImporting] = useState(false)
+  const [confirmingImport, setConfirmingImport] = useState(false)
+  const [preview, setPreview] = useState<{ rows: PreviewRow[]; totalRows: number; truncated: boolean } | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     leadApi.listNichos()
@@ -144,13 +263,60 @@ export default function ProspeccaoPage() {
     }
   }
 
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setImporting(true)
+    try {
+      const result = await leadApi.importLeadsPreview(file)
+      setPreview({
+        totalRows: result.totalRows,
+        truncated: result.truncated,
+        rows: result.rows.map((r) => ({ ...r, include: r.warnings.length === 0 })),
+      })
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao ler a planilha')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  async function handleConfirmImport(rows: PreviewRow[]) {
+    if (!active) return
+    const toImport = rows.filter((r) => r.include && r.arenaName.trim() && r.whatsapp.trim())
+    if (toImport.length === 0) { toast.error('Nenhuma linha válida marcada'); return }
+    setConfirmingImport(true)
+    try {
+      const result = await leadApi.importLeads(active.id, toImport)
+      toast.success(`${result.created} lead(s) importado(s)${result.skipped > 0 ? ` (${result.skipped} duplicado(s) pulado(s))` : ''}`)
+      setPreview(null)
+      await loadLeads(active.id)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao importar')
+    } finally {
+      setConfirmingImport(false)
+    }
+  }
+
   const filtered = useMemo(
     () => leads.filter((l) => (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter)),
     [leads, siteFilter, contatoFilter],
   )
 
   return (
-    <SuperAdminLayout title="Prospecção" subtitle="Busque negócios por nicho e cidade e veja quem precisa de um site">
+    <SuperAdminLayout
+      title="Prospecção"
+      subtitle="Busque negócios por nicho e cidade e veja quem precisa de um site"
+      action={
+        <>
+          <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
+          <Button variant="secondary" onClick={() => fileInputRef.current?.click()} loading={importing} disabled={!active}>
+            <Upload size={15} /> Importar planilha
+          </Button>
+        </>
+      }
+    >
       <div className="flex flex-col gap-4">
         {/* Abas por nicho */}
         <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-gray-700 pb-3">
@@ -319,6 +485,16 @@ export default function ProspeccaoPage() {
         confirmLabel="Apagar"
         onConfirm={confirmDeleteNicho}
         onClose={() => setDeletingNicho(null)}
+      />
+
+      <ImportPreviewModal
+        open={!!preview}
+        rows={preview?.rows ?? []}
+        totalRows={preview?.totalRows ?? 0}
+        truncated={preview?.truncated ?? false}
+        onClose={() => setPreview(null)}
+        onConfirm={handleConfirmImport}
+        confirming={confirmingImport}
       />
     </SuperAdminLayout>
   )

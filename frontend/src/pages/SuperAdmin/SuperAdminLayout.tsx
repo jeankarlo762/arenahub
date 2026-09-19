@@ -2,7 +2,7 @@ import { ReactNode, useState, useRef, useLayoutEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, LifeBuoy,
-  FileText, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, BarChart3, ChevronDown, Target,
+  FileText, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, BarChart3, ChevronDown, Target, Megaphone,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
@@ -25,6 +25,7 @@ const navGroups: NavGroup[] = [
     items: [
       { to: '/superadmin/comercial/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
       { to: '/superadmin/comercial/prospeccao', icon: Target, label: 'Prospecção' },
+      { to: '/superadmin/comercial/campanha', icon: Megaphone, label: 'Campanha' },
       { to: '/superadmin/pipeline', icon: Kanban, label: 'Kanban' },
       { to: '/superadmin/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },
       { to: '/superadmin/comercial/configuracoes', icon: Settings, label: 'Configurações' },

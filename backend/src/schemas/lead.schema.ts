@@ -21,3 +21,27 @@ export const listLeadsQuerySchema = z.object({
 export const updateLeadStatusSchema = z.object({
   status: z.enum(STATUS_CONTATO),
 })
+
+// Linha vinda da prévia de importação de planilha (.csv/.xlsx) — o usuário
+// ainda pode editar antes de confirmar; só nome e WhatsApp são obrigatórios.
+const importRowSchema = z.object({
+  arenaName: z.string().min(1, 'Nome obrigatório').max(200),
+  state: z.string().max(2).nullable().optional(),
+  city: z.string().max(120).nullable().optional(),
+  address: z.string().max(300).nullable().optional(),
+  contactName: z.string().max(120).nullable().optional(),
+  whatsapp: z.string().min(1, 'WhatsApp obrigatório').max(30),
+  instagram: z.string().max(120).nullable().optional(),
+  website: z.string().max(300).nullable().optional(),
+  googleMapsUrl: z.string().max(500).nullable().optional(),
+  sports: z.string().max(300).nullable().optional(),
+  courtsInfo: z.string().max(300).nullable().optional(),
+  currentSystem: z.string().max(120).nullable().optional(),
+})
+
+export const importLeadsSchema = z.object({
+  nichoId: z.string().min(1, 'Nicho obrigatório'),
+  rows: z.array(importRowSchema).min(1, 'Nenhuma linha pra importar').max(5000),
+})
+
+export type ImportLeadsInput = z.infer<typeof importLeadsSchema>

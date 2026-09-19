@@ -64,3 +64,44 @@ export async function updateLeadStatus(id: string, status: StatusContato): Promi
   const res = await api.patch<Lead>(`/superadmin/leads/${id}`, { status })
   return res.data
 }
+
+// Linha vinda da prévia de importação (planilha .csv/.xlsx) — ainda editável
+// antes de confirmar; `warnings` sinaliza o que faltou reconhecer na coluna.
+export interface ImportLeadRow {
+  arenaName: string
+  state: string | null
+  city: string | null
+  address: string | null
+  contactName: string | null
+  whatsapp: string
+  instagram: string | null
+  website: string | null
+  googleMapsUrl: string | null
+  sports: string | null
+  courtsInfo: string | null
+  currentSystem: string | null
+  warnings: string[]
+}
+
+export interface ImportPreviewResult {
+  rows: ImportLeadRow[]
+  totalRows: number
+  truncated: boolean
+}
+
+export async function importLeadsPreview(file: File): Promise<ImportPreviewResult> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await api.post<ImportPreviewResult>('/superadmin/leads/import-preview', formData, {
+    headers: { 'Content-Type': undefined },
+  })
+  return res.data
+}
+
+export async function importLeads(nichoId: string, rows: ImportLeadRow[]): Promise<{ created: number; skipped: number }> {
+  const res = await api.post<{ created: number; skipped: number }>('/superadmin/leads/import', {
+    nichoId,
+    rows: rows.map(({ warnings: _warnings, ...rest }) => rest),
+  })
+  return res.data
+}

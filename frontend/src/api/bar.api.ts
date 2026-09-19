@@ -54,6 +54,25 @@ export async function deleteProduct(id: string): Promise<void> {
   await api.delete(`/bar/products/${id}`)
 }
 
+// Foto do produto — a imagem em si é servida pela rota pública (o <img> não
+// manda o token), mesmo padrão da foto da quadra.
+export function productPhotoUrl(photoId: string): string {
+  const base = import.meta.env.VITE_API_URL ?? ''
+  return `${base}/api/public/bar-product-photos/${photoId}`
+}
+
+export async function setProductPhoto(
+  productId: string,
+  photo: { data: string; mimeType: string },
+): Promise<{ id: string; mimeType: string; createdAt: string }> {
+  const res = await api.post(`/bar/products/${productId}/photo`, photo)
+  return res.data
+}
+
+export async function removeProductPhoto(productId: string): Promise<void> {
+  await api.delete(`/bar/products/${productId}/photo`)
+}
+
 // Orders
 export async function listOrders(status?: BarOrderStatus): Promise<BarOrder[]> {
   const res = await api.get<BarOrder[]>('/bar/orders', {

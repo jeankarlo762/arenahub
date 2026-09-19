@@ -1,6 +1,7 @@
 // Migra os Prospects antigos pro modelo novo de Leads por nicho:
 //  - cria o nicho "Arenas Esportivas" e associa as linhas sem nicho a ele
 //  - converte status antigo (PROSPECT/CONTACTED/...) pro novo (nao_contatado/...)
+//  - converte o alvo (targetStatus) das Campanhas existentes pros status novos
 //  - classifica statusSite/destinoReal a partir do campo website, com a MESMA
 //    lógica do fluxo de busca (lista de bloqueio + segue redirecionamento)
 // Idempotente: só mexe em linhas com nichoId nulo.
@@ -17,7 +18,16 @@ const STATUS_MAP: Record<string, string> = {
   CONVERTED: 'fechado',
 }
 
+// Independe dos prospects: campanhas antigas guardam o status-alvo antigo.
+async function migrateCampaignTargets() {
+  for (const [oldStatus, newStatus] of Object.entries(STATUS_MAP)) {
+    const { count } = await prisma.campaign.updateMany({ where: { targetStatus: oldStatus }, data: { targetStatus: newStatus } })
+    if (count) console.log(`Campanhas: ${count} com alvo ${oldStatus} → ${newStatus}`)
+  }
+}
+
 async function main() {
+  await migrateCampaignTargets()
   const legacy = await prisma.prospect.findMany({ where: { nichoId: null } })
   if (legacy.length === 0) {
     console.log('Nada a migrar.')

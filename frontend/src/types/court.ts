@@ -24,6 +24,10 @@ export interface Court {
   slotMinutes: number
   /** Passo entre os horários mostrados (ex.: 30 = a cada meia hora). null = mesmo que a duração (slotMinutes). */
   slotInterval?: number | null
+  /** Turnos que esta quadra atende, como JSON (ex.: '["TARDE","NOITE"]') — "[]" = todos os turnos ativos do tenant, sem restrição. */
+  enabledShiftKeys: string
+  /** Dias da semana em que esta quadra funciona, como JSON (ex.: '[1,2,3,4,5]', 0=Dom..6=Sáb) — "[]" = todos os dias. */
+  enabledWeekdays: string
   photos?: CourtPhoto[]
   schedules: Schedule[]
   _count?: { bookings: number }
@@ -51,10 +55,11 @@ export interface AvailabilitySlot {
   promoLabel?: string | null
   periodLabel?: string | null
   periodId?: string | null
-  /** Turno (Manhã/Tarde/Noite) em que este horário cai, se algum estiver
-   *  configurado e ativo — agrupa a grade e habilita a promoção do turno
-   *  quando 2+ horários dele forem selecionados juntos. */
-  shiftKey?: 'MANHA' | 'TARDE' | 'NOITE' | null
+  /** Turno em que este horário cai, se algum estiver configurado e ativo —
+   *  agrupa a grade e habilita a promoção do turno quando 2+ horários dele
+   *  forem selecionados juntos. */
+  shiftKey?: string | null
+  shiftName?: string | null
   shiftPromoPrice?: number | null
   shiftPromoLabel?: string | null
   booking?: SlotBookingInfo

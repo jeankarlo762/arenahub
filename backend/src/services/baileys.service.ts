@@ -205,36 +205,46 @@ async function resolveJid(sock: any, raw: string): Promise<string | null> {
   return null
 }
 
-export async function sendMessage(tenantId: string, to: string, text: string): Promise<void> {
+// Retorna { ok, error } além de alertar/logar — quem só dispara e esquece
+// (a maioria dos call sites) pode ignorar o retorno normalmente (funções
+// tipadas Promise<void> aceitam retornar isso sem erro de tipo); quem
+// precisa saber se o envio realmente saiu (ex.: campaign.service.ts, que
+// marca cada destinatário como enviado/falhou) usa o retorno.
+export async function sendMessage(tenantId: string, to: string, text: string): Promise<{ ok: boolean; error?: string }> {
   const s = getState(tenantId)
   if (!s.sock || s.status !== 'connected') {
+    const error = `WhatsApp não conectado (status=${s.status})`
     console.warn(`[WhatsApp] Mensagem não enviada: WhatsApp não conectado (tenant=${tenantId}, status=${s.status})`)
     await createSystemAlert({
       tenantId,
       channel: 'WHATSAPP',
       context: 'envio-mensagem',
       recipient: to,
-      error: `WhatsApp não conectado (status=${s.status})`,
+      error,
     })
-    return
+    return { ok: false, error }
   }
   try {
     const jid = await resolveJid(s.sock, to)
     if (!jid) {
+      const error = 'Número não encontrado no WhatsApp'
       console.warn(`[WhatsApp] Número ${to} não encontrado no WhatsApp — mensagem não enviada (tenant=${tenantId})`)
-      return
+      return { ok: false, error }
     }
     await s.sock.sendMessage(jid, { text })
     console.log(`[WhatsApp] Mensagem enviada para ${jid} (tenant=${tenantId})`)
+    return { ok: true }
   } catch (err) {
+    const error = err instanceof Error ? err.message : String(err)
     console.error(`[WhatsApp] Erro ao enviar mensagem para ${to} (tenant=${tenantId}):`, err)
     await createSystemAlert({
       tenantId,
       channel: 'WHATSAPP',
       context: 'envio-mensagem',
       recipient: to,
-      error: err instanceof Error ? err.message : String(err),
+      error,
     })
+    return { ok: false, error }
   }
 }
 

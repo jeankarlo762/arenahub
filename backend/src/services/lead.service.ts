@@ -1,6 +1,7 @@
 import { prisma } from '../config/database'
 import { parseCidades, searchPlaces, PlaceResult } from './places.service'
 import { classifySite } from './site-classifier.service'
+import type { ImportLeadsInput } from '../schemas/lead.schema'
 
 function httpError(statusCode: number, message: string) {
   return Object.assign(new Error(message), { statusCode })
@@ -116,4 +117,44 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   })
 
   return { cidades, encontrados: found.size, novos: created.count, duplicados: found.size - created.count }
+}
+
+// Só dígitos, pra comparar números digitados de formas diferentes (com/sem
+// +55, espaços, traço) — mesmo padrão de client.service.ts normalizePhone.
+function normalizePhone(v: string): string {
+  return v.replace(/\D/g, '')
+}
+
+// Cria em lote a partir da prévia de importação (planilha) dentro de uma aba —
+// pula linhas cujo WhatsApp (normalizado) já existe na base, tanto contra
+// leads já cadastrados quanto entre linhas repetidas na própria planilha.
+export async function importLeads(input: ImportLeadsInput) {
+  const nicho = await prisma.nicho.findUnique({ where: { id: input.nichoId }, select: { id: true } })
+  if (!nicho) throw httpError(404, 'Aba não encontrada')
+
+  const existing = await prisma.prospect.findMany({ where: { whatsapp: { not: null } }, select: { whatsapp: true } })
+  const seen = new Set(existing.map((p) => normalizePhone(p.whatsapp as string)))
+
+  const toCreate: ImportLeadsInput['rows'] = []
+  let skipped = 0
+  for (const row of input.rows) {
+    const key = normalizePhone(row.whatsapp)
+    if (!key || seen.has(key)) {
+      skipped += 1
+      continue
+    }
+    seen.add(key)
+    toCreate.push(row)
+  }
+
+  const classified = await mapWithConcurrency(toCreate, CLASSIFY_CONCURRENCY, async (row) => ({
+    row,
+    ...(await classifySite(row.website)),
+  }))
+  if (classified.length > 0) {
+    await prisma.prospect.createMany({
+      data: classified.map(({ row, statusSite, destinoReal }) => ({ ...row, nichoId: input.nichoId, statusSite, destinoReal })),
+    })
+  }
+  return { created: classified.length, skipped }
 }

@@ -1,4 +1,4 @@
-﻿import { useEffect } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -51,9 +51,15 @@ export function PaymentForm({ open, onClose, onSuccess, booking }: PaymentFormPr
   const totalPrice = Number(booking.totalPrice)
   const amountDiverges = totalPrice > 0 && Number.isFinite(amount) && Math.abs(amount - totalPrice) / totalPrice > 0.2
 
+  // Só pra dividir o valor total entre quem vai pagar — não é enviado pro
+  // backend, é só uma conta de apoio mostrada ao lado do valor do agendamento.
+  const [payers, setPayers] = useState(1)
+  const perPayerAmount = payers > 1 ? totalPrice / payers : null
+
   useEffect(() => {
     if (open) {
       reset({ amount: Number(booking.totalPrice), method: 'PIX', paidAt: toInputDate(new Date()) })
+      setPayers(1)
     }
   }, [booking.id, open, reset])
 
@@ -90,17 +96,35 @@ export function PaymentForm({ open, onClose, onSuccess, booking }: PaymentFormPr
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 text-sm">
-          <p className="text-gray-600 dark:text-gray-400">Valor do agendamento</p>
-          <p className="font-semibold text-lg text-gray-900 dark:text-gray-100">{formatCurrency(Number(booking.totalPrice))}</p>
+        <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 text-sm flex items-center justify-between gap-3">
+          <div>
+            <p className="text-gray-600 dark:text-gray-400">Valor do agendamento</p>
+            <p className="font-semibold text-lg text-gray-900 dark:text-gray-100">{formatCurrency(totalPrice)}</p>
+          </div>
+          {perPayerAmount !== null && (
+            <div className="text-right">
+              <p className="text-gray-600 dark:text-gray-400">{formatCurrency(perPayerAmount)} por pagante</p>
+              <p className="text-xs text-gray-400 dark:text-gray-500">{payers} pagantes</p>
+            </div>
+          )}
         </div>
-        <Input
-          label="Valor pago (R$)"
-          type="number"
-          step="0.01"
-          error={errors.amount?.message}
-          {...register('amount')}
-        />
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            label="Valor pago (R$)"
+            type="number"
+            step="0.01"
+            error={errors.amount?.message}
+            {...register('amount')}
+          />
+          <Input
+            label="Pagantes"
+            type="number"
+            min={1}
+            step={1}
+            value={payers}
+            onChange={(e) => setPayers(Math.max(1, Math.floor(Number(e.target.value)) || 1))}
+          />
+        </div>
         {amountDiverges && (
           <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg p-2.5">
             <AlertTriangle size={14} className="text-amber-500 mt-0.5 shrink-0" />

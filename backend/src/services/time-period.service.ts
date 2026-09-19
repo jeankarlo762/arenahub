@@ -227,6 +227,7 @@ export interface SlotPricing {
    *  configurado e ativo — usado pra agrupar a grade de horários e pra o
    *  front decidir quando a promoção do turno passa a valer (2+ selecionados). */
   shiftKey: string | null
+  shiftName: string | null
   shiftPromoPrice: number | null
   shiftPromoLabel: string | null
 }
@@ -282,7 +283,7 @@ export function resolveSlotPricing(
 ): SlotPricing {
   const courtPrice = slotOverrides?.[startTime] ?? shift?.price ?? toNumber(court.pricePerSlot) ?? 0
   const period = findExactPeriod(periods, court.id, dayOfWeek, startTime, endTime)
-  const shiftInfo = { shiftKey: shift?.key ?? null, shiftPromoPrice: shift?.promoPrice ?? null, shiftPromoLabel: shift?.promoLabel ?? null }
+  const shiftInfo = { shiftKey: shift?.key ?? null, shiftName: shift?.name ?? null, shiftPromoPrice: shift?.promoPrice ?? null, shiftPromoLabel: shift?.promoLabel ?? null }
 
   if (!period) {
     return {
@@ -317,6 +318,7 @@ export function resolveSlotPricing(
     // Faixa já resolveu o preço por completo, não expomos a promoção do turno
     // aqui pra não conflitar com o que já foi decidido.
     shiftKey: null,
+    shiftName: null,
     shiftPromoPrice: null,
     shiftPromoLabel: null,
   }
@@ -327,13 +329,19 @@ export function resolveSlotPricing(
 // sabe a seleção inteira (disponibilidade não sabe; a reserva pública, que é
 // um intervalo fechado, sabe). Não faz nada se a Faixa já resolveu o preço
 // (shiftKey null).
+//
+// `shiftPromoPrice` é o valor TOTAL do combo (ex.: R$150 pelas 2 horas), não
+// o preço de cada horário — por isso divide por SHIFT_PROMO_SLOT_COUNT antes
+// de aplicar a este slot; somando os `price` de todos os slots do combo dá
+// de volta exatamente o valor configurado. Comparar o total com o preço de
+// UM horário (em vez de 2) rejeitaria até combos com desconto de verdade.
 export function applyShiftPromo(pricing: SlotPricing, countInShift: number): SlotPricing {
   if (!pricing.shiftKey || pricing.shiftPromoPrice === null) return pricing
   if (countInShift !== SHIFT_PROMO_SLOT_COUNT) return pricing
-  if (pricing.shiftPromoPrice >= pricing.price) return pricing
+  if (pricing.shiftPromoPrice >= pricing.price * SHIFT_PROMO_SLOT_COUNT) return pricing
   return {
     ...pricing,
-    price: pricing.shiftPromoPrice,
+    price: pricing.shiftPromoPrice / SHIFT_PROMO_SLOT_COUNT,
     promo: true,
     promoLabel: pricing.shiftPromoLabel,
   }
