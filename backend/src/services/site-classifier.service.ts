@@ -83,14 +83,25 @@ export async function followRedirects(startUrl: string): Promise<URL> {
   return current
 }
 
-export async function classifySite(website: string | null | undefined): Promise<{ statusSite: StatusSite; destinoReal: string | null }> {
+function isInstagram(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^www\./, '')
+  return host === 'instagram.com' || host.endsWith('.instagram.com')
+}
+
+// Só guarda a URL do perfil quando o destino final é o Instagram — não abre a página.
+export async function classifySite(
+  website: string | null | undefined,
+): Promise<{ statusSite: StatusSite; destinoReal: string | null; instagram: string | null }> {
   const url = website ? parseUrl(website) : null
-  if (!url) return { statusSite: 'sem_nada', destinoReal: null }
-  if (isBlockedDomain(url.hostname)) return { statusSite: 'so_link_rede', destinoReal: url.href }
+  if (!url) return { statusSite: 'sem_nada', destinoReal: null, instagram: null }
+  if (isBlockedDomain(url.hostname)) {
+    return { statusSite: 'so_link_rede', destinoReal: url.href, instagram: isInstagram(url.hostname) ? url.href : null }
+  }
 
   const finalUrl = await followRedirects(url.href)
   return {
     statusSite: isBlockedDomain(finalUrl.hostname) ? 'redireciona_rede' : 'site_proprio',
     destinoReal: finalUrl.href,
+    instagram: isInstagram(finalUrl.hostname) ? finalUrl.href : null,
   }
 }

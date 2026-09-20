@@ -7,6 +7,9 @@ export const STATUS_CONTATO = [
   'nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'sem_retorno', 'negociando', 'fechado', 'recusado',
 ] as const
 
+// Responsável fixo por enquanto (sem tabela de usuários); 'nenhum' só existe como filtro.
+export const RESPONSAVEIS = ['Max', 'Jean'] as const
+
 export const createNichoSchema = z.object({
   nome: z.string().trim().min(1, 'Nome do nicho obrigatório').max(80),
 })
@@ -21,6 +24,7 @@ export const listLeadsQuerySchema = z.object({
   statusSite: z.enum(STATUS_SITE).optional(),
   status: z.enum(STATUS_CONTATO).optional(),
   cidade: z.string().trim().min(1).optional(),
+  responsavel: z.enum([...RESPONSAVEIS, 'nenhum']).optional(),
   // Filtros de avaliação do Google: nota mínima e faixa de nº de avaliações.
   avaliacaoMin: z.coerce.number().min(0).max(5).optional(),
   numAvaliacoesMin: z.coerce.number().int().min(0).optional(),
@@ -39,7 +43,28 @@ export const exportLeadsQuerySchema = listLeadsQuerySchema.extend({
   format: z.enum(['csv', 'xlsx']),
 })
 
-export const updateLeadStatusSchema = z.object({
+export const buscasRecentesQuerySchema = z.object({
+  nichoId: z.string().min(1, 'Nicho obrigatório'),
+  cidades: z.string().trim().min(1).max(300),
+})
+
+// Edição parcial de um lead: status de contato, anotação e responsável.
+export const updateLeadSchema = z
+  .object({
+    status: z.enum(STATUS_CONTATO),
+    notes: z.string().max(2000).nullable(),
+    responsavel: z.enum(RESPONSAVEIS).nullable(),
+  })
+  .partial()
+  .refine((d) => Object.keys(d).length > 0, 'Nada pra atualizar')
+
+export const bulkResponsavelSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1, 'Selecione ao menos um lead').max(5000),
+  responsavel: z.enum(RESPONSAVEIS).nullable(),
+})
+
+export const bulkStatusSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1, 'Selecione ao menos um lead').max(5000),
   status: z.enum(STATUS_CONTATO),
 })
 

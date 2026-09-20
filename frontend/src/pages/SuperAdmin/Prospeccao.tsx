@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle, Download, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle, Download, ChevronLeft, ChevronRight, StickyNote } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
 import * as leadApi from '../../api/lead.api'
-import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow } from '../../api/lead.api'
+import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow, Responsavel, Quota, BuscaRecente } from '../../api/lead.api'
 
 const SITE_LABEL: Record<StatusSite, string> = {
   sem_nada: 'Sem nada',
@@ -40,6 +40,18 @@ const CONTATO_COLOR: Record<StatusContato, string> = {
   recusado: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
 }
 const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'sem_retorno', 'negociando', 'fechado', 'recusado']
+
+const RESPONSAVEL_OPTIONS: Responsavel[] = ['Max', 'Jean']
+
+// "Instagram" na tabela: "https://www.instagram.com/arena.x/?hl=pt" -> "@arena.x"
+function instagramLabel(url: string): string {
+  const m = url.match(/instagram\.com\/([^/?#]+)/i)
+  return m ? `@${m[1]}` : url
+}
+
+function diasLabel(d: number): string {
+  return d === 0 ? 'hoje' : d === 1 ? 'há 1 dia' : `há ${d} dias`
+}
 
 const PAGE_SIZES = [25, 50, 100, 200]
 const NOTA_OPTIONS = [3, 3.5, 4, 4.5]
@@ -193,13 +205,25 @@ export default function ProspeccaoPage() {
   const [pageSize, setPageSize] = useState(50)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
+  const [responsavelFilter, setResponsavelFilter] = useState<Responsavel | 'nenhum' | ''>('')
+  const [quota, setQuota] = useState<Quota | null>(null)
+  const [repetidas, setRepetidas] = useState<BuscaRecente[] | null>(null)
+  const [bulkStatus, setBulkStatus] = useState<StatusContato>('contato_1')
+  const [bulkResponsavel, setBulkResponsavel] = useState<Responsavel | ''>('')
+  const [applyingBulk, setApplyingBulk] = useState<'status' | 'responsavel' | null>(null)
+  const [editingNotes, setEditingNotes] = useState<{ id: string; text: string } | null>(null)
   const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null)
   const [importing, setImporting] = useState(false)
   const [confirmingImport, setConfirmingImport] = useState(false)
   const [preview, setPreview] = useState<{ rows: PreviewRow[]; totalRows: number; truncated: boolean } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  function loadQuota() {
+    leadApi.getQuota().then(setQuota).catch(() => {})
+  }
+
   useEffect(() => {
+    loadQuota()
     leadApi.listNichos()
       .then((list) => { setNichos(list); setActiveId(list[0]?.id ?? null) })
       .catch(() => toast.error('Erro ao carregar as abas'))
@@ -224,6 +248,7 @@ export default function ProspeccaoPage() {
     setNotaMin('')
     setAvalMin('')
     setAvalMax('')
+    setResponsavelFilter('')
     if (activeId) loadLeads(activeId)
     else setLeads([])
   }, [activeId])
@@ -258,8 +283,22 @@ export default function ProspeccaoPage() {
     }
   }
 
+  // Antes de gastar cota, avisa se nicho+cidade já foi buscado nos últimos 7 dias.
   async function handleBuscar() {
     if (!active || !cidades.trim()) return
+    setBuscando(true)
+    try {
+      const recentes = await leadApi.buscasRecentes(active.id, cidades)
+      if (recentes.length > 0) { setRepetidas(recentes); setBuscando(false); return }
+    } catch {
+      // se a checagem falhar, segue com a busca normal
+    }
+    await executarBusca()
+  }
+
+  async function executarBusca() {
+    if (!active) return
+    setRepetidas(null)
     setBuscando(true)
     try {
       const r = await leadApi.buscarLeads(active.id, cidades)
@@ -268,19 +307,49 @@ export default function ProspeccaoPage() {
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro na busca')
     } finally {
+      loadQuota()
       setBuscando(false)
     }
   }
 
-  async function handleContatoChange(lead: Lead, status: StatusContato) {
+  async function handleLeadUpdate(lead: Lead, data: Parameters<typeof leadApi.updateLead>[1]) {
     setUpdatingId(lead.id)
     try {
-      const updated = await leadApi.updateLeadStatus(lead.id, status)
+      const updated = await leadApi.updateLead(lead.id, data)
       setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
     } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao atualizar status')
+      toast.error(errMsg(err) ?? 'Erro ao atualizar o lead')
     } finally {
       setUpdatingId(null)
+    }
+  }
+
+  function handleContatoChange(lead: Lead, status: StatusContato) {
+    return handleLeadUpdate(lead, { status })
+  }
+
+  async function saveNotes(lead: Lead, text: string) {
+    setEditingNotes(null)
+    if (text.trim() === (lead.notes ?? '')) return
+    await handleLeadUpdate(lead, { notes: text })
+  }
+
+  // Aplica status ou responsável nos selecionados. NÃO limpa a seleção: dá pra aplicar
+  // um e depois o outro no mesmo grupo.
+  async function handleApplyBulk(kind: 'status' | 'responsavel') {
+    if (selected.size === 0 || !active) return
+    setApplyingBulk(kind)
+    try {
+      const ids = [...selected]
+      const r = kind === 'status'
+        ? await leadApi.bulkUpdateStatus(ids, bulkStatus)
+        : await leadApi.bulkUpdateResponsavel(ids, bulkResponsavel || null)
+      toast.success(`${r.updated} lead(s) atualizado(s)`)
+      await loadLeads(active.id)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao aplicar em massa')
+    } finally {
+      setApplyingBulk(null)
     }
   }
 
@@ -331,6 +400,7 @@ export default function ProspeccaoPage() {
         avaliacaoMin: notaMin !== '' ? Number(notaMin) : undefined,
         numAvaliacoesMin: avalMin !== '' ? Number(avalMin) : undefined,
         numAvaliacoesMax: avalMax !== '' ? Number(avalMax) : undefined,
+        responsavel: responsavelFilter || undefined,
       })
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao exportar')
@@ -347,10 +417,11 @@ export default function ProspeccaoPage() {
   const filtered = useMemo(
     () => leads.filter((l) =>
       (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter) && (!cidadeFilter || l.city === cidadeFilter) &&
+      (!responsavelFilter || (responsavelFilter === 'nenhum' ? !l.responsavel : l.responsavel === responsavelFilter)) &&
       (notaMin === '' || (l.avaliacao != null && l.avaliacao >= Number(notaMin))) &&
       (avalMin === '' || (l.numAvaliacoes != null && l.numAvaliacoes >= Number(avalMin))) &&
       (avalMax === '' || (l.numAvaliacoes != null && l.numAvaliacoes <= Number(avalMax)))),
-    [leads, siteFilter, contatoFilter, cidadeFilter, notaMin, avalMin, avalMax],
+    [leads, siteFilter, contatoFilter, cidadeFilter, responsavelFilter, notaMin, avalMin, avalMax],
   )
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
@@ -361,11 +432,11 @@ export default function ProspeccaoPage() {
   )
 
   // Filtro, aba ou tamanho de página novos voltam pra primeira página.
-  useEffect(() => { setPage(1) }, [siteFilter, contatoFilter, cidadeFilter, notaMin, avalMin, avalMax, activeId, pageSize])
+  useEffect(() => { setPage(1) }, [siteFilter, contatoFilter, cidadeFilter, responsavelFilter, notaMin, avalMin, avalMax, activeId, pageSize])
 
   // Seleção vale só pro conjunto filtrado atual: mudar filtro ou aba limpa, pra nunca
   // excluir um lead que o usuário não está vendo.
-  useEffect(() => { setSelected(new Set()) }, [siteFilter, contatoFilter, cidadeFilter, notaMin, avalMin, avalMax, activeId])
+  useEffect(() => { setSelected(new Set()) }, [siteFilter, contatoFilter, cidadeFilter, responsavelFilter, notaMin, avalMin, avalMax, activeId])
 
   const pageAllSelected = pageLeads.length > 0 && pageLeads.every((l) => selected.has(l.id))
   const allFilteredSelected = filtered.length > 0 && filtered.every((l) => selected.has(l.id))
@@ -424,6 +495,13 @@ export default function ProspeccaoPage() {
       }
     >
       <div className="flex flex-col gap-4">
+        {quota && (
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            <span className={cn('font-semibold', quota.usadas >= quota.limite * 0.9 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100')}>
+              {quota.usadas.toLocaleString('pt-BR')}
+            </span>{' '}de {quota.limite.toLocaleString('pt-BR')} buscas usadas este mês
+          </p>
+        )}
         {/* Abas por nicho */}
         <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-gray-700 pb-3">
           {loadingNichos ? <Spinner size="sm" /> : nichos.map((n) => (
@@ -507,6 +585,11 @@ export default function ProspeccaoPage() {
                 <option value="">Todos os status de contato</option>
                 {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
               </select>
+              <select value={responsavelFilter} onChange={(e) => setResponsavelFilter(e.target.value as Responsavel | 'nenhum' | '')} className={selectClass} aria-label="Filtrar por responsável">
+                <option value="">Todos os responsáveis</option>
+                {RESPONSAVEL_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                <option value="nenhum">Ninguém</option>
+              </select>
               <select value={notaMin} onChange={(e) => setNotaMin(e.target.value)} className={selectClass} aria-label="Filtrar por nota mínima">
                 <option value="">Qualquer nota</option>
                 {NOTA_OPTIONS.map((n) => <option key={n} value={n}>Nota {n.toFixed(1)}+</option>)}
@@ -528,6 +611,16 @@ export default function ProspeccaoPage() {
                   </button>
                 )}
                 <button onClick={() => setSelected(new Set())} className="text-sm text-gray-500 hover:underline">Limpar seleção</button>
+                <span className="hidden sm:block h-6 w-px bg-orange-200 dark:bg-gray-600" />
+                <select value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value as StatusContato)} className={selectClass} aria-label="Status de contato a aplicar">
+                  {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
+                </select>
+                <Button onClick={() => handleApplyBulk('status')} loading={applyingBulk === 'status'} disabled={applyingBulk !== null}>Aplicar status aos selecionados</Button>
+                <select value={bulkResponsavel} onChange={(e) => setBulkResponsavel(e.target.value as Responsavel | '')} className={selectClass} aria-label="Responsável a aplicar">
+                  <option value="">Ninguém</option>
+                  {RESPONSAVEL_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+                <Button onClick={() => handleApplyBulk('responsavel')} loading={applyingBulk === 'responsavel'} disabled={applyingBulk !== null}>Aplicar responsável aos selecionados</Button>
                 <Button variant="danger" className="ml-auto" onClick={() => setConfirmingDelete(true)}>Excluir selecionados</Button>
               </div>
             )}
@@ -551,7 +644,7 @@ export default function ProspeccaoPage() {
                         <th className="pl-5 py-3 w-8">
                           <input type="checkbox" checked={pageAllSelected} onChange={togglePage} aria-label="Selecionar todos desta página" className="w-4 h-4 rounded accent-orange-500" />
                         </th>
-                        {['Negócio', 'Cidade', 'Endereço', 'Telefone', 'Site', 'Contato', ''].map((h) => (
+                        {['Negócio', 'Cidade', 'Endereço', 'Telefone', 'Site', 'Instagram', 'Contato', 'Responsável', 'Notas', ''].map((h) => (
                           <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
                         ))}
                       </tr>
@@ -587,6 +680,15 @@ export default function ProspeccaoPage() {
                                 </a>
                               )}
                             </td>
+                            <td className="px-5 py-4 text-sm max-w-[200px] truncate">
+                              {l.instagram ? (
+                                <a href={/^https?:\/\//i.test(l.instagram) ? l.instagram : `https://${l.instagram}`} target="_blank" rel="noreferrer" className="text-orange-600 hover:underline dark:text-orange-400" title={l.instagram}>
+                                  {instagramLabel(l.instagram)}
+                                </a>
+                              ) : (
+                                <span className="text-gray-300 dark:text-gray-600">—</span>
+                              )}
+                            </td>
                             <td className="px-5 py-4 text-sm">
                               <select
                                 value={l.status}
@@ -597,6 +699,41 @@ export default function ProspeccaoPage() {
                               >
                                 {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
                               </select>
+                            </td>
+                            <td className="px-5 py-4 text-sm">
+                              <select
+                                value={l.responsavel ?? ''}
+                                disabled={updatingId === l.id}
+                                onChange={(e) => handleLeadUpdate(l, { responsavel: (e.target.value || null) as Responsavel | null })}
+                                aria-label={`Responsável por ${l.arenaName}`}
+                                className="text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 px-2 py-1 outline-none cursor-pointer"
+                              >
+                                <option value="">Ninguém</option>
+                                {RESPONSAVEL_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                              </select>
+                            </td>
+                            <td className="px-5 py-4 text-sm min-w-[180px] max-w-[260px]">
+                              {editingNotes?.id === l.id ? (
+                                <textarea
+                                  autoFocus
+                                  rows={3}
+                                  maxLength={2000}
+                                  value={editingNotes.text}
+                                  onChange={(e) => setEditingNotes({ id: l.id, text: e.target.value })}
+                                  onBlur={() => saveNotes(l, editingNotes.text)}
+                                  onKeyDown={(e) => { if (e.key === 'Escape') setEditingNotes(null) }}
+                                  aria-label={`Notas de ${l.arenaName}`}
+                                  className="w-full text-xs rounded-lg border border-orange-300 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-2 py-1.5 outline-none focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30"
+                                />
+                              ) : (
+                                <button
+                                  onClick={() => setEditingNotes({ id: l.id, text: l.notes ?? '' })}
+                                  title={l.notes ?? 'Adicionar nota'}
+                                  className={cn('text-left text-xs w-full truncate', l.notes ? 'text-gray-600 dark:text-gray-400' : 'text-gray-300 dark:text-gray-600 hover:text-orange-500')}
+                                >
+                                  {l.notes ?? <span className="inline-flex items-center gap-1"><StickyNote size={12} /> Adicionar nota</span>}
+                                </button>
+                              )}
                             </td>
                             <td className="px-5 py-4 text-right">
                               {wa ? (
@@ -641,6 +778,17 @@ export default function ProspeccaoPage() {
         confirmLabel="Apagar"
         onConfirm={confirmDeleteNicho}
         onClose={() => setDeletingNicho(null)}
+      />
+
+      <ConfirmDialog
+        open={!!repetidas}
+        title="Busca repetida"
+        message={repetidas && active
+          ? `Você já buscou "${active.nome}" em ${repetidas.map((r) => `"${r.cidade}" ${diasLabel(r.diasAtras)}`).join(', ')}. Buscar de novo mesmo assim?`
+          : ''}
+        confirmLabel="Buscar de novo"
+        onConfirm={executarBusca}
+        onClose={() => setRepetidas(null)}
       />
 
       <ConfirmDialog
