@@ -5,7 +5,8 @@ import { parse as parseCsv } from 'csv-parse/sync'
 import { authenticate, requireSuperAdmin } from '../middlewares/auth'
 import * as leadService from '../services/lead.service'
 import {
-  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadStatusSchema, importLeadsSchema,
+  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadSchema, importLeadsSchema,
+  bulkStatusSchema, bulkResponsavelSchema, exportLeadsQuerySchema, buscasRecentesQuerySchema,
 } from '../schemas/lead.schema'
 
 const MAX_IMPORT_ROWS = 5000
@@ -124,9 +125,38 @@ export async function leadRoutes(app: FastifyInstance) {
     return reply.send(await leadService.buscarLeads(nichoId, cidades))
   })
 
+  app.get('/quota', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await leadService.getQuota())
+  })
+
+  // Buscas nicho+cidade feitas nos últimos 7 dias — o frontend usa pra avisar antes de repetir.
+  app.get('/buscas-recentes', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { nichoId, cidades } = buscasRecentesQuerySchema.parse(req.query)
+    return reply.send(await leadService.buscasRecentes(nichoId, cidades))
+  })
+
+  app.get('/export', async (req: FastifyRequest, reply: FastifyReply) => {
+    const filters = exportLeadsQuerySchema.parse(req.query)
+    const csv = await leadService.exportLeadsCsv(filters)
+    return reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .header('Content-Disposition', 'attachment; filename="leads.csv"')
+      .send(csv)
+  })
+
+  app.patch('/bulk-status', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { ids, status } = bulkStatusSchema.parse(req.body)
+    return reply.send(await leadService.bulkUpdateStatus(ids, status))
+  })
+
+  app.patch('/bulk-responsavel', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { ids, responsavel } = bulkResponsavelSchema.parse(req.body)
+    return reply.send(await leadService.bulkUpdateResponsavel(ids, responsavel))
+  })
+
   app.patch<{ Params: { id: string } }>('/:id', async (req, reply: FastifyReply) => {
-    const { status } = updateLeadStatusSchema.parse(req.body)
-    return reply.send(await leadService.updateLeadStatus(req.params.id, status))
+    const data = updateLeadSchema.parse(req.body)
+    return reply.send(await leadService.updateLead(req.params.id, data))
   })
 
   // Parse de planilha (.csv/.xlsx) pra prévia — nada é persistido aqui.

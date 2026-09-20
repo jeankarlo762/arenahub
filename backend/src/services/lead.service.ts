@@ -1,6 +1,7 @@
 import { prisma } from '../config/database'
 import { parseCidades, searchPlaces, PlaceResult } from './places.service'
 import { classifySite } from './site-classifier.service'
+import { env } from '../config/env'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
 
 function httpError(statusCode: number, message: string) {
@@ -9,6 +10,8 @@ function httpError(statusCode: number, message: string) {
 
 const MAX_CIDADES = 10
 const CLASSIFY_CONCURRENCY = 5
+const COTA_MENSAL = 5000
+const DIAS_BUSCA_REPETIDA = 7
 
 // Mais forte (mais chance de precisar de site) primeiro.
 const SITE_RANK: Record<string, number> = { sem_nada: 0, redireciona_rede: 1, so_link_rede: 2, site_proprio: 3 }
@@ -33,10 +36,9 @@ export async function deleteNicho(id: string) {
 
 // ── Leads ──────────────────────────────────────────────────────────────
 
-export async function listLeads(filters: { nichoId: string; statusSite?: string; status?: string }) {
-  const leads = await prisma.prospect.findMany({
-    where: { nichoId: filters.nichoId, statusSite: filters.statusSite, status: filters.status },
-  })
+// Mais forte primeiro; dentro do mesmo grupo de site, maior avaliação e depois
+// mais avaliações. Vale pra listagem e pro CSV.
+function sortLeads<T extends { statusSite: string; avaliacao: number | null; numAvaliacoes: number | null }>(leads: T[]): T[] {
   return leads.sort(
     (a, b) =>
       (SITE_RANK[a.statusSite] ?? 9) - (SITE_RANK[b.statusSite] ?? 9) ||
@@ -45,10 +47,83 @@ export async function listLeads(filters: { nichoId: string; statusSite?: string;
   )
 }
 
-export async function updateLeadStatus(id: string, status: string) {
+export async function listLeads(filters: { nichoId: string; statusSite?: string; status?: string }) {
+  const leads = await prisma.prospect.findMany({
+    where: { nichoId: filters.nichoId, statusSite: filters.statusSite, status: filters.status },
+  })
+  return sortLeads(leads)
+}
+
+export async function updateLead(id: string, data: { status?: string; notes?: string | null; responsavel?: string | null }) {
   const lead = await prisma.prospect.findUnique({ where: { id }, select: { id: true } })
   if (!lead) throw httpError(404, 'Lead não encontrado')
-  return prisma.prospect.update({ where: { id }, data: { status } })
+  const notes = data.notes === undefined ? undefined : data.notes?.trim() || null
+  return prisma.prospect.update({ where: { id }, data: { ...data, notes } })
+}
+
+export async function bulkUpdateStatus(ids: string[], status: string) {
+  const r = await prisma.$transaction(async (tx) => tx.prospect.updateMany({ where: { id: { in: ids } }, data: { status } }))
+  return { updated: r.count }
+}
+
+export async function bulkUpdateResponsavel(ids: string[], responsavel: string | null) {
+  const r = await prisma.$transaction(async (tx) => tx.prospect.updateMany({ where: { id: { in: ids } }, data: { responsavel } }))
+  return { updated: r.count }
+}
+
+// ── Cota e log de buscas ───────────────────────────────────────────────
+
+export async function getQuota() {
+  const now = new Date()
+  const inicioMes = new Date(now.getFullYear(), now.getMonth(), 1)
+  const agg = await prisma.buscaLog.aggregate({ _sum: { numChamadas: true }, where: { criadoEm: { gte: inicioMes }, mock: false } })
+  return { usadas: agg._sum.numChamadas ?? 0, limite: COTA_MENSAL }
+}
+
+// Cidades (da lista digitada) já buscadas nesse nicho nos últimos 7 dias.
+export async function buscasRecentes(nichoId: string, cidadesInput: string) {
+  const cidades = parseCidades(cidadesInput)
+  const desde = new Date(Date.now() - DIAS_BUSCA_REPETIDA * 24 * 60 * 60 * 1000)
+  const logs = await prisma.buscaLog.findMany({
+    where: { nichoId, cidade: { in: cidades }, criadoEm: { gte: desde } },
+    orderBy: { criadoEm: 'desc' },
+  })
+  const ultima = new Map<string, Date>()
+  for (const l of logs) if (!ultima.has(l.cidade)) ultima.set(l.cidade, l.criadoEm)
+  return [...ultima].map(([cidade, quando]) => ({
+    cidade,
+    diasAtras: Math.floor((Date.now() - quando.getTime()) / (24 * 60 * 60 * 1000)),
+  }))
+}
+
+// ── Exportação CSV ─────────────────────────────────────────────────────
+
+const SITE_LABEL: Record<string, string> = {
+  sem_nada: 'Sem site', redireciona_rede: 'Redireciona p/ rede', so_link_rede: 'Só link de rede', site_proprio: 'Site próprio',
+}
+const CONTATO_LABEL: Record<string, string> = {
+  nao_contatado: 'Não contatado', contatado: 'Contatado', negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
+}
+
+function csvCell(v: unknown): string {
+  let s = v == null ? '' : String(v)
+  if (/^[=@]|^[+-](?!\d)/.test(s)) s = `'${s}` // evita fórmula no Excel
+  return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+export async function exportLeadsCsv(filters: { nichoId?: string; statusSite?: string; status?: string; responsavel?: string }) {
+  const leads = await prisma.prospect.findMany({
+    where: { nichoId: filters.nichoId, statusSite: filters.statusSite, status: filters.status, responsavel: filters.responsavel },
+    include: { nicho: { select: { nome: true } } },
+  })
+  const header = ['Nicho', 'Negócio', 'Endereço', 'Cidade', 'Estado', 'Telefone', 'Site', 'Destino real', 'Instagram', 'Situação do site', 'Status de contato', 'Avaliação', 'Nº avaliações', 'Responsável', 'Notas']
+  const lines = sortLeads(leads).map((l) =>
+    [
+      l.nicho?.nome, l.arenaName, l.address, l.city, l.state, l.whatsapp, l.website, l.destinoReal, l.instagram,
+      SITE_LABEL[l.statusSite] ?? l.statusSite, CONTATO_LABEL[l.status] ?? l.status, l.avaliacao, l.numAvaliacoes, l.responsavel, l.notes,
+    ].map(csvCell).join(','),
+  )
+  return '\uFEFF' + [header.join(','), ...lines].join('\r\n')
 }
 
 async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -82,6 +157,7 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   const found = new Map<string, PlaceResult & { city: string; state: string | null }>()
   for (const cidade of cidades) {
     const places = await searchPlaces(nicho.nome, cidade)
+    await prisma.buscaLog.create({ data: { nichoId, cidade, numChamadas: 1, mock: env.PLACES_MOCK === 'true' } })
     for (const p of places) if (!found.has(p.placeId)) found.set(p.placeId, { ...p, ...splitCidade(cidade) })
   }
 
@@ -100,7 +176,7 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
 
   const created = await prisma.prospect.createMany({
     skipDuplicates: true,
-    data: classified.map(({ p, statusSite, destinoReal }) => ({
+    data: classified.map(({ p, statusSite, destinoReal, instagram }) => ({
       placeId: p.placeId,
       nichoId,
       arenaName: p.nome,
@@ -108,6 +184,7 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
       whatsapp: p.telefone,
       website: p.website,
       destinoReal,
+      instagram,
       statusSite,
       avaliacao: p.avaliacao,
       numAvaliacoes: p.numAvaliacoes,
@@ -153,7 +230,13 @@ export async function importLeads(input: ImportLeadsInput) {
   }))
   if (classified.length > 0) {
     await prisma.prospect.createMany({
-      data: classified.map(({ row, statusSite, destinoReal }) => ({ ...row, nichoId: input.nichoId, statusSite, destinoReal })),
+      data: classified.map(({ row, statusSite, destinoReal, instagram }) => ({
+        ...row,
+        nichoId: input.nichoId,
+        statusSite,
+        destinoReal,
+        instagram: instagram ?? row.instagram ?? null,
+      })),
     })
   }
   return { created: classified.length, skipped }

@@ -1001,6 +1001,7 @@ model Prospect {
   currentSystem String?
   status        String   @default("nao_contatado")
   notes         String?
+  responsavel   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   campaignRecipients CampaignRecipient[]
@@ -1008,6 +1009,22 @@ model Prospect {
   @@index([status])
   @@index([state])
   @@index([nichoId, statusSite])
+}
+
+// Log das buscas no Google Places (uma linha por cidade buscada) — alimenta o
+// contador de cota mensal e o aviso de busca repetida. `mock` marca buscas com
+// PLACES_MOCK=true: entram no aviso de repetição, mas não contam na cota.
+model BuscaLog {
+  id          String   @id @default(cuid())
+  nichoId     String   @map("nicho_id")
+  cidade      String
+  numChamadas Int      @default(1) @map("num_chamadas")
+  mock        Boolean  @default(false)
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  @@index([nichoId, cidade, criadoEm])
+  @@index([criadoEm])
+  @@map("buscas_log")
 }
 
 // Campanha de disparo em massa via WhatsApp (Comercial > Campanha, só

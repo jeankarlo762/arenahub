@@ -3,6 +3,8 @@ import api from './axios'
 export type StatusSite = 'sem_nada' | 'so_link_rede' | 'redireciona_rede' | 'site_proprio'
 export type StatusContato = 'nao_contatado' | 'contatado' | 'negociando' | 'fechado' | 'recusado'
 
+export type Responsavel = 'Max' | 'Jean'
+
 export interface Nicho {
   id: string
   nome: string
@@ -26,6 +28,8 @@ export interface Lead {
   numAvaliacoes: number | null
   googleMapsUrl: string | null
   status: StatusContato
+  notes: string | null
+  responsavel: Responsavel | null
   createdAt: string
 }
 
@@ -60,8 +64,50 @@ export async function buscarLeads(nichoId: string, cidades: string): Promise<Bus
   return res.data
 }
 
-export async function updateLeadStatus(id: string, status: StatusContato): Promise<Lead> {
-  const res = await api.patch<Lead>(`/superadmin/leads/${id}`, { status })
+export async function updateLead(id: string, data: { status?: StatusContato; notes?: string | null; responsavel?: Responsavel | null }): Promise<Lead> {
+  const res = await api.patch<Lead>(`/superadmin/leads/${id}`, data)
+  return res.data
+}
+
+export async function bulkUpdateStatus(ids: string[], status: StatusContato): Promise<{ updated: number }> {
+  const res = await api.patch<{ updated: number }>('/superadmin/leads/bulk-status', { ids, status })
+  return res.data
+}
+
+export async function bulkUpdateResponsavel(ids: string[], responsavel: Responsavel | null): Promise<{ updated: number }> {
+  const res = await api.patch<{ updated: number }>('/superadmin/leads/bulk-responsavel', { ids, responsavel })
+  return res.data
+}
+
+export interface Quota {
+  usadas: number
+  limite: number
+}
+
+export async function getQuota(): Promise<Quota> {
+  const res = await api.get<Quota>('/superadmin/leads/quota')
+  return res.data
+}
+
+export interface BuscaRecente {
+  cidade: string
+  diasAtras: number
+}
+
+export async function buscasRecentes(nichoId: string, cidades: string): Promise<BuscaRecente[]> {
+  const res = await api.get<BuscaRecente[]>('/superadmin/leads/buscas-recentes', { params: { nichoId, cidades } })
+  return res.data
+}
+
+export interface ExportFilters {
+  nichoId?: string
+  statusSite?: StatusSite
+  status?: StatusContato
+  responsavel?: Responsavel
+}
+
+export async function exportLeadsCsv(filters: ExportFilters): Promise<Blob> {
+  const res = await api.get<Blob>('/superadmin/leads/export', { params: filters, responseType: 'blob' })
   return res.data
 }
 

@@ -18,7 +18,37 @@ export const listLeadsQuerySchema = z.object({
   status: z.enum(STATUS_CONTATO).optional(),
 })
 
-export const updateLeadStatusSchema = z.object({
+export const RESPONSAVEIS = ['Max', 'Jean'] as const
+
+export const exportLeadsQuerySchema = z.object({
+  nichoId: z.string().min(1).optional(),
+  statusSite: z.enum(STATUS_SITE).optional(),
+  status: z.enum(STATUS_CONTATO).optional(),
+  responsavel: z.enum(RESPONSAVEIS).optional(),
+})
+
+export const buscasRecentesQuerySchema = z.object({
+  nichoId: z.string().min(1, 'Nicho obrigatório'),
+  cidades: z.string().trim().min(1).max(300),
+})
+
+// Edição parcial de um lead: status de contato, anotação e responsável.
+export const updateLeadSchema = z
+  .object({
+    status: z.enum(STATUS_CONTATO),
+    notes: z.string().max(2000).nullable(),
+    responsavel: z.enum(RESPONSAVEIS).nullable(),
+  })
+  .partial()
+  .refine((d) => Object.keys(d).length > 0, 'Nada pra atualizar')
+
+export const bulkResponsavelSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1, 'Selecione ao menos um lead').max(5000),
+  responsavel: z.enum(RESPONSAVEIS).nullable(),
+})
+
+export const bulkStatusSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1, 'Selecione ao menos um lead').max(5000),
   status: z.enum(STATUS_CONTATO),
 })
 

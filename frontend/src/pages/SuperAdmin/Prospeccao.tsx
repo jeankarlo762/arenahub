@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle } from 'lucide-react'
+import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle, Download, StickyNote } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
 import * as leadApi from '../../api/lead.api'
-import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow } from '../../api/lead.api'
+import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow, Responsavel, Quota, BuscaRecente } from '../../api/lead.api'
 
 const SITE_LABEL: Record<StatusSite, string> = {
   sem_nada: 'Sem nada',
@@ -23,6 +23,18 @@ const SITE_COLOR: Record<StatusSite, string> = {
   so_link_rede: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
   site_proprio: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
 }
+// "https://www.instagram.com/arena.x/?hl=pt" -> "@arena.x"
+function instagramLabel(url: string): string {
+  const m = url.match(/instagram\.com\/([^/?#]+)/i)
+  return m ? `@${m[1]}` : url
+}
+
+const RESPONSAVEL_OPTIONS: Responsavel[] = ['Max', 'Jean']
+
+function diasLabel(d: number): string {
+  return d === 0 ? 'hoje' : d === 1 ? 'há 1 dia' : `há ${d} dias`
+}
+
 const SITE_OPTIONS: StatusSite[] = ['sem_nada', 'redireciona_rede', 'so_link_rede', 'site_proprio']
 
 const CONTATO_LABEL: Record<StatusContato, string> = {
@@ -175,14 +187,29 @@ export default function ProspeccaoPage() {
   const [buscando, setBuscando] = useState(false)
   const [siteFilter, setSiteFilter] = useState<StatusSite | ''>('')
   const [contatoFilter, setContatoFilter] = useState<StatusContato | ''>('')
+  const [responsavelFilter, setResponsavelFilter] = useState<Responsavel | 'nenhum' | ''>('')
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+  const [quota, setQuota] = useState<Quota | null>(null)
+  const [repetidas, setRepetidas] = useState<BuscaRecente[] | null>(null)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [bulkStatus, setBulkStatus] = useState<StatusContato>('contatado')
+  const [bulkResponsavel, setBulkResponsavel] = useState<Responsavel | ''>('')
+  const [applyingBulk, setApplyingBulk] = useState(false)
+  const [applyingBulkResp, setApplyingBulkResp] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [editingNotes, setEditingNotes] = useState<{ id: string; text: string } | null>(null)
 
   const [importing, setImporting] = useState(false)
   const [confirmingImport, setConfirmingImport] = useState(false)
   const [preview, setPreview] = useState<{ rows: PreviewRow[]; totalRows: number; truncated: boolean } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  function loadQuota() {
+    leadApi.getQuota().then(setQuota).catch(() => {})
+  }
+
   useEffect(() => {
+    loadQuota()
     leadApi.listNichos()
       .then((list) => { setNichos(list); setActiveId(list[0]?.id ?? null) })
       .catch(() => toast.error('Erro ao carregar as abas'))
@@ -203,6 +230,8 @@ export default function ProspeccaoPage() {
   useEffect(() => {
     setSiteFilter('')
     setContatoFilter('')
+    setResponsavelFilter('')
+    setSelected(new Set())
     if (activeId) loadLeads(activeId)
     else setLeads([])
   }, [activeId])
@@ -237,8 +266,22 @@ export default function ProspeccaoPage() {
     }
   }
 
+  // Antes de gastar cota, avisa se nicho+cidade já foi buscado nos últimos 7 dias.
   async function handleBuscar() {
     if (!active || !cidades.trim()) return
+    setBuscando(true)
+    try {
+      const recentes = await leadApi.buscasRecentes(active.id, cidades)
+      if (recentes.length > 0) { setRepetidas(recentes); setBuscando(false); return }
+    } catch {
+      // se a checagem falhar, segue com a busca normal
+    }
+    await executarBusca()
+  }
+
+  async function executarBusca() {
+    if (!active) return
+    setRepetidas(null)
     setBuscando(true)
     try {
       const r = await leadApi.buscarLeads(active.id, cidades)
@@ -247,19 +290,80 @@ export default function ProspeccaoPage() {
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro na busca')
     } finally {
+      loadQuota()
       setBuscando(false)
     }
   }
 
-  async function handleContatoChange(lead: Lead, status: StatusContato) {
+  async function handleLeadUpdate(lead: Lead, data: Parameters<typeof leadApi.updateLead>[1]) {
     setUpdatingId(lead.id)
     try {
-      const updated = await leadApi.updateLeadStatus(lead.id, status)
+      const updated = await leadApi.updateLead(lead.id, data)
       setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
     } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao atualizar status')
+      toast.error(errMsg(err) ?? 'Erro ao atualizar o lead')
     } finally {
       setUpdatingId(null)
+    }
+  }
+
+  function handleContatoChange(lead: Lead, status: StatusContato) {
+    return handleLeadUpdate(lead, { status })
+  }
+
+  async function saveNotes(lead: Lead, text: string) {
+    setEditingNotes(null)
+    if (text.trim() === (lead.notes ?? '')) return
+    await handleLeadUpdate(lead, { notes: text })
+  }
+
+  async function handleApplyBulk() {
+    if (selected.size === 0) return
+    setApplyingBulk(true)
+    try {
+      const r = await leadApi.bulkUpdateStatus([...selected], bulkStatus)
+      toast.success(`${r.updated} lead(s) atualizado(s)`)
+      if (active) await loadLeads(active.id)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao aplicar em massa')
+    } finally {
+      setApplyingBulk(false)
+    }
+  }
+
+  async function handleApplyBulkResponsavel() {
+    if (selected.size === 0) return
+    setApplyingBulkResp(true)
+    try {
+      const r = await leadApi.bulkUpdateResponsavel([...selected], bulkResponsavel || null)
+      toast.success(`${r.updated} lead(s) atualizado(s)`)
+      if (active) await loadLeads(active.id)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao aplicar em massa')
+    } finally {
+      setApplyingBulkResp(false)
+    }
+  }
+
+  async function handleExport() {
+    setExporting(true)
+    try {
+      const blob = await leadApi.exportLeadsCsv({
+        nichoId: active?.id,
+        statusSite: siteFilter || undefined,
+        status: contatoFilter || undefined,
+        responsavel: responsavelFilter && responsavelFilter !== 'nenhum' ? responsavelFilter : undefined,
+      })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'leads.csv'
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao exportar')
+    } finally {
+      setExporting(false)
     }
   }
 
@@ -300,9 +404,20 @@ export default function ProspeccaoPage() {
   }
 
   const filtered = useMemo(
-    () => leads.filter((l) => (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter)),
-    [leads, siteFilter, contatoFilter],
+    () => leads.filter((l) =>
+      (!siteFilter || l.statusSite === siteFilter) &&
+      (!contatoFilter || l.status === contatoFilter) &&
+      (!responsavelFilter || (responsavelFilter === 'nenhum' ? !l.responsavel : l.responsavel === responsavelFilter))),
+    [leads, siteFilter, contatoFilter, responsavelFilter],
   )
+  const allSelected = filtered.length > 0 && filtered.every((l) => selected.has(l.id))
+
+  function toggleAll() {
+    setSelected(allSelected ? new Set() : new Set(filtered.map((l) => l.id)))
+  }
+  function toggleOne(id: string) {
+    setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  }
 
   return (
     <SuperAdminLayout
@@ -314,10 +429,20 @@ export default function ProspeccaoPage() {
           <Button variant="secondary" onClick={() => fileInputRef.current?.click()} loading={importing} disabled={!active}>
             <Upload size={15} /> Importar planilha
           </Button>
+          <Button variant="secondary" onClick={handleExport} loading={exporting} disabled={!active || filtered.length === 0}>
+            <Download size={15} /> Exportar CSV
+          </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
+        {quota && (
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            <span className={cn('font-semibold', quota.usadas >= quota.limite * 0.9 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100')}>
+              {quota.usadas.toLocaleString('pt-BR')}
+            </span>{' '}de {quota.limite.toLocaleString('pt-BR')} buscas usadas este mês
+          </p>
+        )}
         {/* Abas por nicho */}
         <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-gray-700 pb-3">
           {loadingNichos ? <Spinner size="sm" /> : nichos.map((n) => (
@@ -397,8 +522,30 @@ export default function ProspeccaoPage() {
                 <option value="">Todos os status de contato</option>
                 {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
               </select>
+              <select value={responsavelFilter} onChange={(e) => setResponsavelFilter(e.target.value as Responsavel | 'nenhum' | '')} className={selectClass} aria-label="Filtrar por responsável">
+                <option value="">Todos os responsáveis</option>
+                {RESPONSAVEL_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                <option value="nenhum">Ninguém</option>
+              </select>
               <span className="self-center text-xs text-gray-400 dark:text-gray-500">{filtered.length} de {leads.length} leads</span>
             </div>
+
+            {selected.size > 0 && (
+              <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 dark:border-orange-900/50 bg-orange-50 dark:bg-gray-800 px-4 py-2.5 shadow-sm">
+                <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{selected.size} selecionado(s)</span>
+                <select value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value as StatusContato)} className={selectClass} aria-label="Status de contato a aplicar">
+                  {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
+                </select>
+                <Button onClick={handleApplyBulk} loading={applyingBulk}>Aplicar status aos selecionados</Button>
+                <span className="hidden sm:block h-6 w-px bg-orange-200 dark:bg-gray-600" />
+                <select value={bulkResponsavel} onChange={(e) => setBulkResponsavel(e.target.value as Responsavel | '')} className={selectClass} aria-label="Responsável a aplicar">
+                  <option value="">Ninguém</option>
+                  {RESPONSAVEL_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+                <Button onClick={handleApplyBulkResponsavel} loading={applyingBulkResp}>Aplicar responsável aos selecionados</Button>
+                <button onClick={() => setSelected(new Set())} className="text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">Limpar seleção</button>
+              </div>
+            )}
 
             <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
               {loadingLeads ? (
@@ -416,7 +563,10 @@ export default function ProspeccaoPage() {
                   <table className="w-full">
                     <thead>
                       <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
-                        {['Negócio', 'Local', 'Telefone', 'Site', 'Contato', ''].map((h) => (
+                        <th className="pl-5 py-3 w-8">
+                          <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Selecionar todos" className="accent-orange-500" />
+                        </th>
+                        {['Negócio', 'Local', 'Telefone', 'Site', 'Instagram', 'Contato', 'Responsável', 'Notas', ''].map((h) => (
                           <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
                         ))}
                       </tr>
@@ -425,7 +575,10 @@ export default function ProspeccaoPage() {
                       {filtered.map((l) => {
                         const wa = whatsappLink(l)
                         return (
-                          <tr key={l.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                          <tr key={l.id} className={cn('border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors', selected.has(l.id) && 'bg-orange-50/60 dark:bg-gray-800')}>
+                            <td className="pl-5 py-4">
+                              <input type="checkbox" checked={selected.has(l.id)} onChange={() => toggleOne(l.id)} aria-label={`Selecionar ${l.arenaName}`} className="accent-orange-500" />
+                            </td>
                             <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
                               {l.arenaName}
                               {l.avaliacao != null && (
@@ -446,6 +599,15 @@ export default function ProspeccaoPage() {
                                 </a>
                               )}
                             </td>
+                            <td className="px-5 py-4 text-sm max-w-[200px] truncate">
+                              {l.instagram ? (
+                                <a href={/^https?:\/\//i.test(l.instagram) ? l.instagram : `https://${l.instagram}`} target="_blank" rel="noreferrer" className="text-orange-600 hover:underline dark:text-orange-400" title={l.instagram}>
+                                  {instagramLabel(l.instagram)}
+                                </a>
+                              ) : (
+                                <span className="text-gray-300 dark:text-gray-600">—</span>
+                              )}
+                            </td>
                             <td className="px-5 py-4 text-sm">
                               <select
                                 value={l.status}
@@ -456,6 +618,41 @@ export default function ProspeccaoPage() {
                               >
                                 {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
                               </select>
+                            </td>
+                            <td className="px-5 py-4 text-sm">
+                              <select
+                                value={l.responsavel ?? ''}
+                                disabled={updatingId === l.id}
+                                onChange={(e) => handleLeadUpdate(l, { responsavel: (e.target.value || null) as Responsavel | null })}
+                                aria-label={`Responsável por ${l.arenaName}`}
+                                className="text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 px-2 py-1 outline-none cursor-pointer"
+                              >
+                                <option value="">Ninguém</option>
+                                {RESPONSAVEL_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                              </select>
+                            </td>
+                            <td className="px-5 py-4 text-sm min-w-[180px] max-w-[260px]">
+                              {editingNotes?.id === l.id ? (
+                                <textarea
+                                  autoFocus
+                                  rows={3}
+                                  maxLength={2000}
+                                  value={editingNotes.text}
+                                  onChange={(e) => setEditingNotes({ id: l.id, text: e.target.value })}
+                                  onBlur={() => saveNotes(l, editingNotes.text)}
+                                  onKeyDown={(e) => { if (e.key === 'Escape') setEditingNotes(null) }}
+                                  aria-label={`Notas de ${l.arenaName}`}
+                                  className="w-full text-xs rounded-lg border border-orange-300 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-2 py-1.5 outline-none focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30"
+                                />
+                              ) : (
+                                <button
+                                  onClick={() => setEditingNotes({ id: l.id, text: l.notes ?? '' })}
+                                  title={l.notes ?? 'Adicionar nota'}
+                                  className={cn('text-left text-xs w-full truncate', l.notes ? 'text-gray-600 dark:text-gray-400' : 'text-gray-300 dark:text-gray-600 hover:text-orange-500')}
+                                >
+                                  {l.notes ?? <span className="inline-flex items-center gap-1"><StickyNote size={12} /> Adicionar nota</span>}
+                                </button>
+                              )}
                             </td>
                             <td className="px-5 py-4 text-right">
                               {wa ? (
@@ -485,6 +682,17 @@ export default function ProspeccaoPage() {
         confirmLabel="Apagar"
         onConfirm={confirmDeleteNicho}
         onClose={() => setDeletingNicho(null)}
+      />
+
+      <ConfirmDialog
+        open={!!repetidas}
+        title="Busca repetida"
+        message={repetidas && active
+          ? `Você já buscou "${active.nome}" em ${repetidas.map((r) => `"${r.cidade}" ${diasLabel(r.diasAtras)}`).join(', ')}. Buscar de novo mesmo assim?`
+          : ''}
+        confirmLabel="Buscar de novo"
+        onConfirm={executarBusca}
+        onClose={() => setRepetidas(null)}
       />
 
       <ImportPreviewModal
