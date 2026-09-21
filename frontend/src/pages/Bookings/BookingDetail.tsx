@@ -76,7 +76,9 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
   }
 
   const canCancel = booking.status === 'CONFIRMED'
-  const canRegisterPayment = booking.status === 'CONFIRMED'
+  const isRentalBooking = booking.source === 'RENTAL'
+  // Mensalista é cobrado pela mensalidade (Mensalistas), não por ocorrência.
+  const canRegisterPayment = booking.status === 'CONFIRMED' && !isRentalBooking
   const canNoShow = booking.status === 'CONFIRMED'
   const canFinish = booking.status === 'CONFIRMED'
   const bookingEnded = new Date() >= getBookingEndDateTime(booking)
@@ -90,7 +92,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
         size="md"
         footer={
           <>
-            {isAdmin && (
+            {isAdmin && !(isRentalBooking && booking.rentalId) && (
               <Button variant="danger" onClick={() => setDeleteConfirmOpen(true)} className="mr-auto">
                 <Trash2 size={14} /> Excluir
               </Button>
@@ -103,6 +105,11 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Badge label={BOOKING_STATUS_LABELS[booking.status]} status={booking.status} />
+              {isRentalBooking && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-2 py-0.5 rounded-full">
+                  Mensalista
+                </span>
+              )}
               {booking.source === 'PUBLIC' && (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-full">
                   <Globe size={11} /> Link público
@@ -187,7 +194,9 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
               </div>
             ) : (
               <div className="flex items-center justify-between">
-                <p className="text-sm text-gray-500 dark:text-gray-400">Nenhum pagamento registrado</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : 'Nenhum pagamento registrado'}
+                </p>
                 {booking.status !== 'CANCELLED' && (
                   <Button size="sm" onClick={() => setComandaFormOpen(true)}>
                     <ClipboardList size={14} /> Criar comanda

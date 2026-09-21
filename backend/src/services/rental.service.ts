@@ -2,6 +2,7 @@ import { prisma, Db } from '../config/database'
 import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
+import { syncRentalBookings, removeFutureRentalBookings } from './rental-booking.service'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 
 export async function listRentals(filters: {
@@ -158,6 +159,13 @@ export async function hasBlockingRentalConflict(
     select: { id: true, weekdays: true, slots: true },
   })
 
+  // Datas do mensalista canceladas na agenda (ex.: feriado) ficam livres pra outros clientes.
+  const released = await db.booking.findMany({
+    where: { courtId, date, status: 'CANCELLED', rentalId: { not: null } },
+    select: { rentalId: true, startTime: true },
+  })
+  const releasedKeys = new Set(released.map((b) => `${b.rentalId}|${b.startTime}`))
+
   return rentals.some((r) => {
     let wds: number[] = []
     let rSlots: { startTime: string; endTime: string }[] = []
@@ -168,7 +176,9 @@ export async function hasBlockingRentalConflict(
       return false
     }
     if (!wds.includes(dayOfWeek)) return false
-    return rSlots.some((rs) => timesOverlap(startTime, endTime, rs.startTime, rs.endTime))
+    return rSlots.some(
+      (rs) => !releasedKeys.has(`${r.id}|${rs.startTime}`) && timesOverlap(startTime, endTime, rs.startTime, rs.endTime),
+    )
   })
 }
 
@@ -256,6 +266,7 @@ async function assertNoBookingConflict(
   slots: { startTime: string; endTime: string }[],
   startDate: Date,
   endDate: Date | null,
+  excludeRentalId?: string,
 ) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -267,12 +278,13 @@ async function assertNoBookingConflict(
       status: { in: ['CONFIRMED', 'COMPLETED'] },
       date: { gte: from, ...(endDate ? { lte: endDate } : {}) },
     },
-    select: { date: true, startTime: true, endTime: true, customerName: true },
+    select: { date: true, startTime: true, endTime: true, customerName: true, rentalId: true },
     orderBy: { date: 'asc' },
   })
 
   const conflicts = bookings.filter(
     (b) =>
+      (!excludeRentalId || b.rentalId !== excludeRentalId) &&
       weekdays.includes(b.date.getDay()) &&
       slots.some((s) => timesOverlap(s.startTime, s.endTime, b.startTime, b.endTime)),
   )
@@ -333,6 +345,10 @@ export async function createRental(input: CreateRentalInput) {
     await generateRentalPayments(rental.id, input, tx)
 
     return rental
+  }).then(async (rental) => {
+    // Gera as ocorrências na agenda; falha aqui não desfaz o cadastro (o agendador refaz).
+    await syncRentalBookings(rental.id).catch((err) => console.error('[Mensalistas] Erro ao gerar agenda:', err))
+    return rental
   })
 }
 
@@ -367,6 +383,7 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
       input.slots ?? JSON.parse(existing.slots),
       input.startDate ? new Date(input.startDate + 'T00:00:00') : existing.startDate,
       endDate ? new Date(endDate + 'T00:00:00') : null,
+      id,
     )
   }
 
@@ -415,6 +432,9 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
     })
   }
 
+  // Dia/horário/valor/período/ativo mudaram: a agenda acompanha o cadastro.
+  await syncRentalBookings(id).catch((err) => console.error('[Mensalistas] Erro ao atualizar agenda:', err))
+
   return updated
 }
 
@@ -426,6 +446,7 @@ export async function deleteRental(id: string) {
       new Error('Locação com pagamentos registrados não pode ser excluída. Desative-a.'),
       { statusCode: 409 },
     )
+  await removeFutureRentalBookings(id)
   return prisma.rental.delete({ where: { id } })
 }
 
@@ -478,6 +499,8 @@ export async function toggleRentalPayment(paymentId: string, paid: boolean) {
       await prisma.rental.update({ where: { id: updated.rentalId }, data: { active: true } })
     }
   }
+  // active pode ter mudado (quitou tudo / reabriu): reflete na agenda.
+  await syncRentalBookings(updated.rentalId).catch((err) => console.error('[Mensalistas] Erro ao atualizar agenda:', err))
 
   return updated
 }

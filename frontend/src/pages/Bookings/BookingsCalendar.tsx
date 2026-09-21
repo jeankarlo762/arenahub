@@ -98,8 +98,8 @@ interface CalItem {
   startTime: string
   endTime: string
   title: string
+  isRental: boolean
   booking?: Booking
-  rental?: Rental
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -168,8 +168,14 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
     const key = toInputDate(day)
     const weekday = day.getDay()
 
-    const bookingItems: CalItem[] = bookings
-      .filter((b) => b.status !== 'CANCELLED' && b.date.slice(0, 10) === key)
+    const dayBookings = bookings.filter((b) => b.date.slice(0, 10) === key)
+    // Ocorrências de mensalista já geradas na agenda (inclusive as canceladas: data liberada).
+    const generated = new Set(
+      dayBookings.filter((b) => b.rentalId).map((b) => `${b.rentalId}|${b.startTime}`),
+    )
+
+    const bookingItems: CalItem[] = dayBookings
+      .filter((b) => b.status !== 'CANCELLED')
       .map((b) => ({
         key: b.id,
         courtId: b.courtId,
@@ -177,6 +183,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
         startTime: b.startTime,
         endTime: b.endTime,
         title: b.customerName,
+        isRental: b.source === 'RENTAL',
         booking: b,
       }))
 
@@ -191,14 +198,15 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
           (!r.endDate || r.endDate.slice(0, 10) >= key),
       )
       .flatMap((r) =>
-        r.slots.map((slot, i) => ({
+        // Só desenha o bloqueio virtual onde a agenda ainda não tem a ocorrência (além do horizonte gerado).
+        r.slots.filter((slot) => !generated.has(`${r.id}|${slot.startTime}`)).map((slot, i) => ({
           key: `rental-${r.id}-${i}`,
           courtId: r.courtId as string,
           courtName: r.court?.name ?? '—',
           startTime: slot.startTime,
           endTime: slot.endTime,
           title: r.clientName,
-          rental: r,
+          isRental: true,
         })),
       )
 
@@ -343,7 +351,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                       ? (colorSet?.dark ?? COURT_COLORS_DARK[0])
                       : (colorSet?.light ?? COURT_COLORS[0])
                     const isShort = height < 38
-                    const isRental = !!item.rental
+                    const isRental = item.isRental
                     const isNoShow = item.booking?.status === 'NO_SHOW'
                     const title = isRental ? `Mensalista · ${item.title}` : item.title
 
@@ -352,7 +360,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                         key={item.key}
                         onClick={item.booking ? () => onBookingClick(item.booking as Booking) : undefined}
                         title={isRental ? `Mensalista: ${item.title} · ${item.startTime}–${item.endTime} · ${item.courtName}` : undefined}
-                        className={`absolute rounded-md overflow-hidden text-left transition-opacity focus:outline-none ${isRental ? 'cursor-default' : 'hover:opacity-80'} ${isNoShow ? 'opacity-50' : ''}`}
+                        className={`absolute rounded-md overflow-hidden text-left transition-opacity focus:outline-none ${item.booking ? 'hover:opacity-80' : 'cursor-default'} ${isNoShow ? 'opacity-50' : ''}`}
                         style={{
                           top,
                           height,

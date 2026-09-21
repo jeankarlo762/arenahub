@@ -9,7 +9,7 @@ export async function listBookings(params?: {
   status?: string
   createdDate?: string
   customerName?: string
-  source?: 'MANUAL' | 'PUBLIC'
+  source?: 'MANUAL' | 'PUBLIC' | 'RENTAL'
   couponCode?: string
   hasCoupon?: 'true' | 'false'
   search?: string
@@ -49,7 +49,7 @@ export async function getBookingStats(params: {
   minValue?: number
   maxValue?: number
   search?: string
-  source?: 'MANUAL' | 'PUBLIC'
+  source?: 'MANUAL' | 'PUBLIC' | 'RENTAL'
 }): Promise<BookingStats> {
   const res = await api.get<BookingStats>('/bookings/stats', { params })
   return res.data
