@@ -121,6 +121,14 @@ export async function updateOrder(
   return sendOrder(request, reply, await barService.updateOrder(request.params.id, input))
 }
 
+export async function deleteOrder(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  await barService.deleteOrder(request.params.id)
+  return reply.status(204).send()
+}
+
 export async function updateOrderStatus(
   request: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply,

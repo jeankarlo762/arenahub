@@ -1,6 +1,6 @@
 import { prisma, Db } from '../config/database'
 import { hashPassword } from '../utils/password'
-import { tenantStore } from '../config/tenant-context'
+import { tenantStore, getUser } from '../config/tenant-context'
 
 export interface CreateOrReactivateTenantInput {
   name: string
@@ -231,6 +231,67 @@ export async function deleteTenantCompletely(tenantId: string): Promise<void> {
     prisma.tenantBranding.deleteMany({ where: { tenantId } }),
     prisma.tenant.delete({ where: { id: tenantId } }),
   ])
+}
+
+/**
+ * RESET SYSTEM: apaga TODAS as informações da arena (agendamentos, pagamentos,
+ * mensalistas, clientes, bar/comandas, torneios, cupons/promoções, quadras,
+ * horários e demais configurações, landing page). Mantém a conta: a arena em
+ * si, os usuários (logins), módulos/funções contratados, as conexões
+ * (WhatsApp, cobrança) e a trilha de auditoria. Roda sem filtro de unidade
+ * (arena inteira) e mantém o usuário no contexto para a auditoria.
+ */
+export async function resetTenantData(tenantId: string): Promise<void> {
+  const acting = getUser() ?? null
+  await tenantStore.run({ tenantId, unitId: null, user: acting }, async () => {
+    await prisma.$transaction([
+      prisma.couponRedemption.deleteMany({ where: { tenantId } }),
+      prisma.promotionItem.deleteMany({ where: { tenantId } }),
+      prisma.payment.deleteMany({ where: { tenantId } }),
+      prisma.booking.deleteMany({ where: { tenantId } }),
+      prisma.rentalPayment.deleteMany({ where: { tenantId } }),
+      prisma.rental.deleteMany({ where: { tenantId } }),
+      prisma.barTransaction.deleteMany({ where: { tenantId } }),
+      prisma.barOrderItem.deleteMany({ where: { tenantId } }),
+      prisma.barOrder.deleteMany({ where: { tenantId } }),
+      prisma.barProductPhoto.deleteMany({ where: { tenantId } }),
+      prisma.barProduct.deleteMany({ where: { tenantId } }),
+      prisma.barCategory.deleteMany({ where: { tenantId } }),
+      prisma.tournamentTeam.deleteMany({ where: { tenantId } }),
+      prisma.tournament.deleteMany({ where: { tenantId } }),
+      prisma.player.deleteMany({ where: { tenantId } }),
+      prisma.promotion.deleteMany({ where: { tenantId } }),
+      prisma.coupon.deleteMany({ where: { tenantId } }),
+      prisma.courtSlotPrice.deleteMany({ where: { tenantId } }),
+      prisma.courtPhoto.deleteMany({ where: { tenantId } }),
+      prisma.timePeriod.deleteMany({ where: { tenantId } }),
+      prisma.schedule.deleteMany({ where: { tenantId } }),
+      prisma.court.deleteMany({ where: { tenantId } }),
+      prisma.client.deleteMany({ where: { tenantId } }),
+      prisma.shift.deleteMany({ where: { tenantId } }),
+      prisma.businessHours.deleteMany({ where: { tenantId } }),
+      prisma.paymentFee.deleteMany({ where: { tenantId } }),
+      prisma.landingPageEvent.deleteMany({ where: { tenantId } }),
+      prisma.landingPageAsset.deleteMany({ where: { tenantId } }),
+      prisma.landingPage.deleteMany({ where: { tenantId } }),
+      prisma.systemAlert.deleteMany({ where: { tenantId } }),
+      prisma.unit.deleteMany({ where: { tenantId } }),
+    ])
+
+    await prisma.auditLog.create({
+      data: {
+        tenantId,
+        userId: acting?.id ?? null,
+        userName: acting?.name ?? null,
+        userEmail: acting?.email ?? null,
+        userRole: acting?.role ?? null,
+        action: 'RESET_SYSTEM',
+        entity: 'Tenant',
+        entityId: tenantId,
+        summary: `${acting?.name ?? 'Usuário'} resetou o sistema (todas as informações da arena foram apagadas)`,
+      },
+    })
+  })
 }
 
 /**
