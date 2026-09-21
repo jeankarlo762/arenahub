@@ -18,6 +18,7 @@
     "db:seed-prospects": "tsx prisma/seed-prospects.ts",
     "db:migrate-prospects": "tsx prisma/migrate-prospects-to-leads.ts",
     "db:migrate-contato-status": "tsx prisma/migrate-contato-status.ts",
+    "db:repair-rental-payments": "tsx prisma/repair-rental-payments.ts",
     "db:migrate-stage-names": "tsx prisma/migrate-stage-names.ts",
     "db:clear-tenants": "tsx prisma/clear-tenants.ts",
     "db:backfill-units": "tsx prisma/backfill-units.ts",

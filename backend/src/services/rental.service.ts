@@ -64,19 +64,27 @@ function countWeekdayOccurrences(weekday: number, start: Date, end: Date): numbe
   return count
 }
 
-async function generateRentalPayments(
-  rentalId: string,
-  input: {
-    weekdays: number[]
-    slots: { price: number }[]
-    startDate: string
-    endDate?: string
-    paymentDay?: number | null
-    paymentFrequency?: string | null
-  },
-  db: Db = prisma,
-) {
-  if (input.weekdays.length === 0) return
+export interface RentalPaymentInput {
+  weekdays: number[]
+  slots: { price: number }[]
+  startDate: string
+  endDate?: string
+  paymentDay?: number | null
+  paymentFrequency?: string | null
+}
+
+export interface PlannedRentalPayment {
+  dueDate: Date
+  amount: number
+  periodStart: Date
+  periodEnd: Date
+}
+
+// Cobranças que o cadastro do mensalista gera (uma por mês, ou uma por dia de
+// uso no plano diário). A soma dos valores bate com o "Valor total" do
+// cadastro (ocorrências × valor do horário) — é o que alimenta o Financeiro.
+export function computeRentalPayments(input: RentalPaymentInput): PlannedRentalPayment[] {
+  if (input.weekdays.length === 0) return []
 
   const slotRevenue = input.slots.reduce((s, sl) => s + (sl.price || 0), 0)
   const startDate = new Date(input.startDate + 'T00:00:00')
@@ -89,7 +97,7 @@ async function generateRentalPayments(
   // protege — usado pelo agendador de liberação automática (mensalista
   // público) pra saber se a próxima ocorrência ainda está coberta por uma
   // cobrança paga.
-  const payments: { dueDate: Date; amount: number; periodStart: Date; periodEnd: Date }[] = []
+  const payments: PlannedRentalPayment[] = []
 
   if (frequency === 'DAILY') {
     const cur = new Date(startDate)
@@ -100,7 +108,7 @@ async function generateRentalPayments(
       cur.setDate(cur.getDate() + 1)
     }
   } else {
-    // MONTHLY — one payment per calendar month, dueDate always >= startDate
+    // MONTHLY — uma cobrança por mês do calendário
     const cur = new Date(startDate.getFullYear(), startDate.getMonth(), 1)
     while (cur <= endDate) {
       const monthEnd = new Date(cur.getFullYear(), cur.getMonth() + 1, 0)
@@ -114,17 +122,24 @@ async function generateRentalPayments(
 
       const dueDay = input.paymentDay ?? 1
       const cappedDay = Math.min(dueDay, monthEnd.getDate())
-      const dueDate = new Date(cur.getFullYear(), cur.getMonth(), cappedDay)
+      let dueDate = new Date(cur.getFullYear(), cur.getMonth(), cappedDay)
 
-      // Only add payment if dueDate is on or after startDate
-      if (dueDate >= startDate) {
-        payments.push({ dueDate, amount: monthAmount, periodStart: effectiveStart, periodEnd: effectiveEnd })
-      }
+      // Primeiro mês parcial: se o dia de pagamento já passou antes do início,
+      // a cobrança vence no próprio dia de início — antes ela era descartada e
+      // o mês inicial nunca entrava no Financeiro.
+      if (dueDate < startDate) dueDate = new Date(startDate)
+
+      payments.push({ dueDate, amount: monthAmount, periodStart: effectiveStart, periodEnd: effectiveEnd })
 
       cur.setMonth(cur.getMonth() + 1)
     }
   }
 
+  return payments
+}
+
+async function generateRentalPayments(rentalId: string, input: RentalPaymentInput, db: Db = prisma) {
+  const payments = computeRentalPayments(input)
   if (payments.length > 0) {
     await db.rentalPayment.createMany({
       data: payments.map((p) => ({
