@@ -242,6 +242,10 @@ export async function deleteTenantCompletely(tenantId: string): Promise<void> {
  * (arena inteira) e mantém o usuário no contexto para a auditoria.
  */
 export async function resetTenantData(tenantId: string): Promise<void> {
+  // Trava de segurança: sem um tenantId válido o filtro do Prisma ficaria vazio e apagaria dados de todas as arenas.
+  if (typeof tenantId !== 'string' || tenantId.trim() === '') {
+    throw Object.assign(new Error('Arena não identificada'), { statusCode: 400 })
+  }
   const acting = getUser() ?? null
   await tenantStore.run({ tenantId, unitId: null, user: acting }, async () => {
     await prisma.$transaction([
