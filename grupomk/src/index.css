@@ -120,3 +120,21 @@ section[id] { scroll-margin-top: 64px; }
 @keyframes gm-spin { to { transform: rotate(360deg); } }
 .gm-orbit { transform-origin: 220px 220px; animation: gm-spin 60s linear infinite; }
 .gm-orbit-rev { transform-origin: 220px 220px; animation: gm-spin 90s linear infinite reverse; }
+
+/* Carrossel infinito de depoimentos: trilha com 2 metades idênticas, anda -50% em loop. */
+.gm-marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.gm-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: gm-marquee-kf linear infinite;
+}
+.gm-marquee:hover .gm-marquee-track { animation-play-state: paused; }
+@keyframes gm-marquee-kf { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .gm-marquee { overflow-x: auto; mask-image: none; -webkit-mask-image: none; }
+  .gm-marquee-track { animation: none !important; }
+}
