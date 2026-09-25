@@ -3,9 +3,9 @@ import { LINKS, BRANDS } from '../../content';
 import { useRouter } from '../../router';
 
 const PAGE_PATH: Record<string, string> = {
-  arenahub: '/arenahub',
+  arenahub: '/mk-arena',
   'mk-core': '/mk-core',
-  'mk-scale': '/mk-scale',
+  'mk-scale': '/mk-growth',
   'mk-sport-store': '/mk-sport-store',
 };
 

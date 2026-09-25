@@ -4,7 +4,7 @@ import { LINKS } from '../../content';
 
 export default function FinalCTA() {
   return (
-    <section className="gm-themed py-24 border-t gm-border" style={{ background: 'var(--gm-bg)' }}>
+    <section id="contato" className="gm-themed py-24 border-t gm-border" style={{ background: 'var(--gm-bg)' }}>
       <div className="max-w-3xl mx-auto px-4 md:px-6 text-center">
         <AnimatedSection>
           <h2

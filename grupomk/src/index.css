@@ -93,3 +93,30 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- Home: seções por operação ---- */
+section[id] { scroll-margin-top: 64px; }
+
+.gm-btn-ghost:hover { background: var(--gm-surface-2); }
+
+.gm-grid-bg {
+  background-image:
+    linear-gradient(var(--gm-border-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--gm-border-soft) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(70% 70% at 70% 30%, #000, transparent 75%);
+  -webkit-mask-image: radial-gradient(70% 70% at 70% 30%, #000, transparent 75%);
+}
+
+@keyframes gm-dash { to { stroke-dashoffset: -24; } }
+.gm-flow { stroke-dasharray: 5 7; animation: gm-dash 1.4s linear infinite; }
+
+@keyframes gm-pulse-kf { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.gm-pulse { animation: gm-pulse-kf 1.8s ease-in-out infinite; }
+
+@keyframes gm-float-kf { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.gm-float { animation: gm-float-kf 5s ease-in-out infinite; }
+
+@keyframes gm-spin { to { transform: rotate(360deg); } }
+.gm-orbit { transform-origin: 220px 220px; animation: gm-spin 60s linear infinite; }
+.gm-orbit-rev { transform-origin: 220px 220px; animation: gm-spin 90s linear infinite reverse; }
