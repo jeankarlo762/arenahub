@@ -68,7 +68,7 @@ export const BENEFITS = [
 export const FAQ_ITEMS = [
   {
     question: 'Precisa instalar algum aplicativo?',
-    answer: 'Não. O ArenaHub roda 100% no navegador — tanto para você no painel quanto para seus clientes na hora de reservar.',
+    answer: 'Não. O MK Arena roda 100% no navegador — tanto para você no painel quanto para seus clientes na hora de reservar.',
   },
   {
     question: 'Funciona no celular?',

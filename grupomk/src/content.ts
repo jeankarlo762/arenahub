@@ -66,8 +66,8 @@ export function pageBg(brand: Brand, theme: 'light' | 'dark'): string {
 export const BRANDS: Brand[] = [
   {
     slug: 'arenahub',
-    name: 'ArenaHub',
-    wordmark: { part1: 'Arena', part2: 'Hub', color1: '#F8F8F8', color2: '#B80000', color1Light: '#0A0A0A' },
+    name: 'MK Arena',
+    wordmark: { part1: 'MK', part2: 'Arena', color1: '#F8F8F8', color2: '#B80000', color1Light: '#0A0A0A' },
     tagline: 'Gestão para arenas e quadras esportivas',
     description: 'Sistema completo de agendamento, comandas, financeiro e mensalistas para donos de arena — a quadra no automático, do agendamento online ao caixa do bar.',
     category: 'Software de gestão',
@@ -95,8 +95,8 @@ export const BRANDS: Brand[] = [
   },
   {
     slug: 'mk-scale',
-    name: 'MK Scale',
-    wordmark: { part1: 'MK', part2: 'Scale', color1: '#0A0A0A', color2: '#E8262F', stroke1: '#F8F8F8' },
+    name: 'MK Growth',
+    wordmark: { part1: 'MK', part2: 'Growth', color1: '#0A0A0A', color2: '#E8262F', stroke1: '#F8F8F8' },
     tagline: 'Tráfego pago e marketing digital',
     description: 'Gestão de tráfego pago (Meta Ads, Google Ads) e marketing digital para escalar aquisição de cliente com previsibilidade.',
     category: 'Meta Ads & Google Ads',
@@ -187,7 +187,7 @@ export const TESTIMONIALS: Testimonial[] = [
     name: 'Depoimento de exemplo',
     role: 'Substitua por um professor real que dá aula numa arena cliente',
     brandSlug: 'arenahub',
-    quote: 'Espaço reservado para o depoimento real de um professor/instrutor que usa o ArenaHub — troque este texto antes de publicar.',
+    quote: 'Espaço reservado para o depoimento real de um professor/instrutor que usa o MK Arena — troque este texto antes de publicar.',
     placeholder: true,
   },
   {
@@ -199,9 +199,9 @@ export const TESTIMONIALS: Testimonial[] = [
   },
   {
     name: 'Depoimento de exemplo',
-    role: 'Substitua por um cliente real da MK Scale',
+    role: 'Substitua por um cliente real da MK Growth',
     brandSlug: 'mk-scale',
-    quote: 'Espaço reservado para um depoimento real de um cliente da MK Scale — troque este texto antes de publicar.',
+    quote: 'Espaço reservado para um depoimento real de um cliente da MK Growth — troque este texto antes de publicar.',
     placeholder: true,
   },
   {

@@ -47,7 +47,7 @@ export default function ArenaHub() {
                 style={{ background: brand.accent, color: brand.ctaText }}
               >
                 <MessageCircle size={18} />
-                Falar sobre o ArenaHub
+                Falar sobre o MK Arena
               </a>
             </div>
           </AnimatedSection>
@@ -263,7 +263,7 @@ export default function ArenaHub() {
         <div className="max-w-2xl mx-auto px-4 md:px-6 text-center">
           <AnimatedSection>
             <h2 className="text-3xl md:text-4xl font-black italic uppercase gm-text leading-tight" style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}>
-              Quer ver o ArenaHub rodando na sua arena?
+              Quer ver o MK Arena rodando na sua arena?
             </h2>
             <a
               href={LINKS.whatsapp}

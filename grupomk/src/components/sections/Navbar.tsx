@@ -7,9 +7,9 @@ import { useTheme } from '../../theme';
 
 const NAV_LINKS = [
   { label: 'Apresentação', path: '/' },
-  { label: 'ArenaHub', path: '/arenahub' },
+  { label: 'MK Arena', path: '/arenahub' },
   { label: 'MK Core', path: '/mk-core' },
-  { label: 'MK Scale', path: '/mk-scale' },
+  { label: 'MK Growth', path: '/mk-scale' },
   { label: 'MK Sport Store', path: '/mk-sport-store' },
   { label: 'Sobre nós', path: '/sobre' },
 ];
