@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle, Download, ChevronLeft, ChevronRight, StickyNote, Instagram, Link2, BedDouble, RefreshCw } from 'lucide-react'
+import { Search, Target, Plus, X, Check, Upload, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
@@ -10,73 +11,15 @@ import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
 import * as leadApi from '../../api/lead.api'
 import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow, Responsavel, Quota, BuscaRecente } from '../../api/lead.api'
-
-const SITE_LABEL: Record<StatusSite, string> = {
-  sem_site: 'Sem site',
-  so_redes: 'Só redes',
-  so_plataforma: 'Só plataforma',
-  site_quebrado: 'Site quebrado',
-  site_proprio: 'Site próprio',
-  verificar: 'Verificar',
-}
-const SITE_COLOR: Record<StatusSite, string> = {
-  sem_site: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  so_redes: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  so_plataforma: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
-  site_quebrado: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
-  site_proprio: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-  verificar: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400',
-}
-const SITE_OPTIONS: StatusSite[] = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado', 'verificar', 'site_proprio']
-const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado']
-
-const LINK_ICONS: { key: 'instagram' | 'whatsapp' | 'linktree' | 'booking'; label: string; Icon: typeof Globe }[] = [
-  { key: 'instagram', label: 'Instagram', Icon: Instagram },
-  { key: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle },
-  { key: 'linktree', label: 'Linktree', Icon: Link2 },
-  { key: 'booking', label: 'Booking', Icon: BedDouble },
-]
-
-const CONTATO_LABEL: Record<StatusContato, string> = {
-  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
-  negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
-}
-const CONTATO_COLOR: Record<StatusContato, string> = {
-  nao_contatado: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-  contato_1: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400',
-  contato_2: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400',
-  contato_3: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-  sem_retorno: 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
-  negociando: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-  fechado: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  recusado: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
-}
-const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'sem_retorno', 'negociando', 'fechado', 'recusado']
-
-const RESPONSAVEL_OPTIONS: Responsavel[] = ['Max', 'Jean']
-
-// "Instagram" na tabela: "https://www.instagram.com/arena.x/?hl=pt" -> "@arena.x"
-function instagramLabel(url: string): string {
-  const m = url.match(/instagram\.com\/([^/?#]+)/i)
-  return m ? `@${m[1]}` : url
-}
+import { SITE_OPTIONS, SITE_FILTER_DEFAULT, EMPTY_FILTERS, inputClass, type Filters } from './Prospeccao/shared'
+import { ExportMenu } from './Prospeccao/ExportMenu'
+import { LeadsFilterBar } from './Prospeccao/LeadsFilterBar'
+import { LeadsTable } from './Prospeccao/LeadsTable'
+import { LeadDrawer } from './Prospeccao/LeadDrawer'
+import { BulkActionBar } from './Prospeccao/BulkActionBar'
 
 function diasLabel(d: number): string {
   return d === 0 ? 'hoje' : d === 1 ? 'há 1 dia' : `há ${d} dias`
-}
-
-const PAGE_SIZES = [25, 50, 100, 200]
-const NOTA_OPTIONS = [3, 3.5, 4, 4.5]
-
-const selectClass = 'text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-3 py-2.5 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
-const inputClass = 'w-full text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 px-3 py-2.5 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
-
-function whatsappLink(lead: Lead): string | null {
-  if (!lead.whatsapp) return null
-  const digits = lead.whatsapp.replace(/\D/g, '')
-  if (!digits) return null
-  const msg = `Olá! Encontrei a ${lead.arenaName} no Google e queria conversar rapidinho sobre a presença digital de vocês. Posso falar com o responsável?`
-  return `https://wa.me/${digits.startsWith('55') ? digits : `55${digits}`}?text=${encodeURIComponent(msg)}`
 }
 
 type PreviewRow = ImportLeadRow & { include: boolean }
@@ -128,24 +71,24 @@ function ImportPreviewModal({
       }
     >
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-fg-muted">
           {totalRows} linha(s) encontrada(s){truncated ? ' (limitado às primeiras 5000)' : ''}. Linhas com aviso vêm
           desmarcadas — corrija o campo ou desmarque a linha pra pular na importação. Duplicados por WhatsApp (já
           cadastrados, ou repetidos na própria planilha) são ignorados automaticamente.
         </p>
 
-        <div className="max-h-[55vh] overflow-y-auto border border-gray-100 dark:border-gray-800 rounded-lg">
+        <div className="max-h-[55vh] overflow-y-auto border border-border rounded-lg">
           <table className="w-full">
-            <thead className="sticky top-0 bg-gray-50 dark:bg-gray-800">
+            <thead className="sticky top-0 bg-surface-hover">
               <tr>
                 {['', 'Negócio', 'WhatsApp', 'Cidade/UF', 'Contato', ''].map((h) => (
-                  <th key={h} className="text-left px-2 py-2 text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
+                  <th key={h} className="text-left px-2 py-2 text-[11px] font-semibold text-fg-muted uppercase tracking-wide">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {edited.map((row, i) => (
-                <tr key={i} className="border-t border-gray-50 dark:border-gray-800">
+                <tr key={i} className="border-t border-border">
                   <td className="px-2 py-1.5">
                     <input
                       type="checkbox"
@@ -158,25 +101,25 @@ function ImportPreviewModal({
                     <input
                       value={row.arenaName}
                       onChange={(e) => updateRow(i, { arenaName: e.target.value })}
-                      className="w-40 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-xs text-gray-900 dark:text-gray-100 focus:border-orange-400 outline-none"
+                      className="w-40 rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg focus:border-orange-400 outline-none"
                     />
                   </td>
                   <td className="px-2 py-1.5">
                     <input
                       value={row.whatsapp}
                       onChange={(e) => updateRow(i, { whatsapp: e.target.value })}
-                      className="w-32 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-xs text-gray-900 dark:text-gray-100 focus:border-orange-400 outline-none"
+                      className="w-32 rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg focus:border-orange-400 outline-none"
                     />
                   </td>
-                  <td className="px-2 py-1.5 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                  <td className="px-2 py-1.5 text-xs text-fg-muted whitespace-nowrap">
                     {[row.city, row.state].filter(Boolean).join(' - ') || '—'}
                   </td>
-                  <td className="px-2 py-1.5 text-xs text-gray-500 dark:text-gray-400 max-w-[140px] truncate" title={row.contactName ?? ''}>
+                  <td className="px-2 py-1.5 text-xs text-fg-muted max-w-[140px] truncate" title={row.contactName ?? ''}>
                     {row.contactName ?? '—'}
                   </td>
                   <td className="px-2 py-1.5">
                     {row.warnings.length > 0 && (
-                      <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400" title={row.warnings.join(', ')}>
+                      <span className="inline-flex items-center gap-1 text-[10px] text-tone-amber-fg" title={row.warnings.join(', ')}>
                         <AlertTriangle size={11} /> {row.warnings.join(', ')}
                       </span>
                     )}
@@ -192,6 +135,7 @@ function ImportPreviewModal({
 }
 
 export default function ProspeccaoPage() {
+  const navigate = useNavigate()
   const [nichos, setNichos] = useState<Nicho[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [loadingNichos, setLoadingNichos] = useState(true)
@@ -205,25 +149,19 @@ export default function ProspeccaoPage() {
   const [cidades, setCidades] = useState('')
   const [buscando, setBuscando] = useState(false)
   const [siteFilter, setSiteFilter] = useState<StatusSite[]>(SITE_FILTER_DEFAULT)
-  const [contatoFilter, setContatoFilter] = useState<StatusContato | ''>('')
-  const [cidadeFilter, setCidadeFilter] = useState('')
-  const [notaMin, setNotaMin] = useState('')
-  const [avalMin, setAvalMin] = useState('')
-  const [avalMax, setAvalMax] = useState('')
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deletingLead, setDeletingLead] = useState<Lead | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(50)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
-  const [responsavelFilter, setResponsavelFilter] = useState<Responsavel | 'nenhum' | ''>('')
   const [quota, setQuota] = useState<Quota | null>(null)
   const [repetidas, setRepetidas] = useState<BuscaRecente[] | null>(null)
-  const [bulkStatus, setBulkStatus] = useState<StatusContato>('contato_1')
-  const [bulkResponsavel, setBulkResponsavel] = useState<Responsavel | ''>('')
-  const [applyingBulk, setApplyingBulk] = useState<'status' | 'responsavel' | null>(null)
-  const [editingNotes, setEditingNotes] = useState<{ id: string; text: string } | null>(null)
+  const [applyingBulk, setApplyingBulk] = useState(false)
+  const [drawer, setDrawer] = useState<{ id: string; focusNotes: boolean } | null>(null)
   const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null)
   const [importing, setImporting] = useState(false)
   const [confirmingImport, setConfirmingImport] = useState(false)
@@ -255,12 +193,8 @@ export default function ProspeccaoPage() {
 
   useEffect(() => {
     setSiteFilter(SITE_FILTER_DEFAULT)
-    setContatoFilter('')
-    setCidadeFilter('')
-    setNotaMin('')
-    setAvalMin('')
-    setAvalMax('')
-    setResponsavelFilter('')
+    setFilters(EMPTY_FILTERS)
+    setDrawer(null)
     if (activeId) loadLeads(activeId)
     else setLeads([])
   }, [activeId])
@@ -336,33 +270,42 @@ export default function ProspeccaoPage() {
     }
   }
 
-  function handleContatoChange(lead: Lead, status: StatusContato) {
-    return handleLeadUpdate(lead, { status })
-  }
-
-  async function saveNotes(lead: Lead, text: string) {
-    setEditingNotes(null)
-    if (text.trim() === (lead.notes ?? '')) return
-    await handleLeadUpdate(lead, { notes: text })
+  async function handleReverificar(lead: Lead) {
+    try {
+      await leadApi.reverificarLead(lead.id)
+      toast.success('Reverificando em segundo plano. Atualize a lista em instantes.')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao reverificar')
+    }
   }
 
   // Aplica status ou responsável nos selecionados. NÃO limpa a seleção: dá pra aplicar
   // um e depois o outro no mesmo grupo.
-  async function handleApplyBulk(kind: 'status' | 'responsavel') {
+  async function applyBulk(kind: 'status' | 'responsavel', value: StatusContato | Responsavel | null) {
     if (selected.size === 0 || !active) return
-    setApplyingBulk(kind)
+    setApplyingBulk(true)
     try {
       const ids = [...selected]
       const r = kind === 'status'
-        ? await leadApi.bulkUpdateStatus(ids, bulkStatus)
-        : await leadApi.bulkUpdateResponsavel(ids, bulkResponsavel || null)
+        ? await leadApi.bulkUpdateStatus(ids, value as StatusContato)
+        : await leadApi.bulkUpdateResponsavel(ids, value as Responsavel | null)
       toast.success(`${r.updated} lead(s) atualizado(s)`)
       await loadLeads(active.id)
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao aplicar em massa')
     } finally {
-      setApplyingBulk(null)
+      setApplyingBulk(false)
     }
+  }
+
+  // Leva pra Campanha com os filtros atuais; a seleção individual (leads) ainda não é aplicada lá.
+  function openCampaign() {
+    const params = new URLSearchParams()
+    params.set('leads', [...selected].slice(0, 50).join(','))
+    if (activeId) params.set('nichoId', activeId)
+    if (filters.cidade) params.set('cidade', filters.cidade)
+    if (filters.contato) params.set('status', filters.contato)
+    navigate(`/superadmin/comercial/campanha?${params.toString()}`)
   }
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -407,12 +350,12 @@ export default function ProspeccaoPage() {
     try {
       await leadApi.exportLeads(active.id, format, {
         statusSite: siteFilter.length < SITE_OPTIONS.length ? siteFilter : undefined,
-        status: contatoFilter || undefined,
-        cidade: cidadeFilter || undefined,
-        avaliacaoMin: notaMin !== '' ? Number(notaMin) : undefined,
-        numAvaliacoesMin: avalMin !== '' ? Number(avalMin) : undefined,
-        numAvaliacoesMax: avalMax !== '' ? Number(avalMax) : undefined,
-        responsavel: responsavelFilter || undefined,
+        status: filters.contato || undefined,
+        cidade: filters.cidade || undefined,
+        avaliacaoMin: filters.notaMin !== '' ? Number(filters.notaMin) : undefined,
+        numAvaliacoesMin: filters.avalMin !== '' ? Number(filters.avalMin) : undefined,
+        numAvaliacoesMax: filters.avalMax !== '' ? Number(filters.avalMax) : undefined,
+        responsavel: filters.responsavel || undefined,
       })
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao exportar')
@@ -426,15 +369,24 @@ export default function ProspeccaoPage() {
     [leads],
   )
 
-  const filtered = useMemo(
+  // Filtros secundários (tudo menos a presença digital): base dos contadores dos chips.
+  const baseFiltered = useMemo(
     () => leads.filter((l) =>
-      siteFilter.includes(l.statusSite) && (!contatoFilter || l.status === contatoFilter) && (!cidadeFilter || l.city === cidadeFilter) &&
-      (!responsavelFilter || (responsavelFilter === 'nenhum' ? !l.responsavel : l.responsavel === responsavelFilter)) &&
-      (notaMin === '' || (l.avaliacao != null && l.avaliacao >= Number(notaMin))) &&
-      (avalMin === '' || (l.numAvaliacoes != null && l.numAvaliacoes >= Number(avalMin))) &&
-      (avalMax === '' || (l.numAvaliacoes != null && l.numAvaliacoes <= Number(avalMax)))),
-    [leads, siteFilter, contatoFilter, cidadeFilter, responsavelFilter, notaMin, avalMin, avalMax],
+      (!filters.contato || l.status === filters.contato) && (!filters.cidade || l.city === filters.cidade) &&
+      (!filters.responsavel || (filters.responsavel === 'nenhum' ? !l.responsavel : l.responsavel === filters.responsavel)) &&
+      (filters.notaMin === '' || (l.avaliacao != null && l.avaliacao >= Number(filters.notaMin))) &&
+      (filters.avalMin === '' || (l.numAvaliacoes != null && l.numAvaliacoes >= Number(filters.avalMin))) &&
+      (filters.avalMax === '' || (l.numAvaliacoes != null && l.numAvaliacoes <= Number(filters.avalMax)))),
+    [leads, filters],
   )
+
+  const counts = useMemo(() => {
+    const c = Object.fromEntries(SITE_OPTIONS.map((s) => [s, 0])) as Record<StatusSite, number>
+    for (const l of baseFiltered) c[l.statusSite] += 1
+    return c
+  }, [baseFiltered])
+
+  const filtered = useMemo(() => baseFiltered.filter((l) => siteFilter.includes(l.statusSite)), [baseFiltered, siteFilter])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, totalPages)
@@ -444,11 +396,11 @@ export default function ProspeccaoPage() {
   )
 
   // Filtro, aba ou tamanho de página novos voltam pra primeira página.
-  useEffect(() => { setPage(1) }, [siteFilter, contatoFilter, cidadeFilter, responsavelFilter, notaMin, avalMin, avalMax, activeId, pageSize])
+  useEffect(() => { setPage(1) }, [siteFilter, filters, activeId, pageSize])
 
   // Seleção vale só pro conjunto filtrado atual: mudar filtro ou aba limpa, pra nunca
   // excluir um lead que o usuário não está vendo.
-  useEffect(() => { setSelected(new Set()) }, [siteFilter, contatoFilter, cidadeFilter, responsavelFilter, notaMin, avalMin, avalMax, activeId])
+  useEffect(() => { setSelected(new Set()) }, [siteFilter, filters, activeId])
 
   const pageAllSelected = pageLeads.length > 0 && pageLeads.every((l) => selected.has(l.id))
   const allFilteredSelected = filtered.length > 0 && filtered.every((l) => selected.has(l.id))
@@ -470,15 +422,17 @@ export default function ProspeccaoPage() {
     })
   }
 
-  async function confirmDeleteSelected() {
-    const ids = [...selected]
+  async function confirmDelete() {
+    const ids = deletingLead ? [deletingLead.id] : [...selected]
     setDeleting(true)
     try {
       const count = await leadApi.deleteLeads(ids)
       const gone = new Set(ids)
       setLeads((prev) => prev.filter((l) => !gone.has(l.id)))
-      setSelected(new Set())
+      setSelected((prev) => new Set([...prev].filter((id) => !gone.has(id))))
       setConfirmingDelete(false)
+      setDeletingLead(null)
+      if (drawer && gone.has(drawer.id)) setDrawer(null)
       toast.success(`${count} lead(s) excluído(s)`)
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao excluir os leads')
@@ -487,40 +441,40 @@ export default function ProspeccaoPage() {
     }
   }
 
+  async function saveNotes(lead: Lead, text: string) {
+    await handleLeadUpdate(lead, { notes: text })
+  }
+
+  const drawerLead = drawer ? leads.find((l) => l.id === drawer.id) ?? null : null
+  const quotaHigh = quota ? quota.usadas >= quota.limite * 0.9 : false
+
   return (
     <SuperAdminLayout
       title="Prospecção"
       subtitle="Busque negócios por nicho e cidade e veja quem precisa de um site"
       action={
-        <>
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
           <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
-          <Button variant="secondary" onClick={() => handleExport('csv')} loading={exporting === 'csv'} disabled={!active || exporting !== null || leads.length === 0}>
-            <Download size={15} /> CSV
+          {quota && (
+            <span className={cn('hidden sm:inline-flex items-center text-xs tabular-nums mr-2', quotaHigh ? 'text-tone-red-fg' : 'text-fg-muted')}>
+              {quota.usadas.toLocaleString('pt-BR')} de {quota.limite.toLocaleString('pt-BR')} buscas este mês
+            </span>
+          )}
+          <Button variant="ghost" className="h-9 !py-0" onClick={() => fileInputRef.current?.click()} loading={importing} disabled={!active}>
+            <Upload size={15} /> Importar
           </Button>
-          <Button variant="secondary" onClick={() => handleExport('xlsx')} loading={exporting === 'xlsx'} disabled={!active || exporting !== null || leads.length === 0}>
-            <Download size={15} /> XLSX
-          </Button>
-          <Button variant="secondary" onClick={() => fileInputRef.current?.click()} loading={importing} disabled={!active}>
-            <Upload size={15} /> Importar planilha
-          </Button>
-        </>
+          <ExportMenu exporting={exporting} disabled={!active || leads.length === 0} onExport={handleExport} />
+        </div>
       }
     >
-      <div className="flex flex-col gap-4">
-        {quota && (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            <span className={cn('font-semibold', quota.usadas >= quota.limite * 0.9 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100')}>
-              {quota.usadas.toLocaleString('pt-BR')}
-            </span>{' '}de {quota.limite.toLocaleString('pt-BR')} buscas usadas este mês
-          </p>
-        )}
+      <div className={cn('flex flex-col gap-4', selected.size > 0 && 'pb-24')}>
         {/* Abas por nicho */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-gray-700 pb-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-divider pb-3">
           {loadingNichos ? <Spinner size="sm" /> : nichos.map((n) => (
             <div
               key={n.id}
               className={cn('group inline-flex items-center gap-1 rounded-full border text-sm font-medium transition-colors',
-                n.id === activeId ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-200 dark:border-gray-700 text-gray-500 hover:border-orange-300')}
+                n.id === activeId ? 'bg-orange-500 border-orange-500 text-white' : 'border-border text-fg-muted hover:border-orange-300')}
             >
               <button onClick={() => setActiveId(n.id)} className="pl-3.5 pr-1.5 py-1.5">{n.nome}</button>
               <button
@@ -541,15 +495,15 @@ export default function ProspeccaoPage() {
                 onChange={(e) => setNewNome(e.target.value)}
                 placeholder="Nome do nicho"
                 maxLength={80}
-                className="text-sm rounded-full border border-orange-300 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-3.5 py-1.5 outline-none focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30"
+                className="text-sm rounded-full border border-orange-300 bg-surface text-fg px-3.5 py-1.5 outline-none focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30"
               />
               <button type="submit" className="p-1.5 rounded-full bg-orange-500 text-white" title="Criar aba" aria-label="Criar aba"><Check size={14} /></button>
-              <button type="button" onClick={() => { setCreating(false); setNewNome('') }} className="p-1.5 rounded-full text-gray-400 hover:text-gray-600" title="Cancelar" aria-label="Cancelar"><X size={14} /></button>
+              <button type="button" onClick={() => { setCreating(false); setNewNome('') }} className="p-1.5 rounded-full text-fg-muted hover:text-fg" title="Cancelar" aria-label="Cancelar"><X size={14} /></button>
             </form>
           ) : (
             <button
               onClick={() => setCreating(true)}
-              className="inline-flex items-center gap-1 text-sm font-medium px-3.5 py-1.5 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-gray-500 hover:border-orange-400 hover:text-orange-600"
+              className="inline-flex items-center gap-1 text-sm font-medium px-3.5 py-1.5 rounded-full border border-dashed border-border text-fg-muted hover:border-orange-400 hover:text-orange-600"
             >
               <Plus size={14} /> Nova aba
             </button>
@@ -558,8 +512,8 @@ export default function ProspeccaoPage() {
 
         {!active ? (
           !loadingNichos && (
-            <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500">
-              <Target size={40} className="opacity-30" />
+            <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted">
+              <Target size={40} className="opacity-40" />
               <p className="text-sm">Crie uma aba com o nicho que você quer prospectar, por exemplo "Clínica de Estética".</p>
             </div>
           )
@@ -567,7 +521,7 @@ export default function ProspeccaoPage() {
           <>
             <form onSubmit={(e) => { e.preventDefault(); handleBuscar() }} className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
                 <input
                   value={cidades}
                   onChange={(e) => setCidades(e.target.value)}
@@ -578,236 +532,61 @@ export default function ProspeccaoPage() {
               <button
                 type="submit"
                 disabled={buscando || !cidades.trim()}
-                className="inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white px-5 py-2.5"
+                className="inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-xl px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white disabled:bg-border disabled:text-fg-muted disabled:hover:bg-border disabled:cursor-not-allowed"
               >
                 {buscando && <Spinner size="sm" />}{buscando ? 'Buscando...' : 'Buscar'}
               </button>
             </form>
 
-            <div className="flex flex-wrap gap-2">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por situação do site">
-                {SITE_OPTIONS.map((s) => {
-                  const on = siteFilter.includes(s)
-                  return (
-                    <button
-                      key={s}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setSiteFilter((prev) => (on ? prev.filter((x) => x !== s) : [...prev, s]))}
-                      className={cn('text-xs font-semibold rounded-full px-3 py-1.5 border transition-colors',
-                        on ? cn(SITE_COLOR[s], 'border-transparent') : 'border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:border-orange-300')}
-                    >
-                      {SITE_LABEL[s]}
-                    </button>
-                  )
-                })}
-                <button type="button" onClick={() => setSiteFilter(siteFilter.length === SITE_OPTIONS.length ? SITE_FILTER_DEFAULT : SITE_OPTIONS)} className="text-xs text-gray-500 hover:underline px-1">
-                  {siteFilter.length === SITE_OPTIONS.length ? 'Só oportunidades' : 'Todas'}
-                </button>
-              </div>
-              <select value={cidadeFilter} onChange={(e) => setCidadeFilter(e.target.value)} className={selectClass} aria-label="Filtrar por cidade">
-                <option value="">Todas as cidades</option>
-                {cidadesDisponiveis.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-              <select value={contatoFilter} onChange={(e) => setContatoFilter(e.target.value as StatusContato | '')} className={selectClass} aria-label="Filtrar por status de contato">
-                <option value="">Todos os status de contato</option>
-                {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
-              </select>
-              <select value={responsavelFilter} onChange={(e) => setResponsavelFilter(e.target.value as Responsavel | 'nenhum' | '')} className={selectClass} aria-label="Filtrar por responsável">
-                <option value="">Todos os responsáveis</option>
-                {RESPONSAVEL_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                <option value="nenhum">Ninguém</option>
-              </select>
-              <select value={notaMin} onChange={(e) => setNotaMin(e.target.value)} className={selectClass} aria-label="Filtrar por nota mínima">
-                <option value="">Qualquer nota</option>
-                {NOTA_OPTIONS.map((n) => <option key={n} value={n}>Nota {n.toFixed(1)}+</option>)}
-              </select>
-              <input type="number" min={0} value={avalMin} onChange={(e) => setAvalMin(e.target.value)} placeholder="Aval. mín." aria-label="Mínimo de avaliações" className={cn(selectClass, 'w-28')} />
-              <input type="number" min={0} value={avalMax} onChange={(e) => setAvalMax(e.target.value)} placeholder="Aval. máx." aria-label="Máximo de avaliações" className={cn(selectClass, 'w-28')} />
-              <span className="self-center text-xs text-gray-400 dark:text-gray-500">{filtered.length} de {leads.length} leads</span>
-              <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} className={cn(selectClass, 'ml-auto')} aria-label="Leads por página">
-                {PAGE_SIZES.map((n) => <option key={n} value={n}>{n} por página</option>)}
-              </select>
-            </div>
+            <LeadsFilterBar
+              siteFilter={siteFilter}
+              onSiteFilter={setSiteFilter}
+              counts={counts}
+              total={leads.length}
+              filters={filters}
+              onFilters={setFilters}
+              cidades={cidadesDisponiveis}
+              shown={filtered.length}
+              pageSize={pageSize}
+              onPageSize={setPageSize}
+            />
 
-            {selected.size > 0 && (
-              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-orange-200 dark:border-orange-900/40 bg-orange-50 dark:bg-orange-900/10 px-4 py-2.5">
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-200">{selected.size} selecionado(s)</span>
-                {!allFilteredSelected && (
-                  <button onClick={() => setSelected(new Set(filtered.map((l) => l.id)))} className="text-sm font-medium text-orange-600 hover:underline">
-                    Selecionar todos os {filtered.length} filtrados
-                  </button>
-                )}
-                <button onClick={() => setSelected(new Set())} className="text-sm text-gray-500 hover:underline">Limpar seleção</button>
-                <span className="hidden sm:block h-6 w-px bg-orange-200 dark:bg-gray-600" />
-                <select value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value as StatusContato)} className={selectClass} aria-label="Status de contato a aplicar">
-                  {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
-                </select>
-                <Button onClick={() => handleApplyBulk('status')} loading={applyingBulk === 'status'} disabled={applyingBulk !== null}>Aplicar status aos selecionados</Button>
-                <select value={bulkResponsavel} onChange={(e) => setBulkResponsavel(e.target.value as Responsavel | '')} className={selectClass} aria-label="Responsável a aplicar">
-                  <option value="">Ninguém</option>
-                  {RESPONSAVEL_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
-                <Button onClick={() => handleApplyBulk('responsavel')} loading={applyingBulk === 'responsavel'} disabled={applyingBulk !== null}>Aplicar responsável aos selecionados</Button>
-                <Button variant="danger" className="ml-auto" onClick={() => setConfirmingDelete(true)}>Excluir selecionados</Button>
-              </div>
-            )}
-
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <div className="bg-surface rounded-xl border border-border overflow-hidden">
               {loadingLeads ? (
                 <div className="flex items-center justify-center py-16 gap-3">
                   <Spinner size="md" />
-                  <span className="text-sm text-gray-400 dark:text-gray-500">Carregando leads...</span>
+                  <span className="text-sm text-fg-muted">Carregando leads...</span>
                 </div>
               ) : filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500">
-                  <Target size={40} className="opacity-30" />
-                  <p className="text-sm">{leads.length ? 'Nenhum lead com esses filtros' : 'Nenhum lead nessa aba ainda. Busque por uma ou mais cidades.'}</p>
+                <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted">
+                  <Target size={40} className="opacity-40" />
+                  <p className="text-sm">{leads.length ? 'Nenhum lead com esses filtros. Ajuste os chips ou limpe os filtros.' : 'Nenhum lead nessa aba ainda. Busque por uma ou mais cidades.'}</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
-                        <th className="pl-5 py-3 w-8">
-                          <input type="checkbox" checked={pageAllSelected} onChange={togglePage} aria-label="Selecionar todos desta página" className="w-4 h-4 rounded accent-orange-500" />
-                        </th>
-                        {['Negócio', 'Cidade', 'Endereço', 'Telefone', 'Site', 'Instagram', 'Contato', 'Responsável', 'Notas', ''].map((h) => (
-                          <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pageLeads.map((l) => {
-                        const wa = whatsappLink(l)
-                        return (
-                          <tr key={l.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                            <td className="pl-5 py-4">
-                              <input type="checkbox" checked={selected.has(l.id)} onChange={() => toggleLead(l.id)} aria-label={`Selecionar ${l.arenaName}`} className="w-4 h-4 rounded accent-orange-500" />
-                            </td>
-                            <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
-                              {l.arenaName}
-                              {l.avaliacao != null && (
-                                <span className="ml-2 inline-flex items-center gap-0.5 text-xs font-normal text-gray-500 dark:text-gray-400">
-                                  <Star size={11} className="text-amber-400 fill-amber-400" />{l.avaliacao.toFixed(1)} ({l.numAvaliacoes ?? 0})
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
-                              {[l.city, l.state].filter(Boolean).join(' - ') || '—'}
-                            </td>
-                            <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 max-w-[240px] truncate" title={l.address ?? ''}>
-                              {l.address ?? '—'}
-                            </td>
-                            <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{l.whatsapp ?? '—'}</td>
-                            <td className="px-5 py-4 text-sm">
-                              <span className={cn('inline-block text-xs font-semibold rounded-full px-2.5 py-1', SITE_COLOR[l.statusSite])}>{SITE_LABEL[l.statusSite]}</span>
-                              <span className="ml-1.5 inline-flex items-center gap-1 align-middle">
-                                {(l.siteUrl ?? l.destinoReal) && (
-                                  <a href={(l.siteUrl ?? l.destinoReal) as string} target="_blank" rel="noreferrer" className="text-gray-400 hover:text-orange-500" title={(l.siteUrl ?? l.destinoReal) as string}>
-                                    <Globe size={13} />
-                                  </a>
-                                )}
-                                {LINK_ICONS.map(({ key, label, Icon }) => l.linksEncontrados?.[key] && (
-                                  <a key={key} href={l.linksEncontrados[key]} target="_blank" rel="noreferrer" className="text-gray-400 hover:text-orange-500" title={label} aria-label={`${label} de ${l.arenaName}`}>
-                                    <Icon size={13} />
-                                  </a>
-                                ))}
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    try { await leadApi.reverificarLead(l.id); toast.success('Reverificando em segundo plano. Atualize a lista em instantes.') }
-                                    catch (err) { toast.error(errMsg(err) ?? 'Erro ao reverificar') }
-                                  }}
-                                  className="text-gray-300 hover:text-orange-500"
-                                  title={l.verificadoEm ? `Verificado em ${new Date(l.verificadoEm).toLocaleDateString('pt-BR')}. Reverificar` : 'Ainda não verificado. Reverificar'}
-                                  aria-label={`Reverificar ${l.arenaName}`}
-                                >
-                                  <RefreshCw size={12} />
-                                </button>
-                              </span>
-                            </td>
-                            <td className="px-5 py-4 text-sm max-w-[200px] truncate">
-                              {l.instagram ? (
-                                <a href={/^https?:\/\//i.test(l.instagram) ? l.instagram : `https://${l.instagram}`} target="_blank" rel="noreferrer" className="text-orange-600 hover:underline dark:text-orange-400" title={l.instagram}>
-                                  {instagramLabel(l.instagram)}
-                                </a>
-                              ) : (
-                                <span className="text-gray-300 dark:text-gray-600">—</span>
-                              )}
-                            </td>
-                            <td className="px-5 py-4 text-sm">
-                              <select
-                                value={l.status}
-                                disabled={updatingId === l.id}
-                                onChange={(e) => handleContatoChange(l, e.target.value as StatusContato)}
-                                aria-label={`Status de contato de ${l.arenaName}`}
-                                className={cn('text-xs font-semibold rounded-full px-2.5 py-1 border-0 outline-none cursor-pointer', CONTATO_COLOR[l.status])}
-                              >
-                                {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
-                              </select>
-                            </td>
-                            <td className="px-5 py-4 text-sm">
-                              <select
-                                value={l.responsavel ?? ''}
-                                disabled={updatingId === l.id}
-                                onChange={(e) => handleLeadUpdate(l, { responsavel: (e.target.value || null) as Responsavel | null })}
-                                aria-label={`Responsável por ${l.arenaName}`}
-                                className="text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 px-2 py-1 outline-none cursor-pointer"
-                              >
-                                <option value="">Ninguém</option>
-                                {RESPONSAVEL_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                              </select>
-                            </td>
-                            <td className="px-5 py-4 text-sm min-w-[180px] max-w-[260px]">
-                              {editingNotes?.id === l.id ? (
-                                <textarea
-                                  autoFocus
-                                  rows={3}
-                                  maxLength={2000}
-                                  value={editingNotes.text}
-                                  onChange={(e) => setEditingNotes({ id: l.id, text: e.target.value })}
-                                  onBlur={() => saveNotes(l, editingNotes.text)}
-                                  onKeyDown={(e) => { if (e.key === 'Escape') setEditingNotes(null) }}
-                                  aria-label={`Notas de ${l.arenaName}`}
-                                  className="w-full text-xs rounded-lg border border-orange-300 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 px-2 py-1.5 outline-none focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30"
-                                />
-                              ) : (
-                                <button
-                                  onClick={() => setEditingNotes({ id: l.id, text: l.notes ?? '' })}
-                                  title={l.notes ?? 'Adicionar nota'}
-                                  className={cn('text-left text-xs w-full truncate', l.notes ? 'text-gray-600 dark:text-gray-400' : 'text-gray-300 dark:text-gray-600 hover:text-orange-500')}
-                                >
-                                  {l.notes ?? <span className="inline-flex items-center gap-1"><StickyNote size={12} /> Adicionar nota</span>}
-                                </button>
-                              )}
-                            </td>
-                            <td className="px-5 py-4 text-right">
-                              {wa ? (
-                                <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white px-3 py-1.5 whitespace-nowrap">
-                                  <MessageCircle size={13} /> Chamar no WhatsApp
-                                </a>
-                              ) : (
-                                <span className="text-xs text-gray-300 dark:text-gray-600">Sem telefone</span>
-                              )}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <LeadsTable
+                  leads={pageLeads}
+                  selected={selected}
+                  pageAllSelected={pageAllSelected}
+                  onToggle={toggleLead}
+                  onTogglePage={togglePage}
+                  updatingId={updatingId}
+                  onContato={(lead, status) => handleLeadUpdate(lead, { status })}
+                  onResponsavel={(lead, r) => handleLeadUpdate(lead, { responsavel: r })}
+                  onOpen={(lead, focusNotes = false) => setDrawer({ id: lead.id, focusNotes })}
+                  onReverificar={handleReverificar}
+                  onDelete={setDeletingLead}
+                />
               )}
               {!loadingLeads && filtered.length > pageSize && (
-                <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-gray-100 dark:border-gray-800">
-                  <p className="text-xs text-gray-400 dark:text-gray-500">
+                <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-border">
+                  <p className="text-xs text-fg-muted">
                     {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filtered.length)} de {filtered.length} · Página {currentPage} de {totalPages}
                   </p>
                   <div className="flex gap-2">
-                    <button onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <button onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-border text-fg-muted hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed">
                       <ChevronLeft size={14} /> Anterior
                     </button>
-                    <button onClick={() => setPage(currentPage + 1)} disabled={currentPage >= totalPages} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <button onClick={() => setPage(currentPage + 1)} disabled={currentPage >= totalPages} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-border text-fg-muted hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed">
                       Próxima <ChevronRight size={14} />
                     </button>
                   </div>
@@ -817,6 +596,28 @@ export default function ProspeccaoPage() {
           </>
         )}
       </div>
+
+      <BulkActionBar
+        count={selected.size}
+        total={filtered.length}
+        allSelected={allFilteredSelected}
+        busy={applyingBulk}
+        onSelectAll={() => setSelected(new Set(filtered.map((l) => l.id)))}
+        onClear={() => setSelected(new Set())}
+        onCampaign={openCampaign}
+        onStatus={(s) => applyBulk('status', s)}
+        onResponsavel={(r) => applyBulk('responsavel', r)}
+        onDelete={() => setConfirmingDelete(true)}
+      />
+
+      <LeadDrawer
+        lead={drawerLead}
+        focusNotes={drawer?.focusNotes ?? false}
+        saving={!!drawerLead && updatingId === drawerLead.id}
+        onClose={() => setDrawer(null)}
+        onSaveNotes={saveNotes}
+        onContato={(lead, status) => handleLeadUpdate(lead, { status })}
+      />
 
       <ConfirmDialog
         open={!!deletingNicho}
@@ -839,13 +640,15 @@ export default function ProspeccaoPage() {
       />
 
       <ConfirmDialog
-        open={confirmingDelete}
+        open={confirmingDelete || !!deletingLead}
         title="Excluir leads"
-        message={`Excluir ${selected.size} lead(s) selecionado(s)? Essa ação não pode ser desfeita.`}
-        confirmLabel="Excluir"
+        message={deletingLead
+          ? `1 lead será excluído: "${deletingLead.arenaName}". Essa ação não pode ser desfeita.`
+          : `${selected.size} ${selected.size === 1 ? 'lead será excluído' : 'leads serão excluídos'}. Essa ação não pode ser desfeita.`}
+        confirmLabel={deletingLead ? 'Excluir 1 lead' : `Excluir ${selected.size} ${selected.size === 1 ? 'lead' : 'leads'}`}
         loading={deleting}
-        onConfirm={confirmDeleteSelected}
-        onClose={() => setConfirmingDelete(false)}
+        onConfirm={confirmDelete}
+        onClose={() => { setConfirmingDelete(false); setDeletingLead(null) }}
       />
 
       <ImportPreviewModal

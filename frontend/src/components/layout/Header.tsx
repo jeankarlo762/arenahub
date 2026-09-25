@@ -3,6 +3,7 @@ import { useUIStore } from '../../store/ui.store'
 import { NotificationBell } from '../ui/NotificationBell'
 import { SupportTicketButton } from '../ui/SupportTicketButton'
 import { TemporaryAccessBadge } from './TemporaryAccessBadge'
+import { ThemeToggle } from '../ui/ThemeToggle'
 
 interface HeaderProps {
   title: string
@@ -27,6 +28,7 @@ export function Header({ title, breadcrumb }: HeaderProps) {
       <div className="ml-auto flex items-center gap-3">
         <TemporaryAccessBadge />
         <div className="flex items-center gap-1">
+          <ThemeToggle />
           <SupportTicketButton />
           <NotificationBell />
         </div>
