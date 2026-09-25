@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle, Download, ChevronLeft, ChevronRight, StickyNote } from 'lucide-react'
+import { Search, Target, Plus, X, MessageCircle, Star, Globe, Check, Upload, AlertTriangle, Download, ChevronLeft, ChevronRight, StickyNote, Instagram, Link2, BedDouble, RefreshCw } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
@@ -12,18 +12,30 @@ import * as leadApi from '../../api/lead.api'
 import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow, Responsavel, Quota, BuscaRecente } from '../../api/lead.api'
 
 const SITE_LABEL: Record<StatusSite, string> = {
-  sem_nada: 'Sem nada',
-  redireciona_rede: 'Redireciona p/ rede',
-  so_link_rede: 'Só link de rede',
+  sem_site: 'Sem site',
+  so_redes: 'Só redes',
+  so_plataforma: 'Só plataforma',
+  site_quebrado: 'Site quebrado',
   site_proprio: 'Site próprio',
+  verificar: 'Verificar',
 }
 const SITE_COLOR: Record<StatusSite, string> = {
-  sem_nada: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  redireciona_rede: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  so_link_rede: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
+  sem_site: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+  so_redes: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+  so_plataforma: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
+  site_quebrado: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
   site_proprio: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+  verificar: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400',
 }
-const SITE_OPTIONS: StatusSite[] = ['sem_nada', 'redireciona_rede', 'so_link_rede', 'site_proprio']
+const SITE_OPTIONS: StatusSite[] = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado', 'verificar', 'site_proprio']
+const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado']
+
+const LINK_ICONS: { key: 'instagram' | 'whatsapp' | 'linktree' | 'booking'; label: string; Icon: typeof Globe }[] = [
+  { key: 'instagram', label: 'Instagram', Icon: Instagram },
+  { key: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle },
+  { key: 'linktree', label: 'Linktree', Icon: Link2 },
+  { key: 'booking', label: 'Booking', Icon: BedDouble },
+]
 
 const CONTATO_LABEL: Record<StatusContato, string> = {
   nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
@@ -192,7 +204,7 @@ export default function ProspeccaoPage() {
 
   const [cidades, setCidades] = useState('')
   const [buscando, setBuscando] = useState(false)
-  const [siteFilter, setSiteFilter] = useState<StatusSite | ''>('')
+  const [siteFilter, setSiteFilter] = useState<StatusSite[]>(SITE_FILTER_DEFAULT)
   const [contatoFilter, setContatoFilter] = useState<StatusContato | ''>('')
   const [cidadeFilter, setCidadeFilter] = useState('')
   const [notaMin, setNotaMin] = useState('')
@@ -242,7 +254,7 @@ export default function ProspeccaoPage() {
   }
 
   useEffect(() => {
-    setSiteFilter('')
+    setSiteFilter(SITE_FILTER_DEFAULT)
     setContatoFilter('')
     setCidadeFilter('')
     setNotaMin('')
@@ -394,7 +406,7 @@ export default function ProspeccaoPage() {
     setExporting(format)
     try {
       await leadApi.exportLeads(active.id, format, {
-        statusSite: siteFilter || undefined,
+        statusSite: siteFilter.length < SITE_OPTIONS.length ? siteFilter : undefined,
         status: contatoFilter || undefined,
         cidade: cidadeFilter || undefined,
         avaliacaoMin: notaMin !== '' ? Number(notaMin) : undefined,
@@ -416,7 +428,7 @@ export default function ProspeccaoPage() {
 
   const filtered = useMemo(
     () => leads.filter((l) =>
-      (!siteFilter || l.statusSite === siteFilter) && (!contatoFilter || l.status === contatoFilter) && (!cidadeFilter || l.city === cidadeFilter) &&
+      siteFilter.includes(l.statusSite) && (!contatoFilter || l.status === contatoFilter) && (!cidadeFilter || l.city === cidadeFilter) &&
       (!responsavelFilter || (responsavelFilter === 'nenhum' ? !l.responsavel : l.responsavel === responsavelFilter)) &&
       (notaMin === '' || (l.avaliacao != null && l.avaliacao >= Number(notaMin))) &&
       (avalMin === '' || (l.numAvaliacoes != null && l.numAvaliacoes >= Number(avalMin))) &&
@@ -573,10 +585,26 @@ export default function ProspeccaoPage() {
             </form>
 
             <div className="flex flex-wrap gap-2">
-              <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value as StatusSite | '')} className={selectClass} aria-label="Filtrar por situação do site">
-                <option value="">Todas as situações de site</option>
-                {SITE_OPTIONS.map((s) => <option key={s} value={s}>{SITE_LABEL[s]}</option>)}
-              </select>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por situação do site">
+                {SITE_OPTIONS.map((s) => {
+                  const on = siteFilter.includes(s)
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setSiteFilter((prev) => (on ? prev.filter((x) => x !== s) : [...prev, s]))}
+                      className={cn('text-xs font-semibold rounded-full px-3 py-1.5 border transition-colors',
+                        on ? cn(SITE_COLOR[s], 'border-transparent') : 'border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:border-orange-300')}
+                    >
+                      {SITE_LABEL[s]}
+                    </button>
+                  )
+                })}
+                <button type="button" onClick={() => setSiteFilter(siteFilter.length === SITE_OPTIONS.length ? SITE_FILTER_DEFAULT : SITE_OPTIONS)} className="text-xs text-gray-500 hover:underline px-1">
+                  {siteFilter.length === SITE_OPTIONS.length ? 'Só oportunidades' : 'Todas'}
+                </button>
+              </div>
               <select value={cidadeFilter} onChange={(e) => setCidadeFilter(e.target.value)} className={selectClass} aria-label="Filtrar por cidade">
                 <option value="">Todas as cidades</option>
                 {cidadesDisponiveis.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -674,11 +702,30 @@ export default function ProspeccaoPage() {
                             <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{l.whatsapp ?? '—'}</td>
                             <td className="px-5 py-4 text-sm">
                               <span className={cn('inline-block text-xs font-semibold rounded-full px-2.5 py-1', SITE_COLOR[l.statusSite])}>{SITE_LABEL[l.statusSite]}</span>
-                              {l.destinoReal && (
-                                <a href={l.destinoReal} target="_blank" rel="noreferrer" className="ml-1.5 align-middle text-gray-300 hover:text-orange-500" title={l.destinoReal}>
-                                  <Globe size={12} className="inline" />
-                                </a>
-                              )}
+                              <span className="ml-1.5 inline-flex items-center gap-1 align-middle">
+                                {(l.siteUrl ?? l.destinoReal) && (
+                                  <a href={(l.siteUrl ?? l.destinoReal) as string} target="_blank" rel="noreferrer" className="text-gray-400 hover:text-orange-500" title={(l.siteUrl ?? l.destinoReal) as string}>
+                                    <Globe size={13} />
+                                  </a>
+                                )}
+                                {LINK_ICONS.map(({ key, label, Icon }) => l.linksEncontrados?.[key] && (
+                                  <a key={key} href={l.linksEncontrados[key]} target="_blank" rel="noreferrer" className="text-gray-400 hover:text-orange-500" title={label} aria-label={`${label} de ${l.arenaName}`}>
+                                    <Icon size={13} />
+                                  </a>
+                                ))}
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try { await leadApi.reverificarLead(l.id); toast.success('Reverificando em segundo plano. Atualize a lista em instantes.') }
+                                    catch (err) { toast.error(errMsg(err) ?? 'Erro ao reverificar') }
+                                  }}
+                                  className="text-gray-300 hover:text-orange-500"
+                                  title={l.verificadoEm ? `Verificado em ${new Date(l.verificadoEm).toLocaleDateString('pt-BR')}. Reverificar` : 'Ainda não verificado. Reverificar'}
+                                  aria-label={`Reverificar ${l.arenaName}`}
+                                >
+                                  <RefreshCw size={12} />
+                                </button>
+                              </span>
                             </td>
                             <td className="px-5 py-4 text-sm max-w-[200px] truncate">
                               {l.instagram ? (

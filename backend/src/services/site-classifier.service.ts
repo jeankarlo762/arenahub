@@ -1,22 +1,30 @@
-// Classifica o "website" de um lead: sem site, só link de rede/bio, site próprio
-// que redireciona pra rede, ou site próprio de verdade.
-export type StatusSite = 'sem_nada' | 'so_link_rede' | 'redireciona_rede' | 'site_proprio'
+// Classifica a presença digital de um lead a partir do websiteUri do Places:
+// domínio -> (se link-na-bio) extrai links de saída -> valida candidato.
+// Sem fallback de busca (SERP) — só o que dá pra resolver a partir do Places.
+import { classifyDomain, nameMatchesDomain } from './domain-classifier.service'
 
+export type StatusSite = 'sem_site' | 'so_redes' | 'so_plataforma' | 'site_quebrado' | 'site_proprio' | 'verificar'
+
+export interface LinksEncontrados {
+  instagram?: string
+  whatsapp?: string
+  linktree?: string
+  booking?: string
+  outros?: string[]
+}
+
+export interface ClassificacaoSite {
+  status: StatusSite
+  siteUrl: string | null
+  linksEncontrados: LinksEncontrados
+  fonte: 'maps' | 'linktree' | null
+}
+
+const REQUEST_TIMEOUT_MS = 8000
 const MAX_REDIRECTS = 5
-const REQUEST_TIMEOUT_MS = 6000
-
-const BLOCKED_DOMAINS = [
-  // mensageiros e redes sociais
-  'wa.me', 'whatsapp.com', 'api.whatsapp.com', 'instagram.com', 'facebook.com', 'fb.com', 'fb.me',
-  'youtube.com', 'youtu.be', 'tiktok.com', 't.me', 'telegram.me', 'twitter.com', 'x.com',
-  'linkedin.com', 'pinterest.com', 'kwai.com',
-  // link-in-bio
-  'linktr.ee', 'beacons.ai', 'bio.link', 'linkin.bio', 'lnk.bio', 'campsite.bio', 'taplink.cc',
-  'carrd.co', 'solo.to', 'msha.ke', 'linkpop.com', 'allmylinks.com', 'bio.site', 'linke.to',
-  // encurtadores
-  'bit.ly', 'tinyurl.com', 'goo.gl', 'is.gd', 'cutt.ly', 'rb.gy', 'ow.ly', 't.co', 'tiny.cc', 'shorturl.at',
-  // perfis do próprio Google (não são site próprio)
-  'business.site', 'g.page', 'maps.app.goo.gl', 'google.com',
+const PARKED_MARKERS = [
+  'domain for sale', 'this domain is for sale', 'parked', 'buy this domain',
+  'godaddy', 'hostgator', 'página padrão', 'pagina padrao', 'domain parking',
 ]
 
 function parseUrl(raw: string): URL | null {
@@ -29,12 +37,7 @@ function parseUrl(raw: string): URL | null {
   }
 }
 
-export function isBlockedDomain(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^www\./, '')
-  return BLOCKED_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))
-}
-
-// Evita seguir redirect pra rede interna (SSRF).
+// Evita seguir redirect/fetch pra rede interna (SSRF).
 function isPrivateHost(hostname: string): boolean {
   const h = hostname.toLowerCase()
   if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true
@@ -45,63 +48,169 @@ function isPrivateHost(hostname: string): boolean {
   return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
 }
 
-async function fetchNoFollow(url: string, method: 'HEAD' | 'GET'): Promise<Response> {
-  return fetch(url, {
-    method,
-    redirect: 'manual',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ArenaHubBot/1.0)' },
-  })
+async function safeFetch(url: string, method: 'HEAD' | 'GET'): Promise<Response | null> {
+  try {
+    return await fetch(url, {
+      method,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ArenaHubBot/1.0)' },
+    })
+  } catch {
+    return null
+  }
 }
 
-// Segue até MAX_REDIRECTS saltos olhando o header Location de respostas 3xx.
-// Se der erro de rede no meio, devolve o último destino conhecido.
-export async function followRedirects(startUrl: string): Promise<URL> {
+async function followRedirects(startUrl: string): Promise<{ finalUrl: URL; broken: boolean }> {
   let current = new URL(startUrl)
   for (let hop = 0; hop < MAX_REDIRECTS; hop++) {
-    if (isPrivateHost(current.hostname)) return current
-    let res: Response
-    try {
-      res = await fetchNoFollow(current.href, 'HEAD')
-      // alguns servidores rejeitam HEAD
-      if (res.status === 405 || res.status === 403 || res.status === 501) res = await fetchNoFollow(current.href, 'GET')
-    } catch {
-      try {
-        res = await fetchNoFollow(current.href, 'GET')
-      } catch {
-        return current
-      }
-    }
+    if (isPrivateHost(current.hostname)) return { finalUrl: current, broken: true }
+    let res = await safeFetch(current.href, 'HEAD')
+    if (!res || res.status === 405 || res.status === 403 || res.status === 501) res = await safeFetch(current.href, 'GET')
+    if (!res) return { finalUrl: current, broken: true }
     const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
-    if (!location) return current
+    if (!location) return { finalUrl: current, broken: res.status >= 400 }
     try {
       current = new URL(location, current)
     } catch {
-      return current
+      return { finalUrl: current, broken: true }
     }
   }
-  return current
+  return { finalUrl: current, broken: false }
 }
 
-function isInstagram(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^www\./, '')
-  return host === 'instagram.com' || host.endsWith('.instagram.com')
+function isParkedPage(html: string): boolean {
+  const lower = html.toLowerCase()
+  return PARKED_MARKERS.some((m) => lower.includes(m))
 }
 
-// Só guarda a URL do perfil quando o destino final é o Instagram — não abre a página.
-export async function classifySite(
+function onlyDigits(v: string): string {
+  return v.replace(/\D/g, '')
+}
+
+function isInstagramHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^www\./, '')
+  return h === 'instagram.com' || h.endsWith('.instagram.com')
+}
+
+function isWhatsappHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^www\./, '')
+  return h === 'wa.me' || h === 'whatsapp.com' || h.endsWith('.whatsapp.com')
+}
+
+function isBookingHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^www\./, '')
+  return h === 'booking.com' || h.endsWith('.booking.com')
+}
+
+function addLink(links: LinksEncontrados, url: URL) {
+  if (isInstagramHost(url.hostname)) links.instagram = url.href
+  else if (isWhatsappHost(url.hostname)) links.whatsapp = url.href
+  else if (url.hostname.replace(/^www\./, '') === 'linktr.ee') links.linktree = url.href
+  else if (isBookingHost(url.hostname)) links.booking = url.href
+  else (links.outros ??= []).push(url.href)
+}
+
+// Busca a página de um link-na-bio (ex.: Linktree) e extrai todos os links
+// de saída, classificando cada um pela mesma regra de domínio.
+async function extractLinksFromBioPage(bioUrl: string): Promise<{ links: LinksEncontrados; candidatos: URL[] }> {
+  const links: LinksEncontrados = {}
+  const candidatos: URL[] = []
+  const res = await safeFetch(bioUrl, 'GET')
+  if (!res || !res.ok) return { links, candidatos }
+  const html = await res.text().catch(() => '')
+  const hrefs = [...html.matchAll(/href=["']([^"']+)["']/gi)].map((m) => m[1])
+  const seen = new Set<string>()
+  for (const href of hrefs) {
+    const url = parseUrl(href)
+    if (!url || isPrivateHost(url.hostname) || seen.has(url.href)) continue
+    seen.add(url.href)
+    addLink(links, url)
+    if (classifyDomain(url.hostname) === 'candidato') candidatos.push(url)
+  }
+  return { links, candidatos }
+}
+
+// GET no candidato, segue redirect, checa domínio estacionado e presença do
+// nome do negócio ou telefone no HTML.
+async function validateCandidate(
+  url: URL,
+  leadName: string,
+  leadPhone: string | null,
+): Promise<{ status: 'site_proprio' | 'site_quebrado' | 'verificar'; finalUrl: string }> {
+  const { finalUrl, broken } = await followRedirects(url.href)
+  if (broken || isPrivateHost(finalUrl.hostname)) return { status: 'site_quebrado', finalUrl: finalUrl.href }
+
+  const res = await safeFetch(finalUrl.href, 'GET')
+  if (!res) return { status: 'site_quebrado', finalUrl: finalUrl.href }
+  if (res.status === 404 || res.status >= 500) return { status: 'site_quebrado', finalUrl: finalUrl.href }
+  if (res.status !== 200) return { status: 'verificar', finalUrl: finalUrl.href }
+
+  const html = await res.text().catch(() => '')
+  if (isParkedPage(html)) return { status: 'site_quebrado', finalUrl: finalUrl.href }
+
+  const digitsPhone = leadPhone ? onlyDigits(leadPhone) : ''
+  const htmlLower = html.toLowerCase()
+  const nameTokenMatch = nameMatchesDomain(leadName, finalUrl.hostname)
+  const nameInHtml = leadName
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length >= 4)
+    .some((w) => htmlLower.includes(w))
+  const phoneInHtml = digitsPhone.length >= 8 && onlyDigits(html).includes(digitsPhone)
+
+  if (nameTokenMatch || nameInHtml || phoneInHtml) return { status: 'site_proprio', finalUrl: finalUrl.href }
+  return { status: 'verificar', finalUrl: finalUrl.href }
+}
+
+// Orquestra a classificação de presença digital de um lead a partir do
+// websiteUri do Places. Sem fallback de busca — para em "verificar"/"sem_site"
+// quando não há o que mais resolver.
+export async function classifyPresencaDigital(
   website: string | null | undefined,
-): Promise<{ statusSite: StatusSite; destinoReal: string | null; instagram: string | null }> {
+  leadName: string,
+  leadPhone: string | null,
+): Promise<ClassificacaoSite> {
   const url = website ? parseUrl(website) : null
-  if (!url) return { statusSite: 'sem_nada', destinoReal: null, instagram: null }
-  if (isBlockedDomain(url.hostname)) {
-    return { statusSite: 'so_link_rede', destinoReal: url.href, instagram: isInstagram(url.hostname) ? url.href : null }
+  if (!url) return { status: 'sem_site', siteUrl: null, linksEncontrados: {}, fonte: null }
+
+  const category = classifyDomain(url.hostname)
+
+  if (category === 'rede_social') {
+    const links: LinksEncontrados = {}
+    addLink(links, url)
+    return { status: 'so_redes', siteUrl: url.href, linksEncontrados: links, fonte: 'maps' }
   }
 
-  const finalUrl = await followRedirects(url.href)
+  if (category === 'plataforma') {
+    const links: LinksEncontrados = {}
+    addLink(links, url)
+    return { status: 'so_plataforma', siteUrl: url.href, linksEncontrados: links, fonte: 'maps' }
+  }
+
+  if (category === 'link_na_bio') {
+    const { links, candidatos } = await extractLinksFromBioPage(url.href)
+    if (candidatos.length === 0) {
+      return { status: 'so_redes', siteUrl: url.href, linksEncontrados: links, fonte: 'linktree' }
+    }
+    const validated = await validateCandidate(candidatos[0], leadName, leadPhone)
+    if (validated.status === 'site_proprio') links.outros = (links.outros ?? []).filter((u) => u !== validated.finalUrl)
+    return {
+      status: validated.status === 'site_proprio' ? 'site_proprio' : validated.status,
+      siteUrl: validated.status === 'site_quebrado' ? candidatos[0].href : validated.finalUrl,
+      linksEncontrados: links,
+      fonte: 'linktree',
+    }
+  }
+
+  // category === 'candidato' — website próprio direto no Places.
+  const validated = await validateCandidate(url, leadName, leadPhone)
   return {
-    statusSite: isBlockedDomain(finalUrl.hostname) ? 'redireciona_rede' : 'site_proprio',
-    destinoReal: finalUrl.href,
-    instagram: isInstagram(finalUrl.hostname) ? finalUrl.href : null,
+    status: validated.status,
+    siteUrl: validated.status === 'site_quebrado' ? url.href : validated.finalUrl,
+    linksEncontrados: {},
+    fonte: 'maps',
   }
 }

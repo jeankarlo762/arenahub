@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs'
 import { prisma } from '../config/database'
 import { parseCidades, searchPlaces, PlaceResult } from './places.service'
-import { classifySite } from './site-classifier.service'
+import { enqueueManySiteClassify, enqueueSiteClassify } from './site-classify-queue.service'
 import { env } from '../config/env'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
 
@@ -10,12 +10,13 @@ function httpError(statusCode: number, message: string) {
 }
 
 const MAX_CIDADES = 10
-const CLASSIFY_CONCURRENCY = 5
 const COTA_MENSAL = 5000
 const DIAS_BUSCA_REPETIDA = 7
 
 // Mais forte (mais chance de precisar de site) primeiro.
-const SITE_RANK: Record<string, number> = { sem_nada: 0, redireciona_rede: 1, so_link_rede: 2, site_proprio: 3 }
+const SITE_RANK: Record<string, number> = {
+  sem_site: 0, so_redes: 1, so_plataforma: 2, site_quebrado: 3, verificar: 4, site_proprio: 5,
+}
 
 // ── Nichos ─────────────────────────────────────────────────────────────
 
@@ -39,7 +40,7 @@ export async function deleteNicho(id: string) {
 
 interface LeadFilters {
   nichoId: string
-  statusSite?: string
+  statusSite?: string[]
   status?: string
   cidade?: string
   responsavel?: string // 'Max' | 'Jean' | 'nenhum' (sem responsável)
@@ -75,7 +76,7 @@ export async function listLeads(filters: LeadFilters) {
   const leads = await prisma.prospect.findMany({
     where: {
       nichoId: filters.nichoId,
-      statusSite: filters.statusSite,
+      ...(filters.statusSite ? { statusSite: { in: filters.statusSite } } : {}),
       status: filters.status,
       city: filters.cidade,
       ...(filters.responsavel ? { responsavel: filters.responsavel === 'nenhum' ? null : filters.responsavel } : {}),
@@ -138,10 +139,12 @@ export async function buscasRecentes(nichoId: string, cidadesInput: string) {
 }
 
 const SITE_LABEL: Record<string, string> = {
-  sem_nada: 'Sem nada',
-  redireciona_rede: 'Redireciona p/ rede',
-  so_link_rede: 'Só link de rede',
+  sem_site: 'Sem site',
+  so_redes: 'Só redes',
+  so_plataforma: 'Só plataforma',
+  site_quebrado: 'Site quebrado',
   site_proprio: 'Site próprio',
+  verificar: 'Verificar',
 }
 const CONTATO_LABEL: Record<string, string> = {
   nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
@@ -171,7 +174,7 @@ export async function exportLeads(filters: LeadFilters, format: 'csv' | 'xlsx') 
     safeCell(l.address ?? ''),
     safeCell(l.whatsapp ?? ''),
     safeCell(l.instagram ?? ''),
-    safeCell(l.website ?? ''),
+    safeCell(l.siteUrl ?? l.website ?? ''),
     SITE_LABEL[l.statusSite] ?? l.statusSite,
     l.avaliacao ?? '',
     l.numAvaliacoes ?? '',
@@ -205,20 +208,6 @@ export async function exportLeads(filters: LeadFilters, format: 'csv' | 'xlsx') 
   return { filename, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body }
 }
 
-async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length)
-  let next = 0
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const i = next++
-        results[i] = await fn(items[i])
-      }
-    }),
-  )
-  return results
-}
-
 // "Tubarão - SC" → { city: 'Tubarão', state: 'SC' }
 function splitCidade(cidade: string) {
   const m = cidade.match(/^(.*?)\s*[-/]\s*([A-Za-z]{2})$/)
@@ -248,29 +237,29 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   const existingIds = new Set(existing.map((e) => e.placeId))
   const fresh = [...found.values()].filter((p) => !existingIds.has(p.placeId))
 
-  const classified = await mapWithConcurrency(fresh, CLASSIFY_CONCURRENCY, async (p) => ({
-    p,
-    ...(await classifySite(p.website)),
-  }))
-
   const created = await prisma.prospect.createMany({
     skipDuplicates: true,
-    data: classified.map(({ p, statusSite, destinoReal, instagram }) => ({
+    data: fresh.map((p) => ({
       placeId: p.placeId,
       nichoId,
       arenaName: p.nome,
       address: p.endereco,
       whatsapp: p.telefone,
       website: p.website,
-      destinoReal,
-      instagram,
-      statusSite,
       avaliacao: p.avaliacao,
       numAvaliacoes: p.numAvaliacoes,
       city: p.city,
       state: p.state,
     })),
   })
+
+  // Classificação de presença digital roda em background (fila com
+  // concorrência limitada) — não trava a resposta da busca.
+  const novosLeads = await prisma.prospect.findMany({
+    where: { placeId: { in: fresh.map((p) => p.placeId) } },
+    select: { id: true },
+  })
+  enqueueManySiteClassify(novosLeads.map((l) => l.id))
 
   return { cidades, encontrados: found.size, novos: created.count, duplicados: found.size - created.count }
 }
@@ -303,20 +292,24 @@ export async function importLeads(input: ImportLeadsInput) {
     toCreate.push(row)
   }
 
-  const classified = await mapWithConcurrency(toCreate, CLASSIFY_CONCURRENCY, async (row) => ({
-    row,
-    ...(await classifySite(row.website)),
-  }))
-  if (classified.length > 0) {
+  if (toCreate.length > 0) {
     await prisma.prospect.createMany({
-      data: classified.map(({ row, statusSite, destinoReal, instagram }) => ({
-        ...row,
-        nichoId: input.nichoId,
-        statusSite,
-        destinoReal,
-        instagram: instagram ?? row.instagram ?? null,
-      })),
+      data: toCreate.map((row) => ({ ...row, nichoId: input.nichoId })),
     })
+    // Classificação de presença digital roda em background.
+    const criados = await prisma.prospect.findMany({
+      where: { nichoId: input.nichoId, whatsapp: { in: toCreate.map((r) => r.whatsapp) } },
+      select: { id: true },
+    })
+    enqueueManySiteClassify(criados.map((l) => l.id))
   }
-  return { created: classified.length, skipped }
+  return { created: toCreate.length, skipped }
+}
+
+// Força reclassificação de um lead (botão "reverificar" da UI), ignorando o
+// cache de 30 dias.
+export async function reverificarLead(id: string) {
+  const lead = await prisma.prospect.findUnique({ where: { id }, select: { id: true } })
+  if (!lead) throw httpError(404, 'Lead não encontrado')
+  enqueueSiteClassify(id, true)
 }

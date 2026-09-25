@@ -1,6 +1,14 @@
 import api from './axios'
 
-export type StatusSite = 'sem_nada' | 'so_link_rede' | 'redireciona_rede' | 'site_proprio'
+export type StatusSite = 'sem_site' | 'so_redes' | 'so_plataforma' | 'site_quebrado' | 'site_proprio' | 'verificar'
+
+export interface LinksEncontrados {
+  instagram?: string
+  whatsapp?: string
+  linktree?: string
+  booking?: string
+  outros?: string[]
+}
 export type StatusContato =
   | 'nao_contatado' | 'contato_1' | 'contato_2' | 'contato_3' | 'sem_retorno' | 'negociando' | 'fechado' | 'recusado'
 
@@ -24,6 +32,10 @@ export interface Lead {
   instagram: string | null
   website: string | null
   destinoReal: string | null
+  siteUrl: string | null
+  linksEncontrados: LinksEncontrados | null
+  fonte: 'maps' | 'linktree' | null
+  verificadoEm: string | null
   statusSite: StatusSite
   avaliacao: number | null
   numAvaliacoes: number | null
@@ -77,7 +89,7 @@ export async function exportLeads(
   nichoId: string,
   format: 'csv' | 'xlsx',
   filters: {
-    statusSite?: StatusSite
+    statusSite?: StatusSite[]
     status?: StatusContato
     cidade?: string
     avaliacaoMin?: number
@@ -86,8 +98,9 @@ export async function exportLeads(
     responsavel?: Responsavel | 'nenhum'
   } = {},
 ): Promise<void> {
+  const { statusSite, ...rest } = filters
   const res = await api.get<Blob>('/superadmin/leads/export', {
-    params: { nichoId, format, ...filters },
+    params: { nichoId, format, ...rest, ...(statusSite?.length ? { statusSite: statusSite.join(',') } : {}) },
     responseType: 'blob',
   })
   const match = /filename="([^"]+)"/.exec(String(res.headers['content-disposition'] ?? ''))
@@ -107,6 +120,11 @@ export async function buscarLeads(nichoId: string, cidades: string): Promise<Bus
 export async function updateLead(id: string, data: { status?: StatusContato; notes?: string | null; responsavel?: Responsavel | null }): Promise<Lead> {
   const res = await api.patch<Lead>(`/superadmin/leads/${id}`, data)
   return res.data
+}
+
+// Força reclassificação da presença digital do lead (ignora cache de 30 dias).
+export async function reverificarLead(id: string): Promise<void> {
+  await api.post(`/superadmin/leads/${id}/reverificar`)
 }
 
 export async function bulkUpdateStatus(ids: string[], status: StatusContato): Promise<{ updated: number }> {
