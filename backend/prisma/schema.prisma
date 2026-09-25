@@ -992,7 +992,11 @@ model Prospect {
   instagram     String?
   website       String?
   destinoReal   String?
-  statusSite    String   @default("sem_nada")
+  statusSite    String   @default("sem_site")
+  siteUrl       String?
+  linksEncontrados Json?
+  fonte         String?
+  verificadoEm  DateTime?
   avaliacao     Float?
   numAvaliacoes Int?
   googleMapsUrl String?

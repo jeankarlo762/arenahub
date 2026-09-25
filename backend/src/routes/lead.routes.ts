@@ -175,6 +175,12 @@ export async function leadRoutes(app: FastifyInstance) {
     return reply.send(await leadService.updateLead(req.params.id, data))
   })
 
+  // Força reclassificação da presença digital do lead (ignora cache de 30 dias).
+  app.post<{ Params: { id: string } }>('/:id/reverificar', async (req, reply: FastifyReply) => {
+    await leadService.reverificarLead(req.params.id)
+    return reply.status(202).send({ enfileirado: true })
+  })
+
   // Parse de planilha (.csv/.xlsx) pra prévia — nada é persistido aqui.
   app.post('/import-preview', async (req: FastifyRequest, reply: FastifyReply) => {
     const file = await req.file()

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   Megaphone, Plus, Play, Pause, Trash2, X, CheckCircle2, Loader2, XCircle,
@@ -28,24 +29,24 @@ const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = {
   DRAFT: 'Rascunho', RUNNING: 'Em andamento', PAUSED: 'Pausada', DONE: 'Concluída',
 }
 const CAMPAIGN_STATUS_COLOR: Record<CampaignStatus, string> = {
-  DRAFT: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-  RUNNING: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  PAUSED: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  DONE: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+  DRAFT: 'bg-surface-hover text-fg-muted',
+  RUNNING: 'bg-tone-green-bg text-tone-green-fg',
+  PAUSED: 'bg-tone-amber-bg text-tone-amber-fg',
+  DONE: 'bg-tone-blue-bg text-tone-blue-fg',
 }
 const RECIPIENT_STATUS_LABEL: Record<RecipientStatus, string> = {
   PENDING: 'Pendente', SENT: 'Enviada', FAILED: 'Falhou',
 }
 const RECIPIENT_STATUS_COLOR: Record<RecipientStatus, string> = {
-  PENDING: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400',
-  SENT: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  FAILED: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
+  PENDING: 'bg-surface-hover text-fg-muted',
+  SENT: 'bg-tone-green-bg text-tone-green-fg',
+  FAILED: 'bg-tone-red-bg text-tone-red-fg',
 }
 
 const WA_STATUS_CONFIG = {
-  connected: { label: 'Conectado', color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400', icon: CheckCircle2 },
-  connecting: { label: 'Aguardando QR', color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400', icon: Loader2 },
-  disconnected: { label: 'Desconectado', color: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400', icon: XCircle },
+  connected: { label: 'Conectado', color: 'bg-tone-green-bg text-tone-green-fg', icon: CheckCircle2 },
+  connecting: { label: 'Aguardando QR', color: 'bg-tone-orange-bg text-orange-700 dark:bg-orange-900/30 dark:text-orange-400', icon: Loader2 },
+  disconnected: { label: 'Desconectado', color: 'bg-surface-hover text-fg-muted', icon: XCircle },
 }
 
 // ── Conexão WhatsApp da campanha (QR, não-oficial) ──────────────────────────
@@ -101,15 +102,15 @@ function WhatsAppConnectionCard() {
   const StatusIcon = statusCfg.icon
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 flex flex-col gap-4">
+    <div className="bg-surface rounded-xl border border-border p-5 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-green-500/10 flex items-center justify-center shrink-0">
-            <QrCode size={18} className="text-green-600 dark:text-green-400" />
+          <div className="w-9 h-9 rounded-xl bg-tone-green-solid/10 flex items-center justify-center shrink-0">
+            <QrCode size={18} className="text-tone-green-fg" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">WhatsApp da campanha</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500">Conexão não-oficial (QR Code), separada do WhatsApp de cada arena</p>
+            <p className="text-sm font-semibold text-fg">WhatsApp da campanha</p>
+            <p className="text-xs text-fg-muted">Conexão não-oficial (QR Code), separada do WhatsApp de cada arena</p>
           </div>
         </div>
         <span className={cn('inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full', statusCfg.color)}>
@@ -122,13 +123,13 @@ function WhatsAppConnectionCard() {
         <div className="flex flex-col items-center gap-2 py-2">
           {info.qr ? (
             <>
-              <img src={info.qr} alt="QR Code WhatsApp" className="w-44 h-44 rounded-lg border border-gray-200 dark:border-gray-700" />
-              <p className="text-xs text-gray-400 dark:text-gray-500">O QR Code expira em ~60s. Atualizando automaticamente...</p>
+              <img src={info.qr} alt="QR Code WhatsApp" className="w-44 h-44 rounded-lg border border-border" />
+              <p className="text-xs text-fg-muted">O QR Code expira em ~60s. Atualizando automaticamente...</p>
             </>
           ) : (
             <div className="flex items-center gap-2 py-6">
               <Spinner size="sm" />
-              <span className="text-sm text-gray-500 dark:text-gray-400">Gerando QR Code...</span>
+              <span className="text-sm text-fg-muted">Gerando QR Code...</span>
             </div>
           )}
         </div>
@@ -153,9 +154,11 @@ function delayLabel(c: { delayMinSec: number; delayMaxSec: number }): string {
 }
 
 // ── Formulário de nova campanha (ou cópia de uma existente via `duplicateFrom`) ──
+interface CampaignPrefill { targetStatus?: StatusContato; nichoId?: string; cidade?: string }
+
 function NewCampaignModal({
-  open, duplicateFrom, onClose, onCreated,
-}: { open: boolean; duplicateFrom: Campaign | null; onClose: () => void; onCreated: () => void }) {
+  open, duplicateFrom, prefill, onClose, onCreated,
+}: { open: boolean; duplicateFrom: Campaign | null; prefill?: CampaignPrefill | null; onClose: () => void; onCreated: () => void }) {
   const [name, setName] = useState('')
   const [targetStatus, setTargetStatus] = useState<StatusContato>('nao_contatado')
   const [nichoId, setNichoId] = useState('')
@@ -180,11 +183,11 @@ function NewCampaignModal({
       setLimite(String(duplicateFrom.limite ?? 0))
       pendingCidade.current = duplicateFrom.cidade
     } else {
-      setName(''); setTargetStatus('nao_contatado'); setNichoId(''); setMessages(['']); setDelaySec('5'); setLimite('0')
-      pendingCidade.current = null
+      setName(''); setTargetStatus(prefill?.targetStatus ?? 'nao_contatado'); setNichoId(prefill?.nichoId ?? ''); setMessages(['']); setDelaySec('5'); setLimite('0')
+      pendingCidade.current = prefill?.cidade ?? null
     }
     setCidade('')
-  }, [open, duplicateFrom])
+  }, [open, duplicateFrom, prefill])
 
   useEffect(() => {
     if (!open) return
@@ -282,10 +285,10 @@ function NewCampaignModal({
 
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Mensagens (variações)</label>
-            <span className="text-xs text-gray-400 dark:text-gray-500">{messages.length}/20</span>
+            <label className="text-sm font-medium text-fg">Mensagens (variações)</label>
+            <span className="text-xs text-fg-muted">{messages.length}/20</span>
           </div>
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-xs text-fg-muted">
             Cada destinatário recebe uma dessas mensagens, escolhida ao acaso — ex.: "Oi", "Opa", "Olá".
           </p>
           <div className="flex flex-col gap-2">
@@ -297,13 +300,13 @@ function NewCampaignModal({
                   placeholder={`Variação ${i + 1}`}
                   rows={2}
                   maxLength={1000}
-                  className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+                  className="flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
                 />
                 {messages.length > 1 && (
                   <button
                     type="button"
                     onClick={() => removeMessage(i)}
-                    className="p-2 text-gray-300 hover:text-red-500 transition-colors shrink-0"
+                    className="p-2 text-fg-muted hover:text-tone-red-solid transition-colors shrink-0"
                     title="Remover variação"
                   >
                     <X size={16} />
@@ -316,7 +319,7 @@ function NewCampaignModal({
             <button
               type="button"
               onClick={addMessage}
-              className="self-start inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700"
+              className="self-start inline-flex items-center gap-1 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300"
             >
               <Plus size={14} /> Adicionar variação
             </button>
@@ -328,7 +331,7 @@ function NewCampaignModal({
           type="number" min={1} step={1}
           value={delaySec} onChange={(e) => setDelaySec(e.target.value)}
         />
-        <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">
+        <p className="text-xs text-fg-muted -mt-2">
           Tempo de espera entre um envio e o próximo, pra não disparar tudo em rajada.
         </p>
 
@@ -337,7 +340,7 @@ function NewCampaignModal({
           type="number" min={0} max={5000} step={1}
           value={limite} onChange={(e) => setLimite(e.target.value)}
         />
-        <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">
+        <p className="text-xs text-fg-muted -mt-2">
           Máximo de leads que entram na campanha, dos melhores para os piores (menos site, mais avaliações). 0 = sem limite.
         </p>
       </div>
@@ -383,46 +386,46 @@ function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | nul
             <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full', CAMPAIGN_STATUS_COLOR[detail.status])}>
               {CAMPAIGN_STATUS_LABEL[detail.status]}
             </span>
-            <span className="text-xs text-gray-400 dark:text-gray-500">
+            <span className="text-xs text-fg-muted">
               Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}{detail.limite ? ` · Limite ${detail.limite}` : ''}
             </span>
           </div>
 
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 py-2">
-              <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{detail.counts.SENT}</p>
-              <p className="text-[11px] text-gray-400 dark:text-gray-500">Enviadas</p>
+            <div className="rounded-lg bg-surface-hover py-2">
+              <p className="text-lg font-bold text-fg">{detail.counts.SENT}</p>
+              <p className="text-[11px] text-fg-muted">Enviadas</p>
             </div>
-            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 py-2">
-              <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{detail.counts.PENDING}</p>
-              <p className="text-[11px] text-gray-400 dark:text-gray-500">Pendentes</p>
+            <div className="rounded-lg bg-surface-hover py-2">
+              <p className="text-lg font-bold text-fg">{detail.counts.PENDING}</p>
+              <p className="text-[11px] text-fg-muted">Pendentes</p>
             </div>
-            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 py-2">
-              <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{detail.counts.FAILED}</p>
-              <p className="text-[11px] text-gray-400 dark:text-gray-500">Falharam</p>
+            <div className="rounded-lg bg-surface-hover py-2">
+              <p className="text-lg font-bold text-fg">{detail.counts.FAILED}</p>
+              <p className="text-[11px] text-fg-muted">Falharam</p>
             </div>
           </div>
 
-          <div className="max-h-96 overflow-y-auto border border-gray-100 dark:border-gray-800 rounded-lg">
+          <div className="max-h-96 overflow-y-auto border border-border rounded-lg">
             <table className="w-full">
-              <thead className="sticky top-0 bg-gray-50 dark:bg-gray-800">
+              <thead className="sticky top-0 bg-surface-hover">
                 <tr>
                   {['Nome', 'WhatsApp', 'Status', 'Mensagem'].map((h) => (
-                    <th key={h} className="text-left px-3 py-2 text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{h}</th>
+                    <th key={h} className="text-left px-3 py-2 text-[11px] font-semibold text-fg-muted uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {detail.recipients.map((r) => (
-                  <tr key={r.id} className="border-t border-gray-50 dark:border-gray-800">
-                    <td className="px-3 py-2 text-xs text-gray-800 dark:text-gray-200">{r.name}</td>
-                    <td className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{r.phone}</td>
+                  <tr key={r.id} className="border-t border-border">
+                    <td className="px-3 py-2 text-xs text-fg">{r.name}</td>
+                    <td className="px-3 py-2 text-xs text-fg-muted">{r.phone}</td>
                     <td className="px-3 py-2">
                       <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full', RECIPIENT_STATUS_COLOR[r.status])} title={r.error ?? undefined}>
                         {RECIPIENT_STATUS_LABEL[r.status]}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-xs text-gray-400 dark:text-gray-500 max-w-[240px] truncate" title={r.messageUsed ?? ''}>{r.messageUsed ?? '—'}</td>
+                    <td className="px-3 py-2 text-xs text-fg-muted max-w-[240px] truncate" title={r.messageUsed ?? ''}>{r.messageUsed ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -444,6 +447,29 @@ export default function CampanhaPage() {
   const [actingId, setActingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Campaign | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [prefill, setPrefill] = useState<CampaignPrefill | null>(null)
+
+  // Vindo da Prospecção: ?nichoId=&cidade=&status=&leads=. Filtros pré-preenchem o alvo;
+  // a seleção individual (leads) ainda não é suportada pela campanha.
+  useEffect(() => {
+    if (searchParams.size === 0) return
+    const status = searchParams.get('status')
+    const found: CampaignPrefill = {
+      targetStatus: PROSPECT_STATUS_OPTIONS.find((s) => s === status),
+      nichoId: searchParams.get('nichoId') || undefined,
+      cidade: searchParams.get('cidade') || undefined,
+    }
+    const applied = !!(found.targetStatus || found.nichoId || found.cidade)
+    if (applied) { setPrefill(found); setDuplicateFrom(null); setFormOpen(true) }
+    if (searchParams.get('leads')) {
+      toast(applied
+        ? 'Seleção individual ainda não é suportada. Campanha aberta com os filtros da Prospecção.'
+        : 'Seleção individual ainda não é suportada e não havia filtros a aplicar. Campanha aberta normalmente.', { id: 'prospeccao-campanha' })
+    }
+    setSearchParams({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function load() {
     try {
@@ -506,7 +532,7 @@ export default function CampanhaPage() {
     <SuperAdminLayout
       title="Campanha"
       subtitle="Disparo em massa de WhatsApp pra prospects, com variação de mensagem e delay entre envios"
-      action={<Button onClick={() => { setDuplicateFrom(null); setFormOpen(true) }}><Plus size={16} /> Nova campanha</Button>}
+      action={<Button onClick={() => { setDuplicateFrom(null); setPrefill(null); setFormOpen(true) }}><Plus size={16} /> Nova campanha</Button>}
     >
       <div className="flex flex-col gap-6">
         <WhatsAppConnectionCard />
@@ -514,7 +540,7 @@ export default function CampanhaPage() {
         {loading ? (
           <div className="flex justify-center py-16"><Spinner size="lg" /></div>
         ) : campaigns.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
+          <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted bg-surface rounded-xl border border-border">
             <Megaphone size={40} className="opacity-30" />
             <p className="text-sm">Nenhuma campanha criada ainda</p>
           </div>
@@ -523,11 +549,11 @@ export default function CampanhaPage() {
             {campaigns.map((c) => {
               const progress = c.counts.total > 0 ? Math.round(((c.counts.SENT + c.counts.FAILED) / c.counts.total) * 100) : 0
               return (
-                <div key={c.id} className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex flex-col gap-3">
+                <div key={c.id} className="bg-surface rounded-xl border border-border p-4 flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{c.name}</p>
-                      <p className="text-xs text-gray-400 dark:text-gray-500">
+                      <p className="font-semibold text-fg truncate">{c.name}</p>
+                      <p className="text-xs text-fg-muted">
                         Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
                       </p>
                     </div>
@@ -536,19 +562,19 @@ export default function CampanhaPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                  <div className="flex items-center gap-3 text-xs text-fg-muted">
                     <span className="inline-flex items-center gap-1"><Users size={12} /> {c.counts.total} destinatários</span>
                     <span className="inline-flex items-center gap-1"><Send size={12} /> {c.counts.SENT} enviadas</span>
-                    {c.counts.FAILED > 0 && <span className="inline-flex items-center gap-1 text-red-500"><XCircle size={12} /> {c.counts.FAILED} falharam</span>}
+                    {c.counts.FAILED > 0 && <span className="inline-flex items-center gap-1 text-tone-red-solid"><XCircle size={12} /> {c.counts.FAILED} falharam</span>}
                     {c.status === 'RUNNING' && <span className="inline-flex items-center gap-1"><Clock size={12} /> em andamento</span>}
                   </div>
 
-                  <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-surface-hover overflow-hidden">
                     <div className="h-full bg-orange-500 transition-all" style={{ width: `${progress}%` }} />
                   </div>
 
                   <div className="flex items-center justify-between gap-2 mt-1">
-                    <button onClick={() => setDetailId(c.id)} className="text-xs font-semibold text-orange-600 hover:text-orange-700">
+                    <button onClick={() => setDetailId(c.id)} className="text-xs font-semibold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300">
                       Ver detalhes
                     </button>
                     <div className="flex items-center gap-1.5">
@@ -564,14 +590,14 @@ export default function CampanhaPage() {
                       )}
                       <button
                         onClick={() => { setDuplicateFrom(c); setFormOpen(true) }}
-                        className="p-1.5 rounded-lg text-gray-300 hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
+                        className="p-1.5 rounded-lg text-fg-muted hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
                         title="Duplicar campanha"
                         aria-label={`Duplicar campanha ${c.name}`}
                       >
                         <Copy size={14} />
                       </button>
                       {c.status !== 'RUNNING' && (
-                        <button onClick={() => setDeleting(c)} className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors" title="Excluir campanha">
+                        <button onClick={() => setDeleting(c)} className="p-1.5 rounded-lg text-fg-muted hover:text-tone-red-solid hover:bg-tone-red-bg transition-colors" title="Excluir campanha">
                           <Trash2 size={14} />
                         </button>
                       )}
@@ -584,7 +610,7 @@ export default function CampanhaPage() {
         )}
       </div>
 
-      <NewCampaignModal open={formOpen} duplicateFrom={duplicateFrom} onClose={() => setFormOpen(false)} onCreated={load} />
+      <NewCampaignModal open={formOpen} duplicateFrom={duplicateFrom} prefill={prefill} onClose={() => setFormOpen(false)} onCreated={load} />
       <CampaignDetailModal campaignId={detailId} onClose={() => setDetailId(null)} />
       <ConfirmDialog
         open={!!deleting}

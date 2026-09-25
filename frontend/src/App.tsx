@@ -135,7 +135,7 @@ export default function App() {
         position="top-right"
         toastOptions={{
           duration: 3000,
-          style: { fontSize: '14px' },
+          style: { fontSize: '14px', background: 'rgb(var(--surface))', color: 'rgb(var(--fg))', border: '1px solid rgb(var(--border))' },
         }}
       />
       <Routes>

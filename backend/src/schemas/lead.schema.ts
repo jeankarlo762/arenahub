@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const STATUS_SITE = ['sem_nada', 'so_link_rede', 'redireciona_rede', 'site_proprio'] as const
+export const STATUS_SITE = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado', 'site_proprio', 'verificar'] as const
 // Ordem = ordem de exibição. A cadência da campanha avança nao_contatado -> contato_1 -> contato_2 ->
 // contato_3 -> sem_retorno; negociando/fechado/recusado são marcados à mão.
 export const STATUS_CONTATO = [
@@ -19,9 +19,16 @@ export const buscarLeadsSchema = z.object({
   cidades: z.string().trim().min(1, 'Informe ao menos uma cidade').max(300),
 })
 
+// Aceita um ou vários status separados por vírgula (?statusSite=sem_site,so_redes).
+const statusSiteFilterSchema = z
+  .string()
+  .optional()
+  .transform((v) => (v ? v.split(',') : undefined))
+  .refine((v) => !v || v.every((s) => (STATUS_SITE as readonly string[]).includes(s)), 'statusSite inválido')
+
 export const listLeadsQuerySchema = z.object({
   nichoId: z.string().min(1, 'nichoId obrigatório'),
-  statusSite: z.enum(STATUS_SITE).optional(),
+  statusSite: statusSiteFilterSchema,
   status: z.enum(STATUS_CONTATO).optional(),
   cidade: z.string().trim().min(1).optional(),
   responsavel: z.enum([...RESPONSAVEIS, 'nenhum']).optional(),

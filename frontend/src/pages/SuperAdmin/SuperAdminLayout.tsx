@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 
 interface NavItem { to: string; icon: typeof LayoutDashboard; label: string; end?: boolean }
 interface NavGroup { title?: string; items: NavItem[] }
@@ -170,13 +171,16 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
             <p className="text-xs text-gray-400 truncate">{user.email}</p>
           </div>
         )}
-        <button
-          onClick={handleLogout}
-          className="flex items-center gap-3 w-full px-2 py-2 rounded-lg text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
-        >
-          <LogOut size={18} className="shrink-0" />
-          <span>Sair</span>
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={handleLogout}
+            className="flex flex-1 items-center gap-3 px-2 py-2 rounded-lg text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
+          >
+            <LogOut size={18} className="shrink-0" />
+            <span>Sair</span>
+          </button>
+          <ThemeToggle onDark menuPlacement="top-left" />
+        </div>
       </div>
     </>
   )
@@ -191,7 +195,7 @@ export function SuperAdminLayout({ children, title, subtitle, action }: {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
-    <div className="min-h-screen flex bg-gray-50">
+    <div className="min-h-screen flex bg-background text-fg">
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex w-60 bg-gray-900 text-white flex-col fixed h-full z-30">
         <SidebarContent />
@@ -232,13 +236,14 @@ export function SuperAdminLayout({ children, title, subtitle, action }: {
             <span className="font-bold text-sm">ArenaHub</span>
             <span className="text-[10px] text-orange-400 font-medium">Super Admin</span>
           </div>
+          <div className="ml-auto"><ThemeToggle onDark /></div>
         </div>
 
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-6 lg:py-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 lg:mb-8">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{title}</h1>
-              {subtitle && <p className="text-sm text-gray-500 mt-1">{subtitle}</p>}
+              <h1 className="text-xl sm:text-2xl font-bold text-fg">{title}</h1>
+              {subtitle && <p className="text-sm text-fg-muted mt-1">{subtitle}</p>}
             </div>
             {action && <div className="shrink-0">{action}</div>}
           </div>
