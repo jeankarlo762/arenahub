@@ -1,20 +1,39 @@
-import { CalendarDays, Users, LayoutGrid, Repeat, Wallet, Receipt, Trophy, BarChart3 } from 'lucide-react';
+import {
+  CalendarDays,
+  Link2,
+  MessageCircle,
+  LayoutGrid,
+  Users,
+  Repeat,
+  Receipt,
+  Trophy,
+  Wallet,
+  BarChart3,
+  Globe,
+  ShieldCheck,
+} from 'lucide-react';
 import AnimatedSection from '../AnimatedSection';
 import { BRANDS } from '../../content';
-import { MONO, OperationCtas, OperationHead, OperationShell, ProductShot, IllustrativeTag } from './shared';
+import { DISPLAY, MONO, OperationCtas, OperationHead, OperationShell, ProductShot, IllustrativeTag } from './shared';
 
 const brand = BRANDS.find((b) => b.slug === 'arenahub')!;
 
 const FEATURES = [
-  { icon: CalendarDays, label: 'Agendamentos' },
-  { icon: Users, label: 'Clientes' },
-  { icon: LayoutGrid, label: 'Quadras' },
-  { icon: Repeat, label: 'Mensalistas' },
-  { icon: Wallet, label: 'Financeiro' },
-  { icon: Receipt, label: 'PDV / Comandas' },
-  { icon: Trophy, label: 'Torneios' },
-  { icon: BarChart3, label: 'Relatórios' },
+  { icon: CalendarDays, title: 'Agendamentos', text: 'Calendário por quadra, filtros, histórico com exportação em CSV e status de cada reserva. Sem conflito de horário.' },
+  { icon: Link2, title: 'Agendamento online', text: 'Link público em que o cliente reserva sozinho, sem app e sem criar conta, com disponibilidade em tempo real.' },
+  { icon: MessageCircle, title: 'WhatsApp automático', text: 'Confirmação enviada ao cliente assim que ele reserva, com mensagem personalizável e conexão por QR Code.' },
+  { icon: LayoutGrid, title: 'Quadras', text: 'Modalidade, preço por horário, duração do slot, foto, horários de funcionamento e ativação de cada quadra.' },
+  { icon: Users, title: 'Clientes', text: 'Cadastro automático ao agendar, com histórico de reservas, consumo no bar e total gasto.' },
+  { icon: Repeat, title: 'Mensalistas', text: 'Horário fixo, planos de mensal a anual, controle de mensalidades e alerta de atraso.' },
+  { icon: Receipt, title: 'Comandas e Bar', text: 'Produtos e categorias, comandas por cliente ou mesa e pagamentos parciais, integrados ao caixa.' },
+  { icon: Trophy, title: 'Torneios', text: 'Individual, duplas ou times, com chaveamento automático, bracket e Modo TV para o telão.' },
+  { icon: Wallet, title: 'Financeiro', text: 'Entradas e saídas por origem (quadras, bar, mensalistas), taxas por forma de pagamento e o que está pago ou pendente.' },
+  { icon: BarChart3, title: 'Relatórios', text: 'Receita diária, ocupação, faturamento por origem, ranking de produtos e mensalistas ativos.' },
+  { icon: Globe, title: 'Página da arena', text: 'Landing page própria da arena, com editor de conteúdo, e a marca (cor, logo e nome) da sua arena no sistema.' },
+  { icon: ShieldCheck, title: 'Acessos e auditoria', text: 'Perfis de administrador e operador, registro de todas as ações e dados isolados por arena, em conformidade com a LGPD.' },
 ];
+
+const EXTRAS = ['App instalável (PWA)', 'Modo claro e escuro', 'Suporte por tickets dentro da plataforma', 'Recuperação de senha por SMS'];
 
 const KPIS = [
   { label: 'Agendamentos hoje', value: '24' },
@@ -99,21 +118,6 @@ export default function ArenaSection() {
             headline={<>Gestão completa para <span style={{ color: brand.accent }}>arenas esportivas.</span></>}
             description="Centralize sua operação em uma única plataforma. Agendamentos, clientes, quadras, financeiro, mensalistas, torneios, comandas e gestão trabalhando juntos."
           />
-          <AnimatedSection delay={0.2}>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-3 mt-8">
-              {FEATURES.map((f) => (
-                <li key={f.label} className="flex items-center gap-2.5 gm-text text-sm">
-                  <span
-                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                    style={{ background: `${brand.accent}22`, color: brand.accent }}
-                  >
-                    <f.icon size={16} />
-                  </span>
-                  {f.label}
-                </li>
-              ))}
-            </ul>
-          </AnimatedSection>
           <OperationCtas
             brand={brand}
             primaryLabel="Conhecer MK ARENA"
@@ -133,6 +137,32 @@ export default function ArenaSection() {
           />
         </AnimatedSection>
       </div>
+
+      <AnimatedSection delay={0.05} className="mt-20">
+        <h3 className="text-2xl md:text-3xl font-black italic uppercase gm-text text-center" style={DISPLAY}>
+          Tudo o que a sua arena <span style={{ color: brand.accent }}>precisa em um só lugar.</span>
+        </h3>
+      </AnimatedSection>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-10">
+        {FEATURES.map((f, i) => (
+          <AnimatedSection key={f.title} delay={0.04 * (i % 3)}>
+            <div className="h-full rounded-2xl border gm-border gm-surface p-6">
+              <span className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${brand.accent}22`, color: brand.accent }}>
+                <f.icon size={20} />
+              </span>
+              <h4 className="gm-text font-black italic uppercase text-base mt-4" style={DISPLAY}>{f.title}</h4>
+              <p className="gm-text-70 text-sm mt-2 leading-relaxed">{f.text}</p>
+            </div>
+          </AnimatedSection>
+        ))}
+      </div>
+      <AnimatedSection delay={0.1}>
+        <ul className="flex flex-wrap justify-center gap-2.5 mt-8">
+          {EXTRAS.map((e) => (
+            <li key={e} className="text-xs gm-text px-3.5 py-2 rounded-full border gm-border gm-surface" style={MONO}>{e}</li>
+          ))}
+        </ul>
+      </AnimatedSection>
     </OperationShell>
   );
 }

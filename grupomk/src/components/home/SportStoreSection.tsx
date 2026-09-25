@@ -8,7 +8,6 @@ const brand = BRANDS.find((b) => b.slug === 'mk-sport-store')!;
 
 const MODALITIES = [
   { name: 'Beach Tennis', photo: '/sport/beach-tennis.jpg' },
-  { name: 'Tênis', photo: null },
   { name: 'Futevôlei', photo: '/sport/futevolei.jpg' },
   { name: 'Vôlei de Areia', photo: '/sport/volei-de-areia.jpg' },
 ];
@@ -38,25 +37,16 @@ export default function SportStoreSection() {
         description="Uma operação especializada no ecossistema esportivo, conectando atletas, arenas e produtos."
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mt-12">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4 mt-12">
         {MODALITIES.map((m, i) => (
           <AnimatedSection key={m.name} delay={0.07 * i}>
-            <div className="group relative aspect-[3/4] rounded-2xl overflow-hidden border gm-border-strong">
-              {m.photo ? (
-                <img
-                  src={m.photo}
-                  alt={m.name}
-                  loading="lazy"
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-              ) : (
-                <div
-                  className="absolute inset-0 flex items-center justify-center"
-                  style={{ background: `radial-gradient(circle at 50% 35%, ${brand.accent}44, #1C1C1E 70%)` }}
-                >
-                  <CircleDot size={64} strokeWidth={1.2} style={{ color: brand.accent }} />
-                </div>
-              )}
+            <div className="group relative aspect-[16/10] sm:aspect-[3/4] rounded-2xl overflow-hidden border gm-border-strong">
+              <img
+                src={m.photo}
+                alt={m.name}
+                loading="lazy"
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+              />
               <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(10,10,10,0.88) 8%, rgba(10,10,10,0.05) 60%)' }} />
               <div className="absolute left-0 right-0 bottom-0 p-4">
                 <span className="text-[10px] uppercase tracking-widest" style={{ ...MONO, color: brand.accent }}>

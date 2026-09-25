@@ -94,7 +94,7 @@ export default function HeroGroup() {
           </AnimatedSection>
           <AnimatedSection delay={0.08}>
             <h1 className="text-4xl sm:text-5xl font-black italic uppercase gm-text mt-5 leading-[1.05]" style={DISPLAY}>
-              Construímos tecnologia para empresas <span className="text-brand-red">operarem, venderem e crescerem.</span>
+              Construímos tecnologia para <span className="text-brand-red">arenas.</span>
             </h1>
           </AnimatedSection>
           <AnimatedSection delay={0.16}>
