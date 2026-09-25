@@ -15,10 +15,12 @@ function Pages() {
   switch (path) {
     case '/sobre':
       return <Sobre />;
+    case '/mk-arena':
     case '/arenahub':
       return <ArenaHub />;
     case '/mk-core':
       return <MkCore />;
+    case '/mk-growth':
     case '/mk-scale':
       return <MkScale />;
     case '/mk-sport-store':

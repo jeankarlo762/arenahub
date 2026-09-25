@@ -73,7 +73,7 @@ export default function BookingsPage() {
   const [filterStatus, setFilterStatus] = useState('')
   const [filterCustomer, setFilterCustomer] = useState('')
   const [debouncedFilterCustomer, setDebouncedFilterCustomer] = useState('')
-  const [filterSource, setFilterSource] = useState<'' | 'MANUAL' | 'PUBLIC'>('')
+  const [filterSource, setFilterSource] = useState<'' | 'MANUAL' | 'PUBLIC' | 'RENTAL'>('')
   // '' = todos · '__any__' = qualquer cupom · '__none__' = sem cupom · outro = código exato
   const [filterCoupon, setFilterCoupon] = useState('')
   const [coupons, setCoupons] = useState<Coupon[]>([])
@@ -96,7 +96,7 @@ export default function BookingsPage() {
   const [reportMinValue, setReportMinValue] = useState('')
   const [reportMaxValue, setReportMaxValue] = useState('')
   const [reportSearch, setReportSearch] = useState('')
-  const [reportSource, setReportSource] = useState<'' | 'MANUAL' | 'PUBLIC'>('')
+  const [reportSource, setReportSource] = useState<'' | 'MANUAL' | 'PUBLIC' | 'RENTAL'>('')
   const [reportStats, setReportStats] = useState<BookingStats | null>(null)
   const [reportLoading, setReportLoading] = useState(false)
 
@@ -153,7 +153,7 @@ export default function BookingsPage() {
   const loadReport = useCallback(async () => {
     setReportLoading(true)
     try {
-      const params: { startDate?: string; endDate?: string; minValue?: number; maxValue?: number; search?: string; source?: 'MANUAL' | 'PUBLIC' } = {}
+      const params: { startDate?: string; endDate?: string; minValue?: number; maxValue?: number; search?: string; source?: 'MANUAL' | 'PUBLIC' | 'RENTAL' } = {}
       if (reportStartDate) params.startDate = reportStartDate
       if (reportEndDate) params.endDate = reportEndDate
       if (reportMinValue) params.minValue = Number(reportMinValue)
@@ -204,6 +204,11 @@ export default function BookingsPage() {
         <div>
           <p className="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
             {b.customerName}
+            {b.source === 'RENTAL' && (
+              <span className="shrink-0 text-[10px] font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-1.5 py-0.5 rounded-full">
+                Mensalista
+              </span>
+            )}
             {b.source === 'PUBLIC' && (
               <span title="Agendado pelo link público" className="inline-flex shrink-0">
                 <Globe size={12} className="text-blue-500" />
@@ -348,12 +353,13 @@ export default function BookingsPage() {
             <Select
               label="Origem"
               options={[
-                { value: '', label: 'Manual + Online' },
+                { value: '', label: 'Todas as origens' },
                 { value: 'PUBLIC', label: 'Só online (link público)' },
                 { value: 'MANUAL', label: 'Só manual' },
+                { value: 'RENTAL', label: 'Só mensalistas' },
               ]}
               value={filterSource}
-              onChange={(e) => setFilterSource(e.target.value as '' | 'MANUAL' | 'PUBLIC')}
+              onChange={(e) => setFilterSource(e.target.value as '' | 'MANUAL' | 'PUBLIC' | 'RENTAL')}
               className="w-48"
             />
             <Select
@@ -400,7 +406,7 @@ export default function BookingsPage() {
                       : ' no total'}
                     {filterCourt ? ` · ${courts.find(c => c.id === filterCourt)?.name ?? ''}` : ''}
                     {filterStatus ? ` · ${statusOptions.find(s => s.value === filterStatus)?.label ?? ''}` : ''}
-                    {filterSource === 'PUBLIC' ? ' · online' : filterSource === 'MANUAL' ? ' · manual' : ''}
+                    {filterSource === 'PUBLIC' ? ' · online' : filterSource === 'MANUAL' ? ' · manual' : filterSource === 'RENTAL' ? ' · mensalistas' : ''}
                     {filterCoupon === '__any__' ? ' · com cupom' : filterCoupon === '__none__' ? ' · sem cupom' : filterCoupon ? ` · cupom ${filterCoupon}` : ''}
                   </p>
                 </div>
@@ -535,12 +541,13 @@ export default function BookingsPage() {
               <Select
                 label="Origem"
                 options={[
-                  { value: '', label: 'Manual + Público' },
+                  { value: '', label: 'Todas as origens' },
                   { value: 'MANUAL', label: 'Só manual' },
                   { value: 'PUBLIC', label: 'Só link público' },
+                  { value: 'RENTAL', label: 'Só mensalistas' },
                 ]}
                 value={reportSource}
-                onChange={(e) => setReportSource(e.target.value as '' | 'MANUAL' | 'PUBLIC')}
+                onChange={(e) => setReportSource(e.target.value as '' | 'MANUAL' | 'PUBLIC' | 'RENTAL')}
                 className="w-40"
               />
               <Button onClick={loadReport} loading={reportLoading}>Filtrar</Button>

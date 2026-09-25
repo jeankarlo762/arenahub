@@ -248,6 +248,16 @@ export async function getCourtAvailability(courtId: string, date: string, option
 
   const todayRentals = todayRentalsAll // sem mensalista público, nada libera automaticamente
 
+  // Datas do mensalista canceladas na agenda (ex.: feriado) voltam a ficar livres.
+  const releasedRentalSlots = new Set(
+    (
+      await prisma.booking.findMany({
+        where: { courtId, date: dateObj2, status: 'CANCELLED', rentalId: { not: null } },
+        select: { rentalId: true, startTime: true },
+      })
+    ).map((b) => `${b.rentalId}|${b.startTime}`),
+  )
+
   const slotsWithStatus = allSlots.map((slotStart) => {
     const slotStartMin = timeToMinutes(slotStart)
     const slotEndMin = slotStartMin + slotMinutes
@@ -274,7 +284,9 @@ export async function getCourtAvailability(courtId: string, date: string, option
         try {
           const rSlots: { startTime: string; endTime: string }[] = JSON.parse(r.slots)
           return rSlots.some(
-            (rs) => slotStartMin < timeToMinutes(rs.endTime) && slotEndMin > timeToMinutes(rs.startTime),
+            (rs) =>
+              !releasedRentalSlots.has(`${r.id}|${rs.startTime}`) &&
+              slotStartMin < timeToMinutes(rs.endTime) && slotEndMin > timeToMinutes(rs.startTime),
           )
         } catch {
           return false

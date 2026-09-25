@@ -3,7 +3,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import type { Booking } from '../../types/booking'
 import type { Court } from '../../types/court'
+import type { Rental } from '../../types/rental'
 import * as bookingsApi from '../../api/bookings.api'
+import * as rentalsApi from '../../api/rentals.api'
 import { toInputDate } from '../../utils/date'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -55,7 +57,9 @@ function timeToMinutes(t: string): number {
   return h * 60 + m
 }
 
-function doOverlap(a: Booking, b: Booking): boolean {
+type Timed = { startTime: string; endTime: string }
+
+function doOverlap(a: Timed, b: Timed): boolean {
   return (
     timeToMinutes(a.startTime) < timeToMinutes(b.endTime) &&
     timeToMinutes(a.endTime) > timeToMinutes(b.startTime)
@@ -63,27 +67,39 @@ function doOverlap(a: Booking, b: Booking): boolean {
 }
 
 // Assign column lanes to avoid visual overlap
-function layoutDay(bookings: Booking[]): { booking: Booking; col: number; cols: number }[] {
-  const sorted = [...bookings].sort(
+function layoutDay<T extends Timed>(items: T[]): { item: T; col: number; cols: number }[] {
+  const sorted = [...items].sort(
     (a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime),
   )
-  const lanes: Booking[][] = []
-  const assigned: { booking: Booking; col: number }[] = []
+  const lanes: T[][] = []
+  const assigned: { item: T; col: number }[] = []
 
-  for (const b of sorted) {
+  for (const it of sorted) {
     let col = 0
-    while (lanes[col]?.some((lb) => doOverlap(lb, b))) col++
+    while (lanes[col]?.some((lb) => doOverlap(lb, it))) col++
     if (!lanes[col]) lanes[col] = []
-    lanes[col].push(b)
-    assigned.push({ booking: b, col })
+    lanes[col].push(it)
+    assigned.push({ item: it, col })
   }
 
-  return assigned.map(({ booking, col }) => {
+  return assigned.map(({ item, col }) => {
     const maxCols = assigned
-      .filter(({ booking: b2 }) => doOverlap(booking, b2))
+      .filter(({ item: other }) => doOverlap(item, other))
       .reduce((m, { col: c }) => Math.max(m, c + 1), 1)
-    return { booking, col, cols: maxCols }
+    return { item, col, cols: maxCols }
   })
+}
+
+// Item da grade: um agendamento avulso ou uma ocorrência de mensalista naquele dia.
+interface CalItem {
+  key: string
+  courtId: string
+  courtName: string
+  startTime: string
+  endTime: string
+  title: string
+  isRental: boolean
+  booking?: Booking
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -96,6 +112,7 @@ interface Props {
 export function BookingsCalendar({ courts, onBookingClick }: Props) {
   const [monday, setMonday] = useState(() => getMonday(new Date()))
   const [bookings, setBookings] = useState<Booking[]>([])
+  const [rentals, setRentals] = useState<Rental[]>([])
   const [loading, setLoading] = useState(false)
   const [isDark, setIsDark] = useState(false)
 
@@ -126,11 +143,16 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await bookingsApi.listBookings({
-        startDate: toInputDate(monday),
-        endDate: toInputDate(addDays(monday, 6)),
-      })
+      const [data, activeRentals] = await Promise.all([
+        bookingsApi.listBookings({
+          startDate: toInputDate(monday),
+          endDate: toInputDate(addDays(monday, 6)),
+        }),
+        // Mensalistas ativos: falha ao carregar não pode esconder os agendamentos.
+        rentalsApi.listRentals({ active: true }).catch(() => [] as Rental[]),
+      ])
       setBookings(data)
+      setRentals(activeRentals)
     } finally {
       setLoading(false)
     }
@@ -138,14 +160,57 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
 
   useEffect(() => { load() }, [load])
 
-  function bookingsForDay(day: Date): Booking[] {
+  const courtIds = useMemo(() => new Set(courts.map((c) => c.id)), [courts])
+
+  // Agendamentos do dia + as ocorrências dos mensalistas ativos que caem nele
+  // (dia da semana, período início/fim e quadra de cada configuração).
+  function itemsForDay(day: Date): CalItem[] {
     const key = toInputDate(day)
-    return bookings.filter((b) => {
-      if (b.status === 'CANCELLED') return false
-      // b.date is an ISO string; just compare the date portion
-      const bDate = b.date.slice(0, 10)
-      return bDate === key
-    })
+    const weekday = day.getDay()
+
+    const dayBookings = bookings.filter((b) => b.date.slice(0, 10) === key)
+    // Ocorrências de mensalista já geradas na agenda (inclusive as canceladas: data liberada).
+    const generated = new Set(
+      dayBookings.filter((b) => b.rentalId).map((b) => `${b.rentalId}|${b.startTime}`),
+    )
+
+    const bookingItems: CalItem[] = dayBookings
+      .filter((b) => b.status !== 'CANCELLED')
+      .map((b) => ({
+        key: b.id,
+        courtId: b.courtId,
+        courtName: b.court?.name ?? '—',
+        startTime: b.startTime,
+        endTime: b.endTime,
+        title: b.customerName,
+        isRental: b.source === 'RENTAL',
+        booking: b,
+      }))
+
+    const rentalItems: CalItem[] = rentals
+      .filter(
+        (r) =>
+          r.active &&
+          r.courtId &&
+          courtIds.has(r.courtId) &&
+          r.weekdays.includes(weekday) &&
+          r.startDate.slice(0, 10) <= key &&
+          (!r.endDate || r.endDate.slice(0, 10) >= key),
+      )
+      .flatMap((r) =>
+        // Só desenha o bloqueio virtual onde a agenda ainda não tem a ocorrência (além do horizonte gerado).
+        r.slots.filter((slot) => !generated.has(`${r.id}|${slot.startTime}`)).map((slot, i) => ({
+          key: `rental-${r.id}-${i}`,
+          courtId: r.courtId as string,
+          courtName: r.court?.name ?? '—',
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          title: r.clientName,
+          isRental: true,
+        })),
+      )
+
+    return [...bookingItems, ...rentalItems]
   }
 
   const weekLabel = `${days[0].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${days[6].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}`
@@ -180,6 +245,10 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
 
         {/* Court legend */}
         <div className="ml-auto flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-sm border border-dashed border-gray-400" />
+            <span className="text-xs text-gray-600 dark:text-gray-400">Mensalista</span>
+          </div>
           {courts.map((court) => {
             const colorSet = courtColorMap.get(court.id)
             const borderColor = colorSet?.light.border
@@ -245,7 +314,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
             {/* Day columns */}
             {days.map((day, di) => {
               const isToday = toInputDate(day) === todayStr
-              const laid = layoutDay(bookingsForDay(day))
+              const laid = layoutDay(itemsForDay(day))
 
               return (
                 <div
@@ -269,33 +338,39 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                     />
                   ))}
 
-                  {/* Bookings */}
-                  {laid.map(({ booking, col, cols }) => {
-                    const startMin = timeToMinutes(booking.startTime)
-                    const endMin = timeToMinutes(booking.endTime)
+                  {/* Agendamentos e mensalistas */}
+                  {laid.map(({ item, col, cols }) => {
+                    const startMin = timeToMinutes(item.startTime)
+                    const endMin = timeToMinutes(item.endTime)
                     const top = Math.max(0, (startMin - START_HOUR * 60) / 60 * HOUR_HEIGHT) + 1
                     const height = Math.max((endMin - startMin) / 60 * HOUR_HEIGHT - 2, 20)
                     const left = `calc(${(col / cols) * 100}% + 2px)`
                     const width = `calc(${100 / cols}% - 4px)`
-                    const colorSet = courtColorMap.get(booking.courtId)
+                    const colorSet = courtColorMap.get(item.courtId)
                     const color = isDark
                       ? (colorSet?.dark ?? COURT_COLORS_DARK[0])
                       : (colorSet?.light ?? COURT_COLORS[0])
                     const isShort = height < 38
-                    const isNoShow = booking.status === 'NO_SHOW'
+                    const isRental = item.isRental
+                    const isNoShow = item.booking?.status === 'NO_SHOW'
+                    const title = isRental ? `Mensalista · ${item.title}` : item.title
 
                     return (
                       <button
-                        key={booking.id}
-                        onClick={() => onBookingClick(booking)}
-                        className={`absolute rounded-md overflow-hidden text-left transition-opacity hover:opacity-80 focus:outline-none ${isNoShow ? 'opacity-50' : ''}`}
+                        key={item.key}
+                        onClick={item.booking ? () => onBookingClick(item.booking as Booking) : undefined}
+                        title={isRental ? `Mensalista: ${item.title} · ${item.startTime}–${item.endTime} · ${item.courtName}` : undefined}
+                        className={`absolute rounded-md overflow-hidden text-left transition-opacity focus:outline-none ${item.booking ? 'hover:opacity-80' : 'cursor-default'} ${isNoShow ? 'opacity-50' : ''}`}
                         style={{
                           top,
                           height,
                           left,
                           width,
                           backgroundColor: color.bg,
-                          borderLeft: `3px solid ${color.border}`,
+                          borderLeft: `3px ${isRental ? 'dashed' : 'solid'} ${color.border}`,
+                          ...(isRental && {
+                            backgroundImage: `repeating-linear-gradient(45deg, transparent 0 6px, ${color.border}22 6px 12px)`,
+                          }),
                         }}
                       >
                         <div className="px-1.5 py-0.5 h-full flex flex-col justify-center">
@@ -303,16 +378,14 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                             className={`text-[11px] font-semibold leading-tight truncate ${isNoShow ? 'line-through' : ''}`}
                             style={{ color: color.text }}
                           >
-                            {isShort
-                              ? `${booking.startTime} ${booking.customerName}`
-                              : booking.customerName}
+                            {isShort ? `${item.startTime} ${title}` : title}
                           </p>
                           {!isShort && (
                             <p
                               className="text-[10px] leading-tight truncate opacity-80"
                               style={{ color: color.text }}
                             >
-                              {booking.startTime}–{booking.endTime} · {booking.court?.name ?? '—'}
+                              {item.startTime}–{item.endTime} · {item.courtName}
                             </p>
                           )}
                         </div>

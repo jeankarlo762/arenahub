@@ -9,14 +9,14 @@ export default function Results() {
   const { theme } = useTheme();
 
   return (
-    <section className="gm-themed py-24 border-t gm-border" style={{ background: 'var(--gm-bg)' }}>
+    <section id="cases" className="gm-themed py-24 border-t gm-border" style={{ background: 'var(--gm-bg)' }}>
       <div className="max-w-6xl mx-auto px-4 md:px-6">
         <AnimatedSection className="text-center mb-14">
           <span
             className="text-xs text-brand-red uppercase tracking-widest"
             style={{ fontFamily: '"JetBrains Mono", monospace' }}
           >
-            // RESULTADOS
+            // CASES & RESULTADOS
           </span>
           <h2
             className="text-4xl md:text-5xl font-black italic uppercase gm-text mt-4 leading-tight"

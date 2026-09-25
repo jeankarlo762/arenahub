@@ -234,6 +234,18 @@ export async function createBooking(input: CreateBookingInput) {
 export async function updateBooking(id: string, input: UpdateBookingInput) {
   const existing = await getBooking(id)
 
+  // Ocorrência de mensalista: quadra/data/horário/valor vêm do cadastro do mensalista.
+  if (
+    existing.source === 'RENTAL' && existing.rentalId &&
+    (input.courtId !== undefined || input.date !== undefined || input.startTime !== undefined ||
+      input.endTime !== undefined || input.totalPrice !== undefined)
+  ) {
+    throw Object.assign(
+      new Error('Este agendamento vem de um mensalista: altere no cadastro do mensalista ou cancele só esta data'),
+      { statusCode: 409 },
+    )
+  }
+
   try {
     return await prisma.$transaction(async (tx) => {
       let premiumUpdate: { premium: boolean; periodLabel: string | null } | undefined
@@ -351,6 +363,13 @@ export async function updateBookingStatus(id: string, status: string) {
 
 export async function createPayment(bookingId: string, input: CreatePaymentInput) {
   const booking = await getBooking(bookingId)
+
+  if (booking.source === 'RENTAL') {
+    throw Object.assign(
+      new Error('Agendamento de mensalista: o pagamento é registrado na mensalidade (Mensalistas)'),
+      { statusCode: 409 },
+    )
+  }
 
   if (booking.payment) {
     throw Object.assign(new Error('Pagamento já registrado para este agendamento'), { statusCode: 409 })
@@ -472,7 +491,14 @@ export async function updatePayment(bookingId: string, input: UpdatePaymentInput
 // Exclusão definitiva (restrita a admins na rota) — remove o Payment vinculado
 // primeiro porque ele tem FK obrigatória para Booking.
 export async function deleteBooking(id: string) {
-  await getBooking(id)
+  const booking = await getBooking(id)
+  // Excluir uma ocorrência viva faria a agenda recriá-la; cancelar mantém o histórico.
+  if (booking.source === 'RENTAL' && booking.rentalId) {
+    throw Object.assign(
+      new Error('Agendamento de mensalista não pode ser excluído: cancele esta data ou ajuste o mensalista'),
+      { statusCode: 409 },
+    )
+  }
   return prisma.$transaction(async (tx) => {
     await tx.payment.deleteMany({ where: { bookingId: id } })
     await tx.booking.delete({ where: { id } })

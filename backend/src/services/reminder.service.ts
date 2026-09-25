@@ -21,6 +21,7 @@ async function runReminderCheck(): Promise<void> {
   const bookings = await prisma.booking.findMany({
     where: {
       status: 'CONFIRMED',
+      source: { not: 'RENTAL' }, // mensalista não recebe pedido de confirmação a cada semana
       reminderSentAt: null,
       date: { gte: from, lt: to },
     },

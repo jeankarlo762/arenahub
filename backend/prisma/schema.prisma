@@ -290,7 +290,10 @@ model Booking {
   endTime       String
   totalPrice     Decimal
   status         String    @default("CONFIRMED")
+  // MANUAL | PUBLIC | RENTAL (ocorrência gerada a partir de um mensalista)
   source         String    @default("MANUAL")
+  rentalId       String?
+  rental         Rental?   @relation(fields: [rentalId], references: [id], onDelete: SetNull)
   // Marcado quando o horário reservado cai em uma faixa de horário nobre
   // (TimePeriod.premium) — identifica o agendamento na agenda e nos relatórios.
   premium        Boolean   @default(false)
@@ -308,6 +311,7 @@ model Booking {
   @@index([tenantId])
   @@index([tenantId, courtId, date])
   @@index([unitId])
+  @@index([rentalId])
 }
 
 // method: CASH | CREDIT_CARD | DEBIT_CARD | PIX | TRANSFER
@@ -519,6 +523,8 @@ model Rental {
   active           Boolean         @default(true)
   source           String          @default("MANUAL")
   payments         RentalPayment[]
+  // Ocorrências geradas na agenda (Booking.source = RENTAL) — ver rental-booking.service.ts
+  bookings         Booking[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 

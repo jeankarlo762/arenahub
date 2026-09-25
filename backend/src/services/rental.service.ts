@@ -1,6 +1,8 @@
 import { prisma, Db } from '../config/database'
 import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
-import { timesOverlap } from '../utils/date'
+import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { getDayHours } from './business-hours.service'
+import { syncRentalBookings, removeFutureRentalBookings } from './rental-booking.service'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 
 export async function listRentals(filters: {
@@ -62,19 +64,27 @@ function countWeekdayOccurrences(weekday: number, start: Date, end: Date): numbe
   return count
 }
 
-async function generateRentalPayments(
-  rentalId: string,
-  input: {
-    weekdays: number[]
-    slots: { price: number }[]
-    startDate: string
-    endDate?: string
-    paymentDay?: number | null
-    paymentFrequency?: string | null
-  },
-  db: Db = prisma,
-) {
-  if (input.weekdays.length === 0) return
+export interface RentalPaymentInput {
+  weekdays: number[]
+  slots: { price: number }[]
+  startDate: string
+  endDate?: string
+  paymentDay?: number | null
+  paymentFrequency?: string | null
+}
+
+export interface PlannedRentalPayment {
+  dueDate: Date
+  amount: number
+  periodStart: Date
+  periodEnd: Date
+}
+
+// Cobranças que o cadastro do mensalista gera (uma por mês, ou uma por dia de
+// uso no plano diário). A soma dos valores bate com o "Valor total" do
+// cadastro (ocorrências × valor do horário) — é o que alimenta o Financeiro.
+export function computeRentalPayments(input: RentalPaymentInput): PlannedRentalPayment[] {
+  if (input.weekdays.length === 0) return []
 
   const slotRevenue = input.slots.reduce((s, sl) => s + (sl.price || 0), 0)
   const startDate = new Date(input.startDate + 'T00:00:00')
@@ -87,7 +97,7 @@ async function generateRentalPayments(
   // protege — usado pelo agendador de liberação automática (mensalista
   // público) pra saber se a próxima ocorrência ainda está coberta por uma
   // cobrança paga.
-  const payments: { dueDate: Date; amount: number; periodStart: Date; periodEnd: Date }[] = []
+  const payments: PlannedRentalPayment[] = []
 
   if (frequency === 'DAILY') {
     const cur = new Date(startDate)
@@ -98,7 +108,7 @@ async function generateRentalPayments(
       cur.setDate(cur.getDate() + 1)
     }
   } else {
-    // MONTHLY — one payment per calendar month, dueDate always >= startDate
+    // MONTHLY — uma cobrança por mês do calendário
     const cur = new Date(startDate.getFullYear(), startDate.getMonth(), 1)
     while (cur <= endDate) {
       const monthEnd = new Date(cur.getFullYear(), cur.getMonth() + 1, 0)
@@ -112,17 +122,24 @@ async function generateRentalPayments(
 
       const dueDay = input.paymentDay ?? 1
       const cappedDay = Math.min(dueDay, monthEnd.getDate())
-      const dueDate = new Date(cur.getFullYear(), cur.getMonth(), cappedDay)
+      let dueDate = new Date(cur.getFullYear(), cur.getMonth(), cappedDay)
 
-      // Only add payment if dueDate is on or after startDate
-      if (dueDate >= startDate) {
-        payments.push({ dueDate, amount: monthAmount, periodStart: effectiveStart, periodEnd: effectiveEnd })
-      }
+      // Primeiro mês parcial: se o dia de pagamento já passou antes do início,
+      // a cobrança vence no próprio dia de início — antes ela era descartada e
+      // o mês inicial nunca entrava no Financeiro.
+      if (dueDate < startDate) dueDate = new Date(startDate)
+
+      payments.push({ dueDate, amount: monthAmount, periodStart: effectiveStart, periodEnd: effectiveEnd })
 
       cur.setMonth(cur.getMonth() + 1)
     }
   }
 
+  return payments
+}
+
+async function generateRentalPayments(rentalId: string, input: RentalPaymentInput, db: Db = prisma) {
+  const payments = computeRentalPayments(input)
   if (payments.length > 0) {
     await db.rentalPayment.createMany({
       data: payments.map((p) => ({
@@ -157,6 +174,13 @@ export async function hasBlockingRentalConflict(
     select: { id: true, weekdays: true, slots: true },
   })
 
+  // Datas do mensalista canceladas na agenda (ex.: feriado) ficam livres pra outros clientes.
+  const released = await db.booking.findMany({
+    where: { courtId, date, status: 'CANCELLED', rentalId: { not: null } },
+    select: { rentalId: true, startTime: true },
+  })
+  const releasedKeys = new Set(released.map((b) => `${b.rentalId}|${b.startTime}`))
+
   return rentals.some((r) => {
     let wds: number[] = []
     let rSlots: { startTime: string; endTime: string }[] = []
@@ -167,7 +191,9 @@ export async function hasBlockingRentalConflict(
       return false
     }
     if (!wds.includes(dayOfWeek)) return false
-    return rSlots.some((rs) => timesOverlap(startTime, endTime, rs.startTime, rs.endTime))
+    return rSlots.some(
+      (rs) => !releasedKeys.has(`${r.id}|${rs.startTime}`) && timesOverlap(startTime, endTime, rs.startTime, rs.endTime),
+    )
   })
 }
 
@@ -209,6 +235,86 @@ async function assertNoRentalConflict(
   }
 }
 
+const WEEKDAY_NAMES = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
+
+function badRequest(message: string) {
+  return Object.assign(new Error(message), { statusCode: 400 })
+}
+
+// O mensalista precisa caber no calendário da quadra: dias em que ela funciona
+// e dentro do horário de funcionamento — mesma regra do createBooking. Um
+// mensalista diário (7 dias) não é barrado nos dias fechados; lá o horário
+// simplesmente não é usado.
+async function assertRentalFitsCalendar(
+  courtId: string,
+  weekdays: number[],
+  slots: { startTime: string; endTime: string }[],
+) {
+  const court = await prisma.court.findFirst({ where: { id: courtId, deletedAt: null } })
+  if (!court) return
+  const allWeek = new Set(weekdays).size === 7
+
+  for (const wd of [...new Set(weekdays)].sort()) {
+    const hours = await getDayHours(court.tenantId, wd, court.enabledShiftKeys, court.enabledWeekdays)
+    if (!hours.active) {
+      if (allWeek) continue
+      throw badRequest(`A quadra "${court.name}" não funciona ${wd === 0 || wd === 6 ? 'no' : 'na'} ${WEEKDAY_NAMES[wd]}`)
+    }
+    const open = timeToMinutes(hours.openTime)
+    const close = closingTimeToMinutes(hours.closeTime)
+    for (const s of slots) {
+      if (timeToMinutes(s.startTime) < open || closingTimeToMinutes(s.endTime) > close) {
+        throw badRequest(
+          `O horário ${s.startTime}–${s.endTime} fica fora do funcionamento da quadra \"${court.name}\" (${WEEKDAY_NAMES[wd]}: ${hours.openTime}–${hours.closeTime})`,
+        )
+      }
+    }
+  }
+}
+
+// Agendamentos avulsos já marcados (de hoje em diante, dentro do período do
+// mensalista) que caem num dia/horário dele — sem isso, o mesmo horário
+// ficaria duplicado no calendário.
+async function assertNoBookingConflict(
+  courtId: string,
+  weekdays: number[],
+  slots: { startTime: string; endTime: string }[],
+  startDate: Date,
+  endDate: Date | null,
+  excludeRentalId?: string,
+) {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const from = startDate > today ? startDate : today
+
+  const bookings = await prisma.booking.findMany({
+    where: {
+      courtId,
+      status: { in: ['CONFIRMED', 'COMPLETED'] },
+      date: { gte: from, ...(endDate ? { lte: endDate } : {}) },
+    },
+    select: { date: true, startTime: true, endTime: true, customerName: true, rentalId: true },
+    orderBy: { date: 'asc' },
+  })
+
+  const conflicts = bookings.filter(
+    (b) =>
+      (!excludeRentalId || b.rentalId !== excludeRentalId) &&
+      weekdays.includes(b.date.getDay()) &&
+      slots.some((s) => timesOverlap(s.startTime, s.endTime, b.startTime, b.endTime)),
+  )
+  if (conflicts.length === 0) return
+
+  const fmt = (b: (typeof conflicts)[number]) =>
+    `${String(b.date.getDate()).padStart(2, '0')}/${String(b.date.getMonth() + 1).padStart(2, '0')} ${b.startTime} (${b.customerName})`
+  const shown = conflicts.slice(0, 3).map(fmt).join(', ')
+  const more = conflicts.length > 3 ? ` e mais ${conflicts.length - 3}` : ''
+  throw Object.assign(
+    new Error(`Já existem ${conflicts.length} agendamento(s) neste dia/horário: ${shown}${more}. Cancele-os ou ajuste o mensalista.`),
+    { statusCode: 409 },
+  )
+}
+
 export async function createRental(input: CreateRentalInput) {
   if (input.courtId) {
     const court = await prisma.court.findFirst({ where: { id: input.courtId, deletedAt: null } })
@@ -220,6 +326,12 @@ export async function createRental(input: CreateRentalInput) {
   }
   if (input.courtId) {
     await assertNoRentalConflict(input.courtId, input.weekdays, input.slots)
+    await assertRentalFitsCalendar(input.courtId, input.weekdays, input.slots)
+    await assertNoBookingConflict(
+      input.courtId, input.weekdays, input.slots,
+      new Date(input.startDate + 'T00:00:00'),
+      input.endDate ? new Date(input.endDate + 'T00:00:00') : null,
+    )
   }
 
   return prisma.$transaction(async (tx) => {
@@ -248,6 +360,10 @@ export async function createRental(input: CreateRentalInput) {
     await generateRentalPayments(rental.id, input, tx)
 
     return rental
+  }).then(async (rental) => {
+    // Gera as ocorrências na agenda; falha aqui não desfaz o cadastro (o agendador refaz).
+    await syncRentalBookings(rental.id).catch((err) => console.error('[Mensalistas] Erro ao gerar agenda:', err))
+    return rental
   })
 }
 
@@ -268,6 +384,22 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
     const weekdays = input.weekdays ?? JSON.parse(existing.weekdays)
     const slots = input.slots ?? JSON.parse(existing.slots)
     await assertNoRentalConflict(targetCourtId, weekdays, slots, id)
+    await assertRentalFitsCalendar(targetCourtId, weekdays, slots)
+  }
+
+  // Mudou onde/quando o mensalista ocupa o calendário: reconfere contra os agendamentos já marcados.
+  const changesCalendar = input.courtId !== undefined || input.weekdays || input.slots || input.startDate || input.endDate !== undefined
+  const willBeActive = input.active !== undefined ? input.active : existing.active
+  if (targetCourtId && willBeActive && (changesCalendar || input.active === true)) {
+    const endDate = input.endDate !== undefined ? input.endDate : existing.endDate?.toISOString().slice(0, 10)
+    await assertNoBookingConflict(
+      targetCourtId,
+      input.weekdays ?? JSON.parse(existing.weekdays),
+      input.slots ?? JSON.parse(existing.slots),
+      input.startDate ? new Date(input.startDate + 'T00:00:00') : existing.startDate,
+      endDate ? new Date(endDate + 'T00:00:00') : null,
+      id,
+    )
   }
 
   const updated = await prisma.rental.update({
@@ -315,6 +447,9 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
     })
   }
 
+  // Dia/horário/valor/período/ativo mudaram: a agenda acompanha o cadastro.
+  await syncRentalBookings(id).catch((err) => console.error('[Mensalistas] Erro ao atualizar agenda:', err))
+
   return updated
 }
 
@@ -326,6 +461,7 @@ export async function deleteRental(id: string) {
       new Error('Locação com pagamentos registrados não pode ser excluída. Desative-a.'),
       { statusCode: 409 },
     )
+  await removeFutureRentalBookings(id)
   return prisma.rental.delete({ where: { id } })
 }
 
@@ -378,6 +514,8 @@ export async function toggleRentalPayment(paymentId: string, paid: boolean) {
       await prisma.rental.update({ where: { id: updated.rentalId }, data: { active: true } })
     }
   }
+  // active pode ter mudado (quitou tudo / reabriu): reflete na agenda.
+  await syncRentalBookings(updated.rentalId).catch((err) => console.error('[Mensalistas] Erro ao atualizar agenda:', err))
 
   return updated
 }

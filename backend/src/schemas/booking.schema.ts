@@ -48,7 +48,7 @@ export const bookingFiltersSchema = z.object({
   customerPhone: z.string().optional(),
   search: z.string().optional(),
   status: z.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']).optional(),
-  source: z.enum(['MANUAL', 'PUBLIC']).optional(),
+  source: z.enum(['MANUAL', 'PUBLIC', 'RENTAL']).optional(),
   // Cupom específico (código exato) ou "algum cupom" (true) / "nenhum" (false).
   couponCode: z.string().optional(),
   hasCoupon: z.enum(['true', 'false']).optional(),
@@ -62,7 +62,7 @@ export const bookingReportFiltersSchema = z.object({
   minValue: z.coerce.number().min(0).optional(),
   maxValue: z.coerce.number().min(0).optional(),
   search: z.string().optional(),
-  source: z.enum(['MANUAL', 'PUBLIC']).optional(),
+  source: z.enum(['MANUAL', 'PUBLIC', 'RENTAL']).optional(),
 })
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>
