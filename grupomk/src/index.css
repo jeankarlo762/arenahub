@@ -24,10 +24,10 @@
   --gm-border-strong: rgba(255, 255, 255, 0.15);
   --gm-border-soft: rgba(255, 255, 255, 0.05);
   --gm-text: #F8F8F8;
-  --gm-text-70: rgba(248, 248, 248, 0.7);
-  --gm-text-60: rgba(248, 248, 248, 0.6);
-  --gm-text-40: rgba(248, 248, 248, 0.4);
-  --gm-text-30: rgba(248, 248, 248, 0.3);
+  --gm-text-70: #F8F8F8;
+  --gm-text-60: #F8F8F8;
+  --gm-text-40: #F8F8F8;
+  --gm-text-30: #F8F8F8;
   --gm-navbar-bg: rgba(10, 10, 10, 0.9);
 }
 
@@ -40,10 +40,10 @@
   --gm-border-strong: rgba(10, 10, 10, 0.18);
   --gm-border-soft: rgba(10, 10, 10, 0.08);
   --gm-text: #0A0A0A;
-  --gm-text-70: rgba(10, 10, 10, 0.7);
-  --gm-text-60: rgba(10, 10, 10, 0.6);
-  --gm-text-40: rgba(10, 10, 10, 0.45);
-  --gm-text-30: rgba(10, 10, 10, 0.35);
+  --gm-text-70: #0A0A0A;
+  --gm-text-60: #0A0A0A;
+  --gm-text-40: #0A0A0A;
+  --gm-text-30: #0A0A0A;
   --gm-navbar-bg: rgba(248, 248, 248, 0.9);
 }
 
