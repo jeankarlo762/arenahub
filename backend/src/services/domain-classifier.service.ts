@@ -1,5 +1,5 @@
 import { getDomain } from 'tldts'
-import { BLOCKED_DOMAINS, GENERIC_TRAVEL_TERMS } from '../config/site-blocklist'
+import { BLOCKED_DOMAINS, GENERIC_TRAVEL_TERMS, INSTITUTIONAL_DOMAINS, UF_SIGLAS } from '../config/site-blocklist'
 
 // Classifica um domínio em uma das 4 categorias da presença digital. Puro e
 // testável — sem I/O. As listas são configuráveis (arrays exportados).
@@ -131,4 +131,38 @@ export function domainRelatesToBusiness(hostname: string, name: string, handle?:
 export function looksLikeAggregator(hostname: string, name: string, handle?: string | null): boolean {
   const slug = slugOf(hostname)
   return GENERIC_TRAVEL_TERMS.some((t) => slug.includes(t)) && !domainRelatesToBusiness(hostname, name, handle)
+}
+
+export function isInstitutionalDomain(hostname: string): boolean {
+  return matchesList(normalizeHost(hostname), INSTITUTIONAL_DOMAINS)
+}
+
+function hostnameOf(urlOrHost: string): string | null {
+  try {
+    return new URL(/^https?:\/\//i.test(urlOrHost.trim()) ? urlOrHost.trim() : `https://${urlOrHost.trim()}`).hostname
+  } catch {
+    return null
+  }
+}
+
+// Mesmo site? Compara o domínio registrável (eTLD+1), ignorando protocolo, www e subdomínio.
+export function sameRegistrableDomain(a: string | null | undefined, b: string | null | undefined): boolean {
+  const ha = a ? hostnameOf(a) : null
+  const hb = b ? hostnameOf(b) : null
+  return !!ha && !!hb && registrableDomain(ha) === registrableDomain(hb)
+}
+
+// Sigla de outro estado como rótulo do domínio (ex.: "santaterezinha.mt.gov.br" para um lead de SC).
+export function hasOtherStateLabel(hostname: string, ownUf: string | null): boolean {
+  if (!ownUf) return false
+  const labels = normalizeHost(hostname).split('.')
+  return labels.slice(1, -1).some((l) => UF_SIGLAS.includes(l) && l !== ownUf.toLowerCase())
+}
+
+// Sigla de outro estado colada à cidade no domínio (ex.: "pousadalagunapb.com.br" em Laguna/SC).
+export function isCityGluedToOtherState(hostname: string, city: string | null, ownUf: string | null): boolean {
+  const c = (city ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (!ownUf || c.length < 3) return false
+  const slug = slugOf(hostname)
+  return UF_SIGLAS.some((uf) => uf !== ownUf.toLowerCase() && slug.endsWith(`${c}${uf}`))
 }

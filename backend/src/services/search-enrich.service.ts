@@ -3,7 +3,8 @@
 // extração é pura (testável com resposta mockada).
 import { env } from '../config/env'
 import type { AddressComponent } from './places.service'
-import { classifyDomain, domainRelatesToBusiness, isBlockedDomain, isSocialHost, looksLikeAggregator, normalizeNameTokens, registrableDomain } from './domain-classifier.service'
+import { classifyDomain, isBlockedDomain, isInstitutionalDomain, isSocialHost, looksLikeAggregator, normalizeNameTokens, registrableDomain } from './domain-classifier.service'
+import { nameHasCity, rejectFoundSite } from './found-site-rules.service'
 import { classifySite, extractInstagramHandle, isInstagramHost } from './site-kind.service'
 
 export interface SearchResult {
@@ -73,7 +74,7 @@ function isOwnDomain(link: string, leadName: string, handle?: string | null): bo
   } catch {
     return false
   }
-  if (isBlockedDomain(host) || isSocialHost(host) || looksLikeAggregator(host, leadName, handle)) return false
+  if (isBlockedDomain(host) || isInstitutionalDomain(host) || isSocialHost(host) || looksLikeAggregator(host, leadName, handle)) return false
   return classifySite(link).kind === 'site_proprio' && classifyDomain(host) === 'candidato'
 }
 
@@ -143,12 +144,6 @@ function stateAbbr(state: string | null): string | null {
   const st = fold(state ?? '').trim()
   if (STATES[st]) return st
   return Object.keys(STATES).find((k) => STATES[k] === st) ?? null
-}
-
-// O nome do negócio contém a cidade (ex.: "Pousada Laguna" em Laguna): a cidade não prova localização.
-function nameHasCity(leadName: string, city: string | null): boolean {
-  const c = fold(city ?? '').trim()
-  return c.length >= 3 && hasWord(fold(leadName), c)
 }
 
 // Menção a OUTRO estado no conteúdo ("Paraíba", "Laguna - PB") ou grudado à cidade no domínio (lagunapb).
@@ -225,7 +220,7 @@ export function extractFromResults(results: SearchResult[], leadName: string, lo
 
   // Domínio sem relação com o nome/@ é descartado (nem como sugestão). Confirmado = relacionado E cidade forte;
   // relacionado mas sem confirmação de cidade = "verificar".
-  const related = sites.filter((x) => domainRelatesToBusiness(new URL(x.origin).hostname, leadName, out.instagramHandle ?? knownHandle))
+  const related = sites.filter((x) => !rejectFoundSite(x.origin, { arenaName: leadName, city: loc.city, state: loc.state, instagramHandle: out.instagramHandle ?? knownHandle }))
   const siteForte = related.find((x) => x.strength === 'forte')
   if (siteForte) out.foundWebsite = siteForte.origin
   else if (related.length > 0) {
@@ -256,7 +251,7 @@ export function extractSiteByHandle(results: SearchResult[], leadName: string, h
     if (!mentionsBusiness(r, leadName) && !fold(`${r.title} ${r.content}`).includes(h)) continue
     if (cityIsName && mentionsOtherState(r, loc)) continue
     const origin = new URL(r.url).origin
-    if (!domainRelatesToBusiness(new URL(origin).hostname, leadName, handle)) continue // sem relação: descarta
+    if (rejectFoundSite(origin, { arenaName: leadName, city: loc.city, state: loc.state, instagramHandle: handle })) continue // bloqueado/sem relação/outro estado: descarta
     sites.push({ origin, strength: locationStrength(r, loc, leadName) ?? 'fraca' })
   }
   const forte = sites.find((x) => x.strength === 'forte')

@@ -6,7 +6,8 @@ import { prisma } from '../config/database'
 import { classifyPresencaDigital, findOwnSiteInBio } from './site-classifier.service'
 import type { AddressComponent } from './places.service'
 import { enrichWithSearch, isSearchConfigured, SearchQuotaError } from './search-enrich.service'
-import { domainRelatesToBusiness, isBlockedDomain, isSocialHost, looksLikeAggregator } from './domain-classifier.service'
+import { domainRelatesToBusiness } from './domain-classifier.service'
+import { rejectFoundSite, rejectInstagramHandle } from './found-site-rules.service'
 import { checkSiteHealth } from './site-health.service'
 import { parsePhone } from './phone.service'
 import { computeLeadScore } from './lead-score.service'
@@ -36,15 +37,6 @@ function needsEnrichment(statusSite: string): boolean {
   return statusSite !== 'site_proprio'
 }
 
-function isUnusableSite(url: string, name: string, handle: string | null): boolean {
-  try {
-    const host = new URL(url).hostname
-    return isSocialHost(host) || isBlockedDomain(host) || looksLikeAggregator(host, name, handle)
-  } catch {
-    return true
-  }
-}
-
 async function processOne(item: QueueItem) {
   let lead = await prisma.prospect.findUnique({ where: { id: item.id } })
   if (!lead) return
@@ -72,7 +64,8 @@ async function processOne(item: QueueItem) {
         siteCheckReason: r.siteCheckReason ?? null,
         instagram: r.linksEncontrados.instagram ?? lead.instagram,
         ...(r.instagramHandle && !lead.instagramManual ? { instagramHandle: r.instagramHandle, instagramVerificar: false } : {}),
-        ...(r.foundWebsite && !lead.siteManual ? { foundWebsiteVerificar: false, foundWebsite: r.foundWebsite, foundSiteStatus: r.foundSiteStatus, foundSiteCheckReason: r.foundSiteCheckReason ?? null, foundWebsiteSource: r.foundSource } : {}),
+        ...(r.foundWebsite && !lead.siteManual && !rejectFoundSite(r.foundWebsite, { arenaName: lead.arenaName, city: lead.city, state: lead.state, website: lead.website, instagramHandle: r.instagramHandle ?? lead.instagramHandle }, { allowUnrelated: true })
+          ? { foundWebsiteVerificar: !domainRelatesToBusiness(new URL(r.foundWebsite).hostname, lead.arenaName, r.instagramHandle ?? lead.instagramHandle), foundWebsite: r.foundWebsite, foundSiteStatus: r.foundSiteStatus, foundSiteCheckReason: r.foundSiteCheckReason ?? null, foundWebsiteSource: r.foundSource } : {}),
         verificadoEm: new Date(),
       },
     })
@@ -86,6 +79,7 @@ async function processOne(item: QueueItem) {
       if (found) {
         if (lead.siteManual) found.foundWebsite = null // campos manuais nunca são sobrescritos
         if (lead.instagramManual) found.instagramHandle = null
+        if (found.instagramHandle && rejectInstagramHandle(found.instagramHandle, { arenaName: lead.arenaName, city: lead.city, state: lead.state })) found.instagramHandle = null
         let foundWebsite = found.foundWebsite ?? lead.foundWebsite
         let foundVerificar = found.foundWebsite ? found.foundWebsiteVerificar : lead.foundWebsiteVerificar
         let source: string | null = found.foundWebsite ? 'busca' : lead.foundWebsiteSource
@@ -94,8 +88,10 @@ async function processOne(item: QueueItem) {
           const bio = await findOwnSiteInBio(found.bioUrl, lead.arenaName, lead.whatsapp).catch(() => null)
           if (bio?.site) { foundWebsite = bio.site.url; source = 'link_na_bio'; foundVerificar = !domainRelatesToBusiness(new URL(bio.site.url).hostname, lead.arenaName, found.instagramHandle ?? lead.instagramHandle) }
         }
-        // Rede social/diretório nunca é site próprio (nem passa pelo health check).
-        if (foundWebsite && !lead.siteManual && isUnusableSite(foundWebsite, lead.arenaName, found.instagramHandle ?? lead.instagramHandle)) { foundWebsite = null; foundVerificar = false; source = null }
+        // Rede social, diretório, governo, mesmo site do Google, outro estado ou sem relação nunca é site próprio
+        // (nem passa pelo health check). Vindo da bio, "sem relação" só rebaixa para "verificar".
+        const ctx = { arenaName: lead.arenaName, city: lead.city, state: lead.state, website: lead.website, instagramHandle: found.instagramHandle ?? lead.instagramHandle }
+        if (foundWebsite && !lead.siteManual && rejectFoundSite(foundWebsite, ctx, { allowUnrelated: source === 'link_na_bio' })) { foundWebsite = null; foundVerificar = false; source = null }
         const check = foundWebsite && !lead.siteManual ? await checkSiteHealth(foundWebsite) : null
         const health = foundWebsite ? (check ? check.status : lead.foundSiteStatus) : null
         lead = await prisma.prospect.update({

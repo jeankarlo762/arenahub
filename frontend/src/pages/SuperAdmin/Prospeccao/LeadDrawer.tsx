@@ -61,7 +61,7 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
     ...(siteDirty ? { foundWebsite: site.trim() || null } : {}),
     ...(handleDirty ? { instagramHandle: handle.trim() || null } : {}),
   })
-  const inputClass = 'w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
+  const inputClass = 'w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2 outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-400'
   const linkClass = 'inline-flex items-center gap-2 text-sm text-orange-700 dark:text-orange-300 hover:underline min-w-0'
 
   return (
@@ -130,7 +130,7 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Anote o que foi combinado com esse lead"
-              className="w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30"
+              className="w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2 outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-400"
             />
             <div className="flex justify-end">
               <Button onClick={() => onSaveNotes(lead, notes)} loading={saving} disabled={!dirty}>Salvar notas</Button>

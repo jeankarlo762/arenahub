@@ -4,10 +4,11 @@ export const SCORE_WEIGHTS = {
   bonusInstagramSemSite: 3, // tem Instagram mas não tem site próprio funcionando
   penalidadeSiteOk: 6, // site próprio funcionando
   bonusCelular: 3, // celular = provável dono no WhatsApp
-  penalidadeFixo: 1, // fixo: leve
+  penalidadeFixo: 4, // fixo: dono raramente atende WhatsApp nesse número
   bonusAvaliacoesIdeais: 3, // faixa de 50 a 400 avaliações: negócio ativo, mas ainda tocado pelo dono
   penalidadeAvaliacoesAltas: 3, // acima de 800: hotel grande, decisão mais lenta
   bonusMesmoDono: 3, // 2+ negócios com o mesmo telefone
+  penalidadeSemTelefoneComInstagram: 5, // sem telefone mas com Instagram confirmado: ainda dá pra abordar por lá
   penalidadeSemTelefone: 1000, // sem telefone não serve pra campanha de WhatsApp: vai pro fim
 }
 
@@ -51,6 +52,10 @@ export function computeLeadScore(l: ScoreInput): number {
   if (l.phoneMobile === true) score += W.bonusCelular
   else if (l.phoneMobile === false) score -= W.penalidadeFixo
   if ((l.ownerGroupSize ?? 1) >= 2) score += W.bonusMesmoDono
-  if (!l.whatsapp || l.whatsapp.replace(/\D/g, '').length < 8) score -= W.penalidadeSemTelefone
+  if (!l.whatsapp || l.whatsapp.replace(/\D/g, '').length < 8) {
+    // Penalidade máxima só sem telefone E sem Instagram confirmado.
+    const instagramConfirmado = (!!l.instagramHandle && !l.instagramVerificar) || !!l.instagram
+    score -= instagramConfirmado ? W.penalidadeSemTelefoneComInstagram : W.penalidadeSemTelefone
+  }
   return Math.round(score * 100) / 100
 }

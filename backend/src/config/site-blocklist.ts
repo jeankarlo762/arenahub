@@ -37,6 +37,13 @@ export const BLOCKED_DOMAIN_GROUPS: Record<string, string[]> = {
   ],
 }
 
+// Governo e instituições: nunca são site próprio de um negócio ACHADO PELA BUSCA. Não se aplica ao
+// websiteUri que o dono cadastrou no Google (esse nunca é removido por estas regras).
+export const INSTITUTIONAL_DOMAINS = ['gov.br', 'jus.br', 'leg.br', 'mp.br', 'edu.br']
+
+// Siglas dos estados (para detectar domínio de outro estado, ex.: santaterezinha.mt.gov.br).
+export const UF_SIGLAS = ['ac', 'al', 'ap', 'am', 'ba', 'ce', 'df', 'es', 'go', 'ma', 'mt', 'ms', 'mg', 'pa', 'pb', 'pr', 'pe', 'pi', 'rj', 'rn', 'rs', 'ro', 'rr', 'sc', 'sp', 'se', 'to']
+
 // Termos que, no domínio registrável, indicam agregador de hospedagem/viagem quando o nome do negócio não aparece.
 export const GENERIC_TRAVEL_TERMS = [
   'hotel', 'hotels', 'hoteles', 'hoteis', 'hostel', 'booking', 'travel', 'trip', 'viagem', 'viagens', 'turismo',

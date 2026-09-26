@@ -1,9 +1,12 @@
-// Reprocessa leads: limpa foundWebsite que cai na lista de bloqueio, é rede social ou não tem
-// relação com o nome/@; reclassifica statusSite (websiteUri em lista de bloqueio) e recalcula o score.
+// Reaplica TODAS as regras de aceitação (blocklist, governo, agregador, similaridade, nome com a cidade,
+// outro estado, mesmo site do Google) ao foundWebsite e ao instagramHandle já salvos, reclassifica o
+// statusSite quando o websiteUri é de plataforma (blocklist) e recalcula o leadScore. O websiteUri que o
+// dono cadastrou no Google nunca é removido. Campos manuais são preservados.
 // Uso: tsx prisma/reprocess-found-websites.ts [--apply]   (sem --apply é simulação)
 import 'dotenv/config'
 import { PrismaClient } from '@prisma/client'
-import { domainRelatesToBusiness, isBlockedDomain, isSocialHost } from '../src/services/domain-classifier.service'
+import { isBlockedDomain } from '../src/services/domain-classifier.service'
+import { rejectFoundSite, rejectInstagramHandle } from '../src/services/found-site-rules.service'
 import { classifySite } from '../src/services/site-kind.service'
 import { computeLeadScore } from '../src/services/lead-score.service'
 
@@ -16,27 +19,37 @@ function host(url: string): string | null {
 
 async function main() {
   const leads = await prisma.prospect.findMany()
-  const rows: Record<string, string | number>[] = []
+  const groupSize = new Map<string, number>()
+  for (const l of leads) if (l.ownerGroupId) groupSize.set(l.ownerGroupId, (groupSize.get(l.ownerGroupId) ?? 0) + 1)
+  const rows: Record<string, string>[] = []
   for (const l of leads) {
     let data: Record<string, unknown> = {}
-    let motivo = ''
-    if (l.foundWebsite && !l.siteManual) {
-      const h = host(l.foundWebsite)
-      if (!h || isSocialHost(h)) motivo = 'rede social'
-      else if (isBlockedDomain(h)) motivo = 'lista de bloqueio'
-      else if (!domainRelatesToBusiness(h, l.arenaName, l.instagramHandle)) motivo = 'sem relação com nome/@'
-      if (motivo) data = { foundWebsite: null, foundWebsiteVerificar: false, foundSiteStatus: null, foundSiteCheckReason: null, foundWebsiteSource: null }
+    const motivos: string[] = []
+    const ctx = { arenaName: l.arenaName, city: l.city, state: l.state, website: l.website, instagramHandle: l.instagramHandle }
+    if (l.foundWebsite && !l.siteManual && l.foundWebsiteSource !== 'manual') {
+      const m = rejectFoundSite(l.foundWebsite, ctx, { allowUnrelated: l.foundWebsiteSource === 'link_na_bio' })
+      if (m) {
+        motivos.push(`site: ${m}`)
+        data = { ...data, foundWebsite: null, foundWebsiteVerificar: false, foundSiteStatus: null, foundSiteCheckReason: null, foundWebsiteSource: null }
+      }
     }
-    // websiteUri do Google em lista de bloqueio deixa de ser site próprio.
+    if (l.instagramHandle && !l.instagramManual) {
+      const m = rejectInstagramHandle(l.instagramHandle, ctx)
+      if (m) {
+        motivos.push(`@: ${m}`)
+        data = { ...data, instagramHandle: null, instagramVerificar: false }
+      }
+    }
+    // websiteUri de plataforma (blocklist) deixa de ser site próprio; o site do dono em si nunca é removido.
     const wh = l.website ? host(l.website) : null
     if (wh && l.statusSite === 'site_proprio' && isBlockedDomain(wh)) {
       data = { ...data, statusSite: classifySite(l.website).kind, siteStatus: null, siteCheckReason: null }
-      motivo = motivo ? `${motivo} + websiteUri` : 'websiteUri bloqueado'
+      motivos.push('websiteUri de plataforma')
     }
-    if (!motivo) continue
+    if (motivos.length === 0) continue
     const next = { ...l, ...data } as typeof l
-    const scoreNovo = computeLeadScore(next)
-    rows.push({ lead: l.arenaName, foundWebsite: l.foundWebsite ?? '-', motivo, status: `${l.statusSite} -> ${next.statusSite}`, score: `${l.leadScore} -> ${scoreNovo}` })
+    const scoreNovo = computeLeadScore({ ...next, ownerGroupSize: next.ownerGroupId ? groupSize.get(next.ownerGroupId) ?? 1 : 1 })
+    rows.push({ lead: l.arenaName, site: l.foundWebsite ?? '-', arroba: l.instagramHandle ?? '-', motivo: motivos.join(' + '), status: `${l.statusSite} -> ${next.statusSite}`, score: `${l.leadScore} -> ${scoreNovo}` })
     if (apply) await prisma.prospect.update({ where: { id: l.id }, data: { ...data, leadScore: scoreNovo } })
   }
   console.table(rows)

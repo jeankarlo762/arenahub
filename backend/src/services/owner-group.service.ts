@@ -1,4 +1,4 @@
-// Agrupa leads com o mesmo telefone (placeIds diferentes) num ownerGroupId. O id é derivado do
+// Agrupa leads com o mesmo CELULAR (placeIds diferentes) num ownerGroupId; fixo compartilhado (recepção/PBX) não conta. O id é derivado do
 // E.164, então é estável e não precisa de coordenação. Lead sozinho no telefone fica com null.
 import { prisma } from '../config/database'
 import { computeLeadScore } from './lead-score.service'
@@ -12,10 +12,10 @@ export async function syncOwnerGroups(phones: (string | null | undefined)[]): Pr
   const uniq = [...new Set(phones.filter((p): p is string => !!p))]
   for (const phone of uniq) {
     const members = await prisma.prospect.findMany({ where: { phoneE164: phone } })
-    const groupId = members.length >= 2 ? ownerGroupIdFor(phone) : null
+    const groupId = members.length >= 2 && members.every((m) => m.phoneMobile === true) ? ownerGroupIdFor(phone) : null
     for (const m of members) {
       const next = { ...m, ownerGroupId: groupId }
-      await prisma.prospect.update({ where: { id: m.id }, data: { ownerGroupId: groupId, leadScore: computeLeadScore({ ...next, ownerGroupSize: members.length }) } })
+      await prisma.prospect.update({ where: { id: m.id }, data: { ownerGroupId: groupId, leadScore: computeLeadScore({ ...next, ownerGroupSize: groupId ? members.length : 1 }) } })
     }
   }
 }
