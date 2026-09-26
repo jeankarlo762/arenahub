@@ -7,6 +7,7 @@ import { classifyPresencaDigital, findOwnSiteInBio } from './site-classifier.ser
 import type { AddressComponent } from './places.service'
 import { enrichWithSearch, isSearchConfigured, SearchQuotaError } from './search-enrich.service'
 import { checkSiteHealth } from './site-health.service'
+import { parsePhone } from './phone.service'
 import { computeLeadScore } from './lead-score.service'
 
 const CONCURRENCY = 3
@@ -36,6 +37,14 @@ function needsEnrichment(statusSite: string): boolean {
 async function processOne(item: QueueItem) {
   let lead = await prisma.prospect.findUnique({ where: { id: item.id } })
   if (!lead) return
+
+  // Backfill do telefone em E.164 pra leads antigos/importados.
+  if (!lead.phoneE164 && lead.whatsapp) {
+    const parsed = parsePhone([lead.whatsapp])
+    if (parsed) {
+      lead = await prisma.prospect.update({ where: { id: item.id }, data: { phoneE164: parsed.e164, phoneCountry: parsed.country, phoneMobile: parsed.isMobile } })
+    }
+  }
 
   if (item.force || !isCacheValido(lead.verificadoEm)) {
     const r = await classifyPresencaDigital(lead.website, lead.arenaName, lead.whatsapp)

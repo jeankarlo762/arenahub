@@ -43,6 +43,7 @@
     "fastify": "^4.28.1",
     "isomorphic-git": "^1.41.9",
     "jsonwebtoken": "^9.0.2",
+    "libphonenumber-js": "^1.13.14",
     "nodemailer": "^6.10.1",
     "pdfkit": "^0.15.2",
     "prisma": "^5.22.0",

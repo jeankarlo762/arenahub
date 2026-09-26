@@ -118,12 +118,33 @@ export function instagramLabel(url: string): string {
   return m ? `@${m[1]}` : url
 }
 
-export function whatsappLink(lead: Lead): string | null {
+// Dígitos do número pro wa.me: E.164 quando existe (funciona em qualquer país); senão assume Brasil.
+export function whatsappDigits(lead: Lead): string | null {
+  if (lead.phoneE164) return lead.phoneE164.replace(/\D/g, '')
   if (!lead.whatsapp) return null
-  const digits = lead.whatsapp.replace(/\D/g, '')
+  const d = lead.whatsapp.replace(/\D/g, '')
+  if (d.length < 10) return null
+  return d.startsWith('55') && d.length >= 12 ? d : `55${d}`
+}
+
+// Celular por regra do país (BR: 9º dígito; AR: +54 9...) vem do backend; sem isso, heurística brasileira.
+export function isMobilePhone(lead: Lead): boolean {
+  if (lead.phoneMobile != null) return lead.phoneMobile
+  const d = (lead.whatsapp ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+  return d.length === 11 && d[2] === '9'
+}
+
+// Bandeira (emoji) a partir do código do país: BR -> 🇧🇷. Brasil não precisa de destaque.
+export function countryFlag(code: string | null): string | null {
+  if (!code || code === 'BR' || !/^[A-Z]{2}$/.test(code)) return null
+  return String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65))
+}
+
+export function whatsappLink(lead: Lead): string | null {
+  const digits = whatsappDigits(lead)
   if (!digits) return null
   const msg = `Olá! Encontrei a ${lead.arenaName} no Google e queria conversar rapidinho sobre a presença digital de vocês. Posso falar com o responsável?`
-  return `https://wa.me/${digits.startsWith('55') ? digits : `55${digits}`}?text=${encodeURIComponent(msg)}`
+  return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
 }
 
 export interface LeadLink { key: string; label: string; href: string; Icon: typeof Globe }
@@ -153,7 +174,9 @@ export function useClickOutside(ref: RefObject<HTMLElement | null>, onOutside: (
 // @ do Instagram (clicável) e site achado via busca/link na bio, sob a pill de presença digital.
 export function SiteExtras({ lead, className }: { lead: Lead; className?: string }) {
   const found = lead.foundWebsite
-  if (!lead.instagramHandle && !found) return null
+  // Site cadastrado no Google mas com problema: mostra o domínio pra dar pra abrir e conferir.
+  const googleSite = (lead.statusSite === 'sem_https' || lead.statusSite === 'fora_do_ar') ? (lead.siteUrl ?? lead.website) : null
+  if (!lead.instagramHandle && !found && !googleSite) return null
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
   const health = lead.foundSiteStatus && lead.foundSiteStatus !== 'ok'
     ? ({ fora_do_ar: 'fora do ar', sem_https: 'sem HTTPS', dominio_parado: 'domínio parado' } as const)[lead.foundSiteStatus]
@@ -165,6 +188,13 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
           className="inline-flex items-center gap-1 text-tone-purple-solid dark:text-tone-purple-fg hover:underline truncate">
           <Instagram size={11} className="shrink-0" />@{lead.instagramHandle}
           {lead.instagramVerificar && <span className="shrink-0 text-tone-amber-fg">(possível @, confirmar)</span>}
+        </a>
+      )}
+      {googleSite && (
+        <a href={/^https?:\/\//i.test(googleSite) ? googleSite : `http://${googleSite}`} target="_blank" rel="noreferrer" onClick={stop} title={googleSite}
+          className="inline-flex items-center gap-1 min-w-0 text-fg-muted hover:text-fg hover:underline">
+          <Globe size={11} className="shrink-0" />
+          <span className="truncate">{hostLabel(googleSite)}</span>
         </a>
       )}
       {found && (

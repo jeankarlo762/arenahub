@@ -31,6 +31,9 @@ export interface Lead {
   state: string | null
   address: string | null
   whatsapp: string | null
+  phoneE164: string | null
+  phoneCountry: string | null
+  phoneMobile: boolean | null
   instagram: string | null
   website: string | null
   destinoReal: string | null

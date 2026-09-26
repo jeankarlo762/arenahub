@@ -4,8 +4,20 @@ import { parseCidades, searchPlaces, PlaceResult } from './places.service'
 import { enqueueManySiteClassify, enqueueSiteClassify } from './site-classify-queue.service'
 import { env } from '../config/env'
 import { dedupeByPhone, phoneKey } from './lead-dedupe.service'
+import { parsePhone } from './phone.service'
 import { isSearchConfigured } from './search-enrich.service'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
+
+// Campos de telefone de um lead do Places: E.164 é a fonte principal (internacional primeiro).
+export function phoneFields(internacional: string | null, nacional: string | null) {
+  const parsed = parsePhone([internacional, nacional])
+  return {
+    whatsapp: parsed?.display ?? nacional ?? internacional,
+    phoneE164: parsed?.e164 ?? null,
+    phoneCountry: parsed?.country ?? null,
+    phoneMobile: parsed ? parsed.isMobile : null,
+  }
+}
 
 function httpError(statusCode: number, message: string) {
   return Object.assign(new Error(message), { statusCode })
@@ -238,7 +250,10 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
     (await prisma.prospect.findMany({ where: { whatsapp: { not: null } }, select: { whatsapp: true } }))
       .map((e) => phoneKey(e.whatsapp)).filter((k): k is string => !!k),
   )
-  const fresh = dedupeByPhone([...found.values()].filter((p) => !existingIds.has(p.placeId)), dbPhones)
+  const fresh = dedupeByPhone(
+    [...found.values()].filter((p) => !existingIds.has(p.placeId)).map((p) => ({ ...p, telefone: p.telefoneInternacional ?? p.telefone })),
+    dbPhones,
+  )
 
   const created = await prisma.prospect.createMany({
     skipDuplicates: true,
@@ -248,7 +263,7 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
       arenaName: p.nome,
       address: p.endereco,
       addressComponents: (p.addressComponents ?? undefined) as object | undefined,
-      whatsapp: p.telefone,
+      ...phoneFields(p.telefoneInternacional, p.telefone),
       website: p.website,
       avaliacao: p.avaliacao,
       numAvaliacoes: p.numAvaliacoes,
@@ -298,7 +313,7 @@ export async function importLeads(input: ImportLeadsInput) {
 
   if (toCreate.length > 0) {
     await prisma.prospect.createMany({
-      data: toCreate.map((row) => ({ ...row, nichoId: input.nichoId })),
+      data: toCreate.map((row) => ({ ...row, ...phoneFields(null, row.whatsapp), whatsapp: row.whatsapp, nichoId: input.nichoId })),
     })
     // Classificação de presença digital roda em background.
     const criados = await prisma.prospect.findMany({

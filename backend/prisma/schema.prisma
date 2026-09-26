@@ -990,6 +990,9 @@ model Prospect {
   addressComponents Json? // addressComponents do Places (New): usado pra confirmar a cidade no enriquecimento
   contactName   String?
   whatsapp      String?
+  phoneE164     String?  // E.164 (libphonenumber-js): número usado na Campanha
+  phoneCountry  String?  // BR, AR...
+  phoneMobile   Boolean? // celular por regra do país (pode ter WhatsApp)
   instagram     String?
   website       String?
   destinoReal   String?
