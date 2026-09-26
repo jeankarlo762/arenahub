@@ -1,7 +1,7 @@
 // Classifica a presença digital de um lead a partir do websiteUri do Places:
 // domínio -> (se link-na-bio) extrai links de saída -> valida candidato.
 // Sem fallback de busca (SERP) — só o que dá pra resolver a partir do Places.
-import { classifyDomain, nameMatchesDomain } from './domain-classifier.service'
+import { classifyDomain, isBlockedDomain, isSocialHost, nameMatchesDomain } from './domain-classifier.service'
 import { classifySite, extractInstagramHandle, type SiteKind } from './site-kind.service'
 import { checkSiteHealth, isPrivateHost, parseSiteUrl as parseUrl, type SiteHealth } from './site-health.service'
 
@@ -99,6 +99,8 @@ async function validateCandidate(
   leadName: string,
   leadPhone: string | null,
 ): Promise<{ status: 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'certificado_invalido' | 'verificar'; siteStatus: SiteHealth; finalUrl: string; reason: string | null }> {
+  // Rede social/diretório nunca passa pelo health check como site próprio.
+  if (isSocialHost(url.hostname) || isBlockedDomain(url.hostname)) return { status: 'verificar', siteStatus: 'ok', finalUrl: url.href, reason: null }
   const health = await checkSiteHealth(url.href)
   if (health.status === 'fora_do_ar' || health.status === 'dominio_parado') {
     return { status: 'fora_do_ar', siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason }

@@ -6,6 +6,7 @@ import { prisma } from '../config/database'
 import { classifyPresencaDigital, findOwnSiteInBio } from './site-classifier.service'
 import type { AddressComponent } from './places.service'
 import { enrichWithSearch, isSearchConfigured, SearchQuotaError } from './search-enrich.service'
+import { domainRelatesToBusiness, isBlockedDomain, isSocialHost } from './domain-classifier.service'
 import { checkSiteHealth } from './site-health.service'
 import { parsePhone } from './phone.service'
 import { computeLeadScore } from './lead-score.service'
@@ -32,6 +33,15 @@ function isCacheValido(verificadoEm: Date | null): boolean {
 // Sem site próprio funcionando no Google -> vale procurar Instagram/site na web.
 function needsEnrichment(statusSite: string): boolean {
   return statusSite !== 'site_proprio'
+}
+
+function isUnusableSite(url: string): boolean {
+  try {
+    const host = new URL(url).hostname
+    return isSocialHost(host) || isBlockedDomain(host)
+  } catch {
+    return true
+  }
 }
 
 async function processOne(item: QueueItem) {
@@ -79,8 +89,10 @@ async function processOne(item: QueueItem) {
         // Link na bio citado na busca: extrai o site próprio direto, sem gastar crédito.
         if (!lead.siteManual && !found.foundWebsite && !foundWebsite && found.bioUrl) {
           const bio = await findOwnSiteInBio(found.bioUrl, lead.arenaName, lead.whatsapp).catch(() => null)
-          if (bio?.site) { foundWebsite = bio.site.url; source = 'link_na_bio'; foundVerificar = false }
+          if (bio?.site) { foundWebsite = bio.site.url; source = 'link_na_bio'; foundVerificar = !domainRelatesToBusiness(new URL(bio.site.url).hostname, lead.arenaName, found.instagramHandle ?? lead.instagramHandle) }
         }
+        // Rede social/diretório nunca é site próprio (nem passa pelo health check).
+        if (foundWebsite && !lead.siteManual && isUnusableSite(foundWebsite)) { foundWebsite = null; foundVerificar = false; source = null }
         const check = foundWebsite && !lead.siteManual ? await checkSiteHealth(foundWebsite) : null
         const health = foundWebsite ? (check ? check.status : lead.foundSiteStatus) : null
         lead = await prisma.prospect.update({

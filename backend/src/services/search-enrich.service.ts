@@ -3,7 +3,7 @@
 // extração é pura (testável com resposta mockada).
 import { env } from '../config/env'
 import type { AddressComponent } from './places.service'
-import { classifyDomain, normalizeNameTokens } from './domain-classifier.service'
+import { classifyDomain, domainRelatesToBusiness, isBlockedDomain, isSocialHost, normalizeNameTokens } from './domain-classifier.service'
 import { classifySite, extractInstagramHandle, isInstagramHost } from './site-kind.service'
 
 export interface SearchResult {
@@ -54,13 +54,6 @@ export class TavilyProvider implements SearchProvider {
   }
 }
 
-// Guias/agregadores além dos já cobertos pelo domain-classifier.
-const EXTRA_IGNORED_HOSTS = [
-  'wanderlog.com', 'hotelsantacatarina.com', 'guiaviajarmelhor.com.br', 'guiadoturismobrasil.com', 'tripadvisor.com',
-  'kayak.com', 'hoteis.com', 'hurb.com', 'zoover.com', 'facebook.com', 'yelp.com', 'foursquare.com', 'apontador.com.br',
-  'telelistas.net', 'guiamais.com.br', 'cnpj.biz', 'wikipedia.org', 'mercadolivre.com.br',
-]
-
 function fold(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
@@ -80,7 +73,7 @@ function isOwnDomain(link: string): boolean {
   } catch {
     return false
   }
-  if (EXTRA_IGNORED_HOSTS.some((d) => host === d || host.endsWith(`.${d}`))) return false
+  if (isBlockedDomain(host) || isSocialHost(host)) return false
   return classifySite(link).kind === 'site_proprio' && classifyDomain(host) === 'candidato'
 }
 
@@ -181,10 +174,13 @@ export function extractFromResults(results: SearchResult[], leadName: string, lo
     out.instagramVerificar = true
   }
 
-  const siteForte = sites.find((x) => x.strength === 'forte')
+  // Só é confirmado se a cidade bate (forte) E o domínio tem relação com o nome/@; senão "verificar".
+  const handle = out.instagramHandle
+  const related = (x: { origin: string }) => domainRelatesToBusiness(new URL(x.origin).hostname, leadName, handle)
+  const siteForte = sites.find((x) => x.strength === 'forte' && related(x))
   if (siteForte) out.foundWebsite = siteForte.origin
   else if (sites.length > 0) {
-    out.foundWebsite = sites[0].origin
+    out.foundWebsite = (sites.find(related) ?? sites[0]).origin
     out.foundWebsiteVerificar = true
   }
   return out
@@ -210,9 +206,10 @@ export function extractSiteByHandle(results: SearchResult[], leadName: string, h
     if (!mentionsBusiness(r, leadName) && !fold(`${r.title} ${r.content}`).includes(h)) continue
     sites.push({ origin: new URL(r.url).origin, strength: locationStrength(r, loc) ?? 'fraca' })
   }
-  const forte = sites.find((x) => x.strength === 'forte')
+  const related = (x: { origin: string }) => domainRelatesToBusiness(new URL(x.origin).hostname, leadName, handle)
+  const forte = sites.find((x) => x.strength === 'forte' && related(x))
   if (forte) return { foundWebsite: forte.origin, verificar: false }
-  return sites.length > 0 ? { foundWebsite: sites[0].origin, verificar: true } : null
+  return sites.length > 0 ? { foundWebsite: (sites.find(related) ?? sites[0]).origin, verificar: true } : null
 }
 
 export async function enrichWithSearch(leadName: string, loc: LeadLocation, custom?: SearchProvider, knownHandle?: string | null): Promise<EnrichmentResult | null> {
