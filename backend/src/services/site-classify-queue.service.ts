@@ -56,9 +56,10 @@ async function processOne(item: QueueItem) {
         linksEncontrados: r.linksEncontrados as object,
         fonte: r.fonte,
         siteStatus: r.siteStatus,
+        siteCheckReason: r.siteCheckReason ?? null,
         instagram: r.linksEncontrados.instagram ?? lead.instagram,
         ...(r.instagramHandle && !lead.instagramManual ? { instagramHandle: r.instagramHandle, instagramVerificar: false } : {}),
-        ...(r.foundWebsite && !lead.siteManual ? { foundWebsiteVerificar: false, foundWebsite: r.foundWebsite, foundSiteStatus: r.foundSiteStatus, foundWebsiteSource: r.foundSource } : {}),
+        ...(r.foundWebsite && !lead.siteManual ? { foundWebsiteVerificar: false, foundWebsite: r.foundWebsite, foundSiteStatus: r.foundSiteStatus, foundSiteCheckReason: r.foundSiteCheckReason ?? null, foundWebsiteSource: r.foundSource } : {}),
         verificadoEm: new Date(),
       },
     })
@@ -80,7 +81,8 @@ async function processOne(item: QueueItem) {
           const bio = await findOwnSiteInBio(found.bioUrl, lead.arenaName, lead.whatsapp).catch(() => null)
           if (bio?.site) { foundWebsite = bio.site.url; source = 'link_na_bio'; foundVerificar = false }
         }
-        const health = foundWebsite ? (lead.siteManual ? lead.foundSiteStatus : (await checkSiteHealth(foundWebsite)).status) : null
+        const check = foundWebsite && !lead.siteManual ? await checkSiteHealth(foundWebsite) : null
+        const health = foundWebsite ? (check ? check.status : lead.foundSiteStatus) : null
         lead = await prisma.prospect.update({
           where: { id: item.id },
           data: {
@@ -89,6 +91,7 @@ async function processOne(item: QueueItem) {
             foundWebsite,
             foundWebsiteVerificar: foundWebsite ? foundVerificar : false,
             foundSiteStatus: health,
+            foundSiteCheckReason: foundWebsite ? (check ? check.reason : lead.foundSiteCheckReason) : null,
             foundWebsiteSource: foundWebsite ? source : null,
             enrichedAt: new Date(),
           },

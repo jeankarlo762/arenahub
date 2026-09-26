@@ -11,6 +11,7 @@ export const SITE_LABEL: Record<StatusSite, string> = {
   site_proprio: 'Site próprio',
   fora_do_ar: 'Site fora do ar',
   sem_https: 'Sem HTTPS',
+  certificado_invalido: 'Problema no certificado',
   verificar: 'Verificar',
 }
 
@@ -24,6 +25,7 @@ export const SITE_PILL: Record<StatusSite, string> = {
   site_proprio: 'bg-tone-gray-solid/15 text-fg-muted',
   fora_do_ar: 'bg-tone-red-solid/15 text-tone-red-fg',
   sem_https: 'bg-tone-amber-solid/15 text-tone-amber-fg',
+  certificado_invalido: 'bg-tone-amber-solid/15 text-tone-amber-fg',
   verificar: 'bg-tone-slate-solid/15 text-tone-slate-fg',
 }
 export const SITE_DOT: Record<StatusSite, string> = {
@@ -35,6 +37,7 @@ export const SITE_DOT: Record<StatusSite, string> = {
   site_proprio: 'bg-tone-gray-solid',
   fora_do_ar: 'bg-tone-red-solid',
   sem_https: 'bg-tone-amber-solid',
+  certificado_invalido: 'bg-tone-amber-solid',
   verificar: 'bg-tone-slate-solid',
 }
 
@@ -49,20 +52,21 @@ export const SITE_TINT: Record<StatusSite | 'all', string> = {
   site_proprio: 'bg-tone-gray-solid/[0.09]',
   fora_do_ar: 'bg-tone-red-solid/[0.09]',
   sem_https: 'bg-tone-amber-solid/[0.09]',
+  certificado_invalido: 'bg-tone-amber-solid/[0.09]',
   verificar: 'bg-tone-slate-solid/[0.09]',
 }
 
-export function SitePill({ status, className }: { status: StatusSite; className?: string }) {
+export function SitePill({ status, className, reason }: { status: StatusSite; className?: string; reason?: string | null }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${SITE_PILL[status]} ${className ?? ''}`}>
+    <span title={reason ?? undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${SITE_PILL[status]} ${className ?? ''}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${SITE_DOT[status]}`} />
       {SITE_LABEL[status]}
     </span>
   )
 }
 
-export const SITE_OPTIONS: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https', 'verificar', 'site_proprio']
-export const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https']
+export const SITE_OPTIONS: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https', 'certificado_invalido', 'verificar', 'site_proprio']
+export const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https', 'certificado_invalido']
 
 export type Ordem = 'prioridade' | 'nota' | 'avaliacoes' | 'nome'
 export const ORDEM_LABEL: Record<Ordem, string> = { prioridade: 'Prioridade', nota: 'Nota', avaliacoes: 'Avaliações', nome: 'Nome' }
@@ -175,11 +179,11 @@ export function useClickOutside(ref: RefObject<HTMLElement | null>, onOutside: (
 export function SiteExtras({ lead, className }: { lead: Lead; className?: string }) {
   const found = lead.foundWebsite
   // Site cadastrado no Google mas com problema: mostra o domínio pra dar pra abrir e conferir.
-  const googleSite = (lead.statusSite === 'sem_https' || lead.statusSite === 'fora_do_ar') ? (lead.siteUrl ?? lead.website) : null
+  const googleSite = (lead.statusSite === 'sem_https' || lead.statusSite === 'fora_do_ar' || lead.statusSite === 'certificado_invalido') ? (lead.siteUrl ?? lead.website) : null
   if (!lead.instagramHandle && !found && !googleSite) return null
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
   const health = lead.foundSiteStatus && lead.foundSiteStatus !== 'ok'
-    ? ({ fora_do_ar: 'fora do ar', sem_https: 'sem HTTPS', dominio_parado: 'domínio parado' } as const)[lead.foundSiteStatus]
+    ? ({ fora_do_ar: 'fora do ar', sem_https: 'sem HTTPS', dominio_parado: 'domínio parado', certificado_invalido: 'problema no certificado' } as const)[lead.foundSiteStatus]
     : null
   return (
     <div className={`flex flex-col gap-0.5 text-xs min-w-0 ${className ?? ''}`}>
@@ -204,7 +208,7 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
             <Globe size={11} className="shrink-0" />
             <span className="truncate">{hostLabel(found)}</span>
           </a>
-          <span className="truncate text-fg-muted/80" title={found}>
+          <span className="truncate text-fg-muted/80" title={lead.foundSiteCheckReason ?? found}>
             {lead.foundWebsiteVerificar ? 'possível site, confirmar' : lead.foundWebsiteSource === 'link_na_bio' ? 'via link na bio' : 'não cadastrado no Google'}{health ? `, ${health}` : ''}
           </span>
         </>

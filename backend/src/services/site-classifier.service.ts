@@ -5,7 +5,7 @@ import { classifyDomain, nameMatchesDomain } from './domain-classifier.service'
 import { classifySite, extractInstagramHandle, type SiteKind } from './site-kind.service'
 import { checkSiteHealth, isPrivateHost, parseSiteUrl as parseUrl, type SiteHealth } from './site-health.service'
 
-export type StatusSite = SiteKind | 'fora_do_ar' | 'sem_https' | 'verificar'
+export type StatusSite = SiteKind | 'fora_do_ar' | 'sem_https' | 'certificado_invalido' | 'verificar'
 
 export interface LinksEncontrados {
   instagram?: string
@@ -21,10 +21,12 @@ export interface ClassificacaoSite {
   linksEncontrados: LinksEncontrados
   fonte: 'maps' | 'linktree' | null
   siteStatus: SiteHealth | null
+  siteCheckReason?: string | null
   instagramHandle: string | null
   // Site próprio achado dentro de uma página de link na bio (sem gastar busca).
   foundWebsite?: string | null
   foundSiteStatus?: SiteHealth | null
+  foundSiteCheckReason?: string | null
   foundSource?: 'link_na_bio' | null
 }
 
@@ -96,12 +98,12 @@ async function validateCandidate(
   url: URL,
   leadName: string,
   leadPhone: string | null,
-): Promise<{ status: 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'verificar'; siteStatus: SiteHealth; finalUrl: string }> {
+): Promise<{ status: 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'certificado_invalido' | 'verificar'; siteStatus: SiteHealth; finalUrl: string; reason: string | null }> {
   const health = await checkSiteHealth(url.href)
   if (health.status === 'fora_do_ar' || health.status === 'dominio_parado') {
-    return { status: 'fora_do_ar', siteStatus: health.status, finalUrl: health.finalUrl }
+    return { status: 'fora_do_ar', siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason }
   }
-  if (health.status === 'sem_https') return { status: 'sem_https', siteStatus: health.status, finalUrl: health.finalUrl }
+  if (health.status === 'sem_https' || health.status === 'certificado_invalido') return { status: health.status, siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason }
 
   const finalHost = new URL(health.finalUrl).hostname
   const digitsPhone = leadPhone ? onlyDigits(leadPhone) : ''
@@ -117,7 +119,7 @@ async function validateCandidate(
   const phoneInHtml = digitsPhone.length >= 8 && onlyDigits(health.html).includes(digitsPhone)
 
   const own = nameTokenMatch || nameInHtml || phoneInHtml
-  return { status: own ? 'site_proprio' : 'verificar', siteStatus: 'ok', finalUrl: health.finalUrl }
+  return { status: own ? 'site_proprio' : 'verificar', siteStatus: 'ok', finalUrl: health.finalUrl, reason: health.reason }
 }
 
 const KIND_STATUS: Partial<Record<SiteKind, StatusSite>> = {
@@ -150,7 +152,7 @@ export async function findOwnSiteInBio(bioUrl: string, leadName: string, leadPho
   const bio = await extractLinksFromBioPage(bioUrl)
   if (bio.candidatos.length === 0) return { links: bio.links, site: null }
   const v = await validateCandidate(bio.candidatos[0], leadName, leadPhone)
-  return { links: bio.links, site: { url: v.finalUrl, health: v.siteStatus } }
+  return { links: bio.links, site: { url: v.finalUrl, health: v.siteStatus, reason: v.reason } }
 }
 
 // Orquestra a classificação de presença digital de um lead a partir do
@@ -182,6 +184,7 @@ export async function classifyPresencaDigital(
       instagramHandle: found.instagram ? extractInstagramHandle(found.instagram) : null,
       foundWebsite: site?.url ?? null,
       foundSiteStatus: site?.health ?? null,
+      foundSiteCheckReason: site?.reason ?? null,
       foundSource: site ? 'link_na_bio' : null,
     }
   }
@@ -198,6 +201,7 @@ export async function classifyPresencaDigital(
     ...base,
     status: validated.status,
     siteStatus: validated.siteStatus,
+    siteCheckReason: validated.reason,
     siteUrl: validated.status === 'fora_do_ar' ? url.href : validated.finalUrl,
     fonte: 'maps',
   }

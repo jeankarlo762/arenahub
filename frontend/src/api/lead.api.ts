@@ -1,8 +1,8 @@
 import api from './axios'
 
 export type StatusSite =
-  | 'sem_site' | 'so_instagram' | 'so_facebook' | 'link_bio' | 'so_ota' | 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'verificar'
-export type SiteHealth = 'ok' | 'fora_do_ar' | 'sem_https' | 'dominio_parado'
+  | 'sem_site' | 'so_instagram' | 'so_facebook' | 'link_bio' | 'so_ota' | 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'certificado_invalido' | 'verificar'
+export type SiteHealth = 'ok' | 'fora_do_ar' | 'sem_https' | 'dominio_parado' | 'certificado_invalido'
 
 export interface LinksEncontrados {
   instagram?: string
@@ -43,6 +43,8 @@ export interface Lead {
   verificadoEm: string | null
   statusSite: StatusSite
   siteStatus: SiteHealth | null
+  siteCheckReason: string | null
+  foundSiteCheckReason: string | null
   instagramHandle: string | null
   foundWebsite: string | null
   instagramVerificar: boolean

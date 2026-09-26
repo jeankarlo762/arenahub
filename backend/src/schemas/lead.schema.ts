@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const STATUS_SITE = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'site_proprio', 'fora_do_ar', 'sem_https', 'verificar'] as const
+export const STATUS_SITE = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'site_proprio', 'fora_do_ar', 'sem_https', 'certificado_invalido', 'verificar'] as const
 // Ordem = ordem de exibição. A cadência da campanha avança nao_contatado -> contato_1 -> contato_2 ->
 // contato_3 -> sem_retorno; negociando/fechado/recusado são marcados à mão.
 export const STATUS_CONTATO = [

@@ -131,11 +131,13 @@ export async function updateLead(id: string, data: { status?: string; notes?: st
   if (foundWebsite !== undefined) {
     const url = foundWebsite?.trim() ? parseSiteUrl(foundWebsite) : null
     if (foundWebsite?.trim() && !url) throw httpError(400, 'Site inválido')
+    const health = url ? await checkSiteHealth(url.origin) : null
     Object.assign(manual, {
       foundWebsite: url ? url.origin : null,
       foundWebsiteVerificar: false,
       foundWebsiteSource: url ? 'manual' : null,
-      foundSiteStatus: url ? (await checkSiteHealth(url.origin)).status : null,
+      foundSiteStatus: health?.status ?? null,
+      foundSiteCheckReason: health?.reason ?? null,
       siteManual: !!url,
     })
   }
@@ -195,6 +197,7 @@ const SITE_LABEL: Record<string, string> = {
   site_proprio: 'Site próprio',
   fora_do_ar: 'Site fora do ar',
   sem_https: 'Sem HTTPS',
+  certificado_invalido: 'Problema no certificado',
   verificar: 'Verificar',
 }
 const CONTATO_LABEL: Record<string, string> = {
