@@ -1009,6 +1009,8 @@ model Prospect {
   foundWebsiteVerificar Boolean @default(false)
   foundWebsiteSource String? // 'busca' | 'link_na_bio'
   enrichedAt       DateTime?
+  instagramManual  Boolean   @default(false) // @ informado à mão: buscas futuras não sobrescrevem
+  siteManual       Boolean   @default(false) // site (foundWebsite) informado à mão: idem
   leadScore        Float     @default(0)
   avaliacao     Float?
   numAvaliacoes Int?

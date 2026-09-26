@@ -6,6 +6,9 @@ import { env } from '../config/env'
 import { dedupeByPhone, phoneKey } from './lead-dedupe.service'
 import { parsePhone } from './phone.service'
 import { isSearchConfigured } from './search-enrich.service'
+import { checkSiteHealth, parseSiteUrl } from './site-health.service'
+import { extractInstagramHandle } from './site-kind.service'
+import { computeLeadScore } from './lead-score.service'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
 
 // Campos de telefone de um lead do Places: E.164 é a fonte principal (internacional primeiro).
@@ -117,11 +120,35 @@ export async function deleteLeads(ids: string[]) {
   return { deleted: count }
 }
 
-export async function updateLead(id: string, data: { status?: string; notes?: string | null; responsavel?: string | null }) {
-  const lead = await prisma.prospect.findUnique({ where: { id }, select: { id: true } })
+export async function updateLead(id: string, data: { status?: string; notes?: string | null; responsavel?: string | null; foundWebsite?: string | null; instagramHandle?: string | null }) {
+  const lead = await prisma.prospect.findUnique({ where: { id } })
   if (!lead) throw httpError(404, 'Lead não encontrado')
-  const notes = data.notes === undefined ? undefined : data.notes?.trim() || null
-  return prisma.prospect.update({ where: { id }, data: { ...data, notes } })
+  const { foundWebsite, instagramHandle, ...rest } = data
+  const notes = rest.notes === undefined ? undefined : rest.notes?.trim() || null
+  const manual: Record<string, unknown> = {}
+
+  // Site/@ à mão: marca como manual (buscas futuras não sobrescrevem) e reclassifica.
+  if (foundWebsite !== undefined) {
+    const url = foundWebsite?.trim() ? parseSiteUrl(foundWebsite) : null
+    if (foundWebsite?.trim() && !url) throw httpError(400, 'Site inválido')
+    Object.assign(manual, {
+      foundWebsite: url ? url.origin : null,
+      foundWebsiteVerificar: false,
+      foundWebsiteSource: url ? 'manual' : null,
+      foundSiteStatus: url ? (await checkSiteHealth(url.origin)).status : null,
+      siteManual: !!url,
+    })
+  }
+  if (instagramHandle !== undefined) {
+    const raw = instagramHandle?.trim().replace(/^@/, '').toLowerCase() ?? ''
+    const handle = !raw ? null : /^[\w.]{1,30}$/.test(raw) ? raw : extractInstagramHandle(raw)
+    if (raw && !handle) throw httpError(400, '@ do Instagram inválido')
+    Object.assign(manual, { instagramHandle: handle, instagramVerificar: false, instagramManual: !!handle })
+  }
+
+  const updated = await prisma.prospect.update({ where: { id }, data: { ...rest, notes, ...manual } })
+  if (Object.keys(manual).length === 0) return updated
+  return prisma.prospect.update({ where: { id }, data: { leadScore: computeLeadScore(updated) } })
 }
 
 export async function bulkUpdateStatus(ids: string[], status: string) {

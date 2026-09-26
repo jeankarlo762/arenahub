@@ -48,7 +48,9 @@ export interface Lead {
   instagramVerificar: boolean
   foundWebsiteVerificar: boolean
   foundSiteStatus: SiteHealth | null
-  foundWebsiteSource: 'busca' | 'link_na_bio' | null
+  foundWebsiteSource: 'busca' | 'link_na_bio' | 'manual' | null
+  instagramManual: boolean
+  siteManual: boolean
   enrichedAt: string | null
   leadScore: number
   avaliacao: number | null
@@ -132,7 +134,7 @@ export async function buscarLeads(nichoId: string, cidades: string): Promise<Bus
   return res.data
 }
 
-export async function updateLead(id: string, data: { status?: StatusContato; notes?: string | null; responsavel?: Responsavel | null }): Promise<Lead> {
+export async function updateLead(id: string, data: { status?: StatusContato; notes?: string | null; responsavel?: Responsavel | null; foundWebsite?: string | null; instagramHandle?: string | null }): Promise<Lead> {
   const res = await api.patch<Lead>(`/superadmin/leads/${id}`, data)
   return res.data
 }

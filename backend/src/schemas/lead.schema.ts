@@ -63,6 +63,8 @@ export const updateLeadSchema = z
     status: z.enum(STATUS_CONTATO),
     notes: z.string().max(2000).nullable(),
     responsavel: z.enum(RESPONSAVEIS).nullable(),
+    foundWebsite: z.string().trim().max(300).nullable(), // vazio/null volta pro automático
+    instagramHandle: z.string().trim().max(300).nullable(),
   })
   .partial()
   .refine((d) => Object.keys(d).length > 0, 'Nada pra atualizar')

@@ -57,9 +57,8 @@ async function processOne(item: QueueItem) {
         fonte: r.fonte,
         siteStatus: r.siteStatus,
         instagram: r.linksEncontrados.instagram ?? lead.instagram,
-        instagramHandle: r.instagramHandle ?? lead.instagramHandle,
-        ...(r.instagramHandle ? { instagramVerificar: false } : {}),
-        ...(r.foundWebsite ? { foundWebsiteVerificar: false, foundWebsite: r.foundWebsite, foundSiteStatus: r.foundSiteStatus, foundWebsiteSource: r.foundSource } : {}),
+        ...(r.instagramHandle && !lead.instagramManual ? { instagramHandle: r.instagramHandle, instagramVerificar: false } : {}),
+        ...(r.foundWebsite && !lead.siteManual ? { foundWebsiteVerificar: false, foundWebsite: r.foundWebsite, foundSiteStatus: r.foundSiteStatus, foundWebsiteSource: r.foundSource } : {}),
         verificadoEm: new Date(),
       },
     })
@@ -69,17 +68,19 @@ async function processOne(item: QueueItem) {
   // Cota esgotada para a leva: os demais leads seguem só com classificação e score.
   if (isSearchConfigured() && !quotaHit && needsEnrichment(lead.statusSite) && (item.force || !isCacheValido(lead.enrichedAt))) {
     try {
-      const found = await enrichWithSearch(lead.arenaName, { city: lead.city, state: lead.state, address: lead.address, addressComponents: lead.addressComponents as AddressComponent[] | null })
+      const found = await enrichWithSearch(lead.arenaName, { city: lead.city, state: lead.state, address: lead.address, addressComponents: lead.addressComponents as AddressComponent[] | null }, undefined, lead.instagramHandle)
       if (found) {
+        if (lead.siteManual) found.foundWebsite = null // campos manuais nunca são sobrescritos
+        if (lead.instagramManual) found.instagramHandle = null
         let foundWebsite = found.foundWebsite ?? lead.foundWebsite
         let foundVerificar = found.foundWebsite ? found.foundWebsiteVerificar : lead.foundWebsiteVerificar
         let source: string | null = found.foundWebsite ? 'busca' : lead.foundWebsiteSource
         // Link na bio citado na busca: extrai o site próprio direto, sem gastar crédito.
-        if (!found.foundWebsite && !foundWebsite && found.bioUrl) {
+        if (!lead.siteManual && !found.foundWebsite && !foundWebsite && found.bioUrl) {
           const bio = await findOwnSiteInBio(found.bioUrl, lead.arenaName, lead.whatsapp).catch(() => null)
           if (bio?.site) { foundWebsite = bio.site.url; source = 'link_na_bio'; foundVerificar = false }
         }
-        const health = foundWebsite ? (await checkSiteHealth(foundWebsite)).status : null
+        const health = foundWebsite ? (lead.siteManual ? lead.foundSiteStatus : (await checkSiteHealth(foundWebsite)).status) : null
         lead = await prisma.prospect.update({
           where: { id: item.id },
           data: {

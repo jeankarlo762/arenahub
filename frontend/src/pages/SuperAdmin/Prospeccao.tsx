@@ -666,6 +666,7 @@ export default function ProspeccaoPage() {
         onClose={() => setDrawer(null)}
         onSaveNotes={saveNotes}
         onContato={(lead, status) => handleLeadUpdate(lead, { status })}
+        onSaveLinks={(lead, data) => handleLeadUpdate(lead, data)}
       />
 
       <ConfirmDialog

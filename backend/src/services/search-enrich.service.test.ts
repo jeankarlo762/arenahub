@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { extractFromResults, enrichWithSearch, type SearchResult } from './search-enrich.service'
+import { extractFromResults, extractSiteByHandle, enrichWithSearch, type SearchResult } from './search-enrich.service'
 
 // Formato de results[] do Tavily: title, url, content.
 const bombinhas = { city: 'Bombinhas', state: 'SC', address: 'Rua das Gaivotas, 10 - Bombas, Bombinhas - SC, 88215-000' }
@@ -117,5 +117,43 @@ describe('cidade via addressComponents do Places', () => {
       { city: 'Tubarão', state: 'SC', addressComponents: components.filter((c) => !c.types.includes('sublocality')) },
     )
     expect(r.foundWebsiteVerificar).toBe(true)
+  })
+})
+
+describe('segunda busca pelo @ do Instagram', () => {
+  const loc = { city: 'Tubarão', state: 'SC' }
+  const handleHit: SearchResult[] = [
+    { title: 'Arena GTR Beach Sports | Tubarão', url: 'https://www.arenagtr.com.br/agenda', content: 'Aulas e locação em Tubarão. Siga @arena.gtr' },
+  ]
+
+  it('sem site na 1ª busca, usa o @ conhecido e aceita o domínio quando o nome/@ aparece + cidade', async () => {
+    const queries: string[] = []
+    const provider = {
+      async search(q: string) {
+        queries.push(q)
+        return q.startsWith('"arena.gtr"') ? handleHit : [{ title: 'Arena GTR Beach Sports', url: 'https://instagram.com/arena.gtr', content: 'Tubarão' }]
+      },
+    }
+    const r = await enrichWithSearch('Arena GTR Beach Sports', loc, provider, 'arena.gtr')
+    expect(queries).toEqual(['"Arena GTR Beach Sports" Tubarão', '"arena.gtr"', '"Arena GTR Beach Sports" site oficial'])
+    expect(r).toMatchObject({ foundWebsite: 'https://www.arenagtr.com.br', foundWebsiteVerificar: false })
+  })
+
+  it('domínio que só cita o @ (sem o nome) é aceito; sem cidade vira "verificar"', () => {
+    const r = extractSiteByHandle([{ title: 'Quadras de areia', url: 'https://gtrsports.com.br', content: 'Instagram: @arena.gtr' }], 'Arena GTR Beach Sports', 'arena.gtr', loc)
+    expect(r).toEqual({ foundWebsite: 'https://gtrsports.com.br', verificar: true })
+  })
+
+  it('domínio sem nome nem @ é rejeitado', () => {
+    expect(extractSiteByHandle([{ title: 'Outra coisa', url: 'https://outra.com.br', content: 'Tubarão' }], 'Arena GTR Beach Sports', 'arena.gtr', loc)).toBeNull()
+  })
+
+  it('não faz segunda busca sem @ nem quando a 1ª já achou o site', async () => {
+    let calls = 0
+    const provider = { async search() { calls += 1; return handleHit } }
+    await enrichWithSearch('Arena GTR Beach Sports', loc, provider)
+    expect(calls).toBe(1)
+    await enrichWithSearch('Arena GTR Beach Sports', loc, provider, 'arena.gtr')
+    expect(calls).toBe(2) // 1ª busca já trouxe o site
   })
 })

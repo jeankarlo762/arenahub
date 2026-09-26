@@ -200,9 +200,38 @@ export function isSearchConfigured(): boolean {
   return getProvider() !== null
 }
 
-export async function enrichWithSearch(leadName: string, loc: LeadLocation, custom?: SearchProvider): Promise<EnrichmentResult | null> {
+// Segunda busca: com o @ do Instagram, procura o domínio próprio. Aceita o domínio se o nome do
+// negócio OU o @ aparece no título/conteúdo; a cidade confirma, senão fica "verificar".
+export function extractSiteByHandle(results: SearchResult[], leadName: string, handle: string, loc: LeadLocation): { foundWebsite: string; verificar: boolean } | null {
+  const h = fold(handle)
+  const sites: { origin: string; strength: Strength }[] = []
+  for (const r of results) {
+    if (!r.url || !isOwnDomain(r.url)) continue
+    if (!mentionsBusiness(r, leadName) && !fold(`${r.title} ${r.content}`).includes(h)) continue
+    sites.push({ origin: new URL(r.url).origin, strength: locationStrength(r, loc) ?? 'fraca' })
+  }
+  const forte = sites.find((x) => x.strength === 'forte')
+  if (forte) return { foundWebsite: forte.origin, verificar: false }
+  return sites.length > 0 ? { foundWebsite: sites[0].origin, verificar: true } : null
+}
+
+export async function enrichWithSearch(leadName: string, loc: LeadLocation, custom?: SearchProvider, knownHandle?: string | null): Promise<EnrichmentResult | null> {
   const p = custom ?? getProvider()
   if (!p) return null
   const results = await p.search(`"${leadName}" ${loc.city ?? ''}`.trim())
-  return extractFromResults(results, leadName, loc)
+  const out = extractFromResults(results, leadName, loc)
+  const handle = out.instagramHandle ?? knownHandle
+  if (!out.foundWebsite && handle) {
+    const seen = new Set(results.map((r) => r.url))
+    const extra: SearchResult[] = []
+    for (const q of [`"${handle}"`, `"${leadName}" site oficial`]) {
+      for (const r of await p.search(q)) if (!seen.has(r.url)) { seen.add(r.url); extra.push(r) }
+    }
+    const site = extractSiteByHandle(extra, leadName, handle, loc)
+    if (site) {
+      out.foundWebsite = site.foundWebsite
+      out.foundWebsiteVerificar = site.verificar
+    }
+  }
+  return out
 }
