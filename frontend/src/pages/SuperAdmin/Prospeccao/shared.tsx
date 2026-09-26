@@ -168,12 +168,16 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
         </a>
       )}
       {found && (
-        <a href={found} target="_blank" rel="noreferrer" onClick={stop} title={found}
-          className="inline-flex items-center gap-1 text-fg-muted hover:text-fg hover:underline truncate">
-          <Globe size={11} className="shrink-0" />
-          <span className="truncate">{hostLabel(found)}</span>
-          <span className="shrink-0">({lead.foundWebsiteVerificar ? 'possível site, confirmar' : lead.foundWebsiteSource === 'link_na_bio' ? 'via link na bio' : 'não cadastrado no Google'}{health ? `, ${health}` : ''})</span>
-        </a>
+        <>
+          <a href={found} target="_blank" rel="noreferrer" onClick={stop} title={found}
+            className="inline-flex items-center gap-1 min-w-0 text-fg-muted hover:text-fg hover:underline">
+            <Globe size={11} className="shrink-0" />
+            <span className="truncate">{hostLabel(found)}</span>
+          </a>
+          <span className="truncate text-fg-muted/80" title={found}>
+            {lead.foundWebsiteVerificar ? 'possível site, confirmar' : lead.foundWebsiteSource === 'link_na_bio' ? 'via link na bio' : 'não cadastrado no Google'}{health ? `, ${health}` : ''}
+          </span>
+        </>
       )}
     </div>
   )

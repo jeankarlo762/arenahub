@@ -3,6 +3,7 @@ import { prisma } from '../config/database'
 import { parseCidades, searchPlaces, PlaceResult } from './places.service'
 import { enqueueManySiteClassify, enqueueSiteClassify } from './site-classify-queue.service'
 import { env } from '../config/env'
+import { dedupeByPhone, phoneKey } from './lead-dedupe.service'
 import { isSearchConfigured } from './search-enrich.service'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
 
@@ -231,7 +232,13 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
     select: { placeId: true },
   })
   const existingIds = new Set(existing.map((e) => e.placeId))
-  const fresh = [...found.values()].filter((p) => !existingIds.has(p.placeId))
+  // Sem placeId repetido, ainda pode ser a mesma empresa (várias cidades): dedupe por telefone,
+  // contra o banco e dentro da própria busca. Sem telefone, só vale o placeId.
+  const dbPhones = new Set(
+    (await prisma.prospect.findMany({ where: { whatsapp: { not: null } }, select: { whatsapp: true } }))
+      .map((e) => phoneKey(e.whatsapp)).filter((k): k is string => !!k),
+  )
+  const fresh = dedupeByPhone([...found.values()].filter((p) => !existingIds.has(p.placeId)), dbPhones)
 
   const created = await prisma.prospect.createMany({
     skipDuplicates: true,
