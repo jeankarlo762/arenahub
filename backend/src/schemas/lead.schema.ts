@@ -36,6 +36,7 @@ export const listLeadsQuerySchema = z.object({
   avaliacaoMin: z.coerce.number().min(0).max(5).optional(),
   numAvaliacoesMin: z.coerce.number().int().min(0).optional(),
   numAvaliacoesMax: z.coerce.number().int().min(0).optional(),
+  somenteCelular: z.enum(['true', 'false']).optional().transform((v) => v === 'true' || undefined),
 })
 
 export const enriquecerSchema = z.object({ nichoId: z.string().min(1, 'Nicho obrigatório') })

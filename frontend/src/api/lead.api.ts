@@ -34,6 +34,8 @@ export interface Lead {
   phoneE164: string | null
   phoneCountry: string | null
   phoneMobile: boolean | null
+  ownerGroupSize?: number
+  ownerGroupNames?: string[]
   instagram: string | null
   website: string | null
   destinoReal: string | null
@@ -114,6 +116,7 @@ export async function exportLeads(
     avaliacaoMin?: number
     numAvaliacoesMin?: number
     numAvaliacoesMax?: number
+    somenteCelular?: boolean
     responsavel?: Responsavel | 'nenhum'
   } = {},
 ): Promise<void> {

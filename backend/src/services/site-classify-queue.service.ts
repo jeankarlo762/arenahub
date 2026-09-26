@@ -10,6 +10,7 @@ import { domainRelatesToBusiness, isBlockedDomain, isSocialHost, looksLikeAggreg
 import { checkSiteHealth } from './site-health.service'
 import { parsePhone } from './phone.service'
 import { computeLeadScore } from './lead-score.service'
+import { syncOwnerGroups, ownerGroupSize } from './owner-group.service'
 
 const CONCURRENCY = 3
 const CACHE_DIAS = 30
@@ -53,6 +54,8 @@ async function processOne(item: QueueItem) {
     const parsed = parsePhone([lead.whatsapp])
     if (parsed) {
       lead = await prisma.prospect.update({ where: { id: item.id }, data: { phoneE164: parsed.e164, phoneCountry: parsed.country, phoneMobile: parsed.isMobile } })
+      await syncOwnerGroups([parsed.e164])
+      lead = (await prisma.prospect.findUnique({ where: { id: item.id } })) ?? lead
     }
   }
 
@@ -119,7 +122,7 @@ async function processOne(item: QueueItem) {
     }
   }
 
-  await prisma.prospect.update({ where: { id: item.id }, data: { leadScore: computeLeadScore(lead) } })
+  await prisma.prospect.update({ where: { id: item.id }, data: { leadScore: computeLeadScore({ ...lead, ownerGroupSize: await ownerGroupSize(lead) }) } })
 }
 
 function pump() {

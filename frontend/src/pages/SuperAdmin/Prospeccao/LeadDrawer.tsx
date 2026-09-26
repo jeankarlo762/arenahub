@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X, MapPin, Globe, ExternalLink } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import type { Lead, StatusContato } from '../../../api/lead.api'
-import { SitePill, SiteExtras, CONTATO_LABEL, CONTATO_OPTIONS, leadLinks, selectClass } from './shared'
+import { SitePill, SiteExtras, OwnerGroupBadge, CONTATO_LABEL, CONTATO_OPTIONS, leadLinks, selectClass } from './shared'
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : 'Ainda não')
 
@@ -72,6 +72,7 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold text-fg truncate" title={lead.arenaName}>{lead.arenaName}</h2>
             <SitePill status={lead.statusSite} reason={lead.siteCheckReason} className="mt-1.5" />
+            <OwnerGroupBadge lead={lead} className="mt-1.5" />
             <SiteExtras lead={lead} className="mt-1.5" />
           </div>
           <button type="button" onClick={onClose} aria-label="Fechar" className="p-1.5 rounded-lg text-fg-muted hover:bg-surface-hover"><X size={18} /></button>

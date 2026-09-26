@@ -5,7 +5,7 @@ import { cn } from '../../../utils/cn'
 import type { Lead, StatusContato, Responsavel } from '../../../api/lead.api'
 import {
   SitePill, CONTATO_LABEL, CONTATO_COLOR, CONTATO_OPTIONS, RESPONSAVEL_OPTIONS,
-  menuClass, menuItemClass, leadLinks, SiteExtras, whatsappDigits, isMobilePhone, countryFlag, useClickOutside,
+  menuClass, menuItemClass, leadLinks, SiteExtras, OwnerGroupBadge, whatsappDigits, isMobilePhone, countryFlag, useClickOutside,
 } from './shared'
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation()
@@ -254,6 +254,7 @@ export function LeadsTable({
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-fg truncate" title={l.arenaName}>{l.arenaName}</p>
                       <p className="text-xs text-fg-muted truncate tabular-nums">{subtitle(l)}</p>
+                      <OwnerGroupBadge lead={l} className="mt-0.5" />
                     </div>
                   </div>
                 </td>
@@ -286,6 +287,7 @@ export function LeadsTable({
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-fg truncate">{l.arenaName}</p>
                 <p className="text-xs text-fg-muted truncate tabular-nums">{subtitle(l)}</p>
+                <OwnerGroupBadge lead={l} className="mt-0.5" />
               </div>
               <div className="flex flex-col items-end gap-1"><SitePill status={l.statusSite} reason={l.siteCheckReason} /><SiteExtras lead={l} className="items-end" /></div>
             </div>

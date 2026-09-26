@@ -993,6 +993,7 @@ model Prospect {
   phoneE164     String?  // E.164 (libphonenumber-js): número usado na Campanha
   phoneCountry  String?  // BR, AR...
   phoneMobile   Boolean? // celular por regra do país (pode ter WhatsApp)
+  ownerGroupId  String?  // leads com o mesmo telefone (placeIds diferentes) = mesmo dono; null quando único
   instagram     String?
   website       String?
   destinoReal   String?
@@ -1030,6 +1031,7 @@ model Prospect {
   @@index([status])
   @@index([state])
   @@index([nichoId, statusSite])
+  @@index([ownerGroupId])
   @@index([nichoId, leadScore])
 }
 

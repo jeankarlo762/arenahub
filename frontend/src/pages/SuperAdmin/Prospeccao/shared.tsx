@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react'
-import { Globe, Instagram, Link2, BedDouble, MessageCircle } from 'lucide-react'
+import { Globe, Instagram, Link2, BedDouble, MessageCircle, Users } from 'lucide-react'
 import type { Lead, StatusSite, StatusContato, Responsavel } from '../../../api/lead.api'
 
 export const SITE_LABEL: Record<StatusSite, string> = {
@@ -114,8 +114,22 @@ export interface Filters {
   notaMin: string
   avalMin: string
   avalMax: string
+  soCelular: boolean
 }
-export const EMPTY_FILTERS: Filters = { cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '' }
+export const EMPTY_FILTERS: Filters = { cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false }
+
+// Selo de leads com o mesmo telefone (provável mesmo dono); os outros nomes ficam no tooltip.
+export function OwnerGroupBadge({ lead, className }: { lead: Lead; className?: string }) {
+  const n = lead.ownerGroupSize ?? 1
+  if (n < 2) return null
+  const outros = lead.ownerGroupNames ?? []
+  return (
+    <span title={outros.length ? `Também: ${outros.join(', ')}` : undefined}
+      className={`inline-flex items-center gap-1 rounded-full bg-tone-purple-solid/15 text-tone-purple-solid dark:text-tone-purple-fg text-[11px] font-medium px-2 py-0.5 ${className ?? ''}`}>
+      <Users size={11} className="shrink-0" />Mesmo dono de {n} negócios
+    </span>
+  )
+}
 
 export function instagramLabel(url: string): string {
   const m = url.match(/instagram\.com\/([^/?#]+)/i)

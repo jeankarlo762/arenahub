@@ -390,6 +390,7 @@ export default function ProspeccaoPage() {
         numAvaliacoesMin: filters.avalMin !== '' ? Number(filters.avalMin) : undefined,
         numAvaliacoesMax: filters.avalMax !== '' ? Number(filters.avalMax) : undefined,
         responsavel: filters.responsavel || undefined,
+        somenteCelular: filters.soCelular || undefined,
       })
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao exportar')
@@ -408,6 +409,7 @@ export default function ProspeccaoPage() {
     () => leads.filter((l) =>
       (!filters.contato || l.status === filters.contato) && (!filters.cidade || l.city === filters.cidade) &&
       (!filters.responsavel || (filters.responsavel === 'nenhum' ? !l.responsavel : l.responsavel === filters.responsavel)) &&
+      (!filters.soCelular || l.phoneMobile === true) &&
       (filters.notaMin === '' || (l.avaliacao != null && l.avaliacao >= Number(filters.notaMin))) &&
       (filters.avalMin === '' || (l.numAvaliacoes != null && l.numAvaliacoes >= Number(filters.avalMin))) &&
       (filters.avalMax === '' || (l.numAvaliacoes != null && l.numAvaliacoes <= Number(filters.avalMax)))),

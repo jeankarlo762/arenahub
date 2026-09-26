@@ -17,6 +17,7 @@
     "db:seed-briefing": "tsx prisma/seed-standard-briefing.ts",
     "db:seed-prospects": "tsx prisma/seed-prospects.ts",
     "db:migrate-prospects": "tsx prisma/migrate-prospects-to-leads.ts",
+    "db:reprocess-scores": "tsx prisma/reprocess-scores.ts",
     "db:reprocess-sites": "tsx prisma/reprocess-found-websites.ts",
     "db:migrate-contato-status": "tsx prisma/migrate-contato-status.ts",
     "db:migrate-stage-names": "tsx prisma/migrate-stage-names.ts",

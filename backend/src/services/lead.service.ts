@@ -3,7 +3,7 @@ import { prisma } from '../config/database'
 import { parseCidades, searchPlaces, FIELD_MASK, PlaceResult } from './places.service'
 import { enqueueManySiteClassify, enqueueSiteClassify } from './site-classify-queue.service'
 import { env } from '../config/env'
-import { dedupeByPhone, phoneKey } from './lead-dedupe.service'
+import { syncOwnerGroups, ownerGroupSize, withOwnerGroups } from './owner-group.service'
 import { parsePhone } from './phone.service'
 import { isSearchConfigured } from './search-enrich.service'
 import { checkSiteHealth, parseSiteUrl } from './site-health.service'
@@ -75,6 +75,7 @@ interface LeadFilters {
   avaliacaoMin?: number
   numAvaliacoesMin?: number
   numAvaliacoesMax?: number
+  somenteCelular?: boolean
 }
 
 // Cidades distintas que têm lead (de um nicho ou de todos) — alimenta os filtros por cidade.
@@ -103,6 +104,7 @@ export async function listLeads(filters: LeadFilters) {
       ...(filters.statusSite ? { statusSite: { in: filters.statusSite } } : {}),
       status: filters.status,
       city: filters.cidade,
+      ...(filters.somenteCelular ? { phoneMobile: true } : {}),
       ...(filters.responsavel ? { responsavel: filters.responsavel === 'nenhum' ? null : filters.responsavel } : {}),
       ...(filters.avaliacaoMin != null ? { avaliacao: { gte: filters.avaliacaoMin } } : {}),
       ...(filters.numAvaliacoesMin != null || filters.numAvaliacoesMax != null
@@ -110,7 +112,7 @@ export async function listLeads(filters: LeadFilters) {
         : {}),
     },
   })
-  return leads.sort(compareLeads)
+  return withOwnerGroups(leads.sort(compareLeads))
 }
 
 // Exclui leads em lote. Destinatários de campanhas já criadas não são afetados
@@ -150,7 +152,7 @@ export async function updateLead(id: string, data: { status?: string; notes?: st
 
   const updated = await prisma.prospect.update({ where: { id }, data: { ...rest, notes, ...manual } })
   if (Object.keys(manual).length === 0) return updated
-  return prisma.prospect.update({ where: { id }, data: { leadScore: computeLeadScore(updated) } })
+  return prisma.prospect.update({ where: { id }, data: { leadScore: computeLeadScore({ ...updated, ownerGroupSize: await ownerGroupSize(updated) }) } })
 }
 
 export async function bulkUpdateStatus(ids: string[], status: string) {
@@ -307,16 +309,8 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
     atualizados += 1
   }
   for (const id of reclassificar) enqueueSiteClassify(id, true)
-  // Sem placeId repetido, ainda pode ser a mesma empresa (várias cidades): dedupe por telefone,
-  // contra o banco e dentro da própria busca. Sem telefone, só vale o placeId.
-  const dbPhones = new Set(
-    (await prisma.prospect.findMany({ where: { whatsapp: { not: null } }, select: { whatsapp: true } }))
-      .map((e) => phoneKey(e.whatsapp)).filter((k): k is string => !!k),
-  )
-  const fresh = dedupeByPhone(
-    [...found.values()].filter((p) => !existingIds.has(p.placeId)).map((p) => ({ ...p, telefone: p.telefoneInternacional ?? p.telefone })),
-    dbPhones,
-  )
+  // Mesmo telefone com placeIds diferentes NÃO é descartado: os leads entram e são agrupados (ownerGroupId).
+  const fresh = [...found.values()].filter((p) => !existingIds.has(p.placeId))
 
   const created = await prisma.prospect.createMany({
     skipDuplicates: true,
@@ -342,6 +336,10 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
     select: { id: true },
   })
   enqueueManySiteClassify(novosLeads.map((l) => l.id))
+  // Agrupa por telefone (novos e atualizados) e recalcula o score dos grupos afetados.
+  const phones = fresh.map((p) => phoneFields(p.telefoneInternacional, p.telefone).phoneE164)
+  for (const row of existing) { const p = found.get(row.placeId as string); if (p) phones.push(phoneFields(p.telefoneInternacional, p.telefone).phoneE164) }
+  await syncOwnerGroups(phones)
 
   return { cidades, encontrados: found.size, novos: created.count, duplicados: found.size - created.count, atualizados }
 }
