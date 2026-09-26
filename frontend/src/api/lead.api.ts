@@ -42,6 +42,8 @@ export interface Lead {
   siteStatus: SiteHealth | null
   instagramHandle: string | null
   foundWebsite: string | null
+  instagramVerificar: boolean
+  foundWebsiteVerificar: boolean
   foundSiteStatus: SiteHealth | null
   foundWebsiteSource: 'busca' | 'link_na_bio' | null
   enrichedAt: string | null

@@ -16,12 +16,14 @@ export interface ScoreInput {
   instagramHandle: string | null
   foundWebsite: string | null
   foundSiteStatus: string | null
+  instagramVerificar?: boolean // sugestão não confirmada não conta no score
+  foundWebsiteVerificar?: boolean
 }
 
 // Tem site próprio funcionando: o do Google (statusSite=site_proprio) ou um achado na busca com saúde ok.
 function hasWorkingOwnSite(l: ScoreInput): boolean {
   if (l.statusSite === 'site_proprio' && (l.siteStatus == null || l.siteStatus === 'ok')) return true
-  return !!l.foundWebsite && l.foundSiteStatus === 'ok'
+  return !!l.foundWebsite && !l.foundWebsiteVerificar && l.foundSiteStatus === 'ok'
 }
 
 export function computeLeadScore(l: ScoreInput): number {
@@ -31,7 +33,7 @@ export function computeLeadScore(l: ScoreInput): number {
     score -= W.penalidadeSiteOk
   } else {
     score += W.bonusSemSiteProprio
-    if (l.instagramHandle || l.instagram) score += W.bonusInstagramSemSite
+    if ((l.instagramHandle && !l.instagramVerificar) || l.instagram) score += W.bonusInstagramSemSite
   }
   if (!l.whatsapp || l.whatsapp.replace(/\D/g, '').length < 8) score -= W.penalidadeSemTelefone
   return Math.round(score * 100) / 100

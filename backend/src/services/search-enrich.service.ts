@@ -14,6 +14,16 @@ export interface EnrichmentResult {
   instagramHandle: string | null
   foundWebsite: string | null
   bioUrl: string | null // página de link na bio citada nos resultados (resolvida sem gastar busca)
+  // Nome bateu mas a cidade não (ou houve empate entre perfis): é só sugestão, precisa de confirmação.
+  instagramVerificar: boolean
+  foundWebsiteVerificar: boolean
+}
+
+// Onde o lead fica, pra separar homônimos de outras cidades.
+export interface LeadLocation {
+  city: string | null
+  state: string | null // sigla ou nome
+  address?: string | null
 }
 
 export class SearchQuotaError extends Error {}
@@ -80,19 +90,89 @@ function isBioHost(link: string): boolean {
   }
 }
 
-export function extractFromResults(results: SearchResult[], leadName: string): EnrichmentResult {
-  const out: EnrichmentResult = { instagramHandle: null, foundWebsite: null, bioUrl: null }
+const STATES: Record<string, string> = {
+  ac: 'acre', al: 'alagoas', ap: 'amapa', am: 'amazonas', ba: 'bahia', ce: 'ceara', df: 'distrito federal',
+  es: 'espirito santo', go: 'goias', ma: 'maranhao', mt: 'mato grosso', ms: 'mato grosso do sul', mg: 'minas gerais',
+  pa: 'para', pb: 'paraiba', pr: 'parana', pe: 'pernambuco', pi: 'piaui', rj: 'rio de janeiro', rn: 'rio grande do norte',
+  rs: 'rio grande do sul', ro: 'rondonia', rr: 'roraima', sc: 'santa catarina', sp: 'sao paulo', se: 'sergipe', to: 'tocantins',
+}
+const STREET_PREFIX = /^(rua|r\.|av|av\.|avenida|rod|rodovia|estrada|travessa|alameda|praca|servidao|beco)\b/
+
+// Termos "fortes": cidade e localidades do endereço (bairro/cidade vizinha). Estado sozinho é "fraco" —
+// vários homônimos existem dentro do mesmo estado.
+function locationTerms(loc: LeadLocation): { strong: string[]; weak: string[] } {
+  const strong = new Set<string>()
+  if (loc.city) strong.add(fold(loc.city).trim())
+  for (const part of (loc.address ?? '').split(/[,\-–]/)) {
+    const t = fold(part).trim()
+    if (t.length >= 4 && t.length <= 40 && !/\d/.test(t) && !STREET_PREFIX.test(t) && !/^brasil$/.test(t)) strong.add(t)
+  }
+  const weak = new Set<string>()
+  const st = fold(loc.state ?? '').trim()
+  if (st) {
+    weak.add(st)
+    if (STATES[st]) weak.add(STATES[st])
+    const abbr = Object.keys(STATES).find((k) => STATES[k] === st)
+    if (abbr) weak.add(abbr)
+  }
+  return { strong: [...strong].filter(Boolean), weak: [...weak] }
+}
+
+function hasWord(text: string, term: string): boolean {
+  return new RegExp(`(^|[^a-z0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(text)
+}
+
+type Strength = 'forte' | 'fraca'
+
+// Cidade/localidade no título ou conteúdo = forte; só estado (SC, Santa Catarina) = fraca; nada = null.
+function locationStrength(r: SearchResult, loc: LeadLocation): Strength | null {
+  const text = fold(`${r.title} ${r.content}`)
+  const terms = locationTerms(loc)
+  if (terms.strong.some((t) => hasWord(text, t))) return 'forte'
+  if (terms.weak.some((t) => hasWord(text, t))) return 'fraca'
+  return null
+}
+
+export function extractFromResults(results: SearchResult[], leadName: string, loc: LeadLocation): EnrichmentResult {
+  const out: EnrichmentResult = { instagramHandle: null, foundWebsite: null, bioUrl: null, instagramVerificar: false, foundWebsiteVerificar: false }
+  const insta: { handle: string; strength: Strength }[] = []
+  const sites: { origin: string; strength: Strength }[] = []
+
   for (const r of results) {
     if (!r.url || !mentionsBusiness(r, leadName)) continue
+    // Nome bateu mas a cidade não: só entra como sugestão ("fraca"), nunca como confirmado.
+    const strength = locationStrength(r, loc) ?? 'fraca'
     let url: URL
     try {
       url = new URL(r.url)
     } catch {
       continue
     }
-    if (!out.instagramHandle && isInstagramHost(url.hostname)) out.instagramHandle = extractInstagramHandle(r.url)
-    else if (!out.foundWebsite && isOwnDomain(r.url)) out.foundWebsite = url.origin // a página achada pode ser interna
-    else if (!out.bioUrl && isBioHost(r.url)) out.bioUrl = r.url
+    if (isInstagramHost(url.hostname)) {
+      const handle = extractInstagramHandle(r.url)
+      if (handle) insta.push({ handle, strength })
+    } else if (isOwnDomain(r.url)) {
+      sites.push({ origin: url.origin, strength }) // a página achada pode ser interna
+    } else if (!out.bioUrl && isBioHost(r.url) && strength === 'forte') {
+      out.bioUrl = r.url
+    }
+  }
+
+  // Instagram: prefere perfil com a cidade no snippet; vários fortes diferentes = empate -> verificar.
+  const fortes = [...new Map(insta.filter((i) => i.strength === 'forte').map((i) => [i.handle, i])).values()]
+  if (fortes.length > 0) {
+    out.instagramHandle = fortes[0].handle
+    out.instagramVerificar = fortes.length > 1
+  } else if (insta.length > 0) {
+    out.instagramHandle = insta[0].handle
+    out.instagramVerificar = true
+  }
+
+  const siteForte = sites.find((x) => x.strength === 'forte')
+  if (siteForte) out.foundWebsite = siteForte.origin
+  else if (sites.length > 0) {
+    out.foundWebsite = sites[0].origin
+    out.foundWebsiteVerificar = true
   }
   return out
 }
@@ -107,9 +187,9 @@ export function isSearchConfigured(): boolean {
   return getProvider() !== null
 }
 
-export async function enrichWithSearch(leadName: string, city: string | null, custom?: SearchProvider): Promise<EnrichmentResult | null> {
+export async function enrichWithSearch(leadName: string, loc: LeadLocation, custom?: SearchProvider): Promise<EnrichmentResult | null> {
   const p = custom ?? getProvider()
   if (!p) return null
-  const results = await p.search(`"${leadName}" ${city ?? ''}`.trim())
-  return extractFromResults(results, leadName)
+  const results = await p.search(`"${leadName}" ${loc.city ?? ''}`.trim())
+  return extractFromResults(results, leadName, loc)
 }

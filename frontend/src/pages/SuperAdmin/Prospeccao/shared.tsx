@@ -164,6 +164,7 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
         <a href={`https://instagram.com/${lead.instagramHandle}`} target="_blank" rel="noreferrer" onClick={stop}
           className="inline-flex items-center gap-1 text-tone-purple-solid dark:text-tone-purple-fg hover:underline truncate">
           <Instagram size={11} className="shrink-0" />@{lead.instagramHandle}
+          {lead.instagramVerificar && <span className="shrink-0 text-tone-amber-fg">(possível @, confirmar)</span>}
         </a>
       )}
       {found && (
@@ -171,7 +172,7 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
           className="inline-flex items-center gap-1 text-fg-muted hover:text-fg hover:underline truncate">
           <Globe size={11} className="shrink-0" />
           <span className="truncate">{hostLabel(found)}</span>
-          <span className="shrink-0">({lead.foundWebsiteSource === 'link_na_bio' ? 'via link na bio' : 'não cadastrado no Google'}{health ? `, ${health}` : ''})</span>
+          <span className="shrink-0">({lead.foundWebsiteVerificar ? 'possível site, confirmar' : lead.foundWebsiteSource === 'link_na_bio' ? 'via link na bio' : 'não cadastrado no Google'}{health ? `, ${health}` : ''})</span>
         </a>
       )}
     </div>

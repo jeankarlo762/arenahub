@@ -1001,6 +1001,8 @@ model Prospect {
   instagramHandle  String?
   foundWebsite     String?   // site achado via busca web (não cadastrado no Google)
   foundSiteStatus  String?
+  instagramVerificar Boolean @default(false) // @ sugerido: nome bateu, cidade não (confirmar)
+  foundWebsiteVerificar Boolean @default(false)
   foundWebsiteSource String? // 'busca' | 'link_na_bio'
   enrichedAt       DateTime?
   leadScore        Float     @default(0)

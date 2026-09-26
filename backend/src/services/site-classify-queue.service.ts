@@ -48,7 +48,8 @@ async function processOne(item: QueueItem) {
         siteStatus: r.siteStatus,
         instagram: r.linksEncontrados.instagram ?? lead.instagram,
         instagramHandle: r.instagramHandle ?? lead.instagramHandle,
-        ...(r.foundWebsite ? { foundWebsite: r.foundWebsite, foundSiteStatus: r.foundSiteStatus, foundWebsiteSource: r.foundSource } : {}),
+        ...(r.instagramHandle ? { instagramVerificar: false } : {}),
+        ...(r.foundWebsite ? { foundWebsiteVerificar: false, foundWebsite: r.foundWebsite, foundSiteStatus: r.foundSiteStatus, foundWebsiteSource: r.foundSource } : {}),
         verificadoEm: new Date(),
       },
     })
@@ -58,21 +59,24 @@ async function processOne(item: QueueItem) {
   // Cota esgotada para a leva: os demais leads seguem só com classificação e score.
   if (isSearchConfigured() && !quotaHit && needsEnrichment(lead.statusSite) && (item.force || !isCacheValido(lead.enrichedAt))) {
     try {
-      const found = await enrichWithSearch(lead.arenaName, lead.city)
+      const found = await enrichWithSearch(lead.arenaName, { city: lead.city, state: lead.state, address: lead.address })
       if (found) {
         let foundWebsite = found.foundWebsite ?? lead.foundWebsite
+        let foundVerificar = found.foundWebsite ? found.foundWebsiteVerificar : lead.foundWebsiteVerificar
         let source: string | null = found.foundWebsite ? 'busca' : lead.foundWebsiteSource
         // Link na bio citado na busca: extrai o site próprio direto, sem gastar crédito.
         if (!found.foundWebsite && !foundWebsite && found.bioUrl) {
           const bio = await findOwnSiteInBio(found.bioUrl, lead.arenaName, lead.whatsapp).catch(() => null)
-          if (bio?.site) { foundWebsite = bio.site.url; source = 'link_na_bio' }
+          if (bio?.site) { foundWebsite = bio.site.url; source = 'link_na_bio'; foundVerificar = false }
         }
         const health = foundWebsite ? (await checkSiteHealth(foundWebsite)).status : null
         lead = await prisma.prospect.update({
           where: { id: item.id },
           data: {
             instagramHandle: found.instagramHandle ?? lead.instagramHandle,
+            instagramVerificar: found.instagramHandle ? found.instagramVerificar : lead.instagramVerificar,
             foundWebsite,
+            foundWebsiteVerificar: foundWebsite ? foundVerificar : false,
             foundSiteStatus: health,
             foundWebsiteSource: foundWebsite ? source : null,
             enrichedAt: new Date(),
