@@ -1,6 +1,8 @@
 import api from './axios'
 
-export type StatusSite = 'sem_site' | 'so_redes' | 'so_plataforma' | 'site_quebrado' | 'site_proprio' | 'verificar'
+export type StatusSite =
+  | 'sem_site' | 'so_instagram' | 'so_facebook' | 'link_bio' | 'so_ota' | 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'verificar'
+export type SiteHealth = 'ok' | 'fora_do_ar' | 'sem_https' | 'dominio_parado'
 
 export interface LinksEncontrados {
   instagram?: string
@@ -37,6 +39,13 @@ export interface Lead {
   fonte: 'maps' | 'linktree' | null
   verificadoEm: string | null
   statusSite: StatusSite
+  siteStatus: SiteHealth | null
+  instagramHandle: string | null
+  foundWebsite: string | null
+  foundSiteStatus: SiteHealth | null
+  foundWebsiteSource: 'busca' | 'link_na_bio' | null
+  enrichedAt: string | null
+  leadScore: number
   avaliacao: number | null
   numAvaliacoes: number | null
   googleMapsUrl: string | null
@@ -125,6 +134,12 @@ export async function updateLead(id: string, data: { status?: StatusContato; not
 // Força reclassificação da presença digital do lead (ignora cache de 30 dias).
 export async function reverificarLead(id: string): Promise<void> {
   await api.post(`/superadmin/leads/${id}/reverificar`)
+}
+
+// Botão "Enriquecer" da aba: busca web + health check + score em segundo plano.
+export async function enriquecerNicho(nichoId: string): Promise<{ enfileirados: number; buscaConfigurada: boolean }> {
+  const res = await api.post<{ enfileirados: number; buscaConfigurada: boolean }>('/superadmin/leads/enriquecer', { nichoId })
+  return res.data
 }
 
 export async function bulkUpdateStatus(ids: string[], status: StatusContato): Promise<{ updated: number }> {

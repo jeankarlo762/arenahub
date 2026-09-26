@@ -3,7 +3,10 @@
 // /leads/buscar ou /leads/import. Cache: não reprocessa lead com
 // verificadoEm < CACHE_DIAS, exceto quando reverificar=true (força).
 import { prisma } from '../config/database'
-import { classifyPresencaDigital } from './site-classifier.service'
+import { classifyPresencaDigital, findOwnSiteInBio } from './site-classifier.service'
+import { enrichWithSearch, isSearchConfigured, SearchQuotaError } from './search-enrich.service'
+import { checkSiteHealth } from './site-health.service'
+import { computeLeadScore } from './lead-score.service'
 
 const CONCURRENCY = 3
 const CACHE_DIAS = 30
@@ -16,6 +19,7 @@ interface QueueItem {
 const queue: QueueItem[] = []
 const queued = new Set<string>()
 let running = 0
+let quotaHit = false // cota da busca esgotada: pula a busca até a fila esvaziar
 
 function isCacheValido(verificadoEm: Date | null): boolean {
   if (!verificadoEm) return false
@@ -23,23 +27,69 @@ function isCacheValido(verificadoEm: Date | null): boolean {
   return idadeDias < CACHE_DIAS
 }
 
-async function processOne(item: QueueItem) {
-  const lead = await prisma.prospect.findUnique({ where: { id: item.id } })
-  if (!lead) return
-  if (!item.force && isCacheValido(lead.verificadoEm)) return
+// Sem site próprio funcionando no Google -> vale procurar Instagram/site na web.
+function needsEnrichment(statusSite: string): boolean {
+  return statusSite !== 'site_proprio'
+}
 
-  const resultado = await classifyPresencaDigital(lead.website, lead.arenaName, lead.whatsapp)
-  await prisma.prospect.update({
-    where: { id: item.id },
-    data: {
-      statusSite: resultado.status,
-      siteUrl: resultado.siteUrl,
-      linksEncontrados: resultado.linksEncontrados as object,
-      fonte: resultado.fonte,
-      instagram: resultado.linksEncontrados.instagram ?? lead.instagram,
-      verificadoEm: new Date(),
-    },
-  })
+async function processOne(item: QueueItem) {
+  let lead = await prisma.prospect.findUnique({ where: { id: item.id } })
+  if (!lead) return
+
+  if (item.force || !isCacheValido(lead.verificadoEm)) {
+    const r = await classifyPresencaDigital(lead.website, lead.arenaName, lead.whatsapp)
+    lead = await prisma.prospect.update({
+      where: { id: item.id },
+      data: {
+        statusSite: r.status,
+        siteUrl: r.siteUrl,
+        linksEncontrados: r.linksEncontrados as object,
+        fonte: r.fonte,
+        siteStatus: r.siteStatus,
+        instagram: r.linksEncontrados.instagram ?? lead.instagram,
+        instagramHandle: r.instagramHandle ?? lead.instagramHandle,
+        ...(r.foundWebsite ? { foundWebsite: r.foundWebsite, foundSiteStatus: r.foundSiteStatus, foundWebsiteSource: r.foundSource } : {}),
+        verificadoEm: new Date(),
+      },
+    })
+  }
+
+  // Enriquecimento via busca web (Tavily): só sem site próprio, sem reenriquecer em < 30 dias.
+  // Cota esgotada para a leva: os demais leads seguem só com classificação e score.
+  if (isSearchConfigured() && !quotaHit && needsEnrichment(lead.statusSite) && (item.force || !isCacheValido(lead.enrichedAt))) {
+    try {
+      const found = await enrichWithSearch(lead.arenaName, lead.city)
+      if (found) {
+        let foundWebsite = found.foundWebsite ?? lead.foundWebsite
+        let source: string | null = found.foundWebsite ? 'busca' : lead.foundWebsiteSource
+        // Link na bio citado na busca: extrai o site próprio direto, sem gastar crédito.
+        if (!found.foundWebsite && !foundWebsite && found.bioUrl) {
+          const bio = await findOwnSiteInBio(found.bioUrl, lead.arenaName, lead.whatsapp).catch(() => null)
+          if (bio?.site) { foundWebsite = bio.site.url; source = 'link_na_bio' }
+        }
+        const health = foundWebsite ? (await checkSiteHealth(foundWebsite)).status : null
+        lead = await prisma.prospect.update({
+          where: { id: item.id },
+          data: {
+            instagramHandle: found.instagramHandle ?? lead.instagramHandle,
+            foundWebsite,
+            foundSiteStatus: health,
+            foundWebsiteSource: foundWebsite ? source : null,
+            enrichedAt: new Date(),
+          },
+        })
+      }
+    } catch (err) {
+      if (err instanceof SearchQuotaError) {
+        quotaHit = true
+        console.error('[site-classify-queue] cota da busca esgotada — enriquecimento pausado nesta leva:', err.message)
+      } else {
+        console.error(`[site-classify-queue] falha ao enriquecer lead ${item.id}:`, err)
+      }
+    }
+  }
+
+  await prisma.prospect.update({ where: { id: item.id }, data: { leadScore: computeLeadScore(lead) } })
 }
 
 function pump() {
@@ -51,6 +101,7 @@ function pump() {
       .catch((err) => console.error(`[site-classify-queue] falha ao classificar lead ${item.id}:`, err))
       .finally(() => {
         running -= 1
+        if (running === 0 && queue.length === 0) quotaHit = false
         pump()
       })
   }

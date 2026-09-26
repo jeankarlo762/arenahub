@@ -3,42 +3,53 @@ import { Globe, Instagram, Link2, BedDouble, MessageCircle } from 'lucide-react'
 import type { Lead, StatusSite, StatusContato, Responsavel } from '../../../api/lead.api'
 
 export const SITE_LABEL: Record<StatusSite, string> = {
-  sem_site: 'Sem site',
-  so_redes: 'Só redes',
-  so_plataforma: 'Só plataforma',
-  site_quebrado: 'Site quebrado',
+  sem_site: 'Sem site no Google',
+  so_instagram: 'Só Instagram',
+  so_facebook: 'Só Facebook',
+  link_bio: 'Só link na bio',
+  so_ota: 'Só Booking/Airbnb',
   site_proprio: 'Site próprio',
+  fora_do_ar: 'Site fora do ar',
+  sem_https: 'Sem HTTPS',
   verificar: 'Verificar',
 }
 
-// Pill de presença digital: bolinha + texto na cor do status, fundo tingido (~15%).
-// Sem site (laranja) é o lead mais quente; Site próprio (cinza) o menos interessante.
+// Pill de presença digital. Sem site (laranja) é o lead mais quente; Site próprio (cinza) o menos interessante.
 export const SITE_PILL: Record<StatusSite, string> = {
   sem_site: 'bg-tone-orange-solid/15 text-tone-orange-fg',
-  so_redes: 'bg-tone-purple-solid/15 text-tone-purple-fg',
-  so_plataforma: 'bg-tone-blue-solid/15 text-tone-blue-fg',
-  site_quebrado: 'bg-tone-red-solid/15 text-tone-red-fg',
+  so_instagram: 'bg-tone-purple-solid/15 text-tone-purple-fg',
+  so_facebook: 'bg-tone-indigo-solid/15 text-tone-indigo-fg',
+  link_bio: 'bg-tone-sky-solid/15 text-tone-sky-fg',
+  so_ota: 'bg-tone-blue-solid/15 text-tone-blue-fg',
   site_proprio: 'bg-tone-gray-solid/15 text-fg-muted',
-  verificar: 'bg-tone-amber-solid/15 text-tone-amber-fg',
+  fora_do_ar: 'bg-tone-red-solid/15 text-tone-red-fg',
+  sem_https: 'bg-tone-amber-solid/15 text-tone-amber-fg',
+  verificar: 'bg-tone-slate-solid/15 text-tone-slate-fg',
 }
 export const SITE_DOT: Record<StatusSite, string> = {
   sem_site: 'bg-tone-orange-solid',
-  so_redes: 'bg-tone-purple-solid',
-  so_plataforma: 'bg-tone-blue-solid',
-  site_quebrado: 'bg-tone-red-solid',
+  so_instagram: 'bg-tone-purple-solid',
+  so_facebook: 'bg-tone-indigo-solid',
+  link_bio: 'bg-tone-sky-solid',
+  so_ota: 'bg-tone-blue-solid',
   site_proprio: 'bg-tone-gray-solid',
-  verificar: 'bg-tone-amber-solid',
+  fora_do_ar: 'bg-tone-red-solid',
+  sem_https: 'bg-tone-amber-solid',
+  verificar: 'bg-tone-slate-solid',
 }
 
 // Fundo do card de métrica ativo, no tom do próprio status.
 export const SITE_TINT: Record<StatusSite | 'all', string> = {
   all: 'bg-fg/[0.05]',
   sem_site: 'bg-tone-orange-solid/[0.09]',
-  so_redes: 'bg-tone-purple-solid/[0.09]',
-  so_plataforma: 'bg-tone-blue-solid/[0.09]',
-  site_quebrado: 'bg-tone-red-solid/[0.09]',
+  so_instagram: 'bg-tone-purple-solid/[0.09]',
+  so_facebook: 'bg-tone-indigo-solid/[0.09]',
+  link_bio: 'bg-tone-sky-solid/[0.09]',
+  so_ota: 'bg-tone-blue-solid/[0.09]',
   site_proprio: 'bg-tone-gray-solid/[0.09]',
-  verificar: 'bg-tone-amber-solid/[0.09]',
+  fora_do_ar: 'bg-tone-red-solid/[0.09]',
+  sem_https: 'bg-tone-amber-solid/[0.09]',
+  verificar: 'bg-tone-slate-solid/[0.09]',
 }
 
 export function SitePill({ status, className }: { status: StatusSite; className?: string }) {
@@ -50,8 +61,22 @@ export function SitePill({ status, className }: { status: StatusSite; className?
   )
 }
 
-export const SITE_OPTIONS: StatusSite[] = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado', 'verificar', 'site_proprio']
-export const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado']
+export const SITE_OPTIONS: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https', 'verificar', 'site_proprio']
+export const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https']
+
+export type Ordem = 'prioridade' | 'nota' | 'avaliacoes' | 'nome'
+export const ORDEM_LABEL: Record<Ordem, string> = { prioridade: 'Prioridade', nota: 'Nota', avaliacoes: 'Avaliações', nome: 'Nome' }
+
+export function compareByOrdem(ordem: Ordem, a: Lead, b: Lead): number {
+  if (ordem === 'nota') return (b.avaliacao ?? 0) - (a.avaliacao ?? 0)
+  if (ordem === 'avaliacoes') return (b.numAvaliacoes ?? 0) - (a.numAvaliacoes ?? 0)
+  if (ordem === 'nome') return a.arenaName.localeCompare(b.arenaName, 'pt-BR')
+  return b.leadScore - a.leadScore
+}
+
+export function hostLabel(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
+}
 
 export const CONTATO_LABEL: Record<StatusContato, string> = {
   nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
@@ -109,7 +134,7 @@ export function leadLinks(lead: Lead): LeadLink[] {
   const out: LeadLink[] = []
   const wa = whatsappLink(lead)
   if (wa) out.push({ key: 'whatsapp', label: 'WhatsApp', href: wa, Icon: MessageCircle })
-  const insta = found.instagram ?? lead.instagram
+  const insta = lead.instagramHandle ? `https://instagram.com/${lead.instagramHandle}` : (found.instagram ?? lead.instagram)
   if (insta) out.push({ key: 'instagram', label: 'Instagram', href: /^https?:\/\//i.test(insta) ? insta : `https://${insta}`, Icon: Instagram })
   if (found.linktree) out.push({ key: 'linktree', label: 'Linktree', href: found.linktree, Icon: Link2 })
   if (found.booking) out.push({ key: 'booking', label: 'Booking', href: found.booking, Icon: BedDouble })
@@ -123,4 +148,32 @@ export function useClickOutside(ref: RefObject<HTMLElement | null>, onOutside: (
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [ref, onOutside, active])
+}
+
+// @ do Instagram (clicável) e site achado via busca/link na bio, sob a pill de presença digital.
+export function SiteExtras({ lead, className }: { lead: Lead; className?: string }) {
+  const found = lead.foundWebsite
+  if (!lead.instagramHandle && !found) return null
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
+  const health = lead.foundSiteStatus && lead.foundSiteStatus !== 'ok'
+    ? ({ fora_do_ar: 'fora do ar', sem_https: 'sem HTTPS', dominio_parado: 'domínio parado' } as const)[lead.foundSiteStatus]
+    : null
+  return (
+    <div className={`flex flex-col gap-0.5 text-xs min-w-0 ${className ?? ''}`}>
+      {lead.instagramHandle && (
+        <a href={`https://instagram.com/${lead.instagramHandle}`} target="_blank" rel="noreferrer" onClick={stop}
+          className="inline-flex items-center gap-1 text-tone-purple-solid dark:text-tone-purple-fg hover:underline truncate">
+          <Instagram size={11} className="shrink-0" />@{lead.instagramHandle}
+        </a>
+      )}
+      {found && (
+        <a href={found} target="_blank" rel="noreferrer" onClick={stop} title={found}
+          className="inline-flex items-center gap-1 text-fg-muted hover:text-fg hover:underline truncate">
+          <Globe size={11} className="shrink-0" />
+          <span className="truncate">{hostLabel(found)}</span>
+          <span className="shrink-0">({lead.foundWebsiteSource === 'link_na_bio' ? 'via link na bio' : 'não cadastrado no Google'}{health ? `, ${health}` : ''})</span>
+        </a>
+      )}
+    </div>
+  )
 }

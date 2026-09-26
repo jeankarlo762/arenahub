@@ -6,7 +6,7 @@ import { authenticate, requireSuperAdmin } from '../middlewares/auth'
 import * as leadService from '../services/lead.service'
 import {
   createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadSchema, importLeadsSchema, exportLeadsQuerySchema, listCidadesQuerySchema, deleteLeadsSchema,
-  bulkStatusSchema, bulkResponsavelSchema, buscasRecentesQuerySchema,
+  bulkStatusSchema, bulkResponsavelSchema, buscasRecentesQuerySchema, enriquecerSchema,
 } from '../schemas/lead.schema'
 
 const MAX_IMPORT_ROWS = 5000
@@ -179,6 +179,12 @@ export async function leadRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>('/:id/reverificar', async (req, reply: FastifyReply) => {
     await leadService.reverificarLead(req.params.id)
     return reply.status(202).send({ enfileirado: true })
+  })
+
+  // Botão "Enriquecer" da aba: busca web (Tavily) + health check + score em background.
+  app.post('/enriquecer', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { nichoId } = enriquecerSchema.parse(req.body)
+    return reply.status(202).send(await leadService.enriquecerNicho(nichoId))
   })
 
   // Parse de planilha (.csv/.xlsx) pra prévia — nada é persistido aqui.

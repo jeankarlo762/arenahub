@@ -3,6 +3,7 @@ import { prisma } from '../config/database'
 import { parseCidades, searchPlaces, PlaceResult } from './places.service'
 import { enqueueManySiteClassify, enqueueSiteClassify } from './site-classify-queue.service'
 import { env } from '../config/env'
+import { isSearchConfigured } from './search-enrich.service'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
 
 function httpError(statusCode: number, message: string) {
@@ -13,10 +14,6 @@ const MAX_CIDADES = 10
 const COTA_MENSAL = 5000
 const DIAS_BUSCA_REPETIDA = 7
 
-// Mais forte (mais chance de precisar de site) primeiro.
-const SITE_RANK: Record<string, number> = {
-  sem_site: 0, so_redes: 1, so_plataforma: 2, site_quebrado: 3, verificar: 4, site_proprio: 5,
-}
 
 // ── Nichos ─────────────────────────────────────────────────────────────
 
@@ -60,16 +57,12 @@ export async function listCidades(nichoId?: string) {
   return rows.map((r) => r.city as string)
 }
 
-// Ordem da tabela de Prospecção: mais chance de precisar de site primeiro, depois nota e nº de avaliações.
+// Ordem padrão da tabela de Prospecção e da Campanha: maior leadScore primeiro.
 export function compareLeads(
-  a: { statusSite: string; avaliacao: number | null; numAvaliacoes: number | null },
-  b: { statusSite: string; avaliacao: number | null; numAvaliacoes: number | null },
+  a: { leadScore: number; avaliacao: number | null; numAvaliacoes: number | null },
+  b: { leadScore: number; avaliacao: number | null; numAvaliacoes: number | null },
 ): number {
-  return (
-    (SITE_RANK[a.statusSite] ?? 9) - (SITE_RANK[b.statusSite] ?? 9) ||
-    (b.avaliacao ?? 0) - (a.avaliacao ?? 0) ||
-    (b.numAvaliacoes ?? 0) - (a.numAvaliacoes ?? 0)
-  )
+  return b.leadScore - a.leadScore || (b.avaliacao ?? 0) - (a.avaliacao ?? 0) || (b.numAvaliacoes ?? 0) - (a.numAvaliacoes ?? 0)
 }
 
 export async function listLeads(filters: LeadFilters) {
@@ -139,11 +132,14 @@ export async function buscasRecentes(nichoId: string, cidadesInput: string) {
 }
 
 const SITE_LABEL: Record<string, string> = {
-  sem_site: 'Sem site',
-  so_redes: 'Só redes',
-  so_plataforma: 'Só plataforma',
-  site_quebrado: 'Site quebrado',
+  sem_site: 'Sem site no Google',
+  so_instagram: 'Só Instagram',
+  so_facebook: 'Só Facebook',
+  link_bio: 'Só link na bio',
+  so_ota: 'Só Booking/Airbnb',
   site_proprio: 'Site próprio',
+  fora_do_ar: 'Site fora do ar',
+  sem_https: 'Sem HTTPS',
   verificar: 'Verificar',
 }
 const CONTATO_LABEL: Record<string, string> = {
@@ -173,8 +169,8 @@ export async function exportLeads(filters: LeadFilters, format: 'csv' | 'xlsx') 
     l.state ?? '',
     safeCell(l.address ?? ''),
     safeCell(l.whatsapp ?? ''),
-    safeCell(l.instagram ?? ''),
-    safeCell(l.siteUrl ?? l.website ?? ''),
+    safeCell(l.instagramHandle ? `@${l.instagramHandle}` : l.instagram ?? ''),
+    safeCell(l.siteUrl ?? l.website ?? l.foundWebsite ?? ''),
     SITE_LABEL[l.statusSite] ?? l.statusSite,
     l.avaliacao ?? '',
     l.numAvaliacoes ?? '',
@@ -312,4 +308,14 @@ export async function reverificarLead(id: string) {
   const lead = await prisma.prospect.findUnique({ where: { id }, select: { id: true } })
   if (!lead) throw httpError(404, 'Lead não encontrado')
   enqueueSiteClassify(id, true)
+}
+
+// Botão "Enriquecer" da aba: enfileira os leads do nicho (busca web + score).
+// Respeita o cache de 30 dias — só enriquece quem ainda não foi enriquecido.
+export async function enriquecerNicho(nichoId: string) {
+  const nicho = await prisma.nicho.findUnique({ where: { id: nichoId }, select: { id: true } })
+  if (!nicho) throw httpError(404, 'Aba não encontrada')
+  const leads = await prisma.prospect.findMany({ where: { nichoId }, select: { id: true } })
+  enqueueManySiteClassify(leads.map((l) => l.id))
+  return { enfileirados: leads.length, buscaConfigurada: isSearchConfigured() }
 }

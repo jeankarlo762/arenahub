@@ -5,7 +5,7 @@ import { cn } from '../../../utils/cn'
 import type { Lead, StatusContato, Responsavel } from '../../../api/lead.api'
 import {
   SitePill, CONTATO_LABEL, CONTATO_COLOR, CONTATO_OPTIONS, RESPONSAVEL_OPTIONS,
-  menuClass, menuItemClass, leadLinks, useClickOutside,
+  menuClass, menuItemClass, leadLinks, SiteExtras, useClickOutside,
 } from './shared'
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation()
@@ -278,6 +278,7 @@ export function LeadsTable({
                       <RefreshCw size={13} />
                     </button>
                   </div>
+                  <SiteExtras lead={l} className="mt-0.5" />
                 </td>
                 <td className="px-4"><ContatoSelect lead={l} h={h} /></td>
                 <td className="px-4 hidden xl:table-cell"><ResponsavelCell lead={l} h={h} /></td>
@@ -297,7 +298,7 @@ export function LeadsTable({
                 <p className="text-sm font-medium text-fg truncate">{l.arenaName}</p>
                 <p className="text-xs text-fg-muted truncate tabular-nums">{subtitle(l)}</p>
               </div>
-              <SitePill status={l.statusSite} />
+              <div className="flex flex-col items-end gap-1"><SitePill status={l.statusSite} /><SiteExtras lead={l} className="items-end" /></div>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2" onClick={stop}>
               <ContactCell lead={l} />

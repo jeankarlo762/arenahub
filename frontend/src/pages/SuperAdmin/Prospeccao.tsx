@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Search, Target, Plus, X, Check, Upload, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Search, Sparkles, Target, Plus, X, Check, Upload, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
@@ -11,7 +11,7 @@ import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
 import * as leadApi from '../../api/lead.api'
 import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow, Responsavel, Quota, BuscaRecente } from '../../api/lead.api'
-import { SITE_OPTIONS, SITE_FILTER_DEFAULT, EMPTY_FILTERS, inputClass, type Filters } from './Prospeccao/shared'
+import { SITE_OPTIONS, SITE_FILTER_DEFAULT, EMPTY_FILTERS, ORDEM_LABEL, compareByOrdem, inputClass, selectClass, type Filters, type Ordem } from './Prospeccao/shared'
 import { ExportMenu } from './Prospeccao/ExportMenu'
 import { LeadsFilterBar } from './Prospeccao/LeadsFilterBar'
 import { LeadsTable } from './Prospeccao/LeadsTable'
@@ -150,6 +150,9 @@ export default function ProspeccaoPage() {
   const [buscando, setBuscando] = useState(false)
   const [siteFilter, setSiteFilter] = useState<StatusSite[]>(SITE_FILTER_DEFAULT)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const [ordem, setOrdem] = useState<Ordem>('prioridade')
+  const [enriquecendo, setEnriquecendo] = useState(false)
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deletingLead, setDeletingLead] = useState<Lead | null>(null)
@@ -230,6 +233,36 @@ export default function ProspeccaoPage() {
   }
 
   // Antes de gastar cota, avisa se nicho+cidade já foi buscado nos últimos 7 dias.
+  // Classificação/enriquecimento rodam em segundo plano: refaz o fetch a cada 5s (por ~2 min)
+  // pra os cards atualizarem sozinhos, sem spinner.
+  function startPolling(nichoId: string) {
+    if (pollRef.current) clearInterval(pollRef.current)
+    let ticks = 0
+    pollRef.current = setInterval(async () => {
+      ticks += 1
+      try { setLeads(await leadApi.listLeads(nichoId)) } catch { /* tenta de novo no próximo ciclo */ }
+      if (ticks >= 24 && pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+    }, 5000)
+  }
+  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current) }, [])
+  useEffect(() => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null } }, [activeId])
+
+  async function handleEnriquecer() {
+    if (!active) return
+    setEnriquecendo(true)
+    try {
+      const r = await leadApi.enriquecerNicho(active.id)
+      toast.success(r.buscaConfigurada
+        ? `Enriquecendo ${r.enfileirados} lead(s) em segundo plano`
+        : 'Reverificando sites (busca web desativada: falta TAVILY_API_KEY)')
+      startPolling(active.id)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao enriquecer')
+    } finally {
+      setEnriquecendo(false)
+    }
+  }
+
   async function handleBuscar() {
     if (!active || !cidades.trim()) return
     setBuscando(true)
@@ -250,6 +283,7 @@ export default function ProspeccaoPage() {
       const r = await leadApi.buscarLeads(active.id, cidades)
       toast.success(`${r.novos} novo(s) lead(s) · ${r.duplicados} já existiam`)
       await loadLeads(active.id)
+      startPolling(active.id)
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro na busca')
     } finally {
@@ -386,7 +420,10 @@ export default function ProspeccaoPage() {
     return c
   }, [baseFiltered])
 
-  const filtered = useMemo(() => baseFiltered.filter((l) => siteFilter.includes(l.statusSite)), [baseFiltered, siteFilter])
+  const filtered = useMemo(
+    () => baseFiltered.filter((l) => siteFilter.includes(l.statusSite)).sort((a, b) => compareByOrdem(ordem, a, b)),
+    [baseFiltered, siteFilter, ordem],
+  )
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, totalPages)
@@ -536,6 +573,18 @@ export default function ProspeccaoPage() {
               >
                 {buscando && <Spinner size="sm" />}{buscando ? 'Buscando...' : 'Buscar'}
               </button>
+              <button
+                type="button"
+                onClick={handleEnriquecer}
+                disabled={enriquecendo || leads.length === 0}
+                title="Busca Instagram e site na web e verifica se os sites estão no ar"
+                className="inline-flex items-center justify-center gap-2 text-sm font-medium rounded-xl px-4 py-2.5 border border-border text-fg hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {enriquecendo ? <Spinner size="sm" /> : <Sparkles size={15} />} Enriquecer
+              </button>
+              <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className={selectClass} aria-label="Ordenar por">
+                {(Object.keys(ORDEM_LABEL) as Ordem[]).map((o) => <option key={o} value={o}>Ordem: {ORDEM_LABEL[o]}</option>)}
+              </select>
             </form>
 
             <LeadsFilterBar

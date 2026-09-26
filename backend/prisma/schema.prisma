@@ -997,6 +997,13 @@ model Prospect {
   linksEncontrados Json?
   fonte         String?
   verificadoEm  DateTime?
+  siteStatus       String?   // saúde do site do Google: ok | fora_do_ar | sem_https | dominio_parado
+  instagramHandle  String?
+  foundWebsite     String?   // site achado via busca web (não cadastrado no Google)
+  foundSiteStatus  String?
+  foundWebsiteSource String? // 'busca' | 'link_na_bio'
+  enrichedAt       DateTime?
+  leadScore        Float     @default(0)
   avaliacao     Float?
   numAvaliacoes Int?
   googleMapsUrl String?
@@ -1013,6 +1020,7 @@ model Prospect {
   @@index([status])
   @@index([state])
   @@index([nichoId, statusSite])
+  @@index([nichoId, leadScore])
 }
 
 // Log das buscas no Google Places (uma linha por cidade buscada) — alimenta o
