@@ -240,6 +240,7 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
       nichoId,
       arenaName: p.nome,
       address: p.endereco,
+      addressComponents: (p.addressComponents ?? undefined) as object | undefined,
       whatsapp: p.telefone,
       website: p.website,
       avaliacao: p.avaliacao,

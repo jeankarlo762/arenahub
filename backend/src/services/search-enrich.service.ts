@@ -2,6 +2,7 @@
 // site próprio. O provedor fica atrás de SearchProvider (hoje Tavily). A
 // extração é pura (testável com resposta mockada).
 import { env } from '../config/env'
+import type { AddressComponent } from './places.service'
 import { classifyDomain, normalizeNameTokens } from './domain-classifier.service'
 import { classifySite, extractInstagramHandle, isInstagramHost } from './site-kind.service'
 
@@ -23,7 +24,8 @@ export interface EnrichmentResult {
 export interface LeadLocation {
   city: string | null
   state: string | null // sigla ou nome
-  address?: string | null
+  address?: string | null // formattedAddress do Places
+  addressComponents?: AddressComponent[] | null
 }
 
 export class SearchQuotaError extends Error {}
@@ -107,7 +109,18 @@ function locationTerms(loc: LeadLocation): { strong: string[]; weak: string[] } 
     const t = fold(part).trim()
     if (t.length >= 4 && t.length <= 40 && !/\d/.test(t) && !STREET_PREFIX.test(t) && !/^brasil$/.test(t)) strong.add(t)
   }
+  // Componentes do Places (New): município, distrito, bairro, localidade... entram como fortes.
+  // Estado vira fraco; rua, número, CEP e país não identificam o lugar.
   const weak = new Set<string>()
+  for (const c of loc.addressComponents ?? []) {
+    const types = c.types ?? []
+    if (types.some((t) => ['route', 'street_number', 'postal_code', 'postal_code_suffix', 'country', 'premise', 'subpremise'].includes(t))) continue
+    const target = types.includes('administrative_area_level_1') ? weak : strong
+    for (const text of [c.longText, c.shortText]) {
+      const t = fold(text ?? '').trim()
+      if (t.length >= (target === weak ? 2 : 4) && t.length <= 40 && !/\d/.test(t)) target.add(t)
+    }
+  }
   const st = fold(loc.state ?? '').trim()
   if (st) {
     weak.add(st)

@@ -89,3 +89,33 @@ describe('homônimo dentro do mesmo estado (Pousada Genoveva)', () => {
     expect(r.instagramVerificar).toBe(true)
   })
 })
+
+describe('cidade via addressComponents do Places', () => {
+  const components = [
+    { longText: '100', shortText: '100', types: ['street_number'] },
+    { longText: 'Rua das Flores', shortText: 'R. das Flores', types: ['route'] },
+    { longText: 'Mar Grosso', shortText: 'Mar Grosso', types: ['sublocality_level_1', 'sublocality', 'political'] },
+    { longText: 'Laguna', shortText: 'Laguna', types: ['administrative_area_level_2', 'political'] },
+    { longText: 'Santa Catarina', shortText: 'SC', types: ['administrative_area_level_1', 'political'] },
+  ]
+  const result: SearchResult[] = [{ title: 'Pousada Sol', url: 'https://pousadasol.com.br', content: 'Pousada Sol no bairro Mar Grosso' }]
+
+  it('bairro (componente) confirma mesmo sem a cidade exibida no card', () => {
+    const r = extractFromResults(result, 'Pousada Sol', { city: 'Tubarão', state: 'SC', addressComponents: components })
+    expect(r.foundWebsiteVerificar).toBe(false)
+  })
+
+  it('formattedAddress também conta', () => {
+    const r = extractFromResults(result, 'Pousada Sol', { city: 'Tubarão', state: 'SC', address: 'R. das Flores, 100 - Mar Grosso, Laguna - SC, 88790-000' })
+    expect(r.foundWebsiteVerificar).toBe(false)
+  })
+
+  it('rua e estado não confirmam', () => {
+    const r = extractFromResults(
+      [{ title: 'Pousada Sol', url: 'https://pousadasol.com.br', content: 'Pousada Sol, Rua das Flores, SC' }],
+      'Pousada Sol',
+      { city: 'Tubarão', state: 'SC', addressComponents: components.filter((c) => !c.types.includes('sublocality')) },
+    )
+    expect(r.foundWebsiteVerificar).toBe(true)
+  })
+})

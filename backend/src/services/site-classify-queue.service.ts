@@ -4,6 +4,7 @@
 // verificadoEm < CACHE_DIAS, exceto quando reverificar=true (força).
 import { prisma } from '../config/database'
 import { classifyPresencaDigital, findOwnSiteInBio } from './site-classifier.service'
+import type { AddressComponent } from './places.service'
 import { enrichWithSearch, isSearchConfigured, SearchQuotaError } from './search-enrich.service'
 import { checkSiteHealth } from './site-health.service'
 import { computeLeadScore } from './lead-score.service'
@@ -59,7 +60,7 @@ async function processOne(item: QueueItem) {
   // Cota esgotada para a leva: os demais leads seguem só com classificação e score.
   if (isSearchConfigured() && !quotaHit && needsEnrichment(lead.statusSite) && (item.force || !isCacheValido(lead.enrichedAt))) {
     try {
-      const found = await enrichWithSearch(lead.arenaName, { city: lead.city, state: lead.state, address: lead.address })
+      const found = await enrichWithSearch(lead.arenaName, { city: lead.city, state: lead.state, address: lead.address, addressComponents: lead.addressComponents as AddressComponent[] | null })
       if (found) {
         let foundWebsite = found.foundWebsite ?? lead.foundWebsite
         let foundVerificar = found.foundWebsite ? found.foundWebsiteVerificar : lead.foundWebsiteVerificar
