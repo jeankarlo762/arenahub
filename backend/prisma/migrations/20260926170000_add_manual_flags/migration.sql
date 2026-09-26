@@ -1,0 +1,2 @@
+ALTER TABLE "Prospect" ADD COLUMN "instagramManual" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN "siteManual" BOOLEAN NOT NULL DEFAULT false;

@@ -104,7 +104,7 @@ export async function createCampaign(input: CreateCampaignInput) {
       ...(nicho ? { nichoId: nicho.id } : {}),
       ...(input.cidade ? { city: input.cidade } : {}),
     },
-    select: { id: true, whatsapp: true, contactName: true, arenaName: true, statusSite: true, avaliacao: true, numAvaliacoes: true },
+    select: { id: true, whatsapp: true, phoneE164: true, contactName: true, arenaName: true, leadScore: true, avaliacao: true, numAvaliacoes: true },
   })
   if (found.length === 0) {
     const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.cidade ? ` em ${input.cidade}` : '')
@@ -131,7 +131,7 @@ export async function createCampaign(input: CreateCampaignInput) {
         create: prospects.map((p) => ({
           prospectId: p.id,
           name: displayName(p),
-          phone: p.whatsapp as string,
+          phone: p.phoneE164 ?? (p.whatsapp as string), // E.164 quando disponível
         })),
       },
     },

@@ -1,10 +1,13 @@
+import { getDomain } from 'tldts'
+import { BLOCKED_DOMAINS, GENERIC_TRAVEL_TERMS, INSTITUTIONAL_DOMAINS, UF_SIGLAS } from '../config/site-blocklist'
+
 // Classifica um domínio em uma das 4 categorias da presença digital. Puro e
 // testável — sem I/O. As listas são configuráveis (arrays exportados).
 export type DomainCategory = 'rede_social' | 'link_na_bio' | 'plataforma' | 'candidato'
 
 export const REDE_SOCIAL_DOMAINS = [
   'instagram.com', 'facebook.com', 'fb.com', 'fb.me', 'tiktok.com', 'youtube.com', 'youtu.be',
-  'wa.me', 'api.whatsapp.com', 'whatsapp.com', 't.me', 'telegram.me', 'twitter.com', 'x.com',
+  'fb.watch', 'wa.me', 'wa.link', 'api.whatsapp.com', 'whatsapp.com', 't.me', 'telegram.me', 'twitter.com', 'x.com',
   'linkedin.com', 'pinterest.com', 'kwai.com',
 ]
 
@@ -39,10 +42,13 @@ function globToRegExp(pattern: string): RegExp {
   return new RegExp(`^${escaped}$`)
 }
 
+// Casa o host ou qualquer domínio-pai dele (subdomínios de domínio bloqueado também valem).
 function matchesList(host: string, list: string[]): boolean {
+  const labels = host.split('.')
+  const candidates = labels.map((_, i) => labels.slice(i).join('.'))
   return list.some((d) => {
-    if (d.includes('*')) return globToRegExp(d).test(host)
-    return host === d || host.endsWith(`.${d}`)
+    const re = d.includes('*') ? globToRegExp(d) : null
+    return candidates.some((c) => (re ? re.test(c) : c === d))
   })
 }
 
@@ -51,12 +57,24 @@ export function classifyDomain(hostname: string): DomainCategory {
   if (matchesList(host, REDE_SOCIAL_DOMAINS)) return 'rede_social'
   if (matchesList(host, LINK_NA_BIO_DOMAINS)) return 'link_na_bio'
   if (matchesList(host, PLATAFORMA_DOMAINS)) return 'plataforma'
+  if (isBlockedDomain(host)) return 'plataforma'
   return 'candidato'
+}
+
+// Domínio da lista de bloqueio (diretório, guia, OTA, mapa, notícia): nunca é site próprio.
+export function isBlockedDomain(hostname: string): boolean {
+  return matchesList(normalizeHost(hostname), BLOCKED_DOMAINS)
+}
+
+// Rede social/WhatsApp: nunca passa pelo health check como site próprio.
+export function isSocialHost(hostname: string): boolean {
+  return matchesList(normalizeHost(hostname), REDE_SOCIAL_DOMAINS)
 }
 
 // Palavras genéricas de segmento — removidas antes de comparar nome↔domínio.
 const GENERIC_WORDS = new Set([
   'pousada', 'hotel', 'hostel', 'clinica', 'clínica', 'restaurante', 'academia', 'arena',
+  'sc', 'sp', 'rs', 'pr', 'condominio', 'apart', 'chale', 'chales', 'flat', 'flats', 'suite', 'suites',
   'estudio', 'estúdio', 'salao', 'salão', 'espaco', 'espaço', 'quadra', 'quadras',
   'de', 'do', 'da', 'dos', 'das', 'e', 'em', 'the', 'and',
 ])
@@ -81,4 +99,70 @@ export function nameMatchesDomain(name: string, hostname: string): boolean {
   if (tokens.length === 0) return false
   const domainSlug = normalizeHost(hostname).replace(/\.[a-z.]+$/, '').replace(/[^a-z0-9]/g, '')
   return tokens.some((t) => t.length >= 3 && domainSlug.includes(t))
+}
+
+// Domínio registrável (eTLD+1): "x.hotels-brazil.net" -> "hotels-brazil.net".
+export function registrableDomain(hostname: string): string {
+  const host = normalizeHost(hostname)
+  return getDomain(host) ?? host
+}
+
+function slugOf(hostname: string): string {
+  return registrableDomain(hostname).replace(/\.[a-z.]+$/, '').replace(/[^a-z0-9]/g, '')
+}
+
+// Regra de similaridade: só o domínio registrável é comparado (nunca subdomínio/caminho) e TODOS os
+// tokens distintivos do nome precisam bater — ou então o @ do Instagram.
+export function domainRelatesToBusiness(hostname: string, name: string, handle?: string | null): boolean {
+  const slug = slugOf(hostname)
+  if (!slug) return false
+  const tokens = normalizeNameTokens(name).filter((t) => t.length >= 2)
+  if (tokens.length > 0 && tokens.every((t) => slug.includes(t))) return true
+  if (handle) {
+    const hs = handle.toLowerCase().replace(/[^a-z0-9]/g, '')
+    const core = normalizeNameTokens(handle.replace(/[._]/g, ' ')).join('')
+    if (hs.length >= 4 && (slug.includes(hs) || (slug.length >= 5 && hs.includes(slug)))) return true
+    if (core.length >= 4 && (slug.includes(core) || (slug.length >= 5 && core.includes(slug)))) return true
+  }
+  return false
+}
+
+// Domínio registrável genérico de hospedagem/viagem, sem relação com o negócio = agregador (plataforma).
+export function looksLikeAggregator(hostname: string, name: string, handle?: string | null): boolean {
+  const slug = slugOf(hostname)
+  return GENERIC_TRAVEL_TERMS.some((t) => slug.includes(t)) && !domainRelatesToBusiness(hostname, name, handle)
+}
+
+export function isInstitutionalDomain(hostname: string): boolean {
+  return matchesList(normalizeHost(hostname), INSTITUTIONAL_DOMAINS)
+}
+
+function hostnameOf(urlOrHost: string): string | null {
+  try {
+    return new URL(/^https?:\/\//i.test(urlOrHost.trim()) ? urlOrHost.trim() : `https://${urlOrHost.trim()}`).hostname
+  } catch {
+    return null
+  }
+}
+
+// Mesmo site? Compara o domínio registrável (eTLD+1), ignorando protocolo, www e subdomínio.
+export function sameRegistrableDomain(a: string | null | undefined, b: string | null | undefined): boolean {
+  const ha = a ? hostnameOf(a) : null
+  const hb = b ? hostnameOf(b) : null
+  return !!ha && !!hb && registrableDomain(ha) === registrableDomain(hb)
+}
+
+// Sigla de outro estado como rótulo do domínio (ex.: "santaterezinha.mt.gov.br" para um lead de SC).
+export function hasOtherStateLabel(hostname: string, ownUf: string | null): boolean {
+  if (!ownUf) return false
+  const labels = normalizeHost(hostname).split('.')
+  return labels.slice(1, -1).some((l) => UF_SIGLAS.includes(l) && l !== ownUf.toLowerCase())
+}
+
+// Sigla de outro estado colada à cidade no domínio (ex.: "pousadalagunapb.com.br" em Laguna/SC).
+export function isCityGluedToOtherState(hostname: string, city: string | null, ownUf: string | null): boolean {
+  const c = (city ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (!ownUf || c.length < 3) return false
+  const slug = slugOf(hostname)
+  return UF_SIGLAS.some((uf) => uf !== ownUf.toLowerCase() && slug.endsWith(`${c}${uf}`))
 }

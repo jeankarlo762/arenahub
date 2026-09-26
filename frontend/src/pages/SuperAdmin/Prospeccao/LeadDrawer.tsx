@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X, MapPin, Globe, ExternalLink } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import type { Lead, StatusContato } from '../../../api/lead.api'
-import { SitePill, CONTATO_LABEL, CONTATO_OPTIONS, leadLinks, selectClass } from './shared'
+import { SitePill, SiteExtras, OwnerGroupBadge, CONTATO_LABEL, CONTATO_OPTIONS, leadLinks, selectClass } from './shared'
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : 'Ainda não')
 
@@ -15,19 +15,29 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onContato }: {
+export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onContato, onSaveLinks }: {
   lead: Lead | null
   focusNotes: boolean
   saving: boolean
   onClose: () => void
   onSaveNotes: (lead: Lead, text: string) => Promise<void>
   onContato: (lead: Lead, status: StatusContato) => void
+  onSaveLinks: (lead: Lead, data: { foundWebsite?: string | null; instagramHandle?: string | null }) => Promise<void>
 }) {
   const [notes, setNotes] = useState('')
+  const [site, setSite] = useState('')
+  const [handle, setHandle] = useState('')
   const notesRef = useRef<HTMLTextAreaElement>(null)
   const leadId = lead?.id
 
-  useEffect(() => { setNotes(lead?.notes ?? '') }, [leadId]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setNotes(lead?.notes ?? '')
+  }, [leadId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setSite(lead?.foundWebsite ?? '')
+    setHandle(lead?.instagramHandle ? `@${lead.instagramHandle}` : '')
+  }, [leadId, lead?.foundWebsite, lead?.instagramHandle]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (leadId && focusNotes) setTimeout(() => notesRef.current?.focus(), 50)
@@ -45,6 +55,13 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
   const siteUrl = lead.siteUrl ?? lead.destinoReal
   const outros = lead.linksEncontrados?.outros ?? []
   const dirty = notes.trim() !== (lead.notes ?? '')
+  const siteDirty = site.trim() !== (lead.foundWebsite ?? '')
+  const handleDirty = handle.trim().replace(/^@/, '') !== (lead.instagramHandle ?? '')
+  const saveLinks = () => onSaveLinks(lead, {
+    ...(siteDirty ? { foundWebsite: site.trim() || null } : {}),
+    ...(handleDirty ? { instagramHandle: handle.trim() || null } : {}),
+  })
+  const inputClass = 'w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2 outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-400'
   const linkClass = 'inline-flex items-center gap-2 text-sm text-orange-700 dark:text-orange-300 hover:underline min-w-0'
 
   return (
@@ -54,7 +71,9 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
         <header className="flex items-start gap-3 p-5 border-b border-border">
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold text-fg truncate" title={lead.arenaName}>{lead.arenaName}</h2>
-            <SitePill status={lead.statusSite} className="mt-1.5" />
+            <SitePill status={lead.statusSite} reason={lead.siteCheckReason} className="mt-1.5" />
+            <OwnerGroupBadge lead={lead} className="mt-1.5" />
+            <SiteExtras lead={lead} className="mt-1.5" />
           </div>
           <button type="button" onClick={onClose} aria-label="Fechar" className="p-1.5 rounded-lg text-fg-muted hover:bg-surface-hover"><X size={18} /></button>
         </header>
@@ -79,6 +98,19 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
             </p>
           </Section>
 
+          <Section title="Site e Instagram">
+            <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Site próprio {lead.siteManual && '(manual)'}
+              <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="https://exemplo.com.br" className={inputClass} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Instagram {lead.instagramManual && '(manual)'}
+              <input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@exemplo" className={inputClass} />
+            </label>
+            <p className="text-xs text-fg-muted">Valores informados aqui não são sobrescritos por buscas futuras. Vazio volta ao automático.</p>
+            <div className="flex justify-end">
+              <Button onClick={saveLinks} loading={saving} disabled={!siteDirty && !handleDirty}>Salvar e reclassificar</Button>
+            </div>
+          </Section>
+
           <Section title="Contato">
             <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Status de contato
               <select value={lead.status} onChange={(e) => onContato(lead, e.target.value as StatusContato)} className={selectClass}>
@@ -98,7 +130,7 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Anote o que foi combinado com esse lead"
-              className="w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30"
+              className="w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2 outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-400"
             />
             <div className="flex justify-end">
               <Button onClick={() => onSaveNotes(lead, notes)} loading={saving} disabled={!dirty}>Salvar notas</Button>

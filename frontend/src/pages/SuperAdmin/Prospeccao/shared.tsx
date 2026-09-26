@@ -1,57 +1,86 @@
 import { useEffect, type RefObject } from 'react'
-import { Globe, Instagram, Link2, BedDouble, MessageCircle } from 'lucide-react'
+import { Globe, Instagram, Link2, BedDouble, MessageCircle, Users } from 'lucide-react'
 import type { Lead, StatusSite, StatusContato, Responsavel } from '../../../api/lead.api'
 
 export const SITE_LABEL: Record<StatusSite, string> = {
-  sem_site: 'Sem site',
-  so_redes: 'Só redes',
-  so_plataforma: 'Só plataforma',
-  site_quebrado: 'Site quebrado',
+  sem_site: 'Sem site no Google',
+  so_instagram: 'Só Instagram',
+  so_facebook: 'Só Facebook',
+  link_bio: 'Só link na bio',
+  so_ota: 'Só Booking/Airbnb',
   site_proprio: 'Site próprio',
+  fora_do_ar: 'Site fora do ar',
+  sem_https: 'Sem HTTPS',
+  certificado_invalido: 'Problema no certificado',
   verificar: 'Verificar',
 }
 
-// Pill de presença digital: bolinha + texto na cor do status, fundo tingido (~15%).
-// Sem site (laranja) é o lead mais quente; Site próprio (cinza) o menos interessante.
+// Pill de presença digital. Sem site (laranja) é o lead mais quente; Site próprio (cinza) o menos interessante.
 export const SITE_PILL: Record<StatusSite, string> = {
   sem_site: 'bg-tone-orange-solid/15 text-tone-orange-fg',
-  so_redes: 'bg-tone-purple-solid/15 text-tone-purple-fg',
-  so_plataforma: 'bg-tone-blue-solid/15 text-tone-blue-fg',
-  site_quebrado: 'bg-tone-red-solid/15 text-tone-red-fg',
+  so_instagram: 'bg-tone-purple-solid/15 text-tone-purple-fg',
+  so_facebook: 'bg-tone-indigo-solid/15 text-tone-indigo-fg',
+  link_bio: 'bg-tone-sky-solid/15 text-tone-sky-fg',
+  so_ota: 'bg-tone-blue-solid/15 text-tone-blue-fg',
   site_proprio: 'bg-tone-gray-solid/15 text-fg-muted',
-  verificar: 'bg-tone-amber-solid/15 text-tone-amber-fg',
+  fora_do_ar: 'bg-tone-red-solid/15 text-tone-red-fg',
+  sem_https: 'bg-tone-amber-solid/15 text-tone-amber-fg',
+  certificado_invalido: 'bg-tone-amber-solid/15 text-tone-amber-fg',
+  verificar: 'bg-tone-slate-solid/15 text-tone-slate-fg',
 }
 export const SITE_DOT: Record<StatusSite, string> = {
   sem_site: 'bg-tone-orange-solid',
-  so_redes: 'bg-tone-purple-solid',
-  so_plataforma: 'bg-tone-blue-solid',
-  site_quebrado: 'bg-tone-red-solid',
+  so_instagram: 'bg-tone-purple-solid',
+  so_facebook: 'bg-tone-indigo-solid',
+  link_bio: 'bg-tone-sky-solid',
+  so_ota: 'bg-tone-blue-solid',
   site_proprio: 'bg-tone-gray-solid',
-  verificar: 'bg-tone-amber-solid',
+  fora_do_ar: 'bg-tone-red-solid',
+  sem_https: 'bg-tone-amber-solid',
+  certificado_invalido: 'bg-tone-amber-solid',
+  verificar: 'bg-tone-slate-solid',
 }
 
 // Fundo do card de métrica ativo, no tom do próprio status.
 export const SITE_TINT: Record<StatusSite | 'all', string> = {
   all: 'bg-fg/[0.05]',
   sem_site: 'bg-tone-orange-solid/[0.09]',
-  so_redes: 'bg-tone-purple-solid/[0.09]',
-  so_plataforma: 'bg-tone-blue-solid/[0.09]',
-  site_quebrado: 'bg-tone-red-solid/[0.09]',
+  so_instagram: 'bg-tone-purple-solid/[0.09]',
+  so_facebook: 'bg-tone-indigo-solid/[0.09]',
+  link_bio: 'bg-tone-sky-solid/[0.09]',
+  so_ota: 'bg-tone-blue-solid/[0.09]',
   site_proprio: 'bg-tone-gray-solid/[0.09]',
-  verificar: 'bg-tone-amber-solid/[0.09]',
+  fora_do_ar: 'bg-tone-red-solid/[0.09]',
+  sem_https: 'bg-tone-amber-solid/[0.09]',
+  certificado_invalido: 'bg-tone-amber-solid/[0.09]',
+  verificar: 'bg-tone-slate-solid/[0.09]',
 }
 
-export function SitePill({ status, className }: { status: StatusSite; className?: string }) {
+export function SitePill({ status, className, reason }: { status: StatusSite; className?: string; reason?: string | null }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${SITE_PILL[status]} ${className ?? ''}`}>
+    <span title={reason ?? undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${SITE_PILL[status]} ${className ?? ''}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${SITE_DOT[status]}`} />
       {SITE_LABEL[status]}
     </span>
   )
 }
 
-export const SITE_OPTIONS: StatusSite[] = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado', 'verificar', 'site_proprio']
-export const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado']
+export const SITE_OPTIONS: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https', 'certificado_invalido', 'verificar', 'site_proprio']
+export const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https', 'certificado_invalido']
+
+export type Ordem = 'prioridade' | 'nota' | 'avaliacoes' | 'nome'
+export const ORDEM_LABEL: Record<Ordem, string> = { prioridade: 'Prioridade', nota: 'Nota', avaliacoes: 'Avaliações', nome: 'Nome' }
+
+export function compareByOrdem(ordem: Ordem, a: Lead, b: Lead): number {
+  if (ordem === 'nota') return (b.avaliacao ?? 0) - (a.avaliacao ?? 0)
+  if (ordem === 'avaliacoes') return (b.numAvaliacoes ?? 0) - (a.numAvaliacoes ?? 0)
+  if (ordem === 'nome') return a.arenaName.localeCompare(b.arenaName, 'pt-BR')
+  return b.leadScore - a.leadScore
+}
+
+export function hostLabel(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
+}
 
 export const CONTATO_LABEL: Record<StatusContato, string> = {
   nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
@@ -85,20 +114,55 @@ export interface Filters {
   notaMin: string
   avalMin: string
   avalMax: string
+  soCelular: boolean
 }
-export const EMPTY_FILTERS: Filters = { cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '' }
+export const EMPTY_FILTERS: Filters = { cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false }
+
+// Selo de leads com o mesmo telefone (provável mesmo dono); os outros nomes ficam no tooltip.
+export function OwnerGroupBadge({ lead, className }: { lead: Lead; className?: string }) {
+  const n = lead.ownerGroupSize ?? 1
+  if (n < 2) return null
+  const outros = lead.ownerGroupNames ?? []
+  return (
+    <span title={outros.length ? `Também: ${outros.join(', ')}` : undefined}
+      className={`inline-flex items-center gap-1 rounded-full bg-tone-purple-solid/15 text-tone-purple-solid dark:text-tone-purple-fg text-[11px] font-medium px-2 py-0.5 ${className ?? ''}`}>
+      <Users size={11} className="shrink-0" />Mesmo dono de {n} negócios
+    </span>
+  )
+}
 
 export function instagramLabel(url: string): string {
   const m = url.match(/instagram\.com\/([^/?#]+)/i)
   return m ? `@${m[1]}` : url
 }
 
-export function whatsappLink(lead: Lead): string | null {
+// Dígitos do número pro wa.me: E.164 quando existe (funciona em qualquer país); senão assume Brasil.
+export function whatsappDigits(lead: Lead): string | null {
+  if (lead.phoneE164) return lead.phoneE164.replace(/\D/g, '')
   if (!lead.whatsapp) return null
-  const digits = lead.whatsapp.replace(/\D/g, '')
+  const d = lead.whatsapp.replace(/\D/g, '')
+  if (d.length < 10) return null
+  return d.startsWith('55') && d.length >= 12 ? d : `55${d}`
+}
+
+// Celular por regra do país (BR: 9º dígito; AR: +54 9...) vem do backend; sem isso, heurística brasileira.
+export function isMobilePhone(lead: Lead): boolean {
+  if (lead.phoneMobile != null) return lead.phoneMobile
+  const d = (lead.whatsapp ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+  return d.length === 11 && d[2] === '9'
+}
+
+// Bandeira (emoji) a partir do código do país: BR -> 🇧🇷. Brasil não precisa de destaque.
+export function countryFlag(code: string | null): string | null {
+  if (!code || code === 'BR' || !/^[A-Z]{2}$/.test(code)) return null
+  return String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65))
+}
+
+export function whatsappLink(lead: Lead): string | null {
+  const digits = whatsappDigits(lead)
   if (!digits) return null
   const msg = `Olá! Encontrei a ${lead.arenaName} no Google e queria conversar rapidinho sobre a presença digital de vocês. Posso falar com o responsável?`
-  return `https://wa.me/${digits.startsWith('55') ? digits : `55${digits}`}?text=${encodeURIComponent(msg)}`
+  return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
 }
 
 export interface LeadLink { key: string; label: string; href: string; Icon: typeof Globe }
@@ -109,7 +173,7 @@ export function leadLinks(lead: Lead): LeadLink[] {
   const out: LeadLink[] = []
   const wa = whatsappLink(lead)
   if (wa) out.push({ key: 'whatsapp', label: 'WhatsApp', href: wa, Icon: MessageCircle })
-  const insta = found.instagram ?? lead.instagram
+  const insta = lead.instagramHandle ? `https://instagram.com/${lead.instagramHandle}` : (found.instagram ?? lead.instagram)
   if (insta) out.push({ key: 'instagram', label: 'Instagram', href: /^https?:\/\//i.test(insta) ? insta : `https://${insta}`, Icon: Instagram })
   if (found.linktree) out.push({ key: 'linktree', label: 'Linktree', href: found.linktree, Icon: Link2 })
   if (found.booking) out.push({ key: 'booking', label: 'Booking', href: found.booking, Icon: BedDouble })
@@ -123,4 +187,48 @@ export function useClickOutside(ref: RefObject<HTMLElement | null>, onOutside: (
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [ref, onOutside, active])
+}
+
+// @ do Instagram (clicável) e site achado via busca/link na bio, sob a pill de presença digital.
+export function SiteExtras({ lead, className }: { lead: Lead; className?: string }) {
+  const found = lead.foundWebsite
+  // Site cadastrado no Google mas com problema: mostra o domínio pra dar pra abrir e conferir.
+  const googleSiteRaw = (lead.statusSite === 'sem_https' || lead.statusSite === 'fora_do_ar' || lead.statusSite === 'certificado_invalido') ? (lead.siteUrl ?? lead.website) : null
+  // foundWebsite igual ao site do Google: mostra uma vez só (a linha do achado carrega o aviso de saúde).
+  const googleSite = googleSiteRaw && found && hostLabel(googleSiteRaw).replace(/^www\./, '') === hostLabel(found).replace(/^www\./, '') ? null : googleSiteRaw
+  if (!lead.instagramHandle && !found && !googleSite) return null
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
+  const health = lead.foundSiteStatus && lead.foundSiteStatus !== 'ok'
+    ? ({ fora_do_ar: 'fora do ar', sem_https: 'sem HTTPS', dominio_parado: 'domínio parado', certificado_invalido: 'problema no certificado' } as const)[lead.foundSiteStatus]
+    : null
+  return (
+    <div className={`flex flex-col gap-0.5 text-xs min-w-0 ${className ?? ''}`}>
+      {lead.instagramHandle && (
+        <a href={`https://instagram.com/${lead.instagramHandle}`} target="_blank" rel="noreferrer" onClick={stop}
+          className="inline-flex items-center gap-1 text-tone-purple-solid dark:text-tone-purple-fg hover:underline truncate">
+          <Instagram size={11} className="shrink-0" />@{lead.instagramHandle}
+          {lead.instagramVerificar && <span className="shrink-0 text-tone-amber-fg">(possível @, confirmar)</span>}
+        </a>
+      )}
+      {googleSite && (
+        <a href={/^https?:\/\//i.test(googleSite) ? googleSite : `http://${googleSite}`} target="_blank" rel="noreferrer" onClick={stop} title={googleSite}
+          className="inline-flex items-center gap-1 min-w-0 text-fg-muted hover:text-fg hover:underline">
+          <Globe size={11} className="shrink-0" />
+          <span className="truncate">{hostLabel(googleSite)}</span>
+        </a>
+      )}
+      {found && (
+        <>
+          <a href={found} target="_blank" rel="noreferrer" onClick={stop} title={found}
+            className="inline-flex items-center gap-1 min-w-0 text-fg-muted hover:text-fg hover:underline">
+            <Globe size={11} className="shrink-0" />
+            <span className="truncate">{hostLabel(found)}</span>
+          </a>
+          <span className="truncate text-fg-muted/80" title={lead.foundSiteCheckReason ?? found}>
+            {lead.foundWebsiteVerificar ? 'possível site, confirmar' : lead.foundWebsiteSource === 'link_na_bio' ? 'via link na bio' : 'não cadastrado no Google'}{health ? `, ${health}` : ''}
+          </span>
+        </>
+      )}
+    </div>
+  )
 }

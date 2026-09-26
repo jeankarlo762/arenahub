@@ -1,6 +1,8 @@
 import { z } from 'zod'
 
-export const STATUS_SITE = ['sem_site', 'so_redes', 'so_plataforma', 'site_quebrado', 'site_proprio', 'verificar'] as const
+import { STATUS_SITE_LEGADO } from '../services/status-site-legacy.service'
+
+export const STATUS_SITE = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'site_proprio', 'fora_do_ar', 'sem_https', 'certificado_invalido', 'verificar'] as const
 // Ordem = ordem de exibição. A cadência da campanha avança nao_contatado -> contato_1 -> contato_2 ->
 // contato_3 -> sem_retorno; negociando/fechado/recusado são marcados à mão.
 export const STATUS_CONTATO = [
@@ -24,7 +26,7 @@ const statusSiteFilterSchema = z
   .string()
   .optional()
   .transform((v) => (v ? v.split(',') : undefined))
-  .refine((v) => !v || v.every((s) => (STATUS_SITE as readonly string[]).includes(s)), 'statusSite inválido')
+  .refine((v) => !v || v.every((s) => (STATUS_SITE as readonly string[]).includes(s) || (STATUS_SITE_LEGADO as readonly string[]).includes(s)), 'statusSite inválido')
 
 export const listLeadsQuerySchema = z.object({
   nichoId: z.string().min(1, 'nichoId obrigatório'),
@@ -36,7 +38,10 @@ export const listLeadsQuerySchema = z.object({
   avaliacaoMin: z.coerce.number().min(0).max(5).optional(),
   numAvaliacoesMin: z.coerce.number().int().min(0).optional(),
   numAvaliacoesMax: z.coerce.number().int().min(0).optional(),
+  somenteCelular: z.enum(['true', 'false']).optional().transform((v) => v === 'true' || undefined),
 })
+
+export const enriquecerSchema = z.object({ nichoId: z.string().min(1, 'Nicho obrigatório') })
 
 export const deleteLeadsSchema = z.object({
   ids: z.array(z.string().min(1)).min(1, 'Selecione ao menos um lead').max(5000),
@@ -61,6 +66,8 @@ export const updateLeadSchema = z
     status: z.enum(STATUS_CONTATO),
     notes: z.string().max(2000).nullable(),
     responsavel: z.enum(RESPONSAVEIS).nullable(),
+    foundWebsite: z.string().trim().max(300).nullable(), // vazio/null volta pro automático
+    instagramHandle: z.string().trim().max(300).nullable(),
   })
   .partial()
   .refine((d) => Object.keys(d).length > 0, 'Nada pra atualizar')

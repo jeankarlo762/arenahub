@@ -18,6 +18,7 @@ function activeFilterChips(f: Filters): { key: keyof Filters; label: string }[] 
   if (f.notaMin) out.push({ key: 'notaMin', label: `Nota ${Number(f.notaMin).toFixed(1)}+` })
   if (f.avalMin) out.push({ key: 'avalMin', label: `Mín. ${f.avalMin} aval.` })
   if (f.avalMax) out.push({ key: 'avalMax', label: `Máx. ${f.avalMax} aval.` })
+  if (f.soCelular) out.push({ key: 'soCelular', label: 'Só celular' })
   return out
 }
 
@@ -122,6 +123,10 @@ export function LeadsFilterBar({
                   <input type="number" min={0} value={filters.avalMax} onChange={(e) => set('avalMax', e.target.value)} className={selectClass} />
                 </label>
               </div>
+              <label className="flex items-center gap-2 text-sm text-fg">
+                <input type="checkbox" checked={filters.soCelular} onChange={(e) => set('soCelular', e.target.checked)} />
+                Só celular
+              </label>
               {active.length > 0 && (
                 <button type="button" onClick={() => onFilters(EMPTY_FILTERS)} className="text-xs font-medium text-orange-600 dark:text-orange-400 hover:underline self-start">
                   Limpar filtros
@@ -134,7 +139,7 @@ export function LeadsFilterBar({
         {active.map((c) => (
           <span key={c.key} className="inline-flex items-center gap-1 rounded-full bg-tone-orange-solid/15 text-tone-orange-fg text-xs font-medium pl-2.5 pr-1 py-1">
             {c.label}
-            <button type="button" onClick={() => set(c.key, '' as never)} aria-label={`Remover filtro ${c.label}`} className="rounded-full p-0.5 hover:bg-tone-orange-solid/25">
+            <button type="button" onClick={() => set(c.key, (c.key === 'soCelular' ? false : '') as never)} aria-label={`Remover filtro ${c.label}`} className="rounded-full p-0.5 hover:bg-tone-orange-solid/25">
               <X size={12} />
             </button>
           </span>

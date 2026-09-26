@@ -1,6 +1,8 @@
 import api from './axios'
 
-export type StatusSite = 'sem_site' | 'so_redes' | 'so_plataforma' | 'site_quebrado' | 'site_proprio' | 'verificar'
+export type StatusSite =
+  | 'sem_site' | 'so_instagram' | 'so_facebook' | 'link_bio' | 'so_ota' | 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'certificado_invalido' | 'verificar'
+export type SiteHealth = 'ok' | 'fora_do_ar' | 'sem_https' | 'dominio_parado' | 'certificado_invalido'
 
 export interface LinksEncontrados {
   instagram?: string
@@ -29,6 +31,11 @@ export interface Lead {
   state: string | null
   address: string | null
   whatsapp: string | null
+  phoneE164: string | null
+  phoneCountry: string | null
+  phoneMobile: boolean | null
+  ownerGroupSize?: number
+  ownerGroupNames?: string[]
   instagram: string | null
   website: string | null
   destinoReal: string | null
@@ -37,6 +44,19 @@ export interface Lead {
   fonte: 'maps' | 'linktree' | null
   verificadoEm: string | null
   statusSite: StatusSite
+  siteStatus: SiteHealth | null
+  siteCheckReason: string | null
+  foundSiteCheckReason: string | null
+  instagramHandle: string | null
+  foundWebsite: string | null
+  instagramVerificar: boolean
+  foundWebsiteVerificar: boolean
+  foundSiteStatus: SiteHealth | null
+  foundWebsiteSource: 'busca' | 'link_na_bio' | 'manual' | null
+  instagramManual: boolean
+  siteManual: boolean
+  enrichedAt: string | null
+  leadScore: number
   avaliacao: number | null
   numAvaliacoes: number | null
   googleMapsUrl: string | null
@@ -51,6 +71,7 @@ export interface BuscaResultado {
   encontrados: number
   novos: number
   duplicados: number
+  atualizados: number
 }
 
 export async function listNichos(): Promise<Nicho[]> {
@@ -95,6 +116,7 @@ export async function exportLeads(
     avaliacaoMin?: number
     numAvaliacoesMin?: number
     numAvaliacoesMax?: number
+    somenteCelular?: boolean
     responsavel?: Responsavel | 'nenhum'
   } = {},
 ): Promise<void> {
@@ -117,7 +139,7 @@ export async function buscarLeads(nichoId: string, cidades: string): Promise<Bus
   return res.data
 }
 
-export async function updateLead(id: string, data: { status?: StatusContato; notes?: string | null; responsavel?: Responsavel | null }): Promise<Lead> {
+export async function updateLead(id: string, data: { status?: StatusContato; notes?: string | null; responsavel?: Responsavel | null; foundWebsite?: string | null; instagramHandle?: string | null }): Promise<Lead> {
   const res = await api.patch<Lead>(`/superadmin/leads/${id}`, data)
   return res.data
 }
@@ -125,6 +147,12 @@ export async function updateLead(id: string, data: { status?: StatusContato; not
 // Força reclassificação da presença digital do lead (ignora cache de 30 dias).
 export async function reverificarLead(id: string): Promise<void> {
   await api.post(`/superadmin/leads/${id}/reverificar`)
+}
+
+// Botão "Enriquecer" da aba: busca web + health check + score em segundo plano.
+export async function enriquecerNicho(nichoId: string): Promise<{ enfileirados: number; buscaConfigurada: boolean }> {
+  const res = await api.post<{ enfileirados: number; buscaConfigurada: boolean }>('/superadmin/leads/enriquecer', { nichoId })
+  return res.data
 }
 
 export async function bulkUpdateStatus(ids: string[], status: StatusContato): Promise<{ updated: number }> {

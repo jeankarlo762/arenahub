@@ -993,8 +993,13 @@ model Prospect {
   state         String?
   city          String?
   address       String?
+  addressComponents Json? // addressComponents do Places (New): usado pra confirmar a cidade no enriquecimento
   contactName   String?
   whatsapp      String?
+  phoneE164     String?  // E.164 (libphonenumber-js): número usado na Campanha
+  phoneCountry  String?  // BR, AR...
+  phoneMobile   Boolean? // celular por regra do país (pode ter WhatsApp)
+  ownerGroupId  String?  // leads com o mesmo telefone (placeIds diferentes) = mesmo dono; null quando único
   instagram     String?
   website       String?
   destinoReal   String?
@@ -1003,6 +1008,19 @@ model Prospect {
   linksEncontrados Json?
   fonte         String?
   verificadoEm  DateTime?
+  siteStatus       String?   // saúde do site do Google: ok | fora_do_ar | sem_https | dominio_parado
+  instagramHandle  String?
+  foundWebsite     String?   // site achado via busca web (não cadastrado no Google)
+  foundSiteStatus  String?
+  instagramVerificar Boolean @default(false) // @ sugerido: nome bateu, cidade não (confirmar)
+  foundWebsiteVerificar Boolean @default(false)
+  foundWebsiteSource String? // 'busca' | 'link_na_bio'
+  enrichedAt       DateTime?
+  siteCheckReason  String?   // motivo do resultado do health check do site do Google
+  foundSiteCheckReason String? // idem, do site achado via busca
+  instagramManual  Boolean   @default(false) // @ informado à mão: buscas futuras não sobrescrevem
+  siteManual       Boolean   @default(false) // site (foundWebsite) informado à mão: idem
+  leadScore        Float     @default(0)
   avaliacao     Float?
   numAvaliacoes Int?
   googleMapsUrl String?
@@ -1019,6 +1037,8 @@ model Prospect {
   @@index([status])
   @@index([state])
   @@index([nichoId, statusSite])
+  @@index([ownerGroupId])
+  @@index([nichoId, leadScore])
 }
 
 // Log das buscas no Google Places (uma linha por cidade buscada) — alimenta o

@@ -2,13 +2,22 @@ import { env } from '../config/env'
 
 // Google Places API (New) — Text Search. Só roda no backend; a chave nunca vai pro frontend.
 const PLACES_ENDPOINT = 'https://places.googleapis.com/v1/places:searchText'
-const FIELD_MASK = 'places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount'
+export const FIELD_MASK = 'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount'
+
+// Componente de endereço do Places (New): município, distrito, bairro, estado...
+export interface AddressComponent {
+  longText?: string
+  shortText?: string
+  types?: string[]
+}
 
 export interface PlaceResult {
+  addressComponents: AddressComponent[] | null
   placeId: string
   nome: string
   endereco: string | null
   telefone: string | null
+  telefoneInternacional: string | null
   website: string | null
   avaliacao: number | null
   numAvaliacoes: number | null
@@ -18,7 +27,9 @@ interface RawPlace {
   id: string
   displayName?: { text?: string }
   formattedAddress?: string
+  addressComponents?: AddressComponent[]
   nationalPhoneNumber?: string
+  internationalPhoneNumber?: string
   websiteUri?: string
   rating?: number
   userRatingCount?: number
@@ -41,7 +52,9 @@ function mockPlaces(nicho: string, cidade: string): PlaceResult[] {
     placeId: `mock-${slug}-${i}`,
     nome: `${nicho} Modelo ${i + 1}`,
     endereco: `Rua Exemplo, ${100 + i} - ${cidade}`,
+    addressComponents: null,
     telefone: i % 3 === 2 ? null : `(48) 99${String(100 + i).padStart(3, '0')}-${String(1000 + i * 7)}`,
+    telefoneInternacional: null,
     website,
     avaliacao: 3.5 + (i % 4) * 0.4,
     numAvaliacoes: 10 + i * 13,
@@ -70,7 +83,9 @@ export async function searchPlaces(nicho: string, cidade: string): Promise<Place
     placeId: p.id,
     nome: p.displayName?.text ?? '(sem nome)',
     endereco: p.formattedAddress ?? null,
+    addressComponents: p.addressComponents ?? null,
     telefone: p.nationalPhoneNumber ?? null,
+    telefoneInternacional: p.internationalPhoneNumber ?? null,
     website: p.websiteUri ?? null,
     avaliacao: p.rating ?? null,
     numAvaliacoes: p.userRatingCount ?? null,

@@ -1,9 +1,41 @@
 import ExcelJS from 'exceljs'
 import { prisma } from '../config/database'
-import { parseCidades, searchPlaces, PlaceResult } from './places.service'
+import { parseCidades, searchPlaces, FIELD_MASK, PlaceResult } from './places.service'
 import { enqueueManySiteClassify, enqueueSiteClassify } from './site-classify-queue.service'
 import { env } from '../config/env'
+import { syncOwnerGroups, ownerGroupSize, withOwnerGroups } from './owner-group.service'
+import { parsePhone } from './phone.service'
+import { isSearchConfigured } from './search-enrich.service'
+import { checkSiteHealth, parseSiteUrl } from './site-health.service'
+import { extractInstagramHandle } from './site-kind.service'
+import { computeLeadScore } from './lead-score.service'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
+
+// Campos de telefone de um lead do Places: E.164 é a fonte principal (internacional primeiro).
+export function phoneFields(internacional: string | null, nacional: string | null) {
+  const parsed = parsePhone([internacional, nacional])
+  return {
+    whatsapp: parsed?.display ?? nacional ?? internacional,
+    phoneE164: parsed?.e164 ?? null,
+    phoneCountry: parsed?.country ?? null,
+    phoneMobile: parsed ? parsed.isMobile : null,
+  }
+}
+
+// Campos que vêm do Google e podem ser atualizados num lead existente. Telefone, endereço,
+// nota e nº de avaliações só entram se o Google devolveu valor (não apaga o que já temos).
+export function googleFieldsUpdate(p: PlaceResult) {
+  const hasPhone = !!(p.telefoneInternacional || p.telefone)
+  return {
+    // Google omite websiteUri quando o negócio não tem site: só vale como "site removido" se o campo foi pedido.
+    ...(FIELD_MASK.includes('places.websiteUri') ? { website: p.website ?? null } : {}),
+    ...(hasPhone ? phoneFields(p.telefoneInternacional, p.telefone) : {}),
+    ...(p.addressComponents ? { addressComponents: p.addressComponents as object } : {}),
+    ...(p.endereco ? { address: p.endereco } : {}),
+    ...(p.avaliacao != null ? { avaliacao: p.avaliacao } : {}),
+    ...(p.numAvaliacoes != null ? { numAvaliacoes: p.numAvaliacoes } : {}),
+  }
+}
 
 function httpError(statusCode: number, message: string) {
   return Object.assign(new Error(message), { statusCode })
@@ -13,10 +45,6 @@ const MAX_CIDADES = 10
 const COTA_MENSAL = 5000
 const DIAS_BUSCA_REPETIDA = 7
 
-// Mais forte (mais chance de precisar de site) primeiro.
-const SITE_RANK: Record<string, number> = {
-  sem_site: 0, so_redes: 1, so_plataforma: 2, site_quebrado: 3, verificar: 4, site_proprio: 5,
-}
 
 // ── Nichos ─────────────────────────────────────────────────────────────
 
@@ -47,6 +75,7 @@ interface LeadFilters {
   avaliacaoMin?: number
   numAvaliacoesMin?: number
   numAvaliacoesMax?: number
+  somenteCelular?: boolean
 }
 
 // Cidades distintas que têm lead (de um nicho ou de todos) — alimenta os filtros por cidade.
@@ -60,16 +89,12 @@ export async function listCidades(nichoId?: string) {
   return rows.map((r) => r.city as string)
 }
 
-// Ordem da tabela de Prospecção: mais chance de precisar de site primeiro, depois nota e nº de avaliações.
+// Ordem padrão da tabela de Prospecção e da Campanha: maior leadScore primeiro.
 export function compareLeads(
-  a: { statusSite: string; avaliacao: number | null; numAvaliacoes: number | null },
-  b: { statusSite: string; avaliacao: number | null; numAvaliacoes: number | null },
+  a: { leadScore: number; avaliacao: number | null; numAvaliacoes: number | null },
+  b: { leadScore: number; avaliacao: number | null; numAvaliacoes: number | null },
 ): number {
-  return (
-    (SITE_RANK[a.statusSite] ?? 9) - (SITE_RANK[b.statusSite] ?? 9) ||
-    (b.avaliacao ?? 0) - (a.avaliacao ?? 0) ||
-    (b.numAvaliacoes ?? 0) - (a.numAvaliacoes ?? 0)
-  )
+  return b.leadScore - a.leadScore || (b.avaliacao ?? 0) - (a.avaliacao ?? 0) || (b.numAvaliacoes ?? 0) - (a.numAvaliacoes ?? 0)
 }
 
 export async function listLeads(filters: LeadFilters) {
@@ -79,6 +104,7 @@ export async function listLeads(filters: LeadFilters) {
       ...(filters.statusSite ? { statusSite: { in: filters.statusSite } } : {}),
       status: filters.status,
       city: filters.cidade,
+      ...(filters.somenteCelular ? { phoneMobile: true } : {}),
       ...(filters.responsavel ? { responsavel: filters.responsavel === 'nenhum' ? null : filters.responsavel } : {}),
       ...(filters.avaliacaoMin != null ? { avaliacao: { gte: filters.avaliacaoMin } } : {}),
       ...(filters.numAvaliacoesMin != null || filters.numAvaliacoesMax != null
@@ -86,7 +112,7 @@ export async function listLeads(filters: LeadFilters) {
         : {}),
     },
   })
-  return leads.sort(compareLeads)
+  return withOwnerGroups(leads.sort(compareLeads))
 }
 
 // Exclui leads em lote. Destinatários de campanhas já criadas não são afetados
@@ -96,11 +122,37 @@ export async function deleteLeads(ids: string[]) {
   return { deleted: count }
 }
 
-export async function updateLead(id: string, data: { status?: string; notes?: string | null; responsavel?: string | null }) {
-  const lead = await prisma.prospect.findUnique({ where: { id }, select: { id: true } })
+export async function updateLead(id: string, data: { status?: string; notes?: string | null; responsavel?: string | null; foundWebsite?: string | null; instagramHandle?: string | null }) {
+  const lead = await prisma.prospect.findUnique({ where: { id } })
   if (!lead) throw httpError(404, 'Lead não encontrado')
-  const notes = data.notes === undefined ? undefined : data.notes?.trim() || null
-  return prisma.prospect.update({ where: { id }, data: { ...data, notes } })
+  const { foundWebsite, instagramHandle, ...rest } = data
+  const notes = rest.notes === undefined ? undefined : rest.notes?.trim() || null
+  const manual: Record<string, unknown> = {}
+
+  // Site/@ à mão: marca como manual (buscas futuras não sobrescrevem) e reclassifica.
+  if (foundWebsite !== undefined) {
+    const url = foundWebsite?.trim() ? parseSiteUrl(foundWebsite) : null
+    if (foundWebsite?.trim() && !url) throw httpError(400, 'Site inválido')
+    const health = url ? await checkSiteHealth(url.origin) : null
+    Object.assign(manual, {
+      foundWebsite: url ? url.origin : null,
+      foundWebsiteVerificar: false,
+      foundWebsiteSource: url ? 'manual' : null,
+      foundSiteStatus: health?.status ?? null,
+      foundSiteCheckReason: health?.reason ?? null,
+      siteManual: !!url,
+    })
+  }
+  if (instagramHandle !== undefined) {
+    const raw = instagramHandle?.trim().replace(/^@/, '').toLowerCase() ?? ''
+    const handle = !raw ? null : /^[\w.]{1,30}$/.test(raw) ? raw : extractInstagramHandle(raw)
+    if (raw && !handle) throw httpError(400, '@ do Instagram inválido')
+    Object.assign(manual, { instagramHandle: handle, instagramVerificar: false, instagramManual: !!handle })
+  }
+
+  const updated = await prisma.prospect.update({ where: { id }, data: { ...rest, notes, ...manual } })
+  if (Object.keys(manual).length === 0) return updated
+  return prisma.prospect.update({ where: { id }, data: { leadScore: computeLeadScore({ ...updated, ownerGroupSize: await ownerGroupSize(updated) }) } })
 }
 
 export async function bulkUpdateStatus(ids: string[], status: string) {
@@ -139,11 +191,15 @@ export async function buscasRecentes(nichoId: string, cidadesInput: string) {
 }
 
 const SITE_LABEL: Record<string, string> = {
-  sem_site: 'Sem site',
-  so_redes: 'Só redes',
-  so_plataforma: 'Só plataforma',
-  site_quebrado: 'Site quebrado',
+  sem_site: 'Sem site no Google',
+  so_instagram: 'Só Instagram',
+  so_facebook: 'Só Facebook',
+  link_bio: 'Só link na bio',
+  so_ota: 'Só Booking/Airbnb',
   site_proprio: 'Site próprio',
+  fora_do_ar: 'Site fora do ar',
+  sem_https: 'Sem HTTPS',
+  certificado_invalido: 'Problema no certificado',
   verificar: 'Verificar',
 }
 const CONTATO_LABEL: Record<string, string> = {
@@ -173,8 +229,8 @@ export async function exportLeads(filters: LeadFilters, format: 'csv' | 'xlsx') 
     l.state ?? '',
     safeCell(l.address ?? ''),
     safeCell(l.whatsapp ?? ''),
-    safeCell(l.instagram ?? ''),
-    safeCell(l.siteUrl ?? l.website ?? ''),
+    safeCell(l.instagramHandle ? `@${l.instagramHandle}` : l.instagram ?? ''),
+    safeCell(l.siteUrl ?? l.website ?? l.foundWebsite ?? ''),
     SITE_LABEL[l.statusSite] ?? l.statusSite,
     l.avaliacao ?? '',
     l.numAvaliacoes ?? '',
@@ -232,9 +288,28 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   // Deduplica por placeId contra o banco inteiro (qualquer aba).
   const existing = await prisma.prospect.findMany({
     where: { placeId: { in: [...found.keys()] } },
-    select: { placeId: true },
+    select: { id: true, placeId: true, website: true },
   })
   const existingIds = new Set(existing.map((e) => e.placeId))
+
+  // placeId que já existe: atualiza só o que vem do Google (telefone, endereço, site, nota).
+  // Status, responsável, notas e vínculos com campanhas não são tocados.
+  let atualizados = 0
+  const reclassificar: string[] = []
+  for (const row of existing) {
+    const p = found.get(row.placeId as string)
+    if (!p) continue
+    const data = googleFieldsUpdate(p)
+    const siteMudou = 'website' in data && (data.website ?? null) !== (row.website ?? null)
+    await prisma.prospect.update({
+      where: { id: row.id },
+      data: { ...data, ...(siteMudou ? { verificadoEm: null } : {}) }, // site novo: reclassifica
+    })
+    if (siteMudou) reclassificar.push(row.id)
+    atualizados += 1
+  }
+  for (const id of reclassificar) enqueueSiteClassify(id, true)
+  // Mesmo telefone com placeIds diferentes NÃO é descartado: os leads entram e são agrupados (ownerGroupId).
   const fresh = [...found.values()].filter((p) => !existingIds.has(p.placeId))
 
   const created = await prisma.prospect.createMany({
@@ -244,7 +319,8 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
       nichoId,
       arenaName: p.nome,
       address: p.endereco,
-      whatsapp: p.telefone,
+      addressComponents: (p.addressComponents ?? undefined) as object | undefined,
+      ...phoneFields(p.telefoneInternacional, p.telefone),
       website: p.website,
       avaliacao: p.avaliacao,
       numAvaliacoes: p.numAvaliacoes,
@@ -260,8 +336,12 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
     select: { id: true },
   })
   enqueueManySiteClassify(novosLeads.map((l) => l.id))
+  // Agrupa por telefone (novos e atualizados) e recalcula o score dos grupos afetados.
+  const phones = fresh.map((p) => phoneFields(p.telefoneInternacional, p.telefone).phoneE164)
+  for (const row of existing) { const p = found.get(row.placeId as string); if (p) phones.push(phoneFields(p.telefoneInternacional, p.telefone).phoneE164) }
+  await syncOwnerGroups(phones)
 
-  return { cidades, encontrados: found.size, novos: created.count, duplicados: found.size - created.count }
+  return { cidades, encontrados: found.size, novos: created.count, duplicados: found.size - created.count, atualizados }
 }
 
 // Só dígitos, pra comparar números digitados de formas diferentes (com/sem
@@ -294,7 +374,7 @@ export async function importLeads(input: ImportLeadsInput) {
 
   if (toCreate.length > 0) {
     await prisma.prospect.createMany({
-      data: toCreate.map((row) => ({ ...row, nichoId: input.nichoId })),
+      data: toCreate.map((row) => ({ ...row, ...phoneFields(null, row.whatsapp), whatsapp: row.whatsapp, nichoId: input.nichoId })),
     })
     // Classificação de presença digital roda em background.
     const criados = await prisma.prospect.findMany({
@@ -312,4 +392,14 @@ export async function reverificarLead(id: string) {
   const lead = await prisma.prospect.findUnique({ where: { id }, select: { id: true } })
   if (!lead) throw httpError(404, 'Lead não encontrado')
   enqueueSiteClassify(id, true)
+}
+
+// Botão "Enriquecer" da aba: enfileira os leads do nicho (busca web + score).
+// Respeita o cache de 30 dias — só enriquece quem ainda não foi enriquecido.
+export async function enriquecerNicho(nichoId: string) {
+  const nicho = await prisma.nicho.findUnique({ where: { id: nichoId }, select: { id: true } })
+  if (!nicho) throw httpError(404, 'Aba não encontrada')
+  const leads = await prisma.prospect.findMany({ where: { nichoId }, select: { id: true } })
+  enqueueManySiteClassify(leads.map((l) => l.id))
+  return { enfileirados: leads.length, buscaConfigurada: isSearchConfigured() }
 }

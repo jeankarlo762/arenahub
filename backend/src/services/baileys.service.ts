@@ -181,6 +181,8 @@ export async function disconnect(tenantId: string): Promise<void> {
 // então precisamos testar as duas formas e usar a que realmente existe.
 function brazilCandidates(raw: string): string[] {
   const digits = raw.replace(/\D/g, '')
+  // E.164 de outro país (ex.: +54 9 ...): usa como veio, sem variações brasileiras.
+  if (raw.trim().startsWith('+') && !digits.startsWith('55')) return [digits]
   const base = digits.startsWith('55') ? digits : `55${digits}`
   const set = new Set<string>([base])
   // 55 + DDD(2) + 9 + 8 = 13 dígitos → também tenta SEM o 9

@@ -33,6 +33,7 @@ const envSchema = z.object({
   // ZapSign (assinatura eletrônica de contratos) — optional até configurar.
   ZAPSIGN_API_TOKEN: z.string().optional(),
   GOOGLE_PLACES_API_KEY: z.string().optional(),
+  TAVILY_API_KEY: z.string().optional(),
   PLACES_MOCK: z.enum(['true','false']).default('false'),
   ZAPSIGN_BASE_URL: z.string().default('https://api.zapsign.com.br/api/v1'),
 })

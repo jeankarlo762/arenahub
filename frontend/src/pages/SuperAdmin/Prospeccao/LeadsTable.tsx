@@ -5,7 +5,7 @@ import { cn } from '../../../utils/cn'
 import type { Lead, StatusContato, Responsavel } from '../../../api/lead.api'
 import {
   SitePill, CONTATO_LABEL, CONTATO_COLOR, CONTATO_OPTIONS, RESPONSAVEL_OPTIONS,
-  menuClass, menuItemClass, leadLinks, useClickOutside,
+  menuClass, menuItemClass, leadLinks, SiteExtras, OwnerGroupBadge, whatsappDigits, isMobilePhone, countryFlag, useClickOutside,
 } from './shared'
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation()
@@ -36,36 +36,25 @@ const LINK_COLOR: Record<string, string> = {
   booking: 'text-tone-blue-solid dark:text-tone-blue-fg',
 }
 
-function waDigits(raw: string): string | null {
-  const d = raw.replace(/\D/g, '')
-  if (d.length < 10) return null
-  return d.startsWith('55') && d.length >= 12 ? d : `55${d}`
-}
-
-// Celular BR = DDD + 9 dígitos começando em 9; fixo (8 dígitos) não tem WhatsApp.
-function isMobile(raw: string): boolean {
-  const d = raw.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
-  return d.length === 11 && d[2] === '9'
-}
-
 const chipBase = 'shrink-0 inline-flex items-center gap-2 h-8 rounded-lg border px-2.5 text-sm tabular-nums whitespace-nowrap transition-colors'
 const chipWa = 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0] hover:bg-[#BBF7D0] dark:bg-[#22C55E]/15 dark:text-[#4ADE80] dark:border-[#22C55E]/25 dark:hover:bg-[#22C55E]/25'
 const chipPhone = 'bg-surface-hover text-fg-muted border-border'
 
 function ContactCell({ lead }: { lead: Lead }) {
   const others = leadLinks(lead).filter((l) => l.key !== 'whatsapp')
-  const digits = lead.whatsapp ? waDigits(lead.whatsapp) : null
+  const digits = whatsappDigits(lead)
+  const flag = countryFlag(lead.phoneCountry)
   return (
     <div className="flex items-center gap-2 whitespace-nowrap min-w-0">
       {!lead.whatsapp || !digits ? (
         <span className="text-sm italic text-fg-muted/70">Sem telefone</span>
-      ) : isMobile(lead.whatsapp) ? (
+      ) : isMobilePhone(lead) ? (
         <a href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer" onClick={stop} title="Chamar no WhatsApp" aria-label={`Chamar ${lead.arenaName} no WhatsApp`} className={cn(chipBase, chipWa)}>
-          <SiWhatsapp size={14} /> {lead.whatsapp}
+          <SiWhatsapp size={14} /> {flag && <span title={lead.phoneCountry ?? undefined}>{flag}</span>}{lead.whatsapp}
         </a>
       ) : (
         <span title="Telefone fixo" className={cn(chipBase, chipPhone)}>
-          <Phone size={14} /> {lead.whatsapp}
+          <Phone size={14} /> {flag && <span title={lead.phoneCountry ?? undefined}>{flag}</span>}{lead.whatsapp}
         </span>
       )}
       {others.map(({ key, label, href, Icon }) => (
@@ -265,19 +254,21 @@ export function LeadsTable({
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-fg truncate" title={l.arenaName}>{l.arenaName}</p>
                       <p className="text-xs text-fg-muted truncate tabular-nums">{subtitle(l)}</p>
+                      <OwnerGroupBadge lead={l} className="mt-0.5" />
                     </div>
                   </div>
                 </td>
                 <td className="px-4" onClick={stop}><ContactCell lead={l} /></td>
                 <td className="px-4">
                   <div className="flex items-center gap-1 whitespace-nowrap">
-                    <SitePill status={l.statusSite} />
+                    <SitePill status={l.statusSite} reason={l.siteCheckReason} />
                     <button type="button" onClick={(e) => { stop(e); h.onReverificar(l) }} aria-label={`Reverificar ${l.arenaName}`}
                       title={l.verificadoEm ? `Verificado em ${new Date(l.verificadoEm).toLocaleDateString('pt-BR')}. Reverificar` : 'Ainda não verificado. Reverificar'}
                       className="p-1 rounded text-fg-muted hover:text-fg opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity">
                       <RefreshCw size={13} />
                     </button>
                   </div>
+                  <SiteExtras lead={l} className="mt-0.5" />
                 </td>
                 <td className="px-4"><ContatoSelect lead={l} h={h} /></td>
                 <td className="px-4 hidden xl:table-cell"><ResponsavelCell lead={l} h={h} /></td>
@@ -296,8 +287,9 @@ export function LeadsTable({
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-fg truncate">{l.arenaName}</p>
                 <p className="text-xs text-fg-muted truncate tabular-nums">{subtitle(l)}</p>
+                <OwnerGroupBadge lead={l} className="mt-0.5" />
               </div>
-              <SitePill status={l.statusSite} />
+              <div className="flex flex-col items-end gap-1"><SitePill status={l.statusSite} reason={l.siteCheckReason} /><SiteExtras lead={l} className="items-end" /></div>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2" onClick={stop}>
               <ContactCell lead={l} />
