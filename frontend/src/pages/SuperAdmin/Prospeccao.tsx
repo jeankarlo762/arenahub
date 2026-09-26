@@ -11,7 +11,7 @@ import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
 import * as leadApi from '../../api/lead.api'
 import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow, Responsavel, Quota, BuscaRecente } from '../../api/lead.api'
-import { SITE_OPTIONS, SITE_FILTER_DEFAULT, EMPTY_FILTERS, ORDEM_LABEL, compareByOrdem, inputClass, selectClass, type Filters, type Ordem } from './Prospeccao/shared'
+import { SITE_OPTIONS, SITE_FILTER_DEFAULT, EMPTY_FILTERS, ORDEM_LABEL, compareByOrdem, normalizeSearch, inputClass, selectClass, type Filters, type Ordem } from './Prospeccao/shared'
 import { ExportMenu } from './Prospeccao/ExportMenu'
 import { LeadsFilterBar } from './Prospeccao/LeadsFilterBar'
 import { LeadsTable } from './Prospeccao/LeadsTable'
@@ -159,6 +159,9 @@ export default function ProspeccaoPage() {
   const [deleting, setDeleting] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(50)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
   const [quota, setQuota] = useState<Quota | null>(null)
@@ -427,15 +430,33 @@ export default function ProspeccaoPage() {
     [baseFiltered, siteFilter, ordem],
   )
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  // Busca por nome (client-side, sem acento/caixa). Não mexe na seleção: leads marcados e ocultos continuam marcados.
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(searchInput), 200)
+    return () => clearTimeout(t)
+  }, [searchInput])
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const searchQ = normalizeSearch(search.trim())
+  const visible = useMemo(
+    () => (searchQ ? filtered.filter((l) => normalizeSearch(l.arenaName).includes(searchQ)) : filtered),
+    [filtered, searchQ],
+  )
+
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize))
   const currentPage = Math.min(page, totalPages)
   const pageLeads = useMemo(
-    () => filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    [filtered, currentPage, pageSize],
+    () => visible.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [visible, currentPage, pageSize],
   )
 
   // Filtro, aba ou tamanho de página novos voltam pra primeira página.
-  useEffect(() => { setPage(1) }, [siteFilter, filters, activeId, pageSize])
+  useEffect(() => { setPage(1) }, [siteFilter, filters, activeId, pageSize, searchQ])
 
   // Seleção vale só pro conjunto filtrado atual: mudar filtro ou aba limpa, pra nunca
   // excluir um lead que o usuário não está vendo.
@@ -602,20 +623,42 @@ export default function ProspeccaoPage() {
               onPageSize={setPageSize}
             />
 
+            <div className="flex items-center gap-3">
+              <div className="relative flex-1 max-w-md">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
+                <input
+                  ref={searchRef}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') setSearchInput('') }}
+                  placeholder="Buscar empresa..."
+                  aria-label="Buscar empresa pelo nome"
+                  className={cn(inputClass, 'pl-9 pr-9')}
+                />
+                {searchInput && (
+                  <button type="button" onClick={() => { setSearchInput(''); setSearch(''); searchRef.current?.focus() }} aria-label="Limpar busca" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-fg-muted hover:text-fg hover:bg-surface-hover">
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+              {searchQ && <span className="text-sm text-fg-muted tabular-nums whitespace-nowrap">{visible.length} de {filtered.length} leads</span>}
+            </div>
+
             <div className="bg-surface rounded-xl border border-border overflow-hidden">
               {loadingLeads ? (
                 <div className="flex items-center justify-center py-16 gap-3">
                   <Spinner size="md" />
                   <span className="text-sm text-fg-muted">Carregando leads...</span>
                 </div>
-              ) : filtered.length === 0 ? (
+              ) : visible.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted">
                   <Target size={40} className="opacity-40" />
-                  <p className="text-sm">{leads.length ? 'Nenhum lead com esses filtros. Ajuste os chips ou limpe os filtros.' : 'Nenhum lead nessa aba ainda. Busque por uma ou mais cidades.'}</p>
+                  <p className="text-sm">{searchQ && filtered.length ? `Nenhuma empresa encontrada para '${search.trim()}'` : leads.length ? 'Nenhum lead com esses filtros. Ajuste os chips ou limpe os filtros.' : 'Nenhum lead nessa aba ainda. Busque por uma ou mais cidades.'}</p>
                 </div>
               ) : (
                 <LeadsTable
                   leads={pageLeads}
+                  query={search}
                   selected={selected}
                   pageAllSelected={pageAllSelected}
                   onToggle={toggleLead}
@@ -628,10 +671,10 @@ export default function ProspeccaoPage() {
                   onDelete={setDeletingLead}
                 />
               )}
-              {!loadingLeads && filtered.length > pageSize && (
+              {!loadingLeads && visible.length > pageSize && (
                 <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-border">
                   <p className="text-xs text-fg-muted">
-                    {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filtered.length)} de {filtered.length} · Página {currentPage} de {totalPages}
+                    {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, visible.length)} de {visible.length} · Página {currentPage} de {totalPages}
                   </p>
                   <div className="flex gap-2">
                     <button onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-border text-fg-muted hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed">

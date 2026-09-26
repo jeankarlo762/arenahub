@@ -5,7 +5,7 @@ import { cn } from '../../../utils/cn'
 import type { Lead, StatusContato, Responsavel } from '../../../api/lead.api'
 import {
   SitePill, CONTATO_LABEL, CONTATO_COLOR, CONTATO_OPTIONS, RESPONSAVEL_OPTIONS,
-  menuClass, menuItemClass, leadLinks, SiteExtras, OwnerGroupBadge, whatsappDigits, isMobilePhone, countryFlag, useClickOutside,
+  menuClass, menuItemClass, Highlight, leadLinks, SiteExtras, OwnerGroupBadge, whatsappDigits, isMobilePhone, countryFlag, useClickOutside,
 } from './shared'
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation()
@@ -201,9 +201,10 @@ function RowActions({ lead, h }: { lead: Lead; h: Handlers }) {
 }
 
 export function LeadsTable({
-  leads, selected, pageAllSelected, onToggle, onTogglePage, ...h
+  leads, selected, pageAllSelected, onToggle, onTogglePage, query = '', ...h
 }: {
   leads: Lead[]
+  query?: string
   selected: Set<string>
   pageAllSelected: boolean
   onToggle: (id: string) => void
@@ -252,7 +253,7 @@ export function LeadsTable({
                       <input type="checkbox" checked={selected.has(l.id)} onChange={() => onToggle(l.id)} aria-label={`Selecionar ${l.arenaName}`} className={checkbox} />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-fg truncate" title={l.arenaName}>{l.arenaName}</p>
+                      <p className="text-sm font-medium text-fg truncate" title={l.arenaName}><Highlight text={l.arenaName} query={query} /></p>
                       <p className="text-xs text-fg-muted truncate tabular-nums">{subtitle(l)}</p>
                       <OwnerGroupBadge lead={l} className="mt-0.5" />
                     </div>
@@ -285,7 +286,7 @@ export function LeadsTable({
             <div className="flex items-start gap-3">
               <span onClick={stop}><input type="checkbox" checked={selected.has(l.id)} onChange={() => onToggle(l.id)} aria-label={`Selecionar ${l.arenaName}`} className={cn(checkbox, 'mt-1')} /></span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-fg truncate">{l.arenaName}</p>
+                <p className="text-sm font-medium text-fg truncate"><Highlight text={l.arenaName} query={query} /></p>
                 <p className="text-xs text-fg-muted truncate tabular-nums">{subtitle(l)}</p>
                 <OwnerGroupBadge lead={l} className="mt-0.5" />
               </div>

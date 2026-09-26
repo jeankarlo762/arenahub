@@ -232,3 +232,31 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
     </div>
   )
 }
+
+export function normalizeSearch(s: string) {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+}
+
+/** Destaca o trecho de `text` que bate com `query` (sem acento, sem caixa). */
+export function Highlight({ text, query }: { text: string; query: string }) {
+  const q = normalizeSearch(query.trim())
+  if (!q) return <>{text}</>
+  // Normaliza char a char pra manter os índices alinhados com o texto original.
+  let norm = ''
+  const map: number[] = []
+  for (let i = 0; i < text.length; i++) {
+    const n = normalizeSearch(text[i])
+    for (let k = 0; k < n.length; k++) { norm += n[k]; map.push(i) }
+  }
+  const at = norm.indexOf(q)
+  if (at < 0) return <>{text}</>
+  const start = map[at]
+  const end = map[at + q.length - 1] + 1
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="bg-orange-200 dark:bg-orange-500/30 text-inherit rounded-sm px-0.5">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
+  )
+}
