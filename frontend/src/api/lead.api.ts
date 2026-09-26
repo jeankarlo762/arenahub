@@ -65,6 +65,7 @@ export interface BuscaResultado {
   encontrados: number
   novos: number
   duplicados: number
+  atualizados: number
 }
 
 export async function listNichos(): Promise<Nicho[]> {

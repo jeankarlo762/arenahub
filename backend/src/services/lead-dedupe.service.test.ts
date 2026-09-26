@@ -37,7 +37,7 @@ const mocks = vi.hoisted(() => ({
   prisma: {
     nicho: { findUnique: vi.fn() },
     buscaLog: { create: vi.fn() },
-    prospect: { findMany: vi.fn(), createMany: vi.fn() },
+    prospect: { findMany: vi.fn(), createMany: vi.fn(), update: vi.fn() },
   },
   searchPlaces: vi.fn(),
 }))
@@ -69,5 +69,72 @@ describe('buscarLeads: duplicado contra lead de outra aba conta em "já existiam
     const r = await buscarLeads('n1', 'Laguna - SC')
     expect(r).toMatchObject({ encontrados: 3, novos: 1, duplicados: 2 })
     expect(mocks.prisma.prospect.createMany.mock.calls[0][0].data.map((d: { placeId: string }) => d.placeId)).toEqual(['p2'])
+  })
+})
+
+describe('buscarLeads: placeId existente atualiza os campos do Google', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const place = {
+    placeId: 'p1', nome: 'Pousada Sol', endereco: 'Rua A, 10 - Centro, Laguna - SC', telefone: '(48) 99908-7963',
+    telefoneInternacional: '+55 48 99908-7963', website: 'https://pousadasol.com.br', avaliacao: 4.7, numAvaliacoes: 210,
+    addressComponents: [{ longText: 'Laguna', shortText: 'Laguna', types: ['administrative_area_level_2'] }],
+  }
+
+  async function run(existingWebsite: string | null) {
+    const { buscarLeads } = await import('./lead.service')
+    mocks.prisma.nicho.findUnique.mockResolvedValue({ id: 'n1', nome: 'Pousada' })
+    mocks.searchPlaces.mockResolvedValue([place])
+    mocks.prisma.prospect.findMany.mockImplementation(async (args: { where?: { placeId?: unknown } }) =>
+      args.where?.placeId ? [{ id: 'lead1', placeId: 'p1', website: existingWebsite }] : [])
+    mocks.prisma.prospect.createMany.mockResolvedValue({ count: 0 })
+    return buscarLeads('n1', 'Laguna - SC')
+  }
+
+  it('atualiza telefone, E.164, endereço, site e nota, sem tocar em status, responsável e notas', async () => {
+    const r = await run('https://pousadasol.com.br')
+    expect(r).toMatchObject({ novos: 0, atualizados: 1 })
+    const call = mocks.prisma.prospect.update.mock.calls[0][0]
+    expect(call.where).toEqual({ id: 'lead1' })
+    expect(call.data).toMatchObject({
+      website: 'https://pousadasol.com.br', whatsapp: '(48) 99908-7963', phoneE164: '+5548999087963', phoneCountry: 'BR', phoneMobile: true,
+      address: place.endereco, addressComponents: place.addressComponents, avaliacao: 4.7, numAvaliacoes: 210,
+    })
+    for (const campo of ['status', 'responsavel', 'notes', 'nichoId', 'statusSite']) expect(call.data).not.toHaveProperty(campo)
+    expect(call.data).not.toHaveProperty('verificadoEm') // site igual: não reclassifica
+    expect(mocks.prisma.prospect.createMany.mock.calls[0][0].data).toEqual([])
+  })
+
+  it('site que mudou zera verificadoEm pra reclassificar', async () => {
+    await run('https://antigo.com.br')
+    expect(mocks.prisma.prospect.update.mock.calls[0][0].data).toMatchObject({ website: 'https://pousadasol.com.br', verificadoEm: null })
+  })
+
+  it('campos que o Google não devolveu não apagam o que já existe', async () => {
+    const { googleFieldsUpdate } = await import('./lead.service')
+    const data = googleFieldsUpdate({ ...place, telefone: null, telefoneInternacional: null, addressComponents: null, endereco: null, avaliacao: null, numAvaliacoes: null })
+    expect(Object.keys(data)).toEqual(['website'])
+  })
+
+  it('websiteUri vazio só conta como "site removido" porque o campo está na field mask', async () => {
+    const { FIELD_MASK } = await import('./places.service')
+    expect(FIELD_MASK).toContain('places.websiteUri')
+    const { googleFieldsUpdate } = await import('./lead.service')
+    expect(googleFieldsUpdate({ ...place, website: null })).toHaveProperty('website', null)
+  })
+
+  it('site removido no Google não apaga foundWebsite, instagramHandle nem enrichedAt do enriquecimento', async () => {
+    const { buscarLeads } = await import('./lead.service')
+    mocks.prisma.nicho.findUnique.mockResolvedValue({ id: 'n1', nome: 'Pousada' })
+    mocks.searchPlaces.mockResolvedValue([{ ...place, website: null }])
+    mocks.prisma.prospect.findMany.mockImplementation(async (args: { where?: { placeId?: unknown } }) =>
+      args.where?.placeId ? [{ id: 'lead1', placeId: 'p1', website: 'https://pousadasol.com.br' }] : [])
+    mocks.prisma.prospect.createMany.mockResolvedValue({ count: 0 })
+    await buscarLeads('n1', 'Laguna - SC')
+    const data = mocks.prisma.prospect.update.mock.calls[0][0].data
+    expect(data).toMatchObject({ website: null, verificadoEm: null })
+    for (const campo of ['foundWebsite', 'foundSiteStatus', 'foundWebsiteSource', 'foundWebsiteVerificar', 'instagramHandle', 'instagramVerificar', 'enrichedAt', 'instagram']) {
+      expect(data).not.toHaveProperty(campo)
+    }
   })
 })

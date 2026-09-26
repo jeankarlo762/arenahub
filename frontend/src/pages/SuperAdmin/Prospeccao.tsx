@@ -281,7 +281,7 @@ export default function ProspeccaoPage() {
     setBuscando(true)
     try {
       const r = await leadApi.buscarLeads(active.id, cidades)
-      toast.success(`${r.novos} novo(s) lead(s) · ${r.duplicados} já existiam`)
+      toast.success(`${r.novos} novo(s) lead(s) · ${r.duplicados} já existiam (${r.atualizados} atualizado(s) com dados do Google)`)
       await loadLeads(active.id)
       startPolling(active.id)
     } catch (err) {

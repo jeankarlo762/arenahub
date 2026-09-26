@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs'
 import { prisma } from '../config/database'
-import { parseCidades, searchPlaces, PlaceResult } from './places.service'
+import { parseCidades, searchPlaces, FIELD_MASK, PlaceResult } from './places.service'
 import { enqueueManySiteClassify, enqueueSiteClassify } from './site-classify-queue.service'
 import { env } from '../config/env'
 import { dedupeByPhone, phoneKey } from './lead-dedupe.service'
@@ -16,6 +16,21 @@ export function phoneFields(internacional: string | null, nacional: string | nul
     phoneE164: parsed?.e164 ?? null,
     phoneCountry: parsed?.country ?? null,
     phoneMobile: parsed ? parsed.isMobile : null,
+  }
+}
+
+// Campos que vêm do Google e podem ser atualizados num lead existente. Telefone, endereço,
+// nota e nº de avaliações só entram se o Google devolveu valor (não apaga o que já temos).
+export function googleFieldsUpdate(p: PlaceResult) {
+  const hasPhone = !!(p.telefoneInternacional || p.telefone)
+  return {
+    // Google omite websiteUri quando o negócio não tem site: só vale como "site removido" se o campo foi pedido.
+    ...(FIELD_MASK.includes('places.websiteUri') ? { website: p.website ?? null } : {}),
+    ...(hasPhone ? phoneFields(p.telefoneInternacional, p.telefone) : {}),
+    ...(p.addressComponents ? { addressComponents: p.addressComponents as object } : {}),
+    ...(p.endereco ? { address: p.endereco } : {}),
+    ...(p.avaliacao != null ? { avaliacao: p.avaliacao } : {}),
+    ...(p.numAvaliacoes != null ? { numAvaliacoes: p.numAvaliacoes } : {}),
   }
 }
 
@@ -241,9 +256,27 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   // Deduplica por placeId contra o banco inteiro (qualquer aba).
   const existing = await prisma.prospect.findMany({
     where: { placeId: { in: [...found.keys()] } },
-    select: { placeId: true },
+    select: { id: true, placeId: true, website: true },
   })
   const existingIds = new Set(existing.map((e) => e.placeId))
+
+  // placeId que já existe: atualiza só o que vem do Google (telefone, endereço, site, nota).
+  // Status, responsável, notas e vínculos com campanhas não são tocados.
+  let atualizados = 0
+  const reclassificar: string[] = []
+  for (const row of existing) {
+    const p = found.get(row.placeId as string)
+    if (!p) continue
+    const data = googleFieldsUpdate(p)
+    const siteMudou = 'website' in data && (data.website ?? null) !== (row.website ?? null)
+    await prisma.prospect.update({
+      where: { id: row.id },
+      data: { ...data, ...(siteMudou ? { verificadoEm: null } : {}) }, // site novo: reclassifica
+    })
+    if (siteMudou) reclassificar.push(row.id)
+    atualizados += 1
+  }
+  for (const id of reclassificar) enqueueSiteClassify(id, true)
   // Sem placeId repetido, ainda pode ser a mesma empresa (várias cidades): dedupe por telefone,
   // contra o banco e dentro da própria busca. Sem telefone, só vale o placeId.
   const dbPhones = new Set(
@@ -280,7 +313,7 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   })
   enqueueManySiteClassify(novosLeads.map((l) => l.id))
 
-  return { cidades, encontrados: found.size, novos: created.count, duplicados: found.size - created.count }
+  return { cidades, encontrados: found.size, novos: created.count, duplicados: found.size - created.count, atualizados }
 }
 
 // Só dígitos, pra comparar números digitados de formas diferentes (com/sem

@@ -2,7 +2,7 @@ import { env } from '../config/env'
 
 // Google Places API (New) — Text Search. Só roda no backend; a chave nunca vai pro frontend.
 const PLACES_ENDPOINT = 'https://places.googleapis.com/v1/places:searchText'
-const FIELD_MASK = 'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount'
+export const FIELD_MASK = 'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount'
 
 // Componente de endereço do Places (New): município, distrito, bairro, estado...
 export interface AddressComponent {
