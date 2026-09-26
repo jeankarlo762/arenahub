@@ -139,9 +139,9 @@ describe('segunda busca pelo @ do Instagram', () => {
     expect(r).toMatchObject({ foundWebsite: 'https://www.arenagtr.com.br', foundWebsiteVerificar: false })
   })
 
-  it('domínio que só cita o @ (sem o nome) é aceito; sem cidade vira "verificar"', () => {
+  it('domínio que só cita o @ mas não tem relação com nome/@ é descartado', () => {
     const r = extractSiteByHandle([{ title: 'Quadras de areia', url: 'https://gtrsports.com.br', content: 'Instagram: @arena.gtr' }], 'Arena GTR Beach Sports', 'arena.gtr', loc)
-    expect(r).toEqual({ foundWebsite: 'https://gtrsports.com.br', verificar: true })
+    expect(r).toBeNull()
   })
 
   it('domínio sem nome nem @ é rejeitado', () => {

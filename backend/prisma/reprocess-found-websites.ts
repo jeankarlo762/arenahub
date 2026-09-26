@@ -28,7 +28,8 @@ async function main() {
       if (motivo) data = { foundWebsite: null, foundWebsiteVerificar: false, foundSiteStatus: null, foundSiteCheckReason: null, foundWebsiteSource: null }
     }
     // websiteUri do Google em lista de bloqueio deixa de ser site próprio.
-    if (l.website && l.statusSite === 'site_proprio' && classifySite(l.website).kind !== 'site_proprio') {
+    const wh = l.website ? host(l.website) : null
+    if (wh && l.statusSite === 'site_proprio' && isBlockedDomain(wh)) {
       data = { ...data, statusSite: classifySite(l.website).kind, siteStatus: null, siteCheckReason: null }
       motivo = motivo ? `${motivo} + websiteUri` : 'websiteUri bloqueado'
     }

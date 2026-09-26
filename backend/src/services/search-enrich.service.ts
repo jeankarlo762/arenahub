@@ -3,7 +3,7 @@
 // extração é pura (testável com resposta mockada).
 import { env } from '../config/env'
 import type { AddressComponent } from './places.service'
-import { classifyDomain, domainRelatesToBusiness, isBlockedDomain, isSocialHost, normalizeNameTokens } from './domain-classifier.service'
+import { classifyDomain, domainRelatesToBusiness, isBlockedDomain, isSocialHost, looksLikeAggregator, normalizeNameTokens, registrableDomain } from './domain-classifier.service'
 import { classifySite, extractInstagramHandle, isInstagramHost } from './site-kind.service'
 
 export interface SearchResult {
@@ -66,14 +66,14 @@ function mentionsBusiness(r: SearchResult, leadName: string): boolean {
   return tokens.every((t) => text.includes(t))
 }
 
-function isOwnDomain(link: string): boolean {
+function isOwnDomain(link: string, leadName: string, handle?: string | null): boolean {
   let host: string
   try {
     host = new URL(link).hostname.toLowerCase().replace(/^www\./, '')
   } catch {
     return false
   }
-  if (isBlockedDomain(host) || isSocialHost(host)) return false
+  if (isBlockedDomain(host) || isSocialHost(host) || looksLikeAggregator(host, leadName, handle)) return false
   return classifySite(link).kind === 'site_proprio' && classifyDomain(host) === 'candidato'
 }
 
@@ -130,24 +130,73 @@ function hasWord(text: string, term: string): boolean {
 
 type Strength = 'forte' | 'fraca'
 
+// DDDs por estado: um telefone com DDD do estado do lead conta como evidência de local.
+const DDDS: Record<string, string[]> = {
+  ac: ['68'], al: ['82'], ap: ['96'], am: ['92', '97'], ba: ['71', '73', '74', '75', '77'], ce: ['85', '88'], df: ['61'],
+  es: ['27', '28'], go: ['62', '64'], ma: ['98', '99'], mt: ['65', '66'], ms: ['67'], mg: ['31', '32', '33', '34', '35', '37', '38'],
+  pa: ['91', '93', '94'], pb: ['83'], pr: ['41', '42', '43', '44', '45', '46'], pe: ['81', '87'], pi: ['86', '89'],
+  rj: ['21', '22', '24'], rn: ['84'], rs: ['51', '53', '54', '55'], ro: ['69'], rr: ['95'], sc: ['47', '48', '49'],
+  sp: ['11', '12', '13', '14', '15', '16', '17', '18', '19'], se: ['79'], to: ['63'],
+}
+
+function stateAbbr(state: string | null): string | null {
+  const st = fold(state ?? '').trim()
+  if (STATES[st]) return st
+  return Object.keys(STATES).find((k) => STATES[k] === st) ?? null
+}
+
+// O nome do negócio contém a cidade (ex.: "Pousada Laguna" em Laguna): a cidade não prova localização.
+function nameHasCity(leadName: string, city: string | null): boolean {
+  const c = fold(city ?? '').trim()
+  return c.length >= 3 && hasWord(fold(leadName), c)
+}
+
+// Menção a OUTRO estado no conteúdo ("Paraíba", "Laguna - PB") ou grudado à cidade no domínio (lagunapb).
+function mentionsOtherState(r: SearchResult, loc: LeadLocation): boolean {
+  const own = stateAbbr(loc.state)
+  if (!own) return false
+  const text = fold(`${r.title} ${r.content}`)
+  const city = fold(loc.city ?? '').replace(/[^a-z0-9]/g, '')
+  let slug = ''
+  try {
+    slug = registrableDomain(new URL(r.url).hostname).replace(/\.[a-z.]+$/, '').replace(/[^a-z0-9]/g, '')
+  } catch { /* url inválida: só o texto conta */ }
+  return Object.keys(STATES).some((ab) => {
+    if (ab === own) return false
+    if (STATES[ab] !== 'para' && hasWord(text, STATES[ab])) return true
+    if (new RegExp(`[-,/]\\s*${ab}(?![a-z0-9])`).test(text)) return true
+    return city.length >= 3 && slug.endsWith(`${city}${ab}`)
+  })
+}
+
 // Cidade/localidade no título ou conteúdo = forte; só estado (SC, Santa Catarina) = fraca; nada = null.
-function locationStrength(r: SearchResult, loc: LeadLocation): Strength | null {
+// Se o nome do negócio já contém a cidade, exige outra evidência (bairro, estado, DDD).
+function locationStrength(r: SearchResult, loc: LeadLocation, leadName: string): Strength | null {
   const text = fold(`${r.title} ${r.content}`)
   const terms = locationTerms(loc)
+  if (nameHasCity(leadName, loc.city)) {
+    const city = fold(loc.city ?? '').trim()
+    const abbr = stateAbbr(loc.state)
+    const ddd = (abbr ? DDDS[abbr] : []).some((d) => new RegExp(`(^|[^0-9])\\(?${d}\\)?[\\s.-]?9?\\d{4}[\\s.-]?\\d{4}`).test(text))
+    const other = terms.strong.filter((t) => t !== city && !city.includes(t))
+    return other.some((t) => hasWord(text, t)) || terms.weak.some((t) => hasWord(text, t)) || ddd ? 'forte' : null
+  }
   if (terms.strong.some((t) => hasWord(text, t))) return 'forte'
   if (terms.weak.some((t) => hasWord(text, t))) return 'fraca'
   return null
 }
 
-export function extractFromResults(results: SearchResult[], leadName: string, loc: LeadLocation): EnrichmentResult {
+export function extractFromResults(results: SearchResult[], leadName: string, loc: LeadLocation, knownHandle?: string | null): EnrichmentResult {
   const out: EnrichmentResult = { instagramHandle: null, foundWebsite: null, bioUrl: null, instagramVerificar: false, foundWebsiteVerificar: false }
   const insta: { handle: string; strength: Strength }[] = []
   const sites: { origin: string; strength: Strength }[] = []
+  const cityIsName = nameHasCity(leadName, loc.city)
 
   for (const r of results) {
     if (!r.url || !mentionsBusiness(r, leadName)) continue
+    if (cityIsName && mentionsOtherState(r, loc)) continue // homônimo de outro estado
     // Nome bateu mas a cidade não: só entra como sugestão ("fraca"), nunca como confirmado.
-    const strength = locationStrength(r, loc) ?? 'fraca'
+    const strength = locationStrength(r, loc, leadName) ?? 'fraca'
     let url: URL
     try {
       url = new URL(r.url)
@@ -157,7 +206,7 @@ export function extractFromResults(results: SearchResult[], leadName: string, lo
     if (isInstagramHost(url.hostname)) {
       const handle = extractInstagramHandle(r.url)
       if (handle) insta.push({ handle, strength })
-    } else if (isOwnDomain(r.url)) {
+    } else if (isOwnDomain(r.url, leadName, knownHandle)) {
       sites.push({ origin: url.origin, strength }) // a página achada pode ser interna
     } else if (!out.bioUrl && isBioHost(r.url) && strength === 'forte') {
       out.bioUrl = r.url
@@ -174,13 +223,13 @@ export function extractFromResults(results: SearchResult[], leadName: string, lo
     out.instagramVerificar = true
   }
 
-  // Só é confirmado se a cidade bate (forte) E o domínio tem relação com o nome/@; senão "verificar".
-  const handle = out.instagramHandle
-  const related = (x: { origin: string }) => domainRelatesToBusiness(new URL(x.origin).hostname, leadName, handle)
-  const siteForte = sites.find((x) => x.strength === 'forte' && related(x))
+  // Domínio sem relação com o nome/@ é descartado (nem como sugestão). Confirmado = relacionado E cidade forte;
+  // relacionado mas sem confirmação de cidade = "verificar".
+  const related = sites.filter((x) => domainRelatesToBusiness(new URL(x.origin).hostname, leadName, out.instagramHandle ?? knownHandle))
+  const siteForte = related.find((x) => x.strength === 'forte')
   if (siteForte) out.foundWebsite = siteForte.origin
-  else if (sites.length > 0) {
-    out.foundWebsite = (sites.find(related) ?? sites[0]).origin
+  else if (related.length > 0) {
+    out.foundWebsite = related[0].origin
     out.foundWebsiteVerificar = true
   }
   return out
@@ -200,23 +249,26 @@ export function isSearchConfigured(): boolean {
 // negócio OU o @ aparece no título/conteúdo; a cidade confirma, senão fica "verificar".
 export function extractSiteByHandle(results: SearchResult[], leadName: string, handle: string, loc: LeadLocation): { foundWebsite: string; verificar: boolean } | null {
   const h = fold(handle)
+  const cityIsName = nameHasCity(leadName, loc.city)
   const sites: { origin: string; strength: Strength }[] = []
   for (const r of results) {
-    if (!r.url || !isOwnDomain(r.url)) continue
+    if (!r.url || !isOwnDomain(r.url, leadName, handle)) continue
     if (!mentionsBusiness(r, leadName) && !fold(`${r.title} ${r.content}`).includes(h)) continue
-    sites.push({ origin: new URL(r.url).origin, strength: locationStrength(r, loc) ?? 'fraca' })
+    if (cityIsName && mentionsOtherState(r, loc)) continue
+    const origin = new URL(r.url).origin
+    if (!domainRelatesToBusiness(new URL(origin).hostname, leadName, handle)) continue // sem relação: descarta
+    sites.push({ origin, strength: locationStrength(r, loc, leadName) ?? 'fraca' })
   }
-  const related = (x: { origin: string }) => domainRelatesToBusiness(new URL(x.origin).hostname, leadName, handle)
-  const forte = sites.find((x) => x.strength === 'forte' && related(x))
+  const forte = sites.find((x) => x.strength === 'forte')
   if (forte) return { foundWebsite: forte.origin, verificar: false }
-  return sites.length > 0 ? { foundWebsite: (sites.find(related) ?? sites[0]).origin, verificar: true } : null
+  return sites.length > 0 ? { foundWebsite: sites[0].origin, verificar: true } : null
 }
 
 export async function enrichWithSearch(leadName: string, loc: LeadLocation, custom?: SearchProvider, knownHandle?: string | null): Promise<EnrichmentResult | null> {
   const p = custom ?? getProvider()
   if (!p) return null
   const results = await p.search(`"${leadName}" ${loc.city ?? ''}`.trim())
-  const out = extractFromResults(results, leadName, loc)
+  const out = extractFromResults(results, leadName, loc, knownHandle)
   const handle = out.instagramHandle ?? knownHandle
   if (!out.foundWebsite && handle) {
     const seen = new Set(results.map((r) => r.url))

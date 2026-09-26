@@ -1,4 +1,5 @@
-import { BLOCKED_DOMAINS } from '../config/site-blocklist'
+import { getDomain } from 'tldts'
+import { BLOCKED_DOMAINS, GENERIC_TRAVEL_TERMS } from '../config/site-blocklist'
 
 // Classifica um domínio em uma das 4 categorias da presença digital. Puro e
 // testável — sem I/O. As listas são configuráveis (arrays exportados).
@@ -41,10 +42,13 @@ function globToRegExp(pattern: string): RegExp {
   return new RegExp(`^${escaped}$`)
 }
 
+// Casa o host ou qualquer domínio-pai dele (subdomínios de domínio bloqueado também valem).
 function matchesList(host: string, list: string[]): boolean {
+  const labels = host.split('.')
+  const candidates = labels.map((_, i) => labels.slice(i).join('.'))
   return list.some((d) => {
-    if (d.includes('*')) return globToRegExp(d).test(host)
-    return host === d || host.endsWith(`.${d}`)
+    const re = d.includes('*') ? globToRegExp(d) : null
+    return candidates.some((c) => (re ? re.test(c) : c === d))
   })
 }
 
@@ -70,6 +74,7 @@ export function isSocialHost(hostname: string): boolean {
 // Palavras genéricas de segmento — removidas antes de comparar nome↔domínio.
 const GENERIC_WORDS = new Set([
   'pousada', 'hotel', 'hostel', 'clinica', 'clínica', 'restaurante', 'academia', 'arena',
+  'sc', 'sp', 'rs', 'pr', 'condominio', 'apart', 'chale', 'chales', 'flat', 'flats', 'suite', 'suites',
   'estudio', 'estúdio', 'salao', 'salão', 'espaco', 'espaço', 'quadra', 'quadras',
   'de', 'do', 'da', 'dos', 'das', 'e', 'em', 'the', 'and',
 ])
@@ -96,26 +101,34 @@ export function nameMatchesDomain(name: string, hostname: string): boolean {
   return tokens.some((t) => t.length >= 3 && domainSlug.includes(t))
 }
 
-function slugOf(hostname: string): string {
-  return normalizeHost(hostname).replace(/\.[a-z.]+$/, '').replace(/[^a-z0-9]/g, '')
+// Domínio registrável (eTLD+1): "x.hotels-brazil.net" -> "hotels-brazil.net".
+export function registrableDomain(hostname: string): string {
+  const host = normalizeHost(hostname)
+  return getDomain(host) ?? host
 }
 
-// Regra de similaridade: o domínio só é "site próprio confirmado" se tiver relação com o nome
-// do negócio (tokens sem palavras genéricas) ou com o @ do Instagram.
+function slugOf(hostname: string): string {
+  return registrableDomain(hostname).replace(/\.[a-z.]+$/, '').replace(/[^a-z0-9]/g, '')
+}
+
+// Regra de similaridade: só o domínio registrável é comparado (nunca subdomínio/caminho) e TODOS os
+// tokens distintivos do nome precisam bater — ou então o @ do Instagram.
 export function domainRelatesToBusiness(hostname: string, name: string, handle?: string | null): boolean {
   const slug = slugOf(hostname)
   if (!slug) return false
-  const tokens = normalizeNameTokens(name).filter((t) => t.length >= 3)
-  if (tokens.length > 0) {
-    if (slug.includes(tokens.join(''))) return true
-    if (tokens.every((t) => slug.includes(t))) return true
-    if (tokens.some((t) => t.length >= 5 && slug.includes(t))) return true
-  }
+  const tokens = normalizeNameTokens(name).filter((t) => t.length >= 2)
+  if (tokens.length > 0 && tokens.every((t) => slug.includes(t))) return true
   if (handle) {
     const hs = handle.toLowerCase().replace(/[^a-z0-9]/g, '')
     const core = normalizeNameTokens(handle.replace(/[._]/g, ' ')).join('')
-    if (hs.length >= 4 && (slug.includes(hs) || hs.includes(slug))) return true
+    if (hs.length >= 4 && (slug.includes(hs) || (slug.length >= 5 && hs.includes(slug)))) return true
     if (core.length >= 4 && (slug.includes(core) || (slug.length >= 5 && core.includes(slug)))) return true
   }
   return false
+}
+
+// Domínio registrável genérico de hospedagem/viagem, sem relação com o negócio = agregador (plataforma).
+export function looksLikeAggregator(hostname: string, name: string, handle?: string | null): boolean {
+  const slug = slugOf(hostname)
+  return GENERIC_TRAVEL_TERMS.some((t) => slug.includes(t)) && !domainRelatesToBusiness(hostname, name, handle)
 }

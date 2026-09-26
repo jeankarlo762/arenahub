@@ -29,15 +29,15 @@ describe('similaridade nome/@ ↔ domínio', () => {
   it('domínio sem relação não passa', () => {
     expect(domainRelatesToBusiness('minijogos.com.br', 'Arena Shark')).toBe(false)
   })
-  it('sem relação vira "verificar"; com relação e cidade fica confirmado', () => {
+  it('sem relação é descartado; com relação e cidade fica confirmado', () => {
     const outro = extractFromResults([{ title: 'Pousada Canoa Azul', url: 'https://www.hotelbarato.com.br/x', content: 'Pousada Canoa Azul Tubarão' }], 'Pousada Canoa Azul', loc)
-    expect(outro).toMatchObject({ foundWebsite: 'https://www.hotelbarato.com.br', foundWebsiteVerificar: true })
+    expect(outro).toMatchObject({ foundWebsite: null, foundWebsiteVerificar: false })
     const ok = extractFromResults([{ title: 'Pousada Canoa Azul', url: 'https://pousadacanoaazul.com.br/', content: 'Pousada Canoa Azul Tubarão' }], 'Pousada Canoa Azul', loc)
     expect(ok).toMatchObject({ foundWebsite: 'https://pousadacanoaazul.com.br', foundWebsiteVerificar: false })
   })
-  it('segunda busca por @ também aplica a regra', () => {
+  it('segunda busca por @ também descarta domínio sem relação', () => {
     const r = extractSiteByHandle([{ title: 'Canoa Azul', url: 'https://hotelbarato.com.br', content: 'Pousada Canoa Azul Tubarão' }], 'Pousada Canoa Azul', 'canoaazul', loc)
-    expect(r?.verificar).toBe(true)
+    expect(r).toBeNull()
   })
 })
 

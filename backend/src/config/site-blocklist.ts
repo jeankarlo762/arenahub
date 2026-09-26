@@ -5,25 +5,28 @@
 export const BLOCKED_DOMAIN_GROUPS: Record<string, string[]> = {
   diretorios_cnpj: [
     'econodata.com.br', 'consultas.plus', 'cnpj.biz', 'casadosdados.com.br', 'empresaqui.com.br', 'cnpja.com',
-    'solutudo.com.br', 'cnpj.info', 'cnpjs.rocks', 'informecadastral.com.br', 'consultasocio.com', 'cnpj.services',
+    'solutudo.com.br', 'serasaexperian.com.br', 'cnpj.info', 'cnpjs.rocks', 'informecadastral.com.br', 'consultasocio.com', 'cnpj.services',
   ],
   listas_guias: [
     'guiamais.com.br', 'apontador.com.br', 'telelistas.net', 'encontrasc.com.br', 'cylex.com.br', 'cylex-brasil.com',
     'yelp.com', 'foursquare.com', 'yellowpages.com', 'hotfrog.com.br', 'mercadolivre.com.br', 'olx.com.br',
-    'wikipedia.org', 'guiaviajarmelhor.com.br', 'guiadoturismobrasil.com', 'guiadasemana.com.br',
+    'wikipedia.org', 'reddit.com', 'guiaviajarmelhor.com.br', 'guiadoturismobrasil.com', 'guiadasemana.com.br',
   ],
   turismo_reviews: [
     'tripadvisor.*', 'wanderboat.ai', 'wanderlog.com', 'booking.com', 'airbnb.*', 'expedia.*', 'trivago.*',
     'decolar.com', 'hoteis.com', 'hurb.com', 'kayak.*', 'zoover.com', 'hotels.com', 'agoda.com', 'despegar.*',
     'pousada.biz', 'hoteis.com.br', '*.hotelsantacatarina.com', 'hotelsantacatarina.com', '*.hoteis-em-suldobrasil.com',
     'hostelworld.com', 'vrbo.com', 'quintoandar.com.br', 'melhoresdestinos.com.br',
+    'planetofhotels.com', 'skyscanner.*', 'wego.*', 'hoteles.com', 'a-hotel.com', 'hotelnear.com', 'br-hotels.com',
+    'hotels-brazil.net', 'ohotel.com.br', 'riograndedosulhotels.net', 'hotelsantacatarina.net', 'maladeaventuras.com',
+    'dicasdeviagem.com', 'levenaviagem.com.br', 'bedandbreakfastt.com', 'serrasc.com.br',
   ],
   esportes: [
     'volleybox.net', 'playtomic.io', 'playtomic.com', 'wimbledon.com', 'beachtennis.com', 'ecoquadras.com.br',
     'reservaquadras.com.br', 'quadras.app', 'sympla.com.br', 'strava.com', 'transfermarkt.com', 'ogol.com.br',
   ],
   mapas: [
-    'google.com', 'maps.google.com', 'g.page', 'business.site', 'maps.app.goo.gl', 'waze.com', 'here.com',
+    'google.*', 'g.page', 'business.site', 'maps.app.goo.gl', 'waze.com', 'here.com',
     'openstreetmap.org', 'mapcarta.com', 'bing.com', 'apple.com', 'foursquare.com', 'ifood.com.br',
     'doctoralia.com.br', 'agendor.com.br',
   ],
@@ -33,5 +36,11 @@ export const BLOCKED_DOMAIN_GROUPS: Record<string, string[]> = {
     'oglobo.globo.com', 'noticias.uol.com.br', 'medium.com', 'blogspot.com', 'wordpress.com',
   ],
 }
+
+// Termos que, no domínio registrável, indicam agregador de hospedagem/viagem quando o nome do negócio não aparece.
+export const GENERIC_TRAVEL_TERMS = [
+  'hotel', 'hotels', 'hoteles', 'hoteis', 'hostel', 'booking', 'travel', 'trip', 'viagem', 'viagens', 'turismo',
+  'aventura', 'bnb', 'bedandbreakfast', 'near', 'flats', 'resort', 'vacation', 'holiday', 'stay', 'reserva',
+]
 
 export const BLOCKED_DOMAINS: string[] = Object.values(BLOCKED_DOMAIN_GROUPS).flat()

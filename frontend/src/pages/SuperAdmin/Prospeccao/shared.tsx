@@ -179,7 +179,9 @@ export function useClickOutside(ref: RefObject<HTMLElement | null>, onOutside: (
 export function SiteExtras({ lead, className }: { lead: Lead; className?: string }) {
   const found = lead.foundWebsite
   // Site cadastrado no Google mas com problema: mostra o domínio pra dar pra abrir e conferir.
-  const googleSite = (lead.statusSite === 'sem_https' || lead.statusSite === 'fora_do_ar' || lead.statusSite === 'certificado_invalido') ? (lead.siteUrl ?? lead.website) : null
+  const googleSiteRaw = (lead.statusSite === 'sem_https' || lead.statusSite === 'fora_do_ar' || lead.statusSite === 'certificado_invalido') ? (lead.siteUrl ?? lead.website) : null
+  // foundWebsite igual ao site do Google: mostra uma vez só (a linha do achado carrega o aviso de saúde).
+  const googleSite = googleSiteRaw && found && hostLabel(googleSiteRaw).replace(/^www\./, '') === hostLabel(found).replace(/^www\./, '') ? null : googleSiteRaw
   if (!lead.instagramHandle && !found && !googleSite) return null
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
   const health = lead.foundSiteStatus && lead.foundSiteStatus !== 'ok'

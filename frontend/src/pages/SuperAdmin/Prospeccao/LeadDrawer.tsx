@@ -99,10 +99,10 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
 
           <Section title="Site e Instagram">
             <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Site próprio {lead.siteManual && '(manual)'}
-              <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="https://arenagtr.com.br" className={inputClass} />
+              <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="https://exemplo.com.br" className={inputClass} />
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Instagram {lead.instagramManual && '(manual)'}
-              <input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@arena.gtr" className={inputClass} />
+              <input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@exemplo" className={inputClass} />
             </label>
             <p className="text-xs text-fg-muted">Valores informados aqui não são sobrescritos por buscas futuras. Vazio volta ao automático.</p>
             <div className="flex justify-end">
