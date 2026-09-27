@@ -100,6 +100,15 @@ Verificado: `tsc --noEmit` limpo, `next build` concluído sem erros, 35 testes p
 
 **Fora do escopo desta rodada (propositalmente):** a migração funcional completa do módulo Comercial do superadmin (Google Places, cadência de WhatsApp, motor de kanban, wizard de briefing) descrita em `PLANO_MIGRACAO_COMERCIAL_PARA_CRM.md` — essa parte exige credenciais externas indisponíveis neste ambiente. "U4"/"U5" neste plano de UX/UI significam apenas aplicar a nova biblioteca de componentes às páginas já existentes do Comercial/MK Arena, preservando as mesmas Server Actions e regras de negócio.
 
+### 27/09/2026 — U6 (Painéis) aplicada no CRM, commit e push
+Verificado: `tsc --noEmit` limpo, `next build` concluído sem erros, 35 testes passando.
+
+**Dashboard geral (`/dashboard`) reconstruído** com `StatCard`, um **funil de oportunidades abertas** por pipeline/etapa (dados reais via `Opportunity`/`Pipeline`/`PipelineStage`, sem nenhum modelo novo) e um cartão de **"Tarefas de hoje"** (tarefas do usuário — responsável ou participante — com `dueDate` no dia corrente, ordenadas por prazo). Corrigido de passagem o rótulo/valor "Valor em aberto", que agora usa `StatCard`/ícone em vez de texto cru.
+
+**Hubs de MK Core, MK Growth e MK Sport retokenizados** (mesmo padrão do hub da MK Arena: `PageHeader` com chip de operação + `LinkCard` com ícone lucide), sem alterar nenhum link nem a lista de itens "Em breve" de cada um. `ComingSoon.tsx` (componente único reaproveitado por todas as ~40 páginas "Em breve" do app) também retokenizado nesta rodada — corrige de uma vez as cores cruas (`slate-300`, `bg-white`, `text-ink-800`) em todas elas.
+
+**Decisão de escopo, registrada como nas rodadas anteriores:** o item U6 do roadmap (seção 8) pede "painéis das operações Core/Growth/Sport" com KPIs e gráficos, mas **não existe nenhum modelo de dado no Prisma para essas três operações** (`Company`/`Contact`/`Opportunity` são genéricos e ficam no dashboard geral; MK Arena é a única operação com modelos próprios — `ArenaHubClient`, `Implantation`, `Ticket`, `BacklogItem`). Construir "painéis" reais para Core/Growth/Sport exigiria desenhar e migrar esquemas de dados inteiros para três domínios de negócio (projetos, campanhas de mídia, catálogo/estoque) — isso é trabalho de produto/schema, não de UX/UI, e está fora do que esta rodada pode entregar com segurança sem uma decisão de escopo do usuário. Por isso, o que foi entregue para essas três operações é a **reestilização do hub e da vitrine "Em breve"**; os painéis com dado real ficam pendentes de uma definição de escopo funcional (o mesmo tipo de corte já feito para as integrações do Comercial no U4).
+
 ## 1. Diagnóstico (o que precisa mudar)
 
 | # | Problema | Evidência | Impacto |
