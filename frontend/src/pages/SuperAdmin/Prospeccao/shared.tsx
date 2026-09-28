@@ -56,11 +56,30 @@ export const SITE_TINT: Record<StatusSite | 'all', string> = {
   verificar: 'bg-tone-slate-solid/[0.09]',
 }
 
-export function SitePill({ status, className, reason }: { status: StatusSite; className?: string; reason?: string | null }) {
+// "sem_site" com site próprio já achado e confirmado na busca (foundWebsite):
+// não é o mesmo lead frio de "sem site nenhum" — cor própria (teal) pra dar
+// pra diferenciar só de bater o olho, sem precisar ler a linha pequena embaixo.
+export function isSiteAchadoForaDoGoogle(l: { statusSite: StatusSite; foundWebsite: string | null; foundWebsiteVerificar: boolean; foundSiteStatus: string | null }): boolean {
+  return l.statusSite === 'sem_site' && !!l.foundWebsite && !l.foundWebsiteVerificar && l.foundSiteStatus === 'ok'
+}
+
+const SITE_ACHADO_LABEL = 'Site achado (fora do Google)'
+const SITE_ACHADO_PILL = 'bg-tone-pink-solid/15 text-tone-pink-fg'
+const SITE_ACHADO_DOT = 'bg-tone-pink-solid'
+
+export function SitePill({ status, className, reason, foundWebsite, foundWebsiteVerificar, foundSiteStatus }: {
+  status: StatusSite
+  className?: string
+  reason?: string | null
+  foundWebsite?: string | null
+  foundWebsiteVerificar?: boolean
+  foundSiteStatus?: string | null
+}) {
+  const achado = isSiteAchadoForaDoGoogle({ statusSite: status, foundWebsite: foundWebsite ?? null, foundWebsiteVerificar: !!foundWebsiteVerificar, foundSiteStatus: foundSiteStatus ?? null })
   return (
-    <span title={reason ?? undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${SITE_PILL[status]} ${className ?? ''}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${SITE_DOT[status]}`} />
-      {SITE_LABEL[status]}
+    <span title={reason ?? undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${achado ? SITE_ACHADO_PILL : SITE_PILL[status]} ${className ?? ''}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${achado ? SITE_ACHADO_DOT : SITE_DOT[status]}`} />
+      {achado ? SITE_ACHADO_LABEL : SITE_LABEL[status]}
     </span>
   )
 }
@@ -115,8 +134,9 @@ export interface Filters {
   avalMin: string
   avalMax: string
   soCelular: boolean
+  semSiteNenhum: boolean
 }
-export const EMPTY_FILTERS: Filters = { cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false }
+export const EMPTY_FILTERS: Filters = { cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false, semSiteNenhum: false }
 
 // Selo de leads com o mesmo telefone (provável mesmo dono); os outros nomes ficam no tooltip.
 export function OwnerGroupBadge({ lead, className }: { lead: Lead; className?: string }) {

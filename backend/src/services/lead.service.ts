@@ -76,6 +76,7 @@ interface LeadFilters {
   numAvaliacoesMin?: number
   numAvaliacoesMax?: number
   somenteCelular?: boolean
+  somenteSemSiteNenhum?: boolean
 }
 
 // Cidades distintas que têm lead (de um nicho ou de todos) — alimenta os filtros por cidade.
@@ -105,6 +106,8 @@ export async function listLeads(filters: LeadFilters) {
       status: filters.status,
       city: filters.cidade,
       ...(filters.somenteCelular ? { phoneMobile: true } : {}),
+      // Exclui quem já tem site próprio achado e confirmado (site existe, só não tá no Google).
+      ...(filters.somenteSemSiteNenhum ? { NOT: { foundWebsite: { not: null }, foundWebsiteVerificar: false, foundSiteStatus: 'ok' } } : {}),
       ...(filters.responsavel ? { responsavel: filters.responsavel === 'nenhum' ? null : filters.responsavel } : {}),
       ...(filters.avaliacaoMin != null ? { avaliacao: { gte: filters.avaliacaoMin } } : {}),
       ...(filters.numAvaliacoesMin != null || filters.numAvaliacoesMax != null
@@ -231,7 +234,10 @@ export async function exportLeads(filters: LeadFilters, format: 'csv' | 'xlsx') 
     safeCell(l.whatsapp ?? ''),
     safeCell(l.instagramHandle ? `@${l.instagramHandle}` : l.instagram ?? ''),
     safeCell(l.siteUrl ?? l.website ?? l.foundWebsite ?? ''),
-    SITE_LABEL[l.statusSite] ?? l.statusSite,
+    // "sem_site" com site próprio já achado e confirmado na busca: não é o mesmo lead frio de "sem site nenhum".
+    l.statusSite === 'sem_site' && l.foundWebsite && !l.foundWebsiteVerificar && l.foundSiteStatus === 'ok'
+      ? 'Sem site no Google (site próprio achado)'
+      : SITE_LABEL[l.statusSite] ?? l.statusSite,
     l.avaliacao ?? '',
     l.numAvaliacoes ?? '',
     l.googleMapsUrl ?? '',

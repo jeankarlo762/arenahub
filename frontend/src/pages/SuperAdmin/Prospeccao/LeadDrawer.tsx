@@ -71,7 +71,7 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
         <header className="flex items-start gap-3 p-5 border-b border-border">
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold text-fg truncate" title={lead.arenaName}>{lead.arenaName}</h2>
-            <SitePill status={lead.statusSite} reason={lead.siteCheckReason} className="mt-1.5" />
+            <SitePill status={lead.statusSite} reason={lead.siteCheckReason} foundWebsite={lead.foundWebsite} foundWebsiteVerificar={lead.foundWebsiteVerificar} foundSiteStatus={lead.foundSiteStatus} className="mt-1.5" />
             <OwnerGroupBadge lead={lead} className="mt-1.5" />
             <SiteExtras lead={lead} className="mt-1.5" />
           </div>

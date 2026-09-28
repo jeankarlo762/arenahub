@@ -117,6 +117,7 @@ export async function exportLeads(
     numAvaliacoesMin?: number
     numAvaliacoesMax?: number
     somenteCelular?: boolean
+    somenteSemSiteNenhum?: boolean
     responsavel?: Responsavel | 'nenhum'
   } = {},
 ): Promise<void> {

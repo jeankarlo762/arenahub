@@ -262,7 +262,7 @@ export function LeadsTable({
                 <td className="px-4" onClick={stop}><ContactCell lead={l} /></td>
                 <td className="px-4">
                   <div className="flex items-center gap-1 whitespace-nowrap">
-                    <SitePill status={l.statusSite} reason={l.siteCheckReason} />
+                    <SitePill status={l.statusSite} reason={l.siteCheckReason} foundWebsite={l.foundWebsite} foundWebsiteVerificar={l.foundWebsiteVerificar} foundSiteStatus={l.foundSiteStatus} />
                     <button type="button" onClick={(e) => { stop(e); h.onReverificar(l) }} aria-label={`Reverificar ${l.arenaName}`}
                       title={l.verificadoEm ? `Verificado em ${new Date(l.verificadoEm).toLocaleDateString('pt-BR')}. Reverificar` : 'Ainda não verificado. Reverificar'}
                       className="p-1 rounded text-fg-muted hover:text-fg opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity">
@@ -290,7 +290,7 @@ export function LeadsTable({
                 <p className="text-xs text-fg-muted truncate tabular-nums">{subtitle(l)}</p>
                 <OwnerGroupBadge lead={l} className="mt-0.5" />
               </div>
-              <div className="flex flex-col items-end gap-1"><SitePill status={l.statusSite} reason={l.siteCheckReason} /><SiteExtras lead={l} className="items-end" /></div>
+              <div className="flex flex-col items-end gap-1"><SitePill status={l.statusSite} reason={l.siteCheckReason} foundWebsite={l.foundWebsite} foundWebsiteVerificar={l.foundWebsiteVerificar} foundSiteStatus={l.foundSiteStatus} /><SiteExtras lead={l} className="items-end" /></div>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2" onClick={stop}>
               <ContactCell lead={l} />

@@ -39,6 +39,8 @@ export const listLeadsQuerySchema = z.object({
   numAvaliacoesMin: z.coerce.number().int().min(0).optional(),
   numAvaliacoesMax: z.coerce.number().int().min(0).optional(),
   somenteCelular: z.enum(['true', 'false']).optional().transform((v) => v === 'true' || undefined),
+  // Exclui quem já tem um site próprio achado e confirmado (foundWebsite), mesmo sem site cadastrado no Google.
+  somenteSemSiteNenhum: z.enum(['true', 'false']).optional().transform((v) => v === 'true' || undefined),
 })
 
 export const enriquecerSchema = z.object({ nichoId: z.string().min(1, 'Nicho obrigatório') })

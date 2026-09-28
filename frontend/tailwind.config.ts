@@ -30,6 +30,7 @@ export default {
         purple: { bg: 'rgb(var(--tone-purple-bg) / <alpha-value>)', fg: 'rgb(var(--tone-purple-fg) / <alpha-value>)', solid: 'rgb(var(--tone-purple-solid) / <alpha-value>)' },
         slate: { bg: 'rgb(var(--tone-slate-bg) / <alpha-value>)', fg: 'rgb(var(--tone-slate-fg) / <alpha-value>)', solid: 'rgb(var(--tone-slate-solid) / <alpha-value>)' },
         gray: { bg: 'rgb(var(--tone-gray-bg) / <alpha-value>)', fg: 'rgb(var(--tone-gray-fg) / <alpha-value>)', solid: 'rgb(var(--tone-gray-solid) / <alpha-value>)' },
+        pink: { bg: 'rgb(var(--tone-pink-bg) / <alpha-value>)', fg: 'rgb(var(--tone-pink-fg) / <alpha-value>)', solid: 'rgb(var(--tone-pink-solid) / <alpha-value>)' },
       },
         // Paleta da marca MK — vermelho #B80000 como primária (era âmbar #F2B705).
         // Mantemos a CHAVE "orange" para não precisar renomear ~66 telas que já

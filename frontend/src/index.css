@@ -34,6 +34,7 @@
   --tone-purple-bg: 243 232 255; --tone-purple-fg: 88 28 135; --tone-purple-solid: 126 34 206;
   --tone-slate-bg: 226 232 240;  --tone-slate-fg: 51 65 85;   --tone-slate-solid: 71 85 105;
   --tone-gray-bg: 243 244 246;   --tone-gray-fg: 55 65 81;    --tone-gray-solid: 55 65 81;
+  --tone-pink-bg: 252 231 243;   --tone-pink-fg: 131 24 67;   --tone-pink-solid: 190 24 93;
 }
 .dark {
   --background: 11 11 13;
@@ -57,6 +58,7 @@
   --tone-purple-bg: 59 25 88;    --tone-purple-fg: 233 213 255; --tone-purple-solid: 126 34 206;
   --tone-slate-bg: 40 50 66;     --tone-slate-fg: 203 213 225;  --tone-slate-solid: 71 85 105;
   --tone-gray-bg: 38 46 60;      --tone-gray-fg: 209 213 219;   --tone-gray-solid: 55 65 81;
+  --tone-pink-bg: 80 7 36;       --tone-pink-fg: 251 207 232;   --tone-pink-solid: 190 24 93;
 }
 
 
