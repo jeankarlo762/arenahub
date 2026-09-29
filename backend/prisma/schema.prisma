@@ -1010,6 +1010,10 @@ model Prospect {
   foundWebsiteVerificar Boolean @default(false)
   foundWebsiteSource String? // 'busca' | 'link_na_bio'
   enrichedAt       DateTime?
+  enrichError      String?   // última tentativa de enriquecimento falhou por erro técnico (retentada na próxima leva)
+  instagramFollowers          Int?      // Business Discovery (Instagram Graph API)
+  instagramMediaCount         Int?
+  businessDiscoveryCheckedAt  DateTime? // cache de 30 dias da consulta
   siteCheckReason  String?   // motivo do resultado do health check do site do Google
   foundSiteCheckReason String? // idem, do site achado via busca
   instagramManual  Boolean   @default(false) // @ informado à mão: buscas futuras não sobrescrevem

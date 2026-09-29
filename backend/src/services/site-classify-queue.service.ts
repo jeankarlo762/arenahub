@@ -6,9 +6,10 @@ import { prisma } from '../config/database'
 import { classifyPresencaDigital, findOwnSiteInBio } from './site-classifier.service'
 import type { AddressComponent } from './places.service'
 import { enrichWithSearch, isSearchConfigured, SearchQuotaError } from './search-enrich.service'
-import { domainRelatesToBusiness } from './domain-classifier.service'
+import { classifyDomain, domainRelatesToBusiness } from './domain-classifier.service'
 import { rejectFoundSite, rejectInstagramHandle } from './found-site-rules.service'
 import { checkSiteHealth } from './site-health.service'
+import { BusinessDiscoveryError, getBusinessDiscovery, isBusinessDiscoveryConfigured } from './instagram-business-discovery.service'
 import { parsePhone } from './phone.service'
 import { computeLeadScore } from './lead-score.service'
 import { syncOwnerGroups, ownerGroupSize } from './owner-group.service'
@@ -25,6 +26,11 @@ const queue: QueueItem[] = []
 const queued = new Set<string>()
 let running = 0
 let quotaHit = false // cota da busca esgotada: pula a busca até a fila esvaziar
+let discoveryBlocked = false // rate limit/token da Graph API: pula a Business Discovery até a fila esvaziar
+
+function hostOf(url: string): string | null {
+  try { return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, '').toLowerCase() } catch { return null }
+}
 
 function isCacheValido(verificadoEm: Date | null): boolean {
   if (!verificadoEm) return false
@@ -73,7 +79,7 @@ async function processOne(item: QueueItem) {
 
   // Enriquecimento via busca web (Tavily): só sem site próprio, sem reenriquecer em < 30 dias.
   // Cota esgotada para a leva: os demais leads seguem só com classificação e score.
-  if (isSearchConfigured() && !quotaHit && needsEnrichment(lead.statusSite) && (item.force || !isCacheValido(lead.enrichedAt))) {
+  if (isSearchConfigured() && !quotaHit && needsEnrichment(lead.statusSite) && (item.force || !isCacheValido(lead.enrichedAt) || lead.enrichError)) {
     try {
       const found = await enrichWithSearch(lead.arenaName, { city: lead.city, state: lead.state, address: lead.address, addressComponents: lead.addressComponents as AddressComponent[] | null }, undefined, lead.instagramHandle)
       if (found) {
@@ -105,6 +111,7 @@ async function processOne(item: QueueItem) {
             foundSiteCheckReason: foundWebsite ? (check ? check.reason : lead.foundSiteCheckReason) : null,
             foundWebsiteSource: foundWebsite ? source : null,
             enrichedAt: new Date(),
+            enrichError: null,
           },
         })
       }
@@ -114,6 +121,48 @@ async function processOne(item: QueueItem) {
         console.error('[site-classify-queue] cota da busca esgotada — enriquecimento pausado nesta leva:', err.message)
       } else {
         console.error(`[site-classify-queue] falha ao enriquecer lead ${item.id}:`, err)
+        // Falha técnica (timeout/rede): registra no lead e NÃO toca enrichedAt, pra retentar na próxima leva.
+        const msg = err instanceof Error ? err.message : String(err)
+        await prisma.prospect.update({ where: { id: item.id }, data: { enrichError: msg.slice(0, 300) } }).catch((e) => console.error('[site-classify-queue] não gravou enrichError:', e))
+      }
+    }
+  }
+
+  // Business Discovery (Instagram Graph API): só com @ confirmado, sem reconsultar em < 30 dias.
+  // Site vindo dela passa pela mesma régua dos demais (rejectFoundSite, domainRelatesToBusiness, checkSiteHealth).
+  if (isBusinessDiscoveryConfigured() && !discoveryBlocked && lead.instagramHandle && !lead.instagramVerificar && (item.force || !isCacheValido(lead.businessDiscoveryCheckedAt))) {
+    try {
+      const bd = await getBusinessDiscovery(lead.instagramHandle)
+      const data: Record<string, unknown> = { businessDiscoveryCheckedAt: new Date() }
+      if (bd) {
+        data.instagramFollowers = bd.followersCount
+        data.instagramMediaCount = bd.mediaCount
+        const ctx = { arenaName: lead.arenaName, city: lead.city, state: lead.state, website: lead.website, instagramHandle: lead.instagramHandle }
+        // Link na bio (linktr.ee etc.): extrai o site próprio de dentro da página, como no resto do código.
+        let bdSite = bd.website
+        if (bdSite && !lead.siteManual && classifyDomain(hostOf(bdSite) ?? '') === 'link_na_bio') {
+          bdSite = (await findOwnSiteInBio(bdSite, lead.arenaName, lead.whatsapp).catch(() => null))?.site?.url ?? null
+        }
+        const bdHost = bdSite ? hostOf(bdSite) : null
+        // Só preenche quando não há site achado (ou o atual está por confirmar); nunca sobrescreve site manual.
+        const canFill = !lead.siteManual && (!lead.foundWebsite || lead.foundWebsiteVerificar)
+        if (bdSite && bdHost && canFill && hostOf(lead.foundWebsite ?? '') !== bdHost && !rejectFoundSite(bdSite, ctx, { allowUnrelated: true })) {
+          const check = await checkSiteHealth(bdSite)
+          data.foundWebsite = bdSite
+          data.foundWebsiteVerificar = !domainRelatesToBusiness(bdHost, lead.arenaName, lead.instagramHandle)
+          data.foundSiteStatus = check.status
+          data.foundSiteCheckReason = check.reason
+          data.foundWebsiteSource = 'instagram'
+        }
+      }
+      lead = await prisma.prospect.update({ where: { id: item.id }, data })
+    } catch (err) {
+      if (err instanceof BusinessDiscoveryError) {
+        // rate limit/token/config valem para a leva toda; falha de rede só deste lead (sem marcar checkedAt, retenta depois).
+        if (err.kind !== 'network' && err.kind !== 'unknown') discoveryBlocked = true
+        console.error(`[site-classify-queue] Business Discovery (${err.kind})${discoveryBlocked ? ' — pausada nesta leva' : ''}:`, err.message)
+      } else {
+        console.error(`[site-classify-queue] falha na Business Discovery do lead ${item.id}:`, err)
       }
     }
   }
@@ -130,7 +179,7 @@ function pump() {
       .catch((err) => console.error(`[site-classify-queue] falha ao classificar lead ${item.id}:`, err))
       .finally(() => {
         running -= 1
-        if (running === 0 && queue.length === 0) quotaHit = false
+        if (running === 0 && queue.length === 0) { quotaHit = false; discoveryBlocked = false }
         pump()
       })
   }

@@ -64,6 +64,13 @@ function isBookingHost(hostname: string): boolean {
   return h === 'booking.com' || h.endsWith('.booking.com')
 }
 
+// Hosts de fontes/CDN que aparecem em <link href> da página, nunca são links da bio.
+const ASSET_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'gstatic.com', 'googletagmanager.com', 'google-analytics.com', 'cloudflare.com', 'cdnjs.cloudflare.com', 'jsdelivr.net', 'unpkg.com']
+function isAssetHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^www\./, '')
+  return ASSET_HOSTS.some((d) => h === d || h.endsWith(`.${d}`))
+}
+
 function addLink(links: LinksEncontrados, url: URL) {
   if (isInstagramHost(url.hostname)) links.instagram = url.href
   else if (isWhatsappHost(url.hostname)) links.whatsapp = url.href
@@ -84,7 +91,7 @@ async function extractLinksFromBioPage(bioUrl: string): Promise<{ links: LinksEn
   const seen = new Set<string>()
   for (const href of hrefs) {
     const url = parseUrl(href)
-    if (!url || isPrivateHost(url.hostname) || seen.has(url.href)) continue
+    if (!url || isPrivateHost(url.hostname) || isAssetHost(url.hostname) || seen.has(url.href)) continue
     seen.add(url.href)
     addLink(links, url)
     if (classifyDomain(url.hostname) === 'candidato') candidatos.push(url)
@@ -98,14 +105,14 @@ async function validateCandidate(
   url: URL,
   leadName: string,
   leadPhone: string | null,
-): Promise<{ status: 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'certificado_invalido' | 'verificar'; siteStatus: SiteHealth; finalUrl: string; reason: string | null }> {
+): Promise<{ status: 'site_proprio' | 'fora_do_ar' | 'verificar'; siteStatus: SiteHealth; finalUrl: string; reason: string | null }> {
   // Rede social/diretório nunca passa pelo health check como site próprio.
   if (isSocialHost(url.hostname) || isBlockedDomain(url.hostname)) return { status: 'verificar', siteStatus: 'ok', finalUrl: url.href, reason: null }
   const health = await checkSiteHealth(url.href)
   if (health.status === 'fora_do_ar' || health.status === 'dominio_parado') {
     return { status: 'fora_do_ar', siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason }
   }
-  if (health.status === 'sem_https' || health.status === 'certificado_invalido') return { status: health.status, siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason }
+  // sem_https/certificado_invalido seguem o fluxo abaixo (o site existe); o problema fica só em siteStatus/reason.
 
   const finalHost = new URL(health.finalUrl).hostname
   const digitsPhone = leadPhone ? onlyDigits(leadPhone) : ''
@@ -121,7 +128,7 @@ async function validateCandidate(
   const phoneInHtml = digitsPhone.length >= 8 && onlyDigits(health.html).includes(digitsPhone)
 
   const own = nameTokenMatch || nameInHtml || phoneInHtml
-  return { status: own ? 'site_proprio' : 'verificar', siteStatus: 'ok', finalUrl: health.finalUrl, reason: health.reason }
+  return { status: own ? 'site_proprio' : 'verificar', siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason }
 }
 
 const KIND_STATUS: Partial<Record<SiteKind, StatusSite>> = {

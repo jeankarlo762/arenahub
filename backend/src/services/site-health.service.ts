@@ -149,7 +149,7 @@ export async function checkSiteHealth(rawUrl: string): Promise<{ status: SiteHea
   if (v.status === 'certificado_invalido') {
     const insecure = await getFollowing(start, true)
     if (insecure.ok && insecure.status < 500) {
-      return { status: 'certificado_invalido', finalUrl: insecure.finalUrl.href, html: '', reason: v.reason }
+      return { status: 'certificado_invalido', finalUrl: insecure.finalUrl.href, html: insecure.html, reason: v.reason }
     }
     v = { ...v, status: 'fora_do_ar', reason: `${v.reason}; site não responde nem sem validar o certificado` }
   }
