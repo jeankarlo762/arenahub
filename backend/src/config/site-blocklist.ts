@@ -23,7 +23,7 @@ export const BLOCKED_DOMAIN_GROUPS: Record<string, string[]> = {
   ],
   esportes: [
     'volleybox.net', 'playtomic.io', 'playtomic.com', 'wimbledon.com', 'beachtennis.com', 'ecoquadras.com.br',
-    'reservaquadras.com.br', 'quadras.app', 'sympla.com.br', 'strava.com', 'transfermarkt.com', 'ogol.com.br',
+    'reservaquadras.com.br', 'quadras.app', 'agendeiquadras.com.br', 'deujogo.com', 'sympla.com.br', 'strava.com', 'transfermarkt.com', 'ogol.com.br',
   ],
   mapas: [
     'google.*', 'g.page', 'business.site', 'maps.app.goo.gl', 'waze.com', 'here.com',

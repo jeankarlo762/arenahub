@@ -27,7 +27,7 @@ async function main() {
     const motivos: string[] = []
     const ctx = { arenaName: l.arenaName, city: l.city, state: l.state, website: l.website, instagramHandle: l.instagramHandle }
     if (l.foundWebsite && !l.siteManual && l.foundWebsiteSource !== 'manual') {
-      const m = rejectFoundSite(l.foundWebsite, ctx, { allowUnrelated: l.foundWebsiteSource === 'link_na_bio' })
+      const m = rejectFoundSite(l.foundWebsite, ctx, { allowUnrelated: l.foundWebsiteSource === 'link_na_bio' || l.foundWebsiteSource === 'instagram' })
       if (m) {
         motivos.push(`site: ${m}`)
         data = { ...data, foundWebsite: null, foundWebsiteVerificar: false, foundSiteStatus: null, foundSiteCheckReason: null, foundWebsiteSource: null }

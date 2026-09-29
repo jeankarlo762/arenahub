@@ -111,18 +111,36 @@ function slugOf(hostname: string): string {
   return registrableDomain(hostname).replace(/\.[a-z.]+$/, '').replace(/[^a-z0-9]/g, '')
 }
 
+// O token do nome precisa aparecer no slug como palavra, não solto no meio de outra: o que vem antes dele
+// deve ser nada, uma palavra genérica (pousada, arena, sc...) ou algo com 3+ letras. Letra(s) solta(s) coladas
+// antes ("a"+"tribo" = "atribo" pra "Arena Tribo") são coincidência de substring, não relação com o negócio.
+function tokenInSlug(slug: string, token: string): boolean {
+  for (let i = slug.indexOf(token); i !== -1; i = slug.indexOf(token, i + 1)) {
+    const before = slug.slice(0, i)
+    if (before === '' || before.length >= 3 || GENERIC_WORDS.has(before)) return true
+  }
+  return false
+}
+
+// O domínio contido no @ (ex.: "arenashark" em "arenasharkoficial") só vale se for o começo do @ ou cobrir a
+// maior parte dele; senão qualquer domínio curto que caia no meio do @ por acaso passaria ("atribo" em "arenatribo").
+function slugCoversHandle(slug: string, handle: string): boolean {
+  if (slug.length < 5 || !handle.includes(slug)) return false
+  return handle.startsWith(slug) || slug.length / handle.length >= 0.7
+}
+
 // Regra de similaridade: só o domínio registrável é comparado (nunca subdomínio/caminho) e TODOS os
 // tokens distintivos do nome precisam bater — ou então o @ do Instagram.
 export function domainRelatesToBusiness(hostname: string, name: string, handle?: string | null): boolean {
   const slug = slugOf(hostname)
   if (!slug) return false
   const tokens = normalizeNameTokens(name).filter((t) => t.length >= 2)
-  if (tokens.length > 0 && tokens.every((t) => slug.includes(t))) return true
+  if (tokens.length > 0 && tokens.every((t) => tokenInSlug(slug, t))) return true
   if (handle) {
     const hs = handle.toLowerCase().replace(/[^a-z0-9]/g, '')
     const core = normalizeNameTokens(handle.replace(/[._]/g, ' ')).join('')
-    if (hs.length >= 4 && (slug.includes(hs) || (slug.length >= 5 && hs.includes(slug)))) return true
-    if (core.length >= 4 && (slug.includes(core) || (slug.length >= 5 && core.includes(slug)))) return true
+    if (hs.length >= 4 && (slug.includes(hs) || slugCoversHandle(slug, hs))) return true
+    if (core.length >= 4 && (slug.includes(core) || slugCoversHandle(slug, core))) return true
   }
   return false
 }
