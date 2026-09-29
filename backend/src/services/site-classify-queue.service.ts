@@ -133,6 +133,7 @@ async function processOne(item: QueueItem) {
   if (isBusinessDiscoveryConfigured() && !discoveryBlocked && lead.instagramHandle && !lead.instagramVerificar && (item.force || !isCacheValido(lead.businessDiscoveryCheckedAt))) {
     try {
       const bd = await getBusinessDiscovery(lead.instagramHandle)
+      console.log(`[site-classify-queue] Business Discovery @${lead.instagramHandle} (${lead.arenaName}): ${bd ? `${bd.followersCount ?? '?'} seg., site ${bd.website ?? 'nenhum'}` : 'conta não encontrada'}`)
       const data: Record<string, unknown> = { businessDiscoveryCheckedAt: new Date() }
       if (bd) {
         data.instagramFollowers = bd.followersCount
