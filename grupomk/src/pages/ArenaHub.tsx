@@ -54,6 +54,25 @@ export default function ArenaHub() {
         </div>
       </section>
 
+      {/* Vídeo de apresentação */}
+      <section className="pb-16">
+        <div className="max-w-4xl mx-auto px-4 md:px-6">
+          <AnimatedSection delay={0.1}>
+            <div className="relative w-full aspect-video rounded-2xl overflow-hidden border gm-border gm-surface">
+              <iframe
+                className="absolute inset-0 w-full h-full"
+                src="https://www.youtube-nocookie.com/embed/4n8Fc88jMEQ"
+                title="Apresentação do MK Arena"
+                loading="lazy"
+                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
       {/* Problema */}
       <section className="py-16 border-t gm-border">
         <div className="max-w-2xl mx-auto px-4 md:px-6 text-center md:text-left">
