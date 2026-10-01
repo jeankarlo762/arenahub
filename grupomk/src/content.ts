@@ -11,6 +11,7 @@
 
 export const LINKS = {
   whatsapp: 'https://wa.me/5548991221256?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20o%20Grupo%20MK.',
+  whatsappReuniao: `https://wa.me/5548991221256?text=${encodeURIComponent('Olá! Quero agendar uma reunião com o Grupo MK para conhecer as soluções. Quais horários vocês têm disponíveis?')}`,
   email: 'contato@mksistemas.com.br',
   instagram: '@mksistemas.com.br',
 };

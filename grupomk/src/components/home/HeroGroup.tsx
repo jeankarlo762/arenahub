@@ -113,13 +113,13 @@ export default function HeroGroup() {
                 <ArrowDown size={17} />
               </button>
               <a
-                href={LINKS.whatsapp}
+                href={LINKS.whatsappReuniao}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 font-semibold px-7 py-3.5 rounded border gm-border-strong gm-text gm-btn-ghost text-base"
               >
                 <MessageCircle size={18} />
-                Falar com a MK
+                Agendar reunião
               </a>
             </div>
           </AnimatedSection>
