@@ -266,7 +266,8 @@ function AdminDashboard() {
       setPrevSummary(get(prevFinRes, null))
       setTomorrowBookings(get(tomorrowRes, []))
       setOverduePayments(get(overdueRes, []))
-      setNewBookingsToday(get(newTodayRes, []).filter((b) => b.status !== 'CANCELLED'))
+      // Mensalista não conta: a agenda dele é gerada automaticamente, ninguém agendou.
+      setNewBookingsToday(get(newTodayRes, []).filter((b) => b.status !== 'CANCELLED' && b.source !== 'RENTAL'))
       setLastUpdated(new Date())
     } catch {
       toast.error('Erro ao carregar dados do dashboard')
@@ -370,7 +371,7 @@ function AdminDashboard() {
                   <CalendarPlus size={20} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Novos agendamentos hoje</p>
+                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-tight">Novos agendamentos hoje</p>
                   <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{newBookingsToday.length}</p>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
                     {newBookingsToday.filter((b) => b.source === 'PUBLIC').length} online · {newBookingsToday.filter((b) => b.source !== 'PUBLIC').length} manual
