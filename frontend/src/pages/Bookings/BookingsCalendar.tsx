@@ -18,6 +18,14 @@ const TOTAL_HEIGHT = HOURS.length * HOUR_HEIGHT
 
 const DAY_NAMES_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 
+type CalView = 'day' | 'week' | 'month'
+
+const VIEW_OPTIONS: { value: CalView; label: string }[] = [
+  { value: 'day', label: 'Hoje' },
+  { value: 'week', label: 'Semana' },
+  { value: 'month', label: 'Mês' },
+]
+
 const COURT_COLORS = [
   { bg: '#FEF9EA', border: '#F2B705', text: '#7a5b02' },  // amarelo
   { bg: '#eff6ff', border: '#3b82f6', text: '#1e40af' },  // blue
@@ -36,6 +44,8 @@ const COURT_COLORS_DARK = [
   { bg: 'rgba(234,179,8,0.15)', border: '#eab308', text: '#facc15' },   // yellow
 ]
 
+const COURT_COLORS_FALLBACK = COURT_COLORS[0]
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function getMonday(date: Date): Date {
@@ -50,6 +60,18 @@ function addDays(date: Date, n: number): Date {
   const d = new Date(date)
   d.setDate(d.getDate() + n)
   return d
+}
+
+function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1)
+}
+
+function endOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0)
+}
+
+function addMonths(date: Date, n: number): Date {
+  return new Date(date.getFullYear(), date.getMonth() + n, 1)
 }
 
 function timeToMinutes(t: string): number {
@@ -110,7 +132,11 @@ interface Props {
 }
 
 export function BookingsCalendar({ courts, onBookingClick }: Props) {
-  const [monday, setMonday] = useState(() => getMonday(new Date()))
+  // No celular a grade semanal fica apertada: abre no dia. No desktop abre na semana.
+  const [view, setView] = useState<CalView>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'day' : 'week',
+  )
+  const [anchor, setAnchor] = useState(() => new Date())
   const [bookings, setBookings] = useState<Booking[]>([])
   const [rentals, setRentals] = useState<Rental[]>([])
   const [loading, setLoading] = useState(false)
@@ -137,7 +163,23 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
     [courts],
   )
 
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+  // Intervalo exibido em cada modo (mês: da 1ª ao último dia, em semanas completas seg–dom).
+  const monday = getMonday(anchor)
+  const { rangeStart, rangeEnd } = useMemo(() => {
+    if (view === 'day') {
+      const d = new Date(anchor); d.setHours(0, 0, 0, 0)
+      return { rangeStart: d, rangeEnd: d }
+    }
+    if (view === 'week') return { rangeStart: getMonday(anchor), rangeEnd: addDays(getMonday(anchor), 6) }
+    return { rangeStart: getMonday(startOfMonth(anchor)), rangeEnd: addDays(getMonday(endOfMonth(anchor)), 6) }
+  }, [view, anchor])
+
+  const days = view === 'day'
+    ? [rangeStart]
+    : Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+  const monthDays = view === 'month'
+    ? Array.from({ length: Math.round((rangeEnd.getTime() - rangeStart.getTime()) / 86400000) + 1 }, (_, i) => addDays(rangeStart, i))
+    : []
   const todayStr = toInputDate(new Date())
 
   const load = useCallback(async () => {
@@ -145,8 +187,8 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
     try {
       const [data, activeRentals] = await Promise.all([
         bookingsApi.listBookings({
-          startDate: toInputDate(monday),
-          endDate: toInputDate(addDays(monday, 6)),
+          startDate: toInputDate(rangeStart),
+          endDate: toInputDate(rangeEnd),
         }),
         // Mensalistas ativos: falha ao carregar não pode esconder os agendamentos.
         rentalsApi.listRentals({ active: true }).catch(() => [] as Rental[]),
@@ -156,7 +198,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
     } finally {
       setLoading(false)
     }
-  }, [monday])
+  }, [rangeStart, rangeEnd])
 
   useEffect(() => { load() }, [load])
 
@@ -213,38 +255,72 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
     return [...bookingItems, ...rentalItems]
   }
 
-  const weekLabel = `${days[0].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${days[6].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}`
+  const rangeLabel =
+    view === 'day'
+      ? anchor.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })
+      : view === 'week'
+        ? `${days[0].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${days[6].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}`
+        : anchor.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+
+  function step(dir: 1 | -1) {
+    setAnchor((a) => (view === 'day' ? addDays(a, dir) : view === 'week' ? addDays(a, 7 * dir) : addMonths(a, dir)))
+  }
+
+  function openDay(day: Date) {
+    setAnchor(day)
+    setView('day')
+  }
 
   return (
     <div className="flex flex-col bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
 
       {/* ── Toolbar ── */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 dark:border-gray-800 flex-wrap">
-        <button
-          onClick={() => setMonday(getMonday(new Date()))}
-          className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-        >
-          Hoje
-        </button>
-        <div className="flex items-center">
+      <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-gray-100 dark:border-gray-800 flex-wrap">
+        <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shrink-0">
+          {VIEW_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              onClick={() => {
+                setView(o.value)
+                if (o.value === 'day') setAnchor(new Date())
+              }}
+              className={`px-3 py-1.5 text-sm font-medium transition-colors ${
+                view === o.value
+                  ? 'bg-orange-500 text-white'
+                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center shrink-0">
           <button
-            onClick={() => setMonday((m) => addDays(m, -7))}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-500 dark:text-gray-400"
+            onClick={() => step(-1)}
+            aria-label="Anterior"
+            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-500 dark:text-gray-400"
           >
             <ChevronLeft size={18} />
           </button>
           <button
-            onClick={() => setMonday((m) => addDays(m, 7))}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-500 dark:text-gray-400"
+            onClick={() => step(1)}
+            aria-label="Próximo"
+            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-500 dark:text-gray-400"
           >
             <ChevronRight size={18} />
           </button>
         </div>
-        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{weekLabel}</span>
+        <button
+          onClick={() => setAnchor(new Date())}
+          className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors shrink-0"
+        >
+          Ir p/ hoje
+        </button>
+        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 capitalize basis-full sm:basis-auto order-last sm:order-none">{rangeLabel}</span>
         {loading && <Spinner size="sm" className="text-orange-500 ml-1" />}
 
         {/* Court legend */}
-        <div className="ml-auto flex items-center gap-3 flex-wrap">
+        <div className="sm:ml-auto flex items-center gap-x-3 gap-y-1 flex-wrap basis-full sm:basis-auto">
           <div className="flex items-center gap-1.5">
             <div className="w-2.5 h-2.5 rounded-sm border border-dashed border-gray-400" />
             <span className="text-xs text-gray-600 dark:text-gray-400">Mensalista</span>
@@ -265,9 +341,75 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
         </div>
       </div>
 
+      {/* ── Mês ── */}
+      {view === 'month' && (
+        <div>
+          <div className="grid grid-cols-7 border-b border-gray-100 dark:border-gray-800">
+            {DAY_NAMES_SHORT.map((n) => (
+              <p key={n} className="py-2 text-center text-[11px] sm:text-xs font-medium text-gray-400 dark:text-gray-500 uppercase">{n}</p>
+            ))}
+          </div>
+          <div className="grid grid-cols-7">
+            {monthDays.map((day) => {
+              const key = toInputDate(day)
+              const inMonth = day.getMonth() === anchor.getMonth()
+              const isToday = key === todayStr
+              const items = itemsForDay(day).sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime))
+              return (
+                <button
+                  key={key}
+                  onClick={() => openDay(day)}
+                  className={`min-h-[64px] sm:min-h-[96px] p-1 sm:p-1.5 border-b border-r border-gray-100 dark:border-gray-800 text-left flex flex-col gap-1 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors ${inMonth ? '' : 'opacity-40'}`}
+                >
+                  <span
+                    className={`text-xs sm:text-sm font-semibold w-6 h-6 flex items-center justify-center rounded-full ${
+                      isToday ? 'bg-orange-500 text-white' : 'text-gray-800 dark:text-gray-200'
+                    }`}
+                  >
+                    {day.getDate()}
+                  </span>
+                  {/* Celular: bolinhas coloridas + contagem. Telas maiores: chips com horário. */}
+                  <div className="sm:hidden flex flex-wrap gap-0.5">
+                    {items.slice(0, 6).map((it) => (
+                      <span
+                        key={it.key}
+                        className="w-1.5 h-1.5 rounded-full"
+                        style={{ backgroundColor: (courtColorMap.get(it.courtId)?.light ?? COURT_COLORS_FALLBACK).border }}
+                      />
+                    ))}
+                  </div>
+                  <div className="hidden sm:flex flex-col gap-0.5 min-w-0">
+                    {items.slice(0, 3).map((it) => {
+                      const set = courtColorMap.get(it.courtId)
+                      const c = (isDark ? set?.dark : set?.light) ?? (isDark ? COURT_COLORS_DARK[0] : COURT_COLORS[0])
+                      return (
+                        <span
+                          key={it.key}
+                          className="text-[10px] leading-tight truncate rounded px-1 py-0.5"
+                          style={{ backgroundColor: c.bg, color: c.text, borderLeft: `2px solid ${c.border}` }}
+                        >
+                          {it.startTime} {it.title}
+                        </span>
+                      )
+                    })}
+                    {items.length > 3 && (
+                      <span className="text-[10px] text-gray-500 dark:text-gray-400">+{items.length - 3} mais</span>
+                    )}
+                  </div>
+                  {items.length > 0 && (
+                    <span className="sm:hidden text-[10px] font-semibold text-gray-500 dark:text-gray-400">{items.length}</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* ── Calendar grid ── */}
+      {view !== 'month' && (
       <div className="overflow-auto">
-        <div className="min-w-[640px]">
+        <div className={view === 'week' ? 'min-w-[640px]' : ''}>
 
           {/* Day headers */}
           <div className="flex border-b border-gray-100 dark:border-gray-800 sticky top-0 bg-white dark:bg-gray-900 z-20">
@@ -280,7 +422,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                   key={i}
                   className={`flex-1 py-2 text-center border-r border-gray-100 dark:border-gray-800 last:border-0 ${isToday ? 'bg-orange-50 dark:bg-orange-900/20' : ''}`}
                 >
-                  <p className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase">{DAY_NAMES_SHORT[i]}</p>
+                  <p className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase">{DAY_NAMES_SHORT[(day.getDay() + 6) % 7]}</p>
                   <p
                     className={`text-xl font-bold leading-tight mt-0.5 mx-auto w-9 h-9 flex items-center justify-center rounded-full ${
                       isToday ? 'bg-orange-500 text-white' : 'text-gray-900 dark:text-gray-100'
@@ -398,6 +540,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
           </div>
         </div>
       </div>
+      )}
     </div>
   )
 }
