@@ -2,7 +2,7 @@ import { prisma } from '../config/database'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { resolveBookingPricing, TimePeriodDTO } from './time-period.service'
-import { getShiftsForCourt, getBufferForTime } from './shift.service'
+import { getShiftsForCourt } from './shift.service'
 import { notifyNewBookingEmail } from './email.service'
 import { findOrCreateClientByPhone } from './client.service'
 import { hasBlockingRentalConflict } from './rental.service'
@@ -172,11 +172,12 @@ export async function createBooking(input: CreateBookingInput) {
         select: { startTime: true, endTime: true },
       })
 
-      // O intervalo do TURNO de cada reserva existente (não do novo horário)
-      // estende a janela ocupada dela.
+      // Aqui o operador está agendando: o intervalo entre reservas do turno só
+      // vale pro link público (que esconde o horário colado) — pra quem opera,
+      // 19h–20h seguido de 20h–21h é permitido, só sobreposição real conflita.
       const shifts = await getShiftsForCourt(court.tenantId, court.enabledShiftKeys)
       const hasConflict = conflicts.some((b) =>
-        timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)),
+        timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime),
       )
 
       if (hasConflict) {
@@ -290,7 +291,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
 
         // O intervalo do TURNO de cada reserva existente estende a janela
         // ocupada dela (não o do novo horário sendo checado).
-        if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime))))
+        if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime)))
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
 
         // Mudou quadra/data/horário: a marcação de horário nobre é recalculada
@@ -344,9 +345,7 @@ export async function updateBookingStatus(id: string, status: string) {
           },
           select: { startTime: true, endTime: true },
         })
-        const court = await tx.court.findUnique({ where: { id: booking.courtId } })
-        const shifts = await getShiftsForCourt(court?.tenantId, court?.enabledShiftKeys ?? '[]')
-        if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)))) {
+        if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime))) {
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
         }
       }
