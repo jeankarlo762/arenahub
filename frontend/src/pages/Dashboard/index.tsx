@@ -4,7 +4,7 @@ import { Layout } from '../../components/layout/Layout'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
 import {
-  CalendarDays, MapPin, Trophy, AlertTriangle, ReceiptText,
+  CalendarDays, CalendarPlus, MapPin, Trophy, AlertTriangle, ReceiptText,
   Crown, DollarSign, Clock, TrendingUp, TrendingDown,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
@@ -214,6 +214,7 @@ function AdminDashboard() {
 
   const [todayBookings, setTodayBookings] = useState<Booking[]>([])
   const [tomorrowBookings, setTomorrowBookings] = useState<Booking[]>([])
+  const [newBookingsToday, setNewBookingsToday] = useState<Booking[]>([])
   const [summary, setSummary] = useState<FinancialSummary | null>(null)
   const [prevSummary, setPrevSummary] = useState<FinancialSummary | null>(null)
   const [dailyRevenue, setDailyRevenue] = useState<DailyRevenue[]>([])
@@ -231,7 +232,7 @@ function AdminDashboard() {
     try {
       const [
         bookingsRes, finRes, dailyRes, courtsRes, tournamentsRes,
-        confirmedRes, ordersRes, topRes, prevFinRes, tomorrowRes, overdueRes,
+        confirmedRes, ordersRes, topRes, prevFinRes, tomorrowRes, overdueRes, newTodayRes,
       ] = await Promise.allSettled([
         bookingsApi.listBookings({ date: today }),
         financialApi.getSummary({ startDate: monthStart }),
@@ -244,6 +245,8 @@ function AdminDashboard() {
         financialApi.getSummary({ startDate: prevMonthStart, endDate: prevMonthEnd }),
         bookingsApi.listBookings({ date: tomorrow }),
         rentalsApi.getOverduePayments(),
+        // Reservas criadas hoje (independente da data do jogo).
+        bookingsApi.listBookings({ createdDate: today }),
       ])
 
       const get = <T,>(r: PromiseSettledResult<T>, fallback: T): T =>
@@ -263,6 +266,7 @@ function AdminDashboard() {
       setPrevSummary(get(prevFinRes, null))
       setTomorrowBookings(get(tomorrowRes, []))
       setOverduePayments(get(overdueRes, []))
+      setNewBookingsToday(get(newTodayRes, []).filter((b) => b.status !== 'CANCELLED'))
       setLastUpdated(new Date())
     } catch {
       toast.error('Erro ao carregar dados do dashboard')
@@ -343,9 +347,9 @@ function AdminDashboard() {
       )}
 
       {/* Metric cards */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-5 gap-4">
         {loading ? (
-          [0, 1, 2, 3].map((i) => <SkeletonCard key={i} />)
+          [0, 1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)
         ) : (
           <>
             <Card>
@@ -358,6 +362,21 @@ function AdminDashboard() {
                   <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{todayBookings.length}</p>
                 </div>
               </div>
+            </Card>
+
+            <Card>
+              <button type="button" onClick={() => navigate('/bookings')} className="flex items-center gap-3 sm:gap-4 w-full text-left">
+                <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-xl p-2 sm:p-3 shrink-0">
+                  <CalendarPlus size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Novos agendamentos hoje</p>
+                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{newBookingsToday.length}</p>
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
+                    {newBookingsToday.filter((b) => b.source === 'PUBLIC').length} online · {newBookingsToday.filter((b) => b.source !== 'PUBLIC').length} manual
+                  </p>
+                </div>
+              </button>
             </Card>
 
             <Card>
