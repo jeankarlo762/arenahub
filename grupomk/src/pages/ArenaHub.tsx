@@ -292,7 +292,7 @@ export default function ArenaHub() {
               style={{ background: brand.accent, color: brand.ctaText }}
             >
               <MessageCircle size={18} />
-              Falar com a gente
+              Falar com especialista
             </a>
           </AnimatedSection>
         </div>

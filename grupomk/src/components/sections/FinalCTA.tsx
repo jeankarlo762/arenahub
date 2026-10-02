@@ -24,7 +24,7 @@ export default function FinalCTA() {
             className="inline-flex items-center gap-2 bg-brand-red text-white font-semibold px-8 py-3.5 rounded hover:bg-[#8F0000] transition-colors text-base mt-8"
           >
             <MessageCircle size={18} />
-            Falar com a gente
+            Falar com especialista
           </a>
         </AnimatedSection>
       </div>

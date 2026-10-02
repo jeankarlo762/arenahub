@@ -140,6 +140,23 @@ export default function ArenaSection() {
 
       <AnimatedSection delay={0.05} className="mt-20">
         <h3 className="text-2xl md:text-3xl font-black italic uppercase gm-text text-center" style={DISPLAY}>
+          Veja a <span style={{ color: brand.accent }}>demonstração.</span>
+        </h3>
+        <div className="relative w-full max-w-4xl mx-auto mt-8 aspect-video rounded-2xl overflow-hidden border gm-border gm-surface">
+          <iframe
+            className="absolute inset-0 w-full h-full"
+            src="https://www.youtube-nocookie.com/embed/4n8Fc88jMEQ"
+            title="Demonstração do MK Arena"
+            loading="lazy"
+            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        </div>
+      </AnimatedSection>
+
+      <AnimatedSection delay={0.05} className="mt-20">
+        <h3 className="text-2xl md:text-3xl font-black italic uppercase gm-text text-center" style={DISPLAY}>
           Tudo o que a sua arena <span style={{ color: brand.accent }}>precisa em um só lugar.</span>
         </h3>
       </AnimatedSection>

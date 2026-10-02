@@ -79,7 +79,7 @@ export default function Navbar() {
             className="inline-flex items-center gap-2 bg-brand-red text-white font-semibold text-sm px-4 py-2 rounded hover:bg-[#8F0000] transition-colors"
           >
             <MessageCircle size={15} />
-            Falar com a gente
+            Falar com especialista
           </a>
         </div>
 
@@ -121,7 +121,7 @@ export default function Navbar() {
               onClick={() => setOpen(false)}
             >
               <MessageCircle size={15} />
-              Falar com a gente
+              Falar com especialista
             </a>
           </div>
         </div>
