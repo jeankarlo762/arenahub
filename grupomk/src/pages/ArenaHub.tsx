@@ -47,8 +47,27 @@ export default function ArenaHub() {
                 style={{ background: brand.accent, color: brand.ctaText }}
               >
                 <MessageCircle size={18} />
-                Falar sobre o ArenaHub
+                Falar sobre o MK Arena
               </a>
+            </div>
+          </AnimatedSection>
+        </div>
+      </section>
+
+      {/* Vídeo de apresentação */}
+      <section className="pb-16">
+        <div className="max-w-4xl mx-auto px-4 md:px-6">
+          <AnimatedSection delay={0.1}>
+            <div className="relative w-full aspect-video rounded-2xl overflow-hidden border gm-border gm-surface">
+              <iframe
+                className="absolute inset-0 w-full h-full"
+                src="https://www.youtube-nocookie.com/embed/4n8Fc88jMEQ"
+                title="Apresentação do MK Arena"
+                loading="lazy"
+                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
             </div>
           </AnimatedSection>
         </div>
@@ -263,7 +282,7 @@ export default function ArenaHub() {
         <div className="max-w-2xl mx-auto px-4 md:px-6 text-center">
           <AnimatedSection>
             <h2 className="text-3xl md:text-4xl font-black italic uppercase gm-text leading-tight" style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}>
-              Quer ver o ArenaHub rodando na sua arena?
+              Quer ver o MK Arena rodando na sua arena?
             </h2>
             <a
               href={LINKS.whatsapp}
@@ -273,7 +292,7 @@ export default function ArenaHub() {
               style={{ background: brand.accent, color: brand.ctaText }}
             >
               <MessageCircle size={18} />
-              Falar com a gente
+              Falar com especialista
             </a>
           </AnimatedSection>
         </div>

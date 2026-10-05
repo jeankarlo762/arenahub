@@ -57,11 +57,30 @@ export const SITE_TINT: Record<StatusSite | 'all', string> = {
   verificar: 'bg-tone-amber-solid/[0.09]',
 }
 
-export function SitePill({ status, className, reason }: { status: StatusSite; className?: string; reason?: string | null }) {
+// "sem_site" com site próprio já achado e confirmado na busca (foundWebsite):
+// não é o mesmo lead frio de "sem site nenhum" — cor própria (teal) pra dar
+// pra diferenciar só de bater o olho, sem precisar ler a linha pequena embaixo.
+export function isSiteAchadoForaDoGoogle(l: { statusSite: StatusSite; foundWebsite: string | null; foundWebsiteVerificar: boolean; foundSiteStatus: string | null }): boolean {
+  return l.statusSite === 'sem_site' && !!l.foundWebsite && !l.foundWebsiteVerificar && l.foundSiteStatus === 'ok'
+}
+
+const SITE_ACHADO_LABEL = 'Site achado (fora do Google)'
+const SITE_ACHADO_PILL = 'bg-tone-pink-solid/15 text-tone-pink-fg'
+const SITE_ACHADO_DOT = 'bg-tone-pink-solid'
+
+export function SitePill({ status, className, reason, foundWebsite, foundWebsiteVerificar, foundSiteStatus }: {
+  status: StatusSite
+  className?: string
+  reason?: string | null
+  foundWebsite?: string | null
+  foundWebsiteVerificar?: boolean
+  foundSiteStatus?: string | null
+}) {
+  const achado = isSiteAchadoForaDoGoogle({ statusSite: status, foundWebsite: foundWebsite ?? null, foundWebsiteVerificar: !!foundWebsiteVerificar, foundSiteStatus: foundSiteStatus ?? null })
   return (
-    <span title={reason ?? undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${SITE_PILL[status]} ${className ?? ''}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${SITE_DOT[status]}`} />
-      {SITE_LABEL[status]}
+    <span title={reason ?? undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${achado ? SITE_ACHADO_PILL : SITE_PILL[status]} ${className ?? ''}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${achado ? SITE_ACHADO_DOT : SITE_DOT[status]}`} />
+      {achado ? SITE_ACHADO_LABEL : SITE_LABEL[status]}
     </span>
   )
 }
@@ -190,6 +209,7 @@ export const menuClass = 'absolute z-30 mt-1.5 min-w-[11rem] rounded-xl border b
 export const menuItemClass = 'flex w-full items-center gap-2 px-3 py-2 text-sm text-left text-fg hover:bg-surface-hover disabled:opacity-40'
 
 export interface Filters {
+  estado: string
   cidade: string
   contato: StatusContato | ''
   responsavel: Responsavel | 'nenhum' | ''
@@ -198,7 +218,7 @@ export interface Filters {
   avalMax: string
   soCelular: boolean
 }
-export const EMPTY_FILTERS: Filters = { cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false }
+export const EMPTY_FILTERS: Filters = { estado: '', cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false }
 
 // Selo de leads com o mesmo telefone (provável mesmo dono); os outros nomes ficam no tooltip.
 export function OwnerGroupBadge({ lead, className }: { lead: Lead; className?: string }) {
@@ -334,5 +354,33 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
         </span>
       )}
     </div>
+  )
+}
+
+export function normalizeSearch(s: string) {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+}
+
+/** Destaca o trecho de `text` que bate com `query` (sem acento, sem caixa). */
+export function Highlight({ text, query }: { text: string; query: string }) {
+  const q = normalizeSearch(query.trim())
+  if (!q) return <>{text}</>
+  // Normaliza char a char pra manter os índices alinhados com o texto original.
+  let norm = ''
+  const map: number[] = []
+  for (let i = 0; i < text.length; i++) {
+    const n = normalizeSearch(text[i])
+    for (let k = 0; k < n.length; k++) { norm += n[k]; map.push(i) }
+  }
+  const at = norm.indexOf(q)
+  if (at < 0) return <>{text}</>
+  const start = map[at]
+  const end = map[at + q.length - 1] + 1
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="bg-orange-200 dark:bg-orange-500/30 text-inherit rounded-sm px-0.5">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
   )
 }

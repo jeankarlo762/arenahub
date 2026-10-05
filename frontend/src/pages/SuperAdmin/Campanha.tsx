@@ -155,7 +155,7 @@ function delayLabel(c: { delayMinSec: number; delayMaxSec: number }): string {
 }
 
 // ── Formulário de nova campanha (ou cópia de uma existente via `duplicateFrom`) ──
-interface CampaignPrefill { targetStatus?: StatusContato; nichoId?: string; cidade?: string }
+interface CampaignPrefill { targetStatus?: StatusContato; nichoId?: string; estado?: string; cidade?: string }
 
 function NewCampaignModal({
   open, duplicateFrom, prefill, onClose, onCreated,
@@ -164,6 +164,8 @@ function NewCampaignModal({
   const [targetStatus, setTargetStatus] = useState<StatusContato>('nao_contatado')
   const [nichoId, setNichoId] = useState('')
   const [nichos, setNichos] = useState<Nicho[]>([])
+  const [estado, setEstado] = useState('')
+  const [estados, setEstados] = useState<string[]>([])
   const [cidade, setCidade] = useState('')
   const [cidades, setCidades] = useState<string[]>([])
   const [messages, setMessages] = useState<string[]>([''])
@@ -173,6 +175,7 @@ function NewCampaignModal({
   const [saving, setSaving] = useState(false)
   // Cidade da campanha copiada: só dá pra aplicar depois que a lista de cidades do nicho carrega.
   const pendingCidade = useRef<string | null>(null)
+  const pendingEstado = useRef<string | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -184,10 +187,13 @@ function NewCampaignModal({
       setDelaySec(String(duplicateFrom.delayMaxSec))
       setLimite(String(duplicateFrom.limite ?? 0))
       pendingCidade.current = duplicateFrom.cidade
+      pendingEstado.current = duplicateFrom.estado
     } else {
       setName(''); setTargetStatus(prefill?.targetStatus ?? 'nao_contatado'); setNichoId(prefill?.nichoId ?? ''); setMessages(['']); setDelaySec('5'); setLimite('0')
       pendingCidade.current = prefill?.cidade ?? null
+      pendingEstado.current = prefill?.estado ?? null
     }
+    setEstado('')
     setCidade('')
   }, [open, duplicateFrom, prefill])
 
@@ -196,12 +202,29 @@ function NewCampaignModal({
     leadApi.listNichos().then(setNichos).catch(() => toast.error('Erro ao carregar os nichos'))
   }, [open])
 
-  // Cidades disponíveis dependem do nicho escolhido; trocar o nicho zera a cidade.
+  // Estados disponíveis dependem do nicho escolhido; trocar o nicho zera estado e cidade.
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    setEstado('')
+    leadApi.listEstados(nichoId || undefined)
+      .then((list) => {
+        if (cancelled) return
+        setEstados(list)
+        const wanted = pendingEstado.current
+        pendingEstado.current = null
+        if (wanted && list.includes(wanted)) setEstado(wanted)
+      })
+      .catch(() => { if (!cancelled) toast.error('Erro ao carregar os estados') })
+    return () => { cancelled = true }
+  }, [open, nichoId])
+
+  // Cidades disponíveis dependem do nicho e do estado escolhidos; trocar qualquer um zera a cidade.
   useEffect(() => {
     if (!open) return
     let cancelled = false
     setCidade('')
-    leadApi.listCidades(nichoId || undefined)
+    leadApi.listCidades(nichoId || undefined, estado || undefined)
       .then((list) => {
         if (cancelled) return
         setCidades(list)
@@ -211,7 +234,7 @@ function NewCampaignModal({
       })
       .catch(() => { if (!cancelled) toast.error('Erro ao carregar as cidades') })
     return () => { cancelled = true }
-  }, [open, nichoId])
+  }, [open, nichoId, estado])
 
   function updateMessage(i: number, value: string) {
     setMessages((prev) => prev.map((m, idx) => (idx === i ? value : m)))
@@ -236,7 +259,7 @@ function NewCampaignModal({
     setSaving(true)
     try {
       await campaignApi.createCampaign({
-        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, cidade: cidade || null, limite: limiteNum, delaySec: delay, publico,
+        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, estado: estado || null, cidade: cidade || null, limite: limiteNum, delaySec: delay, publico,
       })
       toast.success('Campanha criada')
       onCreated()
@@ -276,6 +299,12 @@ function NewCampaignModal({
             value={nichoId}
             onChange={(e) => setNichoId(e.target.value)}
             options={[{ value: '', label: 'Todos os nichos' }, ...nichos.map((n) => ({ value: n.id, label: n.nome }))]}
+          />
+          <Select
+            label="Estado"
+            value={estado}
+            onChange={(e) => setEstado(e.target.value)}
+            options={[{ value: '', label: 'Todos os estados' }, ...estados.map((uf) => ({ value: uf, label: uf }))]}
           />
           <Select
             label="Cidade"
@@ -399,7 +428,7 @@ function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | nul
               {CAMPAIGN_STATUS_LABEL[detail.status]}
             </span>
             <span className="text-xs text-fg-muted">
-              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}{detail.limite ? ` · Limite ${detail.limite}` : ''}
+              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.estado ?? 'Todos os estados'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}{detail.limite ? ` · Limite ${detail.limite}` : ''}
             </span>
           </div>
 
@@ -470,9 +499,10 @@ export default function CampanhaPage() {
     const found: CampaignPrefill = {
       targetStatus: PROSPECT_STATUS_OPTIONS.find((s) => s === status),
       nichoId: searchParams.get('nichoId') || undefined,
+      estado: searchParams.get('estado') || undefined,
       cidade: searchParams.get('cidade') || undefined,
     }
-    const applied = !!(found.targetStatus || found.nichoId || found.cidade)
+    const applied = !!(found.targetStatus || found.nichoId || found.estado || found.cidade)
     if (applied) { setPrefill(found); setDuplicateFrom(null); setFormOpen(true) }
     if (searchParams.get('leads')) {
       toast(applied
@@ -566,7 +596,7 @@ export default function CampanhaPage() {
                     <div className="min-w-0">
                       <p className="font-semibold text-fg truncate">{c.name}</p>
                       <p className="text-xs text-fg-muted">
-                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
+                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.estado ?? 'Todos os estados'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
                       </p>
                     </div>
                     <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full shrink-0', CAMPAIGN_STATUS_COLOR[c.status])}>

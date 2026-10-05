@@ -154,6 +154,11 @@ export async function getTopClients(): Promise<{ customerName: string; total: nu
   return res.data
 }
 
+// Exclui a comanda em qualquer status (só admin) — itens e pagamentos saem junto.
+export async function deleteOrder(id: string): Promise<void> {
+  await api.delete(`/bar/orders/${id}`)
+}
+
 export async function removeItem(orderId: string, itemId: string): Promise<BarOrder> {
   const res = await api.delete<BarOrder>(`/bar/orders/${orderId}/items/${itemId}`)
   return res.data

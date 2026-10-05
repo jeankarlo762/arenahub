@@ -42,7 +42,7 @@ async function attachStats(clients: ClientRecord[]) {
 
   const [bookings, orders] = await Promise.all([
     prisma.booking.findMany({
-      where: { status: { not: 'CANCELLED' } },
+      where: { status: { not: 'CANCELLED' }, source: { not: 'RENTAL' } },
       select: { customerName: true, customerPhone: true, totalPrice: true },
     }),
     prisma.barOrder.findMany({
@@ -194,7 +194,7 @@ export async function getClientHistory(id: string) {
     take: 50,
   })
 
-  const totalBookings = bookings.filter((b) => b.status !== 'CANCELLED').reduce((s, b) => s + Number(b.totalPrice), 0)
+  const totalBookings = bookings.filter((b) => b.status !== 'CANCELLED' && b.source !== 'RENTAL').reduce((s, b) => s + Number(b.totalPrice), 0)
   const totalOrders = orders.filter((o) => o.status === 'CLOSED').reduce((s, o) => s + Number(o.total), 0)
 
   return {

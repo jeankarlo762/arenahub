@@ -11,6 +11,7 @@ import * as barApi from '../../api/bar.api'
 import { formatCurrency } from '../../utils/format'
 import { METHOD_LABELS } from '../../constants/shared'
 import { errMsg } from '../../utils/apiError'
+import { useAuthStore } from '../../store/auth.store'
 
 interface OrderDetailProps {
   open: boolean
@@ -43,6 +44,10 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
   const [changingStatus, setChangingStatus] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [payDialog, setPayDialog] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const { user } = useAuthStore()
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
   const [selectedPayMethod, setSelectedPayMethod] = useState('CASH')
 
   const loadOrder = useCallback(async () => {
@@ -117,6 +122,28 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
     }
   }
 
+  async function handleDelete() {
+    setDeleting(true)
+    try {
+      await barApi.deleteOrder(orderId)
+      toast.success('Comanda excluída')
+      setConfirmDelete(false)
+      onRefresh()
+      onClose()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao excluir comanda')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const deleteButton = isAdmin && (
+    <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={changingStatus}>
+      <Trash2 size={15} />
+      Excluir
+    </Button>
+  )
+
   const isOpen = order?.status === 'OPEN'
   const canEdit = isOpen
   const isClosed = order?.status === 'CLOSED'
@@ -130,11 +157,15 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
         size="lg"
         footer={
           order?.status === 'CANCELLED' ? (
-            <Button variant="secondary" onClick={onClose}>Fechar</Button>
+            <div className="flex gap-2 w-full justify-between">
+              <Button variant="secondary" onClick={onClose}>Fechar</Button>
+              {deleteButton}
+            </div>
           ) : (
             <div className="flex gap-2 w-full justify-between">
               <Button variant="secondary" onClick={onClose}>Fechar janela</Button>
               <div className="flex gap-2">
+                {deleteButton}
                 {isOpen && (
                   <Button
                     variant="ghost"
@@ -344,6 +375,20 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={handleDelete}
+        loading={deleting}
+        title="Excluir comanda"
+        message={
+          order?.status === 'CLOSED'
+            ? `Excluir a comanda #${order.number} de ${order.customerName}? Ela já foi paga: o valor deixa de contar no financeiro. Esta ação não pode ser desfeita.`
+            : `Excluir a comanda #${order?.number} de ${order?.customerName}? Os itens voltam ao estoque. Esta ação não pode ser desfeita.`
+        }
+        confirmLabel="Excluir comanda"
+      />
 
       <ConfirmDialog
         open={confirmCancel}

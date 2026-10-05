@@ -54,9 +54,9 @@ export default function MkCore() {
   const PAPER = light ? '#0A0A0A' : '#F8F8F8';
   const ACCENT_TEXT = accentText(brand, theme);
   const BORDER = light ? 'rgba(10,10,10,0.1)' : 'rgba(255,255,255,0.06)';
-  const TEXT_60 = light ? 'rgba(10,10,10,0.62)' : 'rgba(248,248,248,0.6)';
-  const TEXT_55 = light ? 'rgba(10,10,10,0.58)' : 'rgba(248,248,248,0.55)';
-  const TEXT_40 = light ? 'rgba(10,10,10,0.45)' : 'rgba(248,248,248,0.4)';
+  const TEXT_60 = light ? '#0A0A0A' : '#F8F8F8';
+  const TEXT_55 = light ? '#0A0A0A' : '#F8F8F8';
+  const TEXT_40 = light ? '#0A0A0A' : '#F8F8F8';
   const SKEL_1 = light ? 'rgba(10,10,10,0.14)' : 'rgba(255,255,255,0.1)';
   const SKEL_2 = light ? 'rgba(10,10,10,0.07)' : 'rgba(255,255,255,0.05)';
   const SKEL_3 = light ? 'rgba(10,10,10,0.06)' : 'rgba(255,255,255,0.04)';

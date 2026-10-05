@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Sliders } from 'lucide-react'
+import { Sliders, AlertTriangle, RotateCcw } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
+import { Button } from '../../components/ui/Button'
+import { Modal } from '../../components/ui/Modal'
+import { Input } from '../../components/ui/Input'
 import * as settingsApi from '../../api/settings.api'
 import { FEATURE_FLAG_GROUPS, DEFAULT_FEATURE_FLAGS, type FeatureFlagKey, type FeatureFlags } from '../../config/featureFlags'
 import { invalidateFeatureFlagsCache } from '../../hooks/useFeatureFlags'
@@ -11,6 +14,9 @@ export function GeneralTab() {
   const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS)
   const [loading, setLoading] = useState(true)
   const [savingKey, setSavingKey] = useState<FeatureFlagKey | null>(null)
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetText, setResetText] = useState('')
+  const [resetting, setResetting] = useState(false)
 
   useEffect(() => {
     settingsApi.getFeatureFlags()
@@ -33,6 +39,25 @@ export function GeneralTab() {
     } finally {
       setSavingKey(null)
     }
+  }
+
+  async function handleReset() {
+    setResetting(true)
+    try {
+      await settingsApi.resetSystem()
+      toast.success('Sistema resetado. Todas as informações da arena foram apagadas.')
+      // Recarrega tudo (caches de quadras, funções, etc. ficaram obsoletos).
+      setTimeout(() => window.location.assign('/'), 1200)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao resetar o sistema')
+      setResetting(false)
+    }
+  }
+
+  function closeReset() {
+    if (resetting) return
+    setResetOpen(false)
+    setResetText('')
   }
 
   if (loading) {
@@ -84,6 +109,72 @@ export function GeneralTab() {
           </div>
         </div>
       ))}
+
+      {/* Zona de perigo */}
+      <div className="border border-red-200 dark:border-red-900/50 rounded-2xl overflow-hidden">
+        <div className="px-5 py-3 bg-red-50 dark:bg-red-900/10 border-b border-red-200 dark:border-red-900/50 flex items-center gap-2">
+          <AlertTriangle size={15} className="text-red-500" />
+          <p className="text-sm font-semibold text-red-700 dark:text-red-400">Zona de perigo</p>
+        </div>
+        <div className="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-gray-800 dark:text-gray-100">Resetar sistema</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500">
+              Apaga todas as informações desta arena e deixa o sistema como novo. Não pode ser desfeito.
+            </p>
+          </div>
+          <Button variant="danger" onClick={() => setResetOpen(true)}>
+            <RotateCcw size={15} /> Resetar sistema
+          </Button>
+        </div>
+      </div>
+
+      <Modal
+        open={resetOpen}
+        onClose={closeReset}
+        title="Resetar sistema"
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeReset} disabled={resetting}>Cancelar</Button>
+            <Button variant="danger" onClick={handleReset} loading={resetting} disabled={resetText.trim().toUpperCase() !== 'RESETAR'}>
+              Sim, resetar tudo
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <div className="flex gap-3 rounded-xl bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/50 p-3">
+            <AlertTriangle size={18} className="text-red-500 shrink-0 mt-0.5" />
+            <p className="text-sm text-red-700 dark:text-red-400 font-medium">
+              Você tem certeza que deseja resetar o sistema? Isso vai apagar TODAS as informações desta arena e não pode ser desfeito.
+            </p>
+          </div>
+          <div className="text-sm text-gray-600 dark:text-gray-400 flex flex-col gap-1.5">
+            <p className="font-medium text-gray-800 dark:text-gray-200">Será apagado:</p>
+            <ul className="list-disc pl-5 flex flex-col gap-0.5">
+              <li>Agendamentos e pagamentos</li>
+              <li>Mensalistas e mensalidades</li>
+              <li>Clientes</li>
+              <li>Bar: comandas, produtos e categorias</li>
+              <li>Torneios e jogadores</li>
+              <li>Cupons e promoções</li>
+              <li>Quadras, horários, turnos e taxas</li>
+              <li>Landing page e unidades</li>
+            </ul>
+            <p className="mt-1">
+              Continuam: sua conta e os usuários (logins), os módulos contratados, as conexões (WhatsApp e cobrança) e o histórico de auditoria.
+            </p>
+          </div>
+          <Input
+            label='Para confirmar, digite RESETAR'
+            value={resetText}
+            onChange={(e) => setResetText(e.target.value)}
+            placeholder="RESETAR"
+            autoComplete="off"
+          />
+        </div>
+      </Modal>
     </div>
   )
 }

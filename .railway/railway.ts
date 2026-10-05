@@ -12,6 +12,7 @@ export default defineRailway(() => {
   const grupomk = service("grupomk", {
     source: github("jeankarlo762/arenahub", { branch: "main", checkSuites: false, rootDirectory: "/grupomk" }),
     replicas: { "sfo": 1 },
+    domains: ["grupomksistemas.com.br"],
   });
   const backend = service("backend", {
     source: github("jeankarlo762/arenahub", { branch: "developer", checkSuites: false, rootDirectory: "/backend" }),

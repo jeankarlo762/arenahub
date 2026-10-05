@@ -493,6 +493,31 @@ export async function reopenOrder(id: string, clearItems: boolean, newCustomerNa
   return getOrder(newOrder.id)
 }
 
+// Exclui a comanda por completo, em qualquer status (aberta, paga ou cancelada):
+// itens e pagamentos (BarTransaction) saem junto — o valor deixa de contar no
+// financeiro. O estoque dos itens volta só se a comanda NÃO foi paga (paga = o
+// produto foi consumido; aberta/cancelada = nunca saiu de fato).
+export async function deleteOrder(id: string) {
+  const order = await getOrder(id)
+  const restoreStock = order.status !== 'CLOSED'
+
+  await prisma.$transaction([
+    ...(restoreStock
+      ? order.items
+          .filter((item) => item.product.stockQuantity != null)
+          .map((item) =>
+            prisma.barProduct.update({
+              where: { id: item.productId },
+              data: { stockQuantity: { increment: item.quantity } },
+            }),
+          )
+      : []),
+    prisma.barTransaction.deleteMany({ where: { orderId: id } }),
+    prisma.barOrderItem.deleteMany({ where: { orderId: id } }),
+    prisma.barOrder.delete({ where: { id } }),
+  ])
+}
+
 export async function removeItem(orderId: string, itemId: string) {
   const order = await getOrder(orderId)
   if (order.status === 'CLOSED' || order.status === 'CANCELLED') {

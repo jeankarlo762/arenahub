@@ -9,6 +9,8 @@ export const createCampaignSchema = z.object({
   targetStatus: z.enum(STATUS_CONTATO),
   // Opcional: restringe os destinatários a um nicho; sem valor = todos os nichos.
   nichoId: z.string().min(1).nullish(),
+  // Opcional: restringe os destinatários a um estado (UF); sem valor = todos os estados.
+  estado: z.string().trim().length(2).transform((v) => v.toUpperCase()).nullish(),
   // Opcional: restringe os destinatários a uma cidade; sem valor = todas as cidades.
   cidade: z.string().trim().min(1).nullish(),
   // Público: 'sem_site' só leva leads com decisão PROBABLY_NO_WEBSITE/SOCIAL_ONLY e confiança mínima — UNKNOWN, CONFLICT

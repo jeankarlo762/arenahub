@@ -290,7 +290,10 @@ model Booking {
   endTime       String
   totalPrice     Decimal
   status         String    @default("CONFIRMED")
+  // MANUAL | PUBLIC | RENTAL (ocorrência gerada a partir de um mensalista)
   source         String    @default("MANUAL")
+  rentalId       String?
+  rental         Rental?   @relation(fields: [rentalId], references: [id], onDelete: SetNull)
   // Marcado quando o horário reservado cai em uma faixa de horário nobre
   // (TimePeriod.premium) — identifica o agendamento na agenda e nos relatórios.
   premium        Boolean   @default(false)
@@ -308,6 +311,7 @@ model Booking {
   @@index([tenantId])
   @@index([tenantId, courtId, date])
   @@index([unitId])
+  @@index([rentalId])
 }
 
 // method: CASH | CREDIT_CARD | DEBIT_CARD | PIX | TRANSFER
@@ -519,6 +523,8 @@ model Rental {
   active           Boolean         @default(true)
   source           String          @default("MANUAL")
   payments         RentalPayment[]
+  // Ocorrências geradas na agenda (Booking.source = RENTAL) — ver rental-booking.service.ts
+  bookings         Booking[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -1105,6 +1111,8 @@ model Campaign {
   nicho         Nicho?              @relation(fields: [nichoId], references: [id], onDelete: SetNull)
   // Snapshot do nome do nicho na criação: o rótulo sobrevive à exclusão da aba.
   nichoNome     String?
+  // Estado (UF) escolhido na criação; null = todos os estados.
+  estado        String?
   // Cidade escolhida na criação; null = todas as cidades.
   cidade        String?
   // Máximo de destinatários escolhidos na criação (1–5000); null = sem limite.

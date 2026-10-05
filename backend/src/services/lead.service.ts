@@ -75,6 +75,7 @@ interface LeadFilters {
   statusSite?: string[]
   status?: string
   cidade?: string
+  estado?: string // UF (ex.: 'SC')
   responsavel?: string // 'Max' | 'Jean' | 'nenhum' (sem responsável)
   avaliacaoMin?: number
   numAvaliacoesMin?: number
@@ -86,14 +87,25 @@ interface LeadFilters {
 }
 
 // Cidades distintas que têm lead (de um nicho ou de todos) — alimenta os filtros por cidade.
-export async function listCidades(nichoId?: string) {
+export async function listCidades(nichoId?: string, estado?: string) {
   const rows = await prisma.prospect.findMany({
-    where: { city: { not: null }, ...(nichoId ? { nichoId } : {}) },
+    where: { city: { not: null }, ...(nichoId ? { nichoId } : {}), ...(estado ? { state: estado } : {}) },
     select: { city: true },
     distinct: ['city'],
     orderBy: { city: 'asc' },
   })
   return rows.map((r) => r.city as string)
+}
+
+// Estados (UF) distintos que têm lead (de um nicho ou de todos) — alimenta os filtros por estado.
+export async function listEstados(nichoId?: string) {
+  const rows = await prisma.prospect.findMany({
+    where: { state: { not: null }, ...(nichoId ? { nichoId } : {}) },
+    select: { state: true },
+    distinct: ['state'],
+    orderBy: { state: 'asc' },
+  })
+  return rows.map((r) => r.state as string)
 }
 
 // Ordem padrão da tabela de Prospecção e da Campanha: maior leadScore primeiro.
@@ -111,6 +123,7 @@ export async function listLeads(filters: LeadFilters) {
       ...(filters.statusSite ? { statusSite: { in: filters.statusSite } } : {}),
       status: filters.status,
       city: filters.cidade,
+      state: filters.estado,
       ...(filters.somenteCelular ? { phoneMobile: true } : {}),
       ...(filters.decisao ? { OR: filters.decisao.map((d) => (d === 'SEM_DECISAO' ? { websiteStatus: null } : { websiteStatus: d })) } : {}),
       ...(filters.andamento ? { AND: [{ OR: filters.andamento.map((a) => (a === 'LEGADO' ? { investigationState: null } : { investigationState: a })) }] } : {}),

@@ -469,9 +469,9 @@ export default function PublicBookingPage() {
             <PromotionsBanner promotions={promotions} />
 
             {visibleSlots.some((s) => s.premium) && (
-              <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
+              <p className="flex items-center justify-center gap-1.5 text-xs text-center text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
                 <Flame size={13} className="text-amber-500 shrink-0" />
-                Horários com destaque dourado são <strong>horários mais desejados</strong>.
+                <span>Horários com destaque dourado são <strong>horários mais desejados</strong>.</span>
               </p>
             )}
 
@@ -697,13 +697,13 @@ export default function PublicBookingPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex gap-2">
+                    <div className="flex items-stretch gap-2">
                       <input
                         value={couponInput}
                         onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); setCouponError(null) }}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleApplyCoupon() } }}
                         placeholder="CUPOM"
-                        className="flex-1 rounded-xl px-3 py-2.5 text-base font-mono font-bold uppercase tracking-widest placeholder:font-sans placeholder:font-normal placeholder:tracking-normal focus:outline-none"
+                        className="flex-1 min-w-0 rounded-xl px-3 py-2.5 text-base font-mono font-bold uppercase tracking-widest placeholder:font-sans placeholder:font-normal placeholder:tracking-normal focus:outline-none"
                         style={{ border: '1px solid var(--lp-linha)', background: 'var(--lp-creme)', color: 'var(--lp-tinta)' }}
                       />
                       <Button

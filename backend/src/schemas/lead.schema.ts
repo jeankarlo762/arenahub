@@ -42,6 +42,7 @@ export const listLeadsQuerySchema = z.object({
   statusSite: statusSiteFilterSchema,
   status: z.enum(STATUS_CONTATO).optional(),
   cidade: z.string().trim().min(1).optional(),
+  estado: z.string().trim().length(2).transform((v) => v.toUpperCase()).optional(),
   responsavel: z.enum([...RESPONSAVEIS, 'nenhum']).optional(),
   // Filtros de avaliação do Google: nota mínima e faixa de nº de avaliações.
   avaliacaoMin: z.coerce.number().min(0).max(5).optional(),
@@ -65,6 +66,7 @@ export const deleteLeadsSchema = z.object({
 
 export const listCidadesQuerySchema = z.object({
   nichoId: z.string().min(1).optional(),
+  estado: z.string().trim().length(2).transform((v) => v.toUpperCase()).optional(),
 })
 
 export const exportLeadsQuerySchema = listLeadsQuerySchema.extend({

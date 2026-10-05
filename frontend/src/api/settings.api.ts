@@ -6,6 +6,11 @@ export interface PaymentFee {
   feePercent: number
 }
 
+// RESET SYSTEM: apaga todas as informações da arena. `confirm` precisa ser "RESETAR".
+export async function resetSystem(): Promise<void> {
+  await api.post('/settings/reset-system', { confirm: 'RESETAR' })
+}
+
 export async function getPaymentFees(): Promise<PaymentFee[]> {
   const res = await api.get<PaymentFee[]>('/settings/payment-fees')
   return res.data

@@ -1,5 +1,5 @@
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW'
-export type BookingSource = 'MANUAL' | 'PUBLIC'
+export type BookingSource = 'MANUAL' | 'PUBLIC' | 'RENTAL'
 export type PaymentMethod = 'CASH' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'PIX' | 'TRANSFER'
 export type PaymentStatus = 'PENDING' | 'PAID' | 'REFUNDED'
 
@@ -27,6 +27,8 @@ export interface Booking {
   totalPrice: number
   status: BookingStatus
   source: BookingSource
+  /** Preenchido nas ocorrências geradas a partir de um mensalista. */
+  rentalId?: string | null
   /** Reserva feita em uma faixa de horário nobre. */
   premium?: boolean
   periodLabel?: string | null

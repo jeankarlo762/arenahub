@@ -105,13 +105,14 @@ export async function createCampaign(input: CreateCampaignInput) {
       whatsapp: { not: null },
       NOT: { whatsapp: '' }, // lead sem telefone (ex.: só descoberto, aguardando o Place Details) nunca entra em campanha de WhatsApp
       ...(nicho ? { nichoId: nicho.id } : {}),
+      ...(input.estado ? { state: input.estado } : {}),
       ...(input.cidade ? { city: input.cidade } : {}),
     },
     select: { id: true, whatsapp: true, phoneE164: true, contactName: true, arenaName: true, leadScore: true, avaliacao: true, numAvaliacoes: true, websiteStatus: true, websiteConfidence: true, websiteOutcome: true, websiteValidUntil: true, classifierVersion: true, websiteCoverage: true, investigationState: true },
   })
   if (input.publico === 'sem_site') found = found.filter((l) => eligibleForNoWebsiteCampaign(l))
   if (found.length === 0) {
-    const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.cidade ? ` em ${input.cidade}` : '')
+    const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.cidade ? ` em ${input.cidade}` : '') + (input.estado ? ` (${input.estado})` : '')
     throw Object.assign(new Error(`Nenhum lead com o status "${input.targetStatus}"${escopo}${input.publico === 'sem_site' ? ' e decisão de "sem site" confirmada' : ''} no momento`), { statusCode: 400 })
   }
 
@@ -125,6 +126,7 @@ export async function createCampaign(input: CreateCampaignInput) {
       targetStatus: input.targetStatus,
       nichoId: nicho?.id ?? null,
       nichoNome: nicho?.nome ?? null,
+      estado: input.estado ?? null,
       cidade: input.cidade ?? null,
       limite: input.limite > 0 ? input.limite : null,
       publico: input.publico,

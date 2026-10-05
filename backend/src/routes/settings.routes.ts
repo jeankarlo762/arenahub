@@ -24,6 +24,9 @@ export async function settingsRoutes(app: FastifyInstance) {
   app.delete('/shifts/:key', admin, settingsController.deleteShift as RouteHandlerMethod)
 
   // Configurações Gerais: liga/desliga funções específicas por módulo
+  // Apaga todas as informações da arena (Configurações > Geral > Resetar sistema)
+  app.post('/reset-system', admin, settingsController.resetSystem as RouteHandlerMethod)
+
   app.get('/feature-flags', settingsController.getFeatureFlags)
   app.put('/feature-flags', admin, settingsController.setFeatureFlags as RouteHandlerMethod)
 

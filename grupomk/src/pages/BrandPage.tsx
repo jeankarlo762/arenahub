@@ -141,7 +141,7 @@ export default function BrandPage({ slug }: { slug: string }) {
               style={{ background: brand.accent, color: brand.ctaText, outlineColor: brand.accent }}
             >
               <MessageCircle size={18} />
-              Falar com a gente
+              Falar com especialista
             </a>
           </AnimatedSection>
         </div>

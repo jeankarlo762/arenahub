@@ -19,6 +19,7 @@ export interface Campaign {
   targetStatus: StatusContato
   nichoId: string | null
   nichoNome: string | null
+  estado: string | null
   cidade: string | null
   limite: number | null
   delayMinSec: number
@@ -80,6 +81,7 @@ export async function createCampaign(data: {
   messages: string[]
   targetStatus: StatusContato
   nichoId?: string | null
+  estado?: string | null
   cidade?: string | null
   limite: number
   delaySec: number

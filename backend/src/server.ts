@@ -1,3 +1,4 @@
+import './config/timezone'
 import 'dotenv/config'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
@@ -13,6 +14,7 @@ import { remapLegacyStatusSite } from './services/status-site-legacy.service'
 import { startReminderScheduler } from './services/reminder.service'
 import { startTenantExpiryScheduler } from './services/tenant-expiry.service'
 import { startInvestigationWorker, stopInvestigationWorker } from './services/site-classify-queue.service'
+import { startRentalBookingScheduler } from './services/rental-booking.service'
 
 // bodyLimit raised to 8MB so base64 image payloads (player/team photos) fit.
 // trustProxy: 1 — confia apenas no primeiro proxy (a borda do Railway) para
@@ -72,6 +74,7 @@ async function start() {
     startReminderScheduler()
     startTenantExpiryScheduler()
     startInvestigationWorker() // fila persistente da investigação de site (claim com lease; retoma jobs interrompidos)
+    startRentalBookingScheduler()
   } catch (err) {
     app.log.error(err)
     await prisma.$disconnect()

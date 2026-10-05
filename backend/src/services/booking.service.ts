@@ -2,7 +2,7 @@ import { prisma } from '../config/database'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { resolveBookingPricing, TimePeriodDTO } from './time-period.service'
-import { getShiftsForCourt, getBufferForTime } from './shift.service'
+import { getShiftsForCourt } from './shift.service'
 import { notifyNewBookingEmail } from './email.service'
 import { findOrCreateClientByPhone } from './client.service'
 import { hasBlockingRentalConflict } from './rental.service'
@@ -172,11 +172,12 @@ export async function createBooking(input: CreateBookingInput) {
         select: { startTime: true, endTime: true },
       })
 
-      // O intervalo do TURNO de cada reserva existente (não do novo horário)
-      // estende a janela ocupada dela.
+      // Aqui o operador está agendando: o intervalo entre reservas do turno só
+      // vale pro link público (que esconde o horário colado) — pra quem opera,
+      // 19h–20h seguido de 20h–21h é permitido, só sobreposição real conflita.
       const shifts = await getShiftsForCourt(court.tenantId, court.enabledShiftKeys)
       const hasConflict = conflicts.some((b) =>
-        timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)),
+        timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime),
       )
 
       if (hasConflict) {
@@ -234,6 +235,18 @@ export async function createBooking(input: CreateBookingInput) {
 export async function updateBooking(id: string, input: UpdateBookingInput) {
   const existing = await getBooking(id)
 
+  // Ocorrência de mensalista: quadra/data/horário/valor vêm do cadastro do mensalista.
+  if (
+    existing.source === 'RENTAL' && existing.rentalId &&
+    (input.courtId !== undefined || input.date !== undefined || input.startTime !== undefined ||
+      input.endTime !== undefined || input.totalPrice !== undefined)
+  ) {
+    throw Object.assign(
+      new Error('Este agendamento vem de um mensalista: altere no cadastro do mensalista ou cancele só esta data'),
+      { statusCode: 409 },
+    )
+  }
+
   try {
     return await prisma.$transaction(async (tx) => {
       let premiumUpdate: { premium: boolean; periodLabel: string | null } | undefined
@@ -278,7 +291,7 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
 
         // O intervalo do TURNO de cada reserva existente estende a janela
         // ocupada dela (não o do novo horário sendo checado).
-        if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime))))
+        if (conflicts.some((b) => timesOverlap(startTime, endTime, b.startTime, b.endTime)))
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
 
         // Mudou quadra/data/horário: a marcação de horário nobre é recalculada
@@ -332,9 +345,7 @@ export async function updateBookingStatus(id: string, status: string) {
           },
           select: { startTime: true, endTime: true },
         })
-        const court = await tx.court.findUnique({ where: { id: booking.courtId } })
-        const shifts = await getShiftsForCourt(court?.tenantId, court?.enabledShiftKeys ?? '[]')
-        if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime, getBufferForTime(shifts, b.startTime)))) {
+        if (conflicts.some((b) => timesOverlap(booking.startTime, booking.endTime, b.startTime, b.endTime))) {
           throw Object.assign(new Error('Horário já está ocupado'), { statusCode: 409 })
         }
       }
@@ -351,6 +362,13 @@ export async function updateBookingStatus(id: string, status: string) {
 
 export async function createPayment(bookingId: string, input: CreatePaymentInput) {
   const booking = await getBooking(bookingId)
+
+  if (booking.source === 'RENTAL') {
+    throw Object.assign(
+      new Error('Agendamento de mensalista: o pagamento é registrado na mensalidade (Mensalistas)'),
+      { statusCode: 409 },
+    )
+  }
 
   if (booking.payment) {
     throw Object.assign(new Error('Pagamento já registrado para este agendamento'), { statusCode: 409 })
@@ -472,7 +490,14 @@ export async function updatePayment(bookingId: string, input: UpdatePaymentInput
 // Exclusão definitiva (restrita a admins na rota) — remove o Payment vinculado
 // primeiro porque ele tem FK obrigatória para Booking.
 export async function deleteBooking(id: string) {
-  await getBooking(id)
+  const booking = await getBooking(id)
+  // Excluir uma ocorrência viva faria a agenda recriá-la; cancelar mantém o histórico.
+  if (booking.source === 'RENTAL' && booking.rentalId) {
+    throw Object.assign(
+      new Error('Agendamento de mensalista não pode ser excluído: cancele esta data ou ajuste o mensalista'),
+      { statusCode: 409 },
+    )
+  }
   return prisma.$transaction(async (tx) => {
     await tx.payment.deleteMany({ where: { bookingId: id } })
     await tx.booking.delete({ where: { id } })

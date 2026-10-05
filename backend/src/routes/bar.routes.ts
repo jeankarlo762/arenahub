@@ -29,6 +29,7 @@ export async function barRoutes(app: FastifyInstance) {
   app.get('/orders/by-number/:number', barController.getOrderByNumber)
   app.get('/orders/:id', barController.getOrder)
   app.put('/orders/:id', barController.updateOrder)
+  app.delete<{ Params: { id: string } }>('/orders/:id', { preHandler: requireAdmin }, barController.deleteOrder)
   app.patch('/orders/:id/status', barController.updateOrderStatus)
   app.patch('/orders/:id/reopen', barController.reopenOrder)
   app.post('/orders/:id/items', barController.addItem)

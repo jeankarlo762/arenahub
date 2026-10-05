@@ -9,6 +9,7 @@ import { SHIFT_PROMO_SLOT_COUNT } from '../services/shift.service'
 import { timePeriodSchema, timePeriodIdParamSchema } from '../schemas/time-period.schema'
 import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { z } from 'zod'
+import { resetTenantData } from '../services/tenant.service'
 
 const paymentMethodParamSchema = z.object({
   method: z.enum(settingsService.PAYMENT_METHODS, { errorMap: () => ({ message: 'Método de pagamento inválido' }) }),
@@ -190,4 +191,19 @@ export async function upsertPaymentFee(
   const { method } = paymentMethodParamSchema.parse(request.params)
   const { feePercent } = feeSchema.parse(request.body)
   return reply.send(await settingsService.upsertPaymentFee(method, feePercent))
+}
+
+const resetSystemSchema = z.object({
+  confirm: z.literal('RESETAR', { errorMap: () => ({ message: 'Digite RESETAR para confirmar' }) }),
+})
+
+// RESET SYSTEM — só o admin da própria arena; exige a palavra de confirmação no corpo.
+export async function resetSystem(request: FastifyRequest, reply: FastifyReply) {
+  resetSystemSchema.parse(request.body)
+  const tenantId = request.user.tenantId
+  if (!tenantId) {
+    return reply.status(403).send({ error: true, message: 'Rota exclusiva de usuários vinculados a uma arena', code: 'FORBIDDEN' })
+  }
+  await resetTenantData(tenantId)
+  return reply.send({ ok: true })
 }
