@@ -1,10 +1,10 @@
 # Pendências pós-merge (origin/main → developer)
 
-Estado em 05/10/2026: a `developer` contém o merge da `origin/main` (22dd2ae) e os mocks corrigidos. A `main` local está igual à `developer`; **a `main` remota ainda NÃO foi atualizada**.
+Estado em 05/10/2026: a `main` remota está em 0eb935b, com o merge da `developer` (reforma da Prospecção + mudanças do Jean) e os mocks corrigidos. O deploy é manual (Jean).
 
-## Antes de qualquer push na `main` / deploy
+## Antes do deploy (feito manualmente pelo Jean)
 
-- [ ] **Confirmar no Railway se o push na `main` dispara deploy automático.** O repo tem `railway.json`, `railway.toml` e `nixpacks.toml`, mas o gatilho fica na configuração do Railway/GitHub. Se disparar, fazer os itens abaixo ANTES do push.
+- [x] **Deploy automático na `main`: RESOLVIDO.** O deploy é manual, feito pelo Jean; o push na `main` (0eb935b, 05/10/2026) não publica sozinho. As pendências abaixo continuam valendo **antes de o Jean rodar o deploy**.
 - [ ] **Configurar no Railway (Variables do serviço do backend) as variáveis novas do `backend/.env.example` ANTES do push da `main`.** Sem elas o código sobe, mas os provedores externos ficam BLOQUEADOS (o `.env.example` marca como OBRIGATÓRIO: sem teto de orçamento e sem ciclo de reset o provedor nunca opera). Copiar os valores do `.env.example` e conferir cada um no console do provedor:
   - **Obrigatórias para os provedores operarem:** `TAVILY_MONTHLY_BUDGET`, `TAVILY_DAILY_BUDGET`, `META_HOURLY_BUDGET`, `META_DAILY_BUDGET`, `GOOGLE_TEXT_SEARCH_PRO_MONTHLY_BUDGET`, `GOOGLE_TEXT_SEARCH_PRO_DAILY_BUDGET`, `GOOGLE_PLACE_DETAILS_ENTERPRISE_MONTHLY_BUDGET`, `GOOGLE_PLACE_DETAILS_ENTERPRISE_DAILY_BUDGET`, `GOOGLE_PLACES_QUOTA_RESET`, `TAVILY_QUOTA_RESET`, `META_QUOTA_RESET`.
   - **Demais (têm default no código, definir se quiser outro valor):** `API_QUOTA_SAFETY_PERCENT`, `API_QUOTA_ALLOW_ABOVE_DOCUMENTED_CAP`, `TAVILY_EXTERNAL_RESERVED`, `GOOGLE_PLACES_QUOTA_TZ`, `TAVILY_QUOTA_TZ`, `GOOGLE_PLACES_QUOTA_SHARED`, `TAVILY_QUOTA_SHARED`, `GOOGLE_EVIDENCE_TTL_HOURS`, `MAX_INTERNAL_PAGES_PER_CANDIDATE`, `MAX_GOOGLE_PAGES_PER_QUERY`, `GOOGLE_TEXT_SEARCH_PRO_MAX_CALLS_PER_RUN`, `GOOGLE_PLACE_DETAILS_ENTERPRISE_MAX_CALLS_PER_RUN`, `GOOGLE_DETAILS_ENRICH_MAX_PER_REQUEST`, `GOOGLE_TEXT_SEARCH_PRO_EXTERNAL_RESERVED`, `GOOGLE_PLACE_DETAILS_ENTERPRISE_EXTERNAL_RESERVED`.
