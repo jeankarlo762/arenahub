@@ -340,6 +340,7 @@ export default function ProspeccaoPage() {
     const params = new URLSearchParams()
     params.set('leads', [...selected].slice(0, 50).join(','))
     if (activeId) params.set('nichoId', activeId)
+    if (filters.estado) params.set('estado', filters.estado)
     if (filters.cidade) params.set('cidade', filters.cidade)
     if (filters.contato) params.set('status', filters.contato)
     navigate(`/superadmin/comercial/campanha?${params.toString()}`)
@@ -389,6 +390,7 @@ export default function ProspeccaoPage() {
         statusSite: siteFilter.length < SITE_OPTIONS.length ? siteFilter : undefined,
         status: filters.contato || undefined,
         cidade: filters.cidade || undefined,
+        estado: filters.estado || undefined,
         avaliacaoMin: filters.notaMin !== '' ? Number(filters.notaMin) : undefined,
         numAvaliacoesMin: filters.avalMin !== '' ? Number(filters.avalMin) : undefined,
         numAvaliacoesMax: filters.avalMax !== '' ? Number(filters.avalMax) : undefined,
@@ -403,15 +405,21 @@ export default function ProspeccaoPage() {
     }
   }
 
-  const cidadesDisponiveis = useMemo(
-    () => [...new Set(leads.map((l) => l.city).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+  const estadosDisponiveis = useMemo(
+    () => [...new Set(leads.map((l) => l.state).filter((s): s is string => !!s))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
     [leads],
+  )
+
+  // Com um estado escolhido, a lista de cidades mostra só as dele.
+  const cidadesDisponiveis = useMemo(
+    () => [...new Set(leads.filter((l) => !filters.estado || l.state === filters.estado).map((l) => l.city).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [leads, filters.estado],
   )
 
   // Filtros secundários (tudo menos a presença digital): base dos contadores dos chips.
   const baseFiltered = useMemo(
     () => leads.filter((l) =>
-      (!filters.contato || l.status === filters.contato) && (!filters.cidade || l.city === filters.cidade) &&
+      (!filters.contato || l.status === filters.contato) && (!filters.estado || l.state === filters.estado) && (!filters.cidade || l.city === filters.cidade) &&
       (!filters.responsavel || (filters.responsavel === 'nenhum' ? !l.responsavel : l.responsavel === filters.responsavel)) &&
       (!filters.soCelular || l.phoneMobile === true) &&
       (!filters.semSiteNenhum || !(l.foundWebsite && !l.foundWebsiteVerificar && l.foundSiteStatus === 'ok')) &&
@@ -619,6 +627,7 @@ export default function ProspeccaoPage() {
               total={leads.length}
               filters={filters}
               onFilters={setFilters}
+              estados={estadosDisponiveis}
               cidades={cidadesDisponiveis}
               shown={filtered.length}
               pageSize={pageSize}

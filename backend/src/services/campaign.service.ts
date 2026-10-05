@@ -102,12 +102,13 @@ export async function createCampaign(input: CreateCampaignInput) {
       status: input.targetStatus,
       whatsapp: { not: null },
       ...(nicho ? { nichoId: nicho.id } : {}),
+      ...(input.estado ? { state: input.estado } : {}),
       ...(input.cidade ? { city: input.cidade } : {}),
     },
     select: { id: true, whatsapp: true, phoneE164: true, contactName: true, arenaName: true, leadScore: true, avaliacao: true, numAvaliacoes: true },
   })
   if (found.length === 0) {
-    const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.cidade ? ` em ${input.cidade}` : '')
+    const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.cidade ? ` em ${input.cidade}` : '') + (input.estado ? ` (${input.estado})` : '')
     throw Object.assign(new Error(`Nenhum lead com o status "${input.targetStatus}"${escopo} no momento`), { statusCode: 400 })
   }
 
@@ -121,6 +122,7 @@ export async function createCampaign(input: CreateCampaignInput) {
       targetStatus: input.targetStatus,
       nichoId: nicho?.id ?? null,
       nichoNome: nicho?.nome ?? null,
+      estado: input.estado ?? null,
       cidade: input.cidade ?? null,
       limite: input.limite > 0 ? input.limite : null,
       // Delay único: as colunas min/max continuam no banco (campanhas antigas usam

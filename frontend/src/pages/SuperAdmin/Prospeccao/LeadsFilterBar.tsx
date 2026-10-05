@@ -12,6 +12,7 @@ const ghostOff = 'border-border text-fg-muted hover:bg-surface-hover hover:text-
 
 function activeFilterChips(f: Filters): { key: keyof Filters; label: string }[] {
   const out: { key: keyof Filters; label: string }[] = []
+  if (f.estado) out.push({ key: 'estado', label: f.estado })
   if (f.cidade) out.push({ key: 'cidade', label: f.cidade })
   if (f.contato) out.push({ key: 'contato', label: CONTATO_LABEL[f.contato] })
   if (f.responsavel) out.push({ key: 'responsavel', label: f.responsavel === 'nenhum' ? 'Sem responsável' : f.responsavel })
@@ -24,7 +25,7 @@ function activeFilterChips(f: Filters): { key: keyof Filters; label: string }[] 
 }
 
 export function LeadsFilterBar({
-  siteFilter, onSiteFilter, counts, total, filters, onFilters, cidades, shown, pageSize, onPageSize,
+  siteFilter, onSiteFilter, counts, total, filters, onFilters, estados, cidades, shown, pageSize, onPageSize,
 }: {
   siteFilter: StatusSite[]
   onSiteFilter: (next: StatusSite[]) => void
@@ -32,6 +33,7 @@ export function LeadsFilterBar({
   total: number
   filters: Filters
   onFilters: (next: Filters) => void
+  estados: string[]
   cidades: string[]
   shown: number
   pageSize: number
@@ -91,6 +93,12 @@ export function LeadsFilterBar({
           </button>
           {open && (
             <div className="absolute left-0 z-30 mt-1.5 w-72 rounded-xl border border-border bg-surface shadow-lg p-4 flex flex-col gap-3">
+              <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Estado
+                <select value={filters.estado} onChange={(e) => set('estado', e.target.value)} className={selectClass}>
+                  <option value="">Todos os estados</option>
+                  {estados.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+                </select>
+              </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Cidade
                 <select value={filters.cidade} onChange={(e) => set('cidade', e.target.value)} className={selectClass}>
                   <option value="">Todas as cidades</option>

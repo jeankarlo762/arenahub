@@ -1077,6 +1077,8 @@ model Campaign {
   nicho         Nicho?              @relation(fields: [nichoId], references: [id], onDelete: SetNull)
   // Snapshot do nome do nicho na criação: o rótulo sobrevive à exclusão da aba.
   nichoNome     String?
+  // Estado (UF) escolhido na criação; null = todos os estados.
+  estado        String?
   // Cidade escolhida na criação; null = todas as cidades.
   cidade        String?
   // Máximo de destinatários escolhidos na criação (1–5000); null = sem limite.

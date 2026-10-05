@@ -127,6 +127,7 @@ export const menuClass = 'absolute z-30 mt-1.5 min-w-[11rem] rounded-xl border b
 export const menuItemClass = 'flex w-full items-center gap-2 px-3 py-2 text-sm text-left text-fg hover:bg-surface-hover disabled:opacity-40'
 
 export interface Filters {
+  estado: string
   cidade: string
   contato: StatusContato | ''
   responsavel: Responsavel | 'nenhum' | ''
@@ -136,7 +137,7 @@ export interface Filters {
   soCelular: boolean
   semSiteNenhum: boolean
 }
-export const EMPTY_FILTERS: Filters = { cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false, semSiteNenhum: false }
+export const EMPTY_FILTERS: Filters = { estado: '', cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false, semSiteNenhum: false }
 
 // Selo de leads com o mesmo telefone (provável mesmo dono); os outros nomes ficam no tooltip.
 export function OwnerGroupBadge({ lead, className }: { lead: Lead; className?: string }) {
