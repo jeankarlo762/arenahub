@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
     nicho: { findUnique: vi.fn() },
     buscaLog: { create: vi.fn() },
     prospect: { findMany: vi.fn(), createMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    leadEvidence: { findMany: vi.fn().mockResolvedValue([]) }, // selectLeadsForDetails consulta a evidência vigente do Google
   },
   searchPlaces: vi.fn(),
 }))
@@ -36,7 +37,7 @@ describe('buscarLeads: dedupe só por placeId; mesmo telefone é salvo e agrupad
       place('p3', '48988880000'), // mesmo telefone do p2, outro placeId
     ])
     mocks.prisma.prospect.findMany.mockImplementation(async (args: { where?: { placeId?: { in?: string[] } } }) =>
-      args.where?.placeId ? [{ id: 'l1', placeId: 'p1', website: null }] : [])
+      args.where?.placeId ? [{ id: 'l1', placeId: 'p1', website: null, arenaName: 'Pousada', address: null, primaryType: null, city: null, state: null, createdAt: new Date(0) }] : [])
     mocks.prisma.prospect.createMany.mockImplementation(async ({ data }: { data: unknown[] }) => ({ count: data.length }))
 
     const r = await buscarLeads('n1', 'Laguna - SC')
@@ -59,7 +60,7 @@ describe('buscarLeads: placeId existente atualiza os campos do Google', () => {
     mocks.prisma.nicho.findUnique.mockResolvedValue({ id: 'n1', nome: 'Pousada' })
     mocks.searchPlaces.mockResolvedValue([place])
     mocks.prisma.prospect.findMany.mockImplementation(async (args: { where?: { placeId?: unknown } }) =>
-      args.where?.placeId ? [{ id: 'lead1', placeId: 'p1', website: existingWebsite }] : [])
+      args.where?.placeId ? [{ id: 'lead1', placeId: 'p1', website: existingWebsite, arenaName: 'Pousada', address: null, primaryType: null, city: null, state: null, createdAt: new Date(0) }] : [])
     mocks.prisma.prospect.createMany.mockResolvedValue({ count: 0 })
     return buscarLeads('n1', 'Laguna - SC')
   }
@@ -102,7 +103,7 @@ describe('buscarLeads: placeId existente atualiza os campos do Google', () => {
     mocks.prisma.nicho.findUnique.mockResolvedValue({ id: 'n1', nome: 'Pousada' })
     mocks.searchPlaces.mockResolvedValue([{ ...place, website: null }])
     mocks.prisma.prospect.findMany.mockImplementation(async (args: { where?: { placeId?: unknown } }) =>
-      args.where?.placeId ? [{ id: 'lead1', placeId: 'p1', website: 'https://pousadasol.com.br' }] : [])
+      args.where?.placeId ? [{ id: 'lead1', placeId: 'p1', website: 'https://pousadasol.com.br', arenaName: 'Pousada', address: null, primaryType: null, city: null, state: null, createdAt: new Date(0) }] : [])
     mocks.prisma.prospect.createMany.mockResolvedValue({ count: 0 })
     await buscarLeads('n1', 'Laguna - SC')
     const data = mocks.prisma.prospect.update.mock.calls[0][0].data
