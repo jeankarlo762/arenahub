@@ -5,7 +5,7 @@ import { parse as parseCsv } from 'csv-parse/sync'
 import { authenticate, requireSuperAdmin } from '../middlewares/auth'
 import * as leadService from '../services/lead.service'
 import {
-  createNichoSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadSchema, importLeadsSchema, exportLeadsQuerySchema, listCidadesQuerySchema, deleteLeadsSchema,
+  createNichoSchema, updateNichoTermosSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadSchema, importLeadsSchema, exportLeadsQuerySchema, listCidadesQuerySchema, deleteLeadsSchema,
   bulkStatusSchema, bulkResponsavelSchema, buscasRecentesQuerySchema, enriquecerSchema,
 } from '../schemas/lead.schema'
 
@@ -99,8 +99,14 @@ export async function nichoRoutes(app: FastifyInstance) {
   })
 
   app.post('/', async (req: FastifyRequest, reply: FastifyReply) => {
-    const { nome } = createNichoSchema.parse(req.body)
-    return reply.status(201).send(await leadService.createNicho(nome))
+    const { nome, termosBusca } = createNichoSchema.parse(req.body)
+    return reply.status(201).send(await leadService.createNicho(nome, termosBusca))
+  })
+
+  // Aliases de busca do nicho (ex.: "quadra de beach tennis" para "arenas esportivas").
+  app.put<{ Params: { id: string } }>('/:id/termos', async (req, reply: FastifyReply) => {
+    const { termosBusca } = updateNichoTermosSchema.parse(req.body)
+    return reply.send(await leadService.updateNichoTermos(req.params.id, termosBusca))
   })
 
   app.delete<{ Params: { id: string } }>('/:id', async (req, reply: FastifyReply) => {
@@ -152,6 +158,22 @@ export async function leadRoutes(app: FastifyInstance) {
     return reply.send(await leadService.getQuota())
   })
 
+  // Consumo das APIs externas vs. orçamento interno (Google/Tavily/Meta) + chamadas poupadas.
+  app.get('/consumo', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await leadService.getConsumo())
+  })
+
+  // Contadores: decisão (HAS_WEBSITE...) e andamento (aguardando cota, revisão manual...) são eixos separados.
+  app.get('/resumo', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { nichoId } = listCidadesQuerySchema.parse(req.query)
+    return reply.send(await leadService.getResumoInvestigacao(nichoId))
+  })
+
+  // Credencial corrigida: retoma a integração pausada (auth inválida) e acorda os leads que esperavam.
+  app.post<{ Params: { provider: string } }>('/integracoes/:provider/retomar', async (req, reply: FastifyReply) => {
+    return reply.send(await leadService.retomarIntegracao(req.params.provider))
+  })
+
   // Buscas nicho+cidade dos últimos 7 dias — o frontend usa pra avisar antes de repetir.
   app.get('/buscas-recentes', async (req: FastifyRequest, reply: FastifyReply) => {
     const { nichoId, cidades } = buscasRecentesQuerySchema.parse(req.query)
@@ -183,8 +205,8 @@ export async function leadRoutes(app: FastifyInstance) {
 
   // Botão "Enriquecer" da aba: busca web (Tavily) + health check + score em background.
   app.post('/enriquecer', async (req: FastifyRequest, reply: FastifyReply) => {
-    const { nichoId } = enriquecerSchema.parse(req.body)
-    return reply.status(202).send(await leadService.enriquecerNicho(nichoId))
+    const { nichoId, limite, ids } = enriquecerSchema.parse(req.body)
+    return reply.status(202).send(await leadService.enriquecerNicho(nichoId, { limite, ids }))
   })
 
   // Parse de planilha (.csv/.xlsx) pra prévia — nada é persistido aqui.

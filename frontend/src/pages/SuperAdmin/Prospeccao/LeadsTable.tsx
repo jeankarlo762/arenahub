@@ -4,7 +4,7 @@ import { StickyNote, Phone, MoreHorizontal, RefreshCw, MapPin, Trash2, ChevronDo
 import { cn } from '../../../utils/cn'
 import type { Lead, StatusContato, Responsavel } from '../../../api/lead.api'
 import {
-  SitePill, CONTATO_LABEL, CONTATO_COLOR, CONTATO_OPTIONS, RESPONSAVEL_OPTIONS,
+  ClassificationPill, CONTATO_LABEL, CONTATO_COLOR, CONTATO_OPTIONS, RESPONSAVEL_OPTIONS,
   menuClass, menuItemClass, leadLinks, SiteExtras, OwnerGroupBadge, whatsappDigits, isMobilePhone, countryFlag, useClickOutside,
 } from './shared'
 
@@ -261,7 +261,7 @@ export function LeadsTable({
                 <td className="px-4" onClick={stop}><ContactCell lead={l} /></td>
                 <td className="px-4">
                   <div className="flex items-center gap-1 whitespace-nowrap">
-                    <SitePill status={l.statusSite} reason={l.siteCheckReason} />
+                    <ClassificationPill lead={l} />
                     <button type="button" onClick={(e) => { stop(e); h.onReverificar(l) }} aria-label={`Reverificar ${l.arenaName}`}
                       title={l.verificadoEm ? `Verificado em ${new Date(l.verificadoEm).toLocaleDateString('pt-BR')}. Reverificar` : 'Ainda não verificado. Reverificar'}
                       className="p-1 rounded text-fg-muted hover:text-fg opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity">
@@ -285,11 +285,11 @@ export function LeadsTable({
             <div className="flex items-start gap-3">
               <span onClick={stop}><input type="checkbox" checked={selected.has(l.id)} onChange={() => onToggle(l.id)} aria-label={`Selecionar ${l.arenaName}`} className={cn(checkbox, 'mt-1')} /></span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-fg truncate">{l.arenaName}</p>
+                <p className="text-sm font-medium text-fg truncate" title={l.arenaName}>{l.arenaName}</p>
                 <p className="text-xs text-fg-muted truncate tabular-nums">{subtitle(l)}</p>
                 <OwnerGroupBadge lead={l} className="mt-0.5" />
               </div>
-              <div className="flex flex-col items-end gap-1"><SitePill status={l.statusSite} reason={l.siteCheckReason} /><SiteExtras lead={l} className="items-end" /></div>
+              <div className="flex flex-col items-end gap-1 shrink-0 max-w-[45%] min-w-0 [&_*]:max-w-full"><ClassificationPill lead={l} /><SiteExtras lead={l} className="items-end" /></div>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2" onClick={stop}>
               <ContactCell lead={l} />

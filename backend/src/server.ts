@@ -12,6 +12,7 @@ import { initSeedIfNeeded } from './seed'
 import { remapLegacyStatusSite } from './services/status-site-legacy.service'
 import { startReminderScheduler } from './services/reminder.service'
 import { startTenantExpiryScheduler } from './services/tenant-expiry.service'
+import { startInvestigationWorker, stopInvestigationWorker } from './services/site-classify-queue.service'
 
 // bodyLimit raised to 8MB so base64 image payloads (player/team photos) fit.
 // trustProxy: 1 — confia apenas no primeiro proxy (a borda do Railway) para
@@ -70,6 +71,7 @@ async function start() {
     console.log(`Server running on http://localhost:${env.PORT}`)
     startReminderScheduler()
     startTenantExpiryScheduler()
+    startInvestigationWorker() // fila persistente da investigação de site (claim com lease; retoma jobs interrompidos)
   } catch (err) {
     app.log.error(err)
     await prisma.$disconnect()
@@ -83,6 +85,7 @@ process.on('SIGINT', async () => {
 })
 
 process.on('SIGTERM', async () => {
+  stopInvestigationWorker()
   await app.close()
   await prisma.$disconnect()
   process.exit(0)

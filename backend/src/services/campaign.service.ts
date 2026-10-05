@@ -1,3 +1,5 @@
+import { eligibleForNoWebsiteCampaign } from './lead-score.service'
+import { noWebsiteEligibility } from './no-website-eligibility.service'
 import { prisma } from '../config/database'
 import { CreateCampaignInput } from '../schemas/campaign.schema'
 import { compareLeads } from './lead.service'
@@ -45,7 +47,7 @@ export async function disconnectWhatsApp() {
 
 // ─── Campanhas ───────────────────────────────────────────────────────────────
 
-type RecipientCounts = { PENDING: number; SENT: number; FAILED: number; total: number }
+type RecipientCounts = { PENDING: number; SENT: number; FAILED: number; SKIPPED: number; total: number }
 
 async function countsByCampaign(campaignIds: string[]): Promise<Record<string, RecipientCounts>> {
   if (campaignIds.length === 0) return {}
@@ -55,10 +57,10 @@ async function countsByCampaign(campaignIds: string[]): Promise<Record<string, R
     _count: { _all: true },
   })
   const result: Record<string, RecipientCounts> = {}
-  for (const id of campaignIds) result[id] = { PENDING: 0, SENT: 0, FAILED: 0, total: 0 }
+  for (const id of campaignIds) result[id] = { PENDING: 0, SENT: 0, FAILED: 0, SKIPPED: 0, total: 0 }
   for (const row of rows) {
     const bucket = result[row.campaignId]
-    const status = row.status as 'PENDING' | 'SENT' | 'FAILED'
+    const status = row.status as 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED'
     bucket[status] = row._count._all
     bucket.total += row._count._all
   }
@@ -97,18 +99,20 @@ export async function createCampaign(input: CreateCampaignInput) {
     : null
   if (input.nichoId && !nicho) throw notFound('Nicho não encontrado')
 
-  const found = await prisma.prospect.findMany({
+  let found = await prisma.prospect.findMany({
     where: {
       status: input.targetStatus,
       whatsapp: { not: null },
+      NOT: { whatsapp: '' }, // lead sem telefone (ex.: só descoberto, aguardando o Place Details) nunca entra em campanha de WhatsApp
       ...(nicho ? { nichoId: nicho.id } : {}),
       ...(input.cidade ? { city: input.cidade } : {}),
     },
-    select: { id: true, whatsapp: true, phoneE164: true, contactName: true, arenaName: true, leadScore: true, avaliacao: true, numAvaliacoes: true },
+    select: { id: true, whatsapp: true, phoneE164: true, contactName: true, arenaName: true, leadScore: true, avaliacao: true, numAvaliacoes: true, websiteStatus: true, websiteConfidence: true, websiteOutcome: true, websiteValidUntil: true, classifierVersion: true, websiteCoverage: true, investigationState: true },
   })
+  if (input.publico === 'sem_site') found = found.filter((l) => eligibleForNoWebsiteCampaign(l))
   if (found.length === 0) {
     const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.cidade ? ` em ${input.cidade}` : '')
-    throw Object.assign(new Error(`Nenhum lead com o status "${input.targetStatus}"${escopo} no momento`), { statusCode: 400 })
+    throw Object.assign(new Error(`Nenhum lead com o status "${input.targetStatus}"${escopo}${input.publico === 'sem_site' ? ' e decisão de "sem site" confirmada' : ''} no momento`), { statusCode: 400 })
   }
 
   // Com limite, leva os primeiros N na ordem da tabela de Prospecção (melhores primeiro).
@@ -123,6 +127,7 @@ export async function createCampaign(input: CreateCampaignInput) {
       nichoNome: nicho?.nome ?? null,
       cidade: input.cidade ?? null,
       limite: input.limite > 0 ? input.limite : null,
+      publico: input.publico,
       // Delay único: as colunas min/max continuam no banco (campanhas antigas usam
       // intervalo aleatório), mas as novas gravam o mesmo valor nas duas.
       delayMinSec: input.delaySec,
@@ -154,6 +159,7 @@ export async function startCampaign(id: string) {
   if (!campaign) throw notFound('Campanha não encontrada')
   if (campaign.status === 'RUNNING') throw conflict('Campanha já está em andamento')
   if (campaign.status === 'DONE') throw conflict('Campanha já foi concluída')
+  if (campaign.publico === LEGACY_AUDIENCE) throw conflict('Campanha anterior ao controle de público: revise o público (todos ou só sem site) antes de iniciar')
 
   const otherRunning = await prisma.campaign.findFirst({ where: { status: 'RUNNING', id: { not: id } } })
   if (otherRunning) throw conflict(`Outra campanha ("${otherRunning.name}") já está em andamento — pause-a primeiro`)
@@ -164,6 +170,16 @@ export async function startCampaign(id: string) {
   const updated = await prisma.campaign.update({ where: { id }, data: { status: 'RUNNING' } })
   dispatchLoop(id).catch((err) => console.error(`[Campaign] Erro no loop de disparo (campaign=${id}):`, err))
   return updated
+}
+
+// Campanha criada antes de o público ser gravado: a intenção original é desconhecida, então o envio fica bloqueado até alguém
+// decidir explicitamente. A revisão NÃO inicia a campanha (ela continua PAUSED/DRAFT).
+export const LEGACY_AUDIENCE = 'legacy_unverified'
+export async function reviewCampaignAudience(id: string, publico: 'todos' | 'sem_site') {
+  const campaign = await prisma.campaign.findUnique({ where: { id } })
+  if (!campaign) throw notFound('Campanha não encontrada')
+  if (campaign.publico !== LEGACY_AUDIENCE) throw conflict('O público desta campanha já foi definido')
+  return prisma.campaign.update({ where: { id }, data: { publico, ...(campaign.status === 'RUNNING' ? { status: 'PAUSED' } : {}) } })
 }
 
 export async function pauseCampaign(id: string) {
@@ -183,6 +199,10 @@ async function dispatchLoop(campaignId: string): Promise<void> {
   for (;;) {
     const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } })
     if (!campaign || campaign.status !== 'RUNNING') return
+    if (campaign.publico === LEGACY_AUDIENCE) { // nunca envia com público desconhecido (inclusive no retomar do boot)
+      await prisma.campaign.update({ where: { id: campaignId }, data: { status: 'PAUSED' } })
+      return
+    }
 
     const recipient = await prisma.campaignRecipient.findFirst({
       where: { campaignId, status: 'PENDING' },
@@ -191,6 +211,20 @@ async function dispatchLoop(campaignId: string): Promise<void> {
     if (!recipient) {
       await prisma.campaign.update({ where: { id: campaignId }, data: { status: 'DONE' } })
       return
+    }
+
+    // Campanha "só sem site": a classificação pode ter perdido a validade DEPOIS da inclusão (evidência vencida, candidato novo,
+    // reinvestigação em andamento). Reavalia no momento do envio; quem perdeu a elegibilidade é ignorado COM motivo registrado,
+    // sem apagar o destinatário (histórico da campanha preservado).
+    if (campaign.publico === 'sem_site') {
+      const lead = recipient.prospectId
+        ? await prisma.prospect.findUnique({ where: { id: recipient.prospectId }, select: { websiteStatus: true, websiteConfidence: true, websiteOutcome: true, websiteValidUntil: true, classifierVersion: true, websiteCoverage: true, investigationState: true } })
+        : null
+      const verdict = lead ? noWebsiteEligibility(lead) : { eligible: false, reasons: ['LEAD_REMOVED'] as string[] }
+      if (!verdict.eligible) {
+        await prisma.campaignRecipient.update({ where: { id: recipient.id }, data: { status: 'SKIPPED', skipReason: `ELEGIBILIDADE_PERDIDA: ${verdict.reasons.join(',')}`.slice(0, 300) } })
+        continue
+      }
     }
 
     const messages: string[] = JSON.parse(campaign.messages)
@@ -223,6 +257,9 @@ async function dispatchLoop(campaignId: string): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, delaySec * 1000))
   }
 }
+
+// Só para testes: roda o loop de disparo de uma campanha até acabar.
+export const _dispatchLoopForTests = (campaignId: string): Promise<void> => dispatchLoop(campaignId)
 
 // Retoma campanhas que ficaram RUNNING no banco mas cujo loop em memória se
 // perdeu (reinício do servidor no meio do disparo) — mesmo padrão do

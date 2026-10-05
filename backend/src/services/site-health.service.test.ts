@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { checkSiteHealth } from './site-health.service'
 
+// Sem DNS real nos testes: todo host resolve para um IP público.
+vi.mock('node:dns/promises', () => ({ lookup: async () => [{ address: '93.184.216.34', family: 4 }] }))
+
 type Step = { status?: number; headers?: Record<string, string>; body?: string; error?: { code?: string; name?: string; cause?: string } }
 
 // Cada chamada ao fetch consome o próximo passo; `insecure` diferencia a requisição sem validar certificado.

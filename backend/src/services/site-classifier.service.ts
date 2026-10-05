@@ -3,6 +3,9 @@
 // Sem fallback de busca (SERP) — só o que dá pra resolver a partir do Places.
 import { classifyDomain, isBlockedDomain, isSocialHost, nameMatchesDomain } from './domain-classifier.service'
 import { classifySite, extractInstagramHandle, type SiteKind } from './site-kind.service'
+import { assertPublicHost, readTextLimited } from './safe-network'
+import { htmlToText } from './website-identity.service'
+import { extractPageFacts, type PageFacts } from './page-facts.service'
 import { checkSiteHealth, isPrivateHost, parseSiteUrl as parseUrl, type SiteHealth } from './site-health.service'
 
 export type StatusSite = SiteKind | 'fora_do_ar' | 'sem_https' | 'certificado_invalido' | 'verificar'
@@ -28,18 +31,31 @@ export interface ClassificacaoSite {
   foundSiteStatus?: SiteHealth | null
   foundSiteCheckReason?: string | null
   foundSource?: 'link_na_bio' | null
+  // Texto da página do site do Google (já baixada no health check; nada extra é buscado) — base da verificação de identidade.
+  pageText?: string
+  // Fatos da MESMA resposta do health check (reaproveitados pela identidade: nenhum 2º download).
+  pageFacts?: PageFacts
 }
 
 const REQUEST_TIMEOUT_MS = 8000
 
+// GET com redirects seguidos na mão (máx. 5), barrando host privado a cada salto (SSRF).
 async function safeFetch(url: string): Promise<Response | null> {
   try {
-    return await fetch(url, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ArenaHubBot/1.0)' },
-    })
+    let current = new URL(url)
+    for (let hop = 0; hop <= 5; hop++) {
+      if (isPrivateHost(current.hostname) || !(await assertPublicHost(current.hostname))) return null
+      const res = await fetch(current.href, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ArenaHubBot/1.0)' },
+      })
+      const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
+      if (!location) return Object.defineProperty(res, 'url', { value: current.href })
+      current = new URL(location, current)
+    }
+    return null
   } catch {
     return null
   }
@@ -86,7 +102,7 @@ async function extractLinksFromBioPage(bioUrl: string): Promise<{ links: LinksEn
   const candidatos: URL[] = []
   const res = await safeFetch(bioUrl)
   if (!res || !res.ok) return { links, candidatos }
-  const html = await res.text().catch(() => '')
+  const html = await readTextLimited(res)
   const hrefs = [...html.matchAll(/href=["']([^"']+)["']/gi)].map((m) => m[1])
   const seen = new Set<string>()
   for (const href of hrefs) {
@@ -105,12 +121,13 @@ async function validateCandidate(
   url: URL,
   leadName: string,
   leadPhone: string | null,
-): Promise<{ status: 'site_proprio' | 'fora_do_ar' | 'verificar'; siteStatus: SiteHealth; finalUrl: string; reason: string | null }> {
+): Promise<{ status: 'site_proprio' | 'fora_do_ar' | 'verificar'; siteStatus: SiteHealth; finalUrl: string; reason: string | null; pageText: string; pageFacts?: PageFacts }> {
   // Rede social/diretório nunca passa pelo health check como site próprio.
-  if (isSocialHost(url.hostname) || isBlockedDomain(url.hostname)) return { status: 'verificar', siteStatus: 'ok', finalUrl: url.href, reason: null }
+  if (isSocialHost(url.hostname) || isBlockedDomain(url.hostname)) return { status: 'verificar', siteStatus: 'ok', finalUrl: url.href, reason: null, pageText: '' }
   const health = await checkSiteHealth(url.href)
+  const pageFacts = extractPageFacts({ url: url.href, finalUrl: health.finalUrl, html: health.html, httpStatus: health.httpStatus ?? (health.html ? 200 : null), blocked: health.blocked, health: health.status })
   if (health.status === 'fora_do_ar' || health.status === 'dominio_parado') {
-    return { status: 'fora_do_ar', siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason }
+    return { status: 'fora_do_ar', siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason, pageText: '', pageFacts }
   }
   // sem_https/certificado_invalido seguem o fluxo abaixo (o site existe); o problema fica só em siteStatus/reason.
 
@@ -128,7 +145,7 @@ async function validateCandidate(
   const phoneInHtml = digitsPhone.length >= 8 && onlyDigits(health.html).includes(digitsPhone)
 
   const own = nameTokenMatch || nameInHtml || phoneInHtml
-  return { status: own ? 'site_proprio' : 'verificar', siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason }
+  return { status: own ? 'site_proprio' : 'verificar', siteStatus: health.status, finalUrl: health.finalUrl, reason: health.reason, pageText: htmlToText(health.html, 60_000), pageFacts }
 }
 
 const KIND_STATUS: Partial<Record<SiteKind, StatusSite>> = {
@@ -213,5 +230,27 @@ export async function classifyPresencaDigital(
     siteCheckReason: validated.reason,
     siteUrl: validated.status === 'fora_do_ar' ? url.href : validated.finalUrl,
     fonte: 'maps',
+    pageText: validated.pageText,
+    pageFacts: validated.pageFacts,
   }
+}
+
+// Página de link na bio (1 nível): hrefs de saída (sem CDN/assets) + @ do Instagram, com SSRF/limites do safeFetch.
+// ok=false quando a página não pôde ser lida (não prova ausência de nada).
+export async function fetchPageHrefs(pageUrl: string): Promise<{ ok: boolean; links: string[]; instagram: string | null }> {
+  const res = await safeFetch(pageUrl)
+  if (!res || !res.ok) return { ok: false, links: [], instagram: null }
+  const html = await readTextLimited(res)
+  if (!html) return { ok: false, links: [], instagram: null }
+  const links: string[] = []
+  let instagram: string | null = null
+  const seen = new Set<string>()
+  for (const m of html.matchAll(/href=["']([^"']+)["']/gi)) {
+    const url = parseUrl(m[1])
+    if (!url || isPrivateHost(url.hostname) || isAssetHost(url.hostname) || seen.has(url.href)) continue
+    seen.add(url.href)
+    if (isInstagramHost(url.hostname)) instagram ??= extractInstagramHandle(url.href)
+    else if (links.length < 40) links.push(url.href)
+  }
+  return { ok: true, links, instagram }
 }

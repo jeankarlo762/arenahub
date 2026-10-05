@@ -966,6 +966,7 @@ model BriefingResponse {
 model Nicho {
   id        String     @id @default(cuid())
   nome      String     @unique
+  termosBusca String[] @default([]) // aliases de busca no Google Places (além do próprio nome); vazio = só o nome
   createdAt DateTime   @default(now())
   leads     Prospect[]
   campaigns Campaign[]
@@ -1018,10 +1019,36 @@ model Prospect {
   foundSiteCheckReason String? // idem, do site achado via busca
   instagramManual  Boolean   @default(false) // @ informado à mão: buscas futuras não sobrescrevem
   siteManual       Boolean   @default(false) // site (foundWebsite) informado à mão: idem
+  // Decisão em camadas sobre "tem site próprio?": ausência de evidência ≠ sem site (null = ainda não classificado = UNKNOWN).
+  confirmedWebsite String?   // site que passou pela validação de identidade (google ou descoberto)
+  websiteStatus    String?   // HAS_WEBSITE | PROBABLY_NO_WEBSITE | SOCIAL_ONLY | UNKNOWN | CONFLICT
+  websiteConfidence Float?   // 0..1
+  websiteEvidence  Json?     // [{ source, type, value, confidence }] compacto, sem HTML/respostas de API
+  websiteDecidedAt DateTime?
+  websiteReason    String?   // motivo principal da decisão (código), pra UI
+  websiteCoverage  Json?     // cobertura da investigação: fontes, consultas, candidatos pendentes (heurístico, não calibrado)
+  websiteConfirmation Json?  // confirmação de site: { url, valid, source, confirmedAt, revalidatedAt, evidence[], history[] }
+  classifierVersion String?  // versão do classificador que gerou a decisão
+  websiteOutcome   String?   // FINAL | INCOMPLETE | NEEDS_REVIEW | LEGACY: situação da investigação ATUAL (a decisão antiga pode ser só histórico)
+  websiteValidUntil DateTime? // até quando as evidências que sustentam uma conclusão negativa continuam vigentes (menor validade entre elas)
+  // Andamento operacional da investigação (separado da decisão). null = lead legado, nunca enfileirado.
+  // PENDING | PROCESSING | WAITING_QUOTA | WAITING_RETRY | DONE | MANUAL_REVIEW
+  investigationState     String?
+  investigationNextAction String?  // próxima etapa: GOOGLE_URL | LINK_RESOLVE | META_BIO | TAVILY_NAME | TAVILY_PHONE | TAVILY_HANDLE | TAVILY_ADDRESS | RECOMPUTE | MANUAL_REVIEW
+  investigationAttempts  Int       @default(0)
+  investigationNextRunAt DateTime?
+  investigationWaitReason String?
+  investigationLastError String?
+  investigationLockedBy  String?
+  investigationLockedUntil DateTime?
+  investigationLockToken String?   // token único POR CLAIM: só quem o detém renova a lease, grava evidência e fecha a execução
+  investigationForceAt   DateTime? // reverificar: refaz etapas coletadas antes deste instante, mas NUNCA ignora orçamento
+  investigationPriority  Float     @default(0)
   leadScore        Float     @default(0)
   avaliacao     Float?
   numAvaliacoes Int?
   googleMapsUrl String?
+  primaryType   String?   // tipo principal do lugar (Text Search Pro): ajuda a priorizar o Place Details Enterprise
   sports        String?
   courtsInfo    String?
   currentSystem String?
@@ -1031,9 +1058,12 @@ model Prospect {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   campaignRecipients CampaignRecipient[]
+  evidences    LeadEvidence[]
 
   @@index([status])
   @@index([state])
+  @@index([investigationState, investigationNextRunAt])
+  @@index([nichoId, websiteStatus])
   @@index([nichoId, statusSite])
   @@index([ownerGroupId])
   @@index([nichoId, leadScore])
@@ -1079,6 +1109,10 @@ model Campaign {
   cidade        String?
   // Máximo de destinatários escolhidos na criação (1–5000); null = sem limite.
   limite        Int?
+  // todos | sem_site | legacy_unverified. 'sem_site' reavalia a elegibilidade de cada lead NO MOMENTO do envio.
+  // legacy_unverified = campanha anterior a esta coluna: a intenção original (todos ou só sem site) NÃO foi gravada, então ela
+  // fica BLOQUEADA (não inicia nem envia) até revisão explícita do público (POST /campaigns/:id/review-audience).
+  publico       String              @default("legacy_unverified")
   delayMinSec   Int                 @default(5)
   delayMaxSec   Int                 @default(15)
   status        String              @default("DRAFT")
@@ -1089,7 +1123,7 @@ model Campaign {
 
 // Um destinatário "congelado" no momento da criação da campanha — editar o
 // Prospect depois não muda o que já foi/será enviado nesta campanha.
-// status: PENDING | SENT | FAILED
+// status: PENDING | SENT | FAILED | SKIPPED (lead perdeu a elegibilidade depois da inclusão; motivo em skipReason)
 model CampaignRecipient {
   id          String    @id @default(cuid())
   campaignId  String
@@ -1102,6 +1136,7 @@ model CampaignRecipient {
   messageUsed String?
   sentAt      DateTime?
   error       String?
+  skipReason  String?
   createdAt   DateTime  @default(now())
 
   @@index([campaignId])
@@ -1289,4 +1324,71 @@ model LandingPageEvent {
   createdAt DateTime @default(now())
 
   @@index([tenantId, type, createdAt])
+}
+
+// Consumo das APIs externas por janela (H: hora, D: dia, M: mês; UTC). Alimenta o orçamento interno
+// (api-quota.service.ts) e a observabilidade. key = "PROVIDER|H|2026-09-30T14".
+// Evidência coletada por fonte/tipo, com timestamp próprio. A decisão é recalculável só a partir disto (sem APIs).
+// source: GOOGLE | TAVILY | META | WEBSITE | MANUAL — type: GOOGLE_RECORD | SEARCH_RESULTS | IG_BIO | PAGE_FACTS | LINK_PAGE
+model LeadEvidence {
+  id          String   @id @default(cuid())
+  prospectId  String
+  prospect    Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  source      String
+  type        String
+  key         String   // consulta normalizada, URL normalizada, @handle...
+  value       Json     // compacto: sem HTML bruto
+  outcome     String?  // CHECKED_WITH_RESULT | CHECKED_NO_RESULT | CHECKED_RESULTS_DISCARDED | CHECKED_CANDIDATES_UNEVALUABLE | ...
+  fromCache   Boolean  @default(false) // reaproveitado de cache: nunca conta como coletado agora
+  collectedAt DateTime @default(now()) // quando o dado foi realmente obtido do mundo externo
+  dependsOn   String   @default("")    // hash das entradas do lead de que depende (nome, telefone, endereço, @...)
+  version     String   @default("")    // versão do extrator/classificador
+  updatedAt   DateTime @updatedAt
+
+  @@unique([prospectId, source, type, key])
+  @@index([prospectId])
+}
+
+// Cache persistente de consultas externas: chave = provedor + operação + parâmetros normalizados + versão.
+// inFlightUntil impede duas instâncias de chamarem a mesma consulta ao mesmo tempo.
+model ApiCache {
+  key           String    @id
+  provider      String
+  operation     String
+  outcome       String?   // POSITIVE | NEGATIVE (TTLs diferentes)
+  response      Json?
+  collectedAt   DateTime?
+  expiresAt     DateTime?
+  inFlightUntil DateTime?
+  claimToken    String?   // dono do claim em andamento: worker antigo não libera nem sobrescreve o claim de outro
+  updatedAt     DateTime  @updatedAt
+
+  @@index([provider, expiresAt])
+}
+
+// Impressão digital do ciclo de reset (QUOTA_RESET/TZ/âncora) com que os contadores de ApiUsage foram gravados. Mudou a
+// configuração → o provedor fica BLOQUEADO (CONFIG_CHANGED) até reconciliação explícita do consumo; o histórico fica em history.
+model ApiQuotaConfig {
+  provider    String   @id
+  fingerprint String
+  history     Json     @default("[]")
+  updatedAt   DateTime @updatedAt
+}
+
+// Estado operacional da integração: auth inválida pausa o provedor até alguém retomar.
+model ProviderState {
+  provider  String   @id
+  status    String   @default("ACTIVE") // ACTIVE | PAUSED_AUTH
+  reason    String?
+  since     DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ApiUsage {
+  key       String   @id
+  provider  String
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@index([provider])
 }

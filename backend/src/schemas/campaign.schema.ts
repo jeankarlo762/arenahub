@@ -11,6 +11,9 @@ export const createCampaignSchema = z.object({
   nichoId: z.string().min(1).nullish(),
   // Opcional: restringe os destinatários a uma cidade; sem valor = todas as cidades.
   cidade: z.string().trim().min(1).nullish(),
+  // Público: 'sem_site' só leva leads com decisão PROBABLY_NO_WEBSITE/SOCIAL_ONLY e confiança mínima — UNKNOWN, CONFLICT
+  // e leads sem decisão NUNCA entram automaticamente.
+  publico: z.enum(['todos', 'sem_site']).default('todos'),
   // Máximo de envios da campanha (0 a 5000); 0 = sem limite.
   limite: z.number().int().min(0, 'Mínimo 0').max(5000, 'Máximo 5000').default(0),
   // Intervalo fixo entre um envio e o próximo.
@@ -18,3 +21,6 @@ export const createCampaignSchema = z.object({
 })
 
 export type CreateCampaignInput = z.infer<typeof createCampaignSchema>
+
+// Revisão explícita do público de uma campanha anterior ao controle de público.
+export const reviewAudienceSchema = z.object({ publico: z.enum(['todos', 'sem_site']) })

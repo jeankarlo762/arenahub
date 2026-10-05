@@ -10,8 +10,9 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
 import * as leadApi from '../../api/lead.api'
-import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow, Responsavel, Quota, BuscaRecente } from '../../api/lead.api'
-import { SITE_OPTIONS, SITE_FILTER_DEFAULT, EMPTY_FILTERS, ORDEM_LABEL, compareByOrdem, inputClass, selectClass, type Filters, type Ordem } from './Prospeccao/shared'
+import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow, Responsavel, Quota, BuscaRecente, DecisionFilter, ProgressFilter } from '../../api/lead.api'
+import { SITE_OPTIONS, SITE_FILTER_DEFAULT, EMPTY_FILTERS, ORDEM_LABEL, compareByOrdem, inputClass, selectClass, decisionOf, progressOf, DECISION_OPTIONS, PROGRESS_OPTIONS, type Filters, type Ordem } from './Prospeccao/shared'
+import { ConsumoPanel } from './Prospeccao/ConsumoPanel'
 import { ExportMenu } from './Prospeccao/ExportMenu'
 import { LeadsFilterBar } from './Prospeccao/LeadsFilterBar'
 import { LeadsTable } from './Prospeccao/LeadsTable'
@@ -149,9 +150,12 @@ export default function ProspeccaoPage() {
   const [cidades, setCidades] = useState('')
   const [buscando, setBuscando] = useState(false)
   const [siteFilter, setSiteFilter] = useState<StatusSite[]>(SITE_FILTER_DEFAULT)
+  const [decisionFilter, setDecisionFilter] = useState<DecisionFilter[]>([]) // vazio = todas as decisões
+  const [progressFilter, setProgressFilter] = useState<ProgressFilter[]>([]) // vazio = todos os andamentos
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [ordem, setOrdem] = useState<Ordem>('prioridade')
   const [enriquecendo, setEnriquecendo] = useState(false)
+  const [resumoBusca, setResumoBusca] = useState<{ encontrados: number; details: leadApi.DetailsResumo } | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -196,6 +200,8 @@ export default function ProspeccaoPage() {
 
   useEffect(() => {
     setSiteFilter(SITE_FILTER_DEFAULT)
+    setDecisionFilter([])
+    setProgressFilter([])
     setFilters(EMPTY_FILTERS)
     setDrawer(null)
     if (activeId) loadLeads(activeId)
@@ -252,8 +258,9 @@ export default function ProspeccaoPage() {
     setEnriquecendo(true)
     try {
       const r = await leadApi.enriquecerNicho(active.id)
+      if (r.details) setResumoBusca((prev) => ({ encontrados: prev?.encontrados ?? 0, details: r.details as leadApi.DetailsResumo }))
       toast.success(r.buscaConfigurada
-        ? `Enriquecendo ${r.enfileirados} lead(s) em segundo plano`
+        ? `Enriquecendo ${r.enfileirados} lead(s) em segundo plano${r.details ? ` · ${r.details.selecionados} priorizado(s) para telefone/site (Google Details)${r.details.aguardando ? `, ${r.details.aguardando} aguardando` : ''}` : ''}`
         : 'Reverificando sites (busca web desativada: falta TAVILY_API_KEY)')
       startPolling(active.id)
     } catch (err) {
@@ -282,6 +289,7 @@ export default function ProspeccaoPage() {
     try {
       const r = await leadApi.buscarLeads(active.id, cidades)
       toast.success(`${r.novos} novo(s) lead(s) · ${r.duplicados} já existiam (${r.atualizados} atualizado(s) com dados do Google)`)
+      setResumoBusca(r.details ? { encontrados: r.encontrados, details: r.details } : null)
       await loadLeads(active.id)
       startPolling(active.id)
     } catch (err) {
@@ -391,6 +399,8 @@ export default function ProspeccaoPage() {
         numAvaliacoesMax: filters.avalMax !== '' ? Number(filters.avalMax) : undefined,
         responsavel: filters.responsavel || undefined,
         somenteCelular: filters.soCelular || undefined,
+        decisao: decisionFilter.length ? decisionFilter : undefined,
+        andamento: progressFilter.length ? progressFilter : undefined,
       })
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao exportar')
@@ -422,9 +432,23 @@ export default function ProspeccaoPage() {
     return c
   }, [baseFiltered])
 
+  // Contadores de decisão e andamento (eixos separados), cada um respeitando o outro filtro e os filtros secundários.
+  const decisionCounts = useMemo(() => {
+    const c = Object.fromEntries(DECISION_OPTIONS.map((d) => [d, 0])) as Record<DecisionFilter, number>
+    for (const l of baseFiltered) if (siteFilter.includes(l.statusSite) && (!progressFilter.length || progressFilter.includes(progressOf(l)))) c[decisionOf(l)] += 1
+    return c
+  }, [baseFiltered, siteFilter, progressFilter])
+  const progressCounts = useMemo(() => {
+    const c = Object.fromEntries(PROGRESS_OPTIONS.map((d) => [d, 0])) as Record<ProgressFilter, number>
+    for (const l of baseFiltered) if (siteFilter.includes(l.statusSite) && (!decisionFilter.length || decisionFilter.includes(decisionOf(l)))) c[progressOf(l)] += 1
+    return c
+  }, [baseFiltered, siteFilter, decisionFilter])
+
   const filtered = useMemo(
-    () => baseFiltered.filter((l) => siteFilter.includes(l.statusSite)).sort((a, b) => compareByOrdem(ordem, a, b)),
-    [baseFiltered, siteFilter, ordem],
+    () => baseFiltered
+      .filter((l) => siteFilter.includes(l.statusSite) && (!decisionFilter.length || decisionFilter.includes(decisionOf(l))) && (!progressFilter.length || progressFilter.includes(progressOf(l))))
+      .sort((a, b) => compareByOrdem(ordem, a, b)),
+    [baseFiltered, siteFilter, decisionFilter, progressFilter, ordem],
   )
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
@@ -435,11 +459,11 @@ export default function ProspeccaoPage() {
   )
 
   // Filtro, aba ou tamanho de página novos voltam pra primeira página.
-  useEffect(() => { setPage(1) }, [siteFilter, filters, activeId, pageSize])
+  useEffect(() => { setPage(1) }, [siteFilter, decisionFilter, progressFilter, filters, activeId, pageSize])
 
   // Seleção vale só pro conjunto filtrado atual: mudar filtro ou aba limpa, pra nunca
   // excluir um lead que o usuário não está vendo.
-  useEffect(() => { setSelected(new Set()) }, [siteFilter, filters, activeId])
+  useEffect(() => { setSelected(new Set()) }, [siteFilter, decisionFilter, progressFilter, filters, activeId])
 
   const pageAllSelected = pageLeads.length > 0 && pageLeads.every((l) => selected.has(l.id))
   const allFilteredSelected = filtered.length > 0 && filtered.every((l) => selected.has(l.id))
@@ -485,7 +509,7 @@ export default function ProspeccaoPage() {
   }
 
   const drawerLead = drawer ? leads.find((l) => l.id === drawer.id) ?? null : null
-  const quotaHigh = quota ? quota.usadas >= quota.limite * 0.9 : false
+  const quotaHigh = quota?.limite ? quota.usadas >= quota.limite * 0.9 : false
 
   return (
     <SuperAdminLayout
@@ -496,9 +520,10 @@ export default function ProspeccaoPage() {
           <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
           {quota && (
             <span className={cn('hidden sm:inline-flex items-center text-xs tabular-nums mr-2', quotaHigh ? 'text-tone-red-fg' : 'text-fg-muted')}>
-              {quota.usadas.toLocaleString('pt-BR')} de {quota.limite.toLocaleString('pt-BR')} buscas este mês
+              {quota.limite != null ? `${quota.usadas.toLocaleString('pt-BR')} de ${quota.limite.toLocaleString('pt-BR')} buscas este mês` : `${quota.usadas.toLocaleString('pt-BR')} buscas este mês · orçamento não configurado`}
             </span>
           )}
+          <ConsumoPanel />
           <Button variant="ghost" className="h-9 !py-0" onClick={() => fileInputRef.current?.click()} loading={importing} disabled={!active}>
             <Upload size={15} /> Importar
           </Button>
@@ -579,19 +604,41 @@ export default function ProspeccaoPage() {
                 type="button"
                 onClick={handleEnriquecer}
                 disabled={enriquecendo || leads.length === 0}
-                title="Busca Instagram e site na web e verifica se os sites estão no ar"
+                title="Retoma o enriquecimento (Google Details) dos leads que ficaram aguardando por limite de orçamento"
                 className="inline-flex items-center justify-center gap-2 text-sm font-medium rounded-xl px-4 py-2.5 border border-border text-fg hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {enriquecendo ? <Spinner size="sm" /> : <Sparkles size={15} />} Enriquecer
+                {enriquecendo ? <Spinner size="sm" /> : <Sparkles size={15} />} Retomar enriquecimento
               </button>
               <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className={selectClass} aria-label="Ordenar por">
                 {(Object.keys(ORDEM_LABEL) as Ordem[]).map((o) => <option key={o} value={o}>Ordem: {ORDEM_LABEL[o]}</option>)}
               </select>
             </form>
 
+            {resumoBusca && (() => {
+              const d = resumoBusca.details
+              const quando = d.motivoEspera === 'SALDO'
+                ? d.retomarEm ? `Retomam quando o orçamento renovar, em ${new Date(d.retomarEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.` : 'Retomam quando o orçamento do Google Details for liberado (verifique a configuração).'
+                : 'Podem ser retomados agora em "Retomar enriquecimento".'
+              return (
+                <div role="status" className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-fg">
+                  <p>
+                    <strong>{resumoBusca.encontrados}</strong> descoberto(s) · <strong>{d.selecionados}</strong> enriquecido(s) nesta execução (telefone, site e avaliações via Google Details)
+                    {d.aguardando > 0 && <> · <strong>{d.aguardando}</strong> aguardando Details por limite de {d.motivoEspera === 'SALDO' ? 'orçamento' : 'lote da execução'}</>}
+                  </p>
+                  {d.aguardando > 0 && <p className="text-fg-muted mt-1">{quando} Sem Details, o lead fica "sem decisão" e não consome busca web nem Instagram.</p>}
+                </div>
+              )
+            })()}
+
             <LeadsFilterBar
               siteFilter={siteFilter}
               onSiteFilter={setSiteFilter}
+              decisionFilter={decisionFilter}
+              onDecisionFilter={setDecisionFilter}
+              progressFilter={progressFilter}
+              onProgressFilter={setProgressFilter}
+              decisionCounts={decisionCounts}
+              progressCounts={progressCounts}
               counts={counts}
               total={leads.length}
               filters={filters}

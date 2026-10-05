@@ -1,6 +1,7 @@
 // Health check de um site: GET parecido com navegador (timeout 15s, seguindo redirects, 1 retentativa).
 // Só é "fora_do_ar" em falha real; bloqueio a robôs (401/403/429/challenge) conta como ok.
 import { Agent } from 'undici'
+import { assertPublicHost, readTextLimited } from './safe-network'
 
 export type SiteHealth = 'ok' | 'fora_do_ar' | 'sem_https' | 'dominio_parado' | 'certificado_invalido'
 
@@ -61,7 +62,7 @@ const CERT_REASONS: Record<string, string> = {
 async function getFollowing(startUrl: URL, insecure = false): Promise<Attempt> {
   let current = startUrl
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (isPrivateHost(current.hostname)) return { ok: false, code: 'HOST_PRIVADO' }
+    if (isPrivateHost(current.hostname) || !(await assertPublicHost(current.hostname))) return { ok: false, code: 'HOST_PRIVADO' }
     let res: Response
     try {
       res = await fetch(current.href, {
@@ -76,7 +77,7 @@ async function getFollowing(startUrl: URL, insecure = false): Promise<Attempt> {
     }
     const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
     if (!location) {
-      const html = res.status === 200 ? await res.text().catch(() => '') : ''
+      const html = res.status === 200 ? await readTextLimited(res) : ''
       return { ok: true, finalUrl: current, status: res.status, headers: res.headers, html }
     }
     try {
@@ -98,7 +99,7 @@ function isChallenge(a: Extract<Attempt, { ok: true }>): boolean {
   return a.status === 503 && (cf || /just a moment|cf-chl|attention required|challenge-platform/i.test(a.html))
 }
 
-type Verdict = { status: SiteHealth | 'retry'; reason: string | null; attempt: Attempt }
+type Verdict = { status: SiteHealth | 'retry'; reason: string | null; attempt: Attempt; blocked?: boolean }
 
 function judge(a: Attempt): Verdict {
   if (!a.ok) {
@@ -107,8 +108,8 @@ function judge(a: Attempt): Verdict {
     if (RETRYABLE_CODES.has(a.code)) return { status: 'retry', reason: a.code, attempt: a }
     return { status: 'ok', reason: `não conclusivo (${a.code})`, attempt: a }
   }
-  if (a.status >= 500) return isChallenge(a) ? { status: 'ok', reason: `ok (bloqueia robôs, HTTP ${a.status})`, attempt: a } : { status: 'retry', reason: `HTTP ${a.status}`, attempt: a }
-  if (a.status === 401 || a.status === 403 || a.status === 429 || isChallenge(a)) return { status: 'ok', reason: `ok (bloqueia robôs, HTTP ${a.status})`, attempt: a }
+  if (a.status >= 500) return isChallenge(a) ? { status: 'ok', reason: `ok (bloqueia robôs, HTTP ${a.status})`, attempt: a, blocked: true } : { status: 'retry', reason: `HTTP ${a.status}`, attempt: a }
+  if (a.status === 401 || a.status === 403 || a.status === 429 || isChallenge(a)) return { status: 'ok', reason: `ok (bloqueia robôs, HTTP ${a.status})`, attempt: a, blocked: true }
   return { status: 'ok', reason: a.status >= 400 ? `site responde (HTTP ${a.status})` : null, attempt: a }
 }
 
@@ -139,7 +140,10 @@ export function parseSiteUrl(raw: string): URL | null {
   }
 }
 
-export async function checkSiteHealth(rawUrl: string): Promise<{ status: SiteHealth; finalUrl: string; html: string; reason: string | null }> {
+// httpStatus/blocked: o que a página respondeu de fato. blocked = anti-bot/401/403/429: o site EXISTE, mas o conteúdo
+// não foi lido — a identidade fica "não avaliável" (nunca contradição nem confirmação).
+export interface SiteHealthResult { status: SiteHealth; finalUrl: string; html: string; reason: string | null; httpStatus?: number | null; blocked?: boolean }
+export async function checkSiteHealth(rawUrl: string): Promise<SiteHealthResult> {
   const start = parseSiteUrl(rawUrl)
   if (!start) return { status: 'fora_do_ar', finalUrl: rawUrl, html: '', reason: 'URL inválida' }
 
@@ -149,7 +153,7 @@ export async function checkSiteHealth(rawUrl: string): Promise<{ status: SiteHea
   if (v.status === 'certificado_invalido') {
     const insecure = await getFollowing(start, true)
     if (insecure.ok && insecure.status < 500) {
-      return { status: 'certificado_invalido', finalUrl: insecure.finalUrl.href, html: insecure.html, reason: v.reason }
+      return { status: 'certificado_invalido', finalUrl: insecure.finalUrl.href, html: insecure.html, reason: v.reason, httpStatus: insecure.status }
     }
     v = { ...v, status: 'fora_do_ar', reason: `${v.reason}; site não responde nem sem validar o certificado` }
   }
@@ -159,13 +163,14 @@ export async function checkSiteHealth(rawUrl: string): Promise<{ status: SiteHea
     const http = new URL(start.href)
     http.protocol = 'http:'
     const fb = judge(await getFollowing(http))
-    if (fb.status === 'ok' && fb.attempt.ok) return { status: 'sem_https', finalUrl: fb.attempt.finalUrl.href, html: fb.attempt.html, reason: 'HTTPS indisponível, responde só em HTTP' }
+    if (fb.status === 'ok' && fb.attempt.ok) return { status: 'sem_https', finalUrl: fb.attempt.finalUrl.href, html: fb.attempt.html, reason: 'HTTPS indisponível, responde só em HTTP', httpStatus: fb.attempt.status, blocked: !!fb.blocked }
   }
   if (v.status === 'fora_do_ar' || v.status === 'retry') return { status: 'fora_do_ar', finalUrl: start.href, html: '', reason: v.reason }
   if (v.status !== 'ok' || !v.attempt.ok) return { status: v.status as SiteHealth, finalUrl: start.href, html: '', reason: v.reason }
 
-  const { finalUrl, html } = v.attempt
-  if (isParkedPage(html)) return { status: 'dominio_parado', finalUrl: finalUrl.href, html, reason: 'página de domínio à venda/parado' }
-  if (finalUrl.protocol !== 'https:') return { status: 'sem_https', finalUrl: finalUrl.href, html, reason: 'site abre em HTTP, sem HTTPS' }
-  return { status: 'ok', finalUrl: finalUrl.href, html, reason: v.reason }
+  const { finalUrl, html, status: httpStatus } = v.attempt
+  const meta = { httpStatus, blocked: !!v.blocked }
+  if (isParkedPage(html)) return { status: 'dominio_parado', finalUrl: finalUrl.href, html, reason: 'página de domínio à venda/parado', ...meta }
+  if (finalUrl.protocol !== 'https:') return { status: 'sem_https', finalUrl: finalUrl.href, html, reason: 'site abre em HTTP, sem HTTPS', ...meta }
+  return { status: 'ok', finalUrl: finalUrl.href, html, reason: v.reason, ...meta }
 }

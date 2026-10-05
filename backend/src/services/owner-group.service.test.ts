@@ -9,7 +9,7 @@ const lead = (id: string, extra = {}) => ({ id, arenaName: id, phoneE164: '+5548
 describe('owner group', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('2+ leads com o mesmo telefone recebem o mesmo ownerGroupId e o bônus no score', async () => {
+  it('2+ leads com o mesmo telefone recebem o mesmo ownerGroupId (agrupamento informativo), sem bônus de dono no score', async () => {
     mocks.prisma.prospect.findMany.mockResolvedValue([lead('a'), lead('b')])
     await syncOwnerGroups(['+5548999087963', '+5548999087963'])
     const calls = mocks.prisma.prospect.update.mock.calls.map((c) => c[0].data)
@@ -19,7 +19,7 @@ describe('owner group', () => {
     await syncOwnerGroups(['+5548999087963'])
     const solo = mocks.prisma.prospect.update.mock.calls[2][0].data
     expect(solo.ownerGroupId).toBeNull()
-    expect(calls[0].leadScore - solo.leadScore).toBe(3)
+    expect(calls[0].leadScore - solo.leadScore).toBe(0) // contato compartilhado não prova mesmo dono: não vira bônus
   })
 
   it('lead sozinho perde o grupo (ex.: vizinho removido)', async () => {

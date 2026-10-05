@@ -11,11 +11,16 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     environment: 'node',
+    setupFiles: ['./src/test-no-network.ts'],
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: 'postgresql://test:test@localhost:5432/test',
       JWT_SECRET: 'test-secret-not-used-aaaaaaaaaaaaaaaaaaaaaaaa',
       JWT_REFRESH_SECRET: 'test-refresh-secret-not-used-aaaaaaaaaaaaaaa',
+      // Ciclo de reset é obrigatório em produção (api-quota); nos testes o padrão é FIXED (os testes de ciclo sobrescrevem).
+      GOOGLE_PLACES_QUOTA_RESET: 'FIXED',
+      TAVILY_QUOTA_RESET: 'FIXED',
+      META_QUOTA_RESET: 'FIXED',
     },
   },
 })

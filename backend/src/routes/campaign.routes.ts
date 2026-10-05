@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { authenticate, requireSuperAdmin } from '../middlewares/auth'
 import * as campaignService from '../services/campaign.service'
-import { createCampaignSchema } from '../schemas/campaign.schema'
+import { createCampaignSchema, reviewAudienceSchema } from '../schemas/campaign.schema'
 
 export async function campaignRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
@@ -42,6 +42,11 @@ export async function campaignRoutes(app: FastifyInstance) {
 
   app.post<{ Params: { id: string } }>('/:id/start', async (req, reply: FastifyReply) => {
     return reply.send(await campaignService.startCampaign(req.params.id))
+  })
+
+  app.post<{ Params: { id: string } }>('/:id/review-audience', async (req, reply: FastifyReply) => {
+    const { publico } = reviewAudienceSchema.parse(req.body)
+    return reply.send(await campaignService.reviewCampaignAudience(req.params.id, publico))
   })
 
   app.post<{ Params: { id: string } }>('/:id/pause', async (req, reply: FastifyReply) => {

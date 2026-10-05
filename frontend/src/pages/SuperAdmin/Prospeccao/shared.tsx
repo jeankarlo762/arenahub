@@ -1,9 +1,10 @@
 import { useEffect, type RefObject } from 'react'
-import { Globe, Instagram, Link2, BedDouble, MessageCircle, Users } from 'lucide-react'
-import type { Lead, StatusSite, StatusContato, Responsavel } from '../../../api/lead.api'
+import { Globe, Instagram, Link2, BedDouble, MessageCircle, Users, TriangleAlert } from 'lucide-react'
+import { listDecision, LIST_DECISION_LABEL, LIST_DECISION_PILL, LIST_DECISION_DOT } from './classification'
+import type { Lead, StatusSite, StatusContato, Responsavel, InvestigationState, DecisionFilter, ProgressFilter } from '../../../api/lead.api'
 
 export const SITE_LABEL: Record<StatusSite, string> = {
-  sem_site: 'Sem site no Google',
+  sem_site: 'Sem site',
   so_instagram: 'Só Instagram',
   so_facebook: 'Só Facebook',
   link_bio: 'Só link na bio',
@@ -12,7 +13,7 @@ export const SITE_LABEL: Record<StatusSite, string> = {
   fora_do_ar: 'Site fora do ar',
   sem_https: 'Sem HTTPS',
   certificado_invalido: 'Problema no certificado',
-  verificar: 'Verificar',
+  verificar: 'Site a confirmar',
 }
 
 // Pill de presença digital. Sem site (laranja) é o lead mais quente; Site próprio (cinza) o menos interessante.
@@ -26,7 +27,7 @@ export const SITE_PILL: Record<StatusSite, string> = {
   fora_do_ar: 'bg-tone-red-solid/15 text-tone-red-fg',
   sem_https: 'bg-tone-amber-solid/15 text-tone-amber-fg',
   certificado_invalido: 'bg-tone-amber-solid/15 text-tone-amber-fg',
-  verificar: 'bg-tone-slate-solid/15 text-tone-slate-fg',
+  verificar: 'bg-tone-amber-solid/15 text-tone-amber-fg',
 }
 export const SITE_DOT: Record<StatusSite, string> = {
   sem_site: 'bg-tone-orange-solid',
@@ -38,7 +39,7 @@ export const SITE_DOT: Record<StatusSite, string> = {
   fora_do_ar: 'bg-tone-red-solid',
   sem_https: 'bg-tone-amber-solid',
   certificado_invalido: 'bg-tone-amber-solid',
-  verificar: 'bg-tone-slate-solid',
+  verificar: 'bg-tone-amber-solid',
 }
 
 // Fundo do card de métrica ativo, no tom do próprio status.
@@ -53,7 +54,7 @@ export const SITE_TINT: Record<StatusSite | 'all', string> = {
   fora_do_ar: 'bg-tone-red-solid/[0.09]',
   sem_https: 'bg-tone-amber-solid/[0.09]',
   certificado_invalido: 'bg-tone-amber-solid/[0.09]',
-  verificar: 'bg-tone-slate-solid/[0.09]',
+  verificar: 'bg-tone-amber-solid/[0.09]',
 }
 
 export function SitePill({ status, className, reason }: { status: StatusSite; className?: string; reason?: string | null }) {
@@ -65,8 +66,89 @@ export function SitePill({ status, className, reason }: { status: StatusSite; cl
   )
 }
 
+// ── Decisão × andamento ─────────────────────────────────────────────────────────────────────
+export const DECISION_LABEL: Record<DecisionFilter, string> = {
+  PROBABLY_NO_WEBSITE: 'Provavelmente sem site', SOCIAL_ONLY: 'Somente redes sociais', HAS_WEBSITE: 'Site confirmado', UNKNOWN: 'Em análise', CONFLICT: 'Revisar: conflito de site', SEM_DECISAO: 'Em análise (sem decisão)',
+}
+export const DECISION_PILL: Record<DecisionFilter, string> = {
+  PROBABLY_NO_WEBSITE: 'bg-tone-orange-solid/15 text-tone-orange-fg', SOCIAL_ONLY: 'bg-tone-purple-solid/15 text-tone-purple-fg', HAS_WEBSITE: 'bg-tone-gray-solid/15 text-fg-muted',
+  UNKNOWN: 'bg-tone-amber-solid/15 text-tone-amber-fg', CONFLICT: 'bg-tone-red-solid/15 text-tone-red-fg', SEM_DECISAO: 'bg-tone-gray-solid/10 text-fg-muted',
+}
+export const DECISION_DOT: Record<DecisionFilter, string> = {
+  PROBABLY_NO_WEBSITE: 'bg-tone-orange-solid', SOCIAL_ONLY: 'bg-tone-purple-solid', HAS_WEBSITE: 'bg-tone-gray-solid', UNKNOWN: 'bg-tone-amber-solid', CONFLICT: 'bg-tone-red-solid', SEM_DECISAO: 'bg-tone-gray-solid',
+}
+export const DECISION_OPTIONS: DecisionFilter[] = ['PROBABLY_NO_WEBSITE', 'SOCIAL_ONLY', 'UNKNOWN', 'CONFLICT', 'HAS_WEBSITE', 'SEM_DECISAO']
+
+export const PROGRESS_LABEL: Record<ProgressFilter, string> = {
+  PENDING: 'Na fila', PROCESSING: 'Processando', WAITING_QUOTA: 'Aguardando cota', WAITING_RETRY: 'Aguardando nova tentativa', DONE: 'Concluído', MANUAL_REVIEW: 'Revisão manual', LEGADO: 'Não investigado',
+}
+export const PROGRESS_PILL: Record<ProgressFilter, string> = {
+  PENDING: 'bg-tone-sky-solid/15 text-tone-sky-fg', PROCESSING: 'bg-tone-blue-solid/15 text-tone-blue-fg', WAITING_QUOTA: 'bg-tone-amber-solid/15 text-tone-amber-fg',
+  WAITING_RETRY: 'bg-tone-amber-solid/15 text-tone-amber-fg', DONE: 'bg-tone-green-solid/15 text-tone-green-fg', MANUAL_REVIEW: 'bg-tone-red-solid/15 text-tone-red-fg', LEGADO: 'bg-tone-gray-solid/10 text-fg-muted',
+}
+export const PROGRESS_OPTIONS: ProgressFilter[] = ['WAITING_QUOTA', 'WAITING_RETRY', 'MANUAL_REVIEW', 'PENDING', 'PROCESSING', 'DONE', 'LEGADO']
+
+export const decisionOf = (l: Pick<Lead, 'websiteStatus'>): DecisionFilter => l.websiteStatus ?? 'SEM_DECISAO'
+export const progressOf = (l: Pick<Lead, 'investigationState'>): ProgressFilter => l.investigationState ?? 'LEGADO'
+
+// Motivos (códigos do backend) em português. Sem mapa, mostra o código.
+const REASON_LABEL: Record<string, string> = {
+  IDENTITY_CONFIRMED: 'Site confirmado por telefone/endereço/Instagram + nome', MANUAL_CONFIRMED: 'Site informado e confirmado à mão',
+  NO_SITE_AFTER_FULL_INVESTIGATION: 'Investigação completa sem nenhum site vinculado', SOCIAL_CONFIRMED_NO_SITE: 'Rede social confirmada e nenhum site achado',
+  CANDIDATE_UNCONFIRMED: 'Há um site candidato, mas a identidade não foi confirmada', CANDIDATE_NOT_EVALUABLE: 'Site candidato não pôde ser avaliado (bloqueio, JS ou fora do ar)',
+  CANDIDATE_INCONCLUSIVE: 'Site candidato sem sinais suficientes (sem telefone/nome/endereço)', BRAND_OTHER_UNIT: 'Parece outra unidade da mesma marca — verificar',
+  PREVIOUS_CONFIRMATION_UNVERIFIED: 'Site confirmado antes, ainda não revalidado', PLAUSIBLE_CANDIDATES_INCOMPATIBLE: 'Dois sites plausíveis e incompatíveis',
+  INSUFFICIENT_EVIDENCE: 'Evidência insuficiente — investigação em andamento', INVESTIGATION_INTERRUPTED: 'Investigação interrompida (cota, erro ou bloqueio) — não é "sem site"',
+}
+export const reasonLabel = (code: string | null | undefined): string => (code ? REASON_LABEL[code] ?? code : '')
+
+const ACTION_LABEL: Record<string, string> = {
+  PAGE_CHECK: 'Ler o site candidato', LINK_RESOLVE: 'Abrir o link na bio', META_BIO: 'Ler a bio do Instagram', TAVILY_NAME: 'Buscar por nome + cidade', TAVILY_PHONE: 'Buscar pelo telefone',
+  TAVILY_HANDLE: 'Buscar pelo @', TAVILY_ADDRESS: 'Buscar pelo endereço', TAVILY_INSTAGRAM: 'Buscar o Instagram', RECOMPUTE: 'Recalcular', MANUAL_REVIEW: 'Conferir à mão',
+}
+export const actionLabel = (a: string | null | undefined): string => (a ? ACTION_LABEL[a] ?? a : '')
+
+export function DecisionPill({ lead, className }: { lead: Lead; className?: string }) {
+  const d = decisionOf(lead)
+  const conf = lead.websiteConfidence != null && lead.websiteStatus ? ` · confiança ${Math.round(lead.websiteConfidence * 100)}% (heurística)` : ''
+  return (
+    <span title={`${reasonLabel(lead.websiteReason)}${conf}`.trim() || undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${DECISION_PILL[d]} ${className ?? ''}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${DECISION_DOT[d]}`} />
+      {DECISION_LABEL[d]}
+    </span>
+  )
+}
+
+// Única classificação principal da lista: a decisão final acionável (evidências por fonte ficam na gaveta).
+export function ClassificationPill({ lead, className }: { lead: Lead; className?: string }) {
+  const k = listDecision(lead)
+  const conf = lead.websiteConfidence != null && lead.websiteStatus ? ` · confiança ${Math.round(lead.websiteConfidence * 100)}% (heurística)` : ''
+  const when = lead.investigationNextRunAt && (lead.investigationState === 'WAITING_QUOTA' || lead.investigationState === 'WAITING_RETRY') ? ` · volta em ${new Date(lead.investigationNextRunAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''
+  const why = [lead.investigationWaitReason, lead.investigationNextAction ? `Próxima ação: ${actionLabel(lead.investigationNextAction)}` : ''].filter(Boolean).join(' — ')
+  const title = [`${reasonLabel(lead.websiteReason)}${conf}${when}`.trim(), k === 'IN_ANALYSIS' ? why : ''].filter(Boolean).join(' — ') || undefined
+  return (
+    <span title={title} data-decision={k} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${LIST_DECISION_PILL[k]} ${className ?? ''}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${LIST_DECISION_DOT[k]}`} />
+      {LIST_DECISION_LABEL[k]}
+    </span>
+  )
+}
+
+// Andamento: aguardando cota ≠ revisão manual ≠ concluído. Concluído e legado ficam discretos.
+export function ProgressBadge({ lead, className }: { lead: Lead; className?: string }) {
+  const st = lead.investigationState as InvestigationState | null
+  if (!st || st === 'DONE') return null
+  const when = lead.investigationNextRunAt && (st === 'WAITING_QUOTA' || st === 'WAITING_RETRY') ? ` · volta em ${new Date(lead.investigationNextRunAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''
+  const why = [lead.investigationWaitReason, lead.investigationNextAction ? `Próxima ação: ${actionLabel(lead.investigationNextAction)}` : ''].filter(Boolean).join(' — ')
+  return (
+    <span title={why || undefined} className={`inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-medium rounded-full px-2 py-0.5 ${PROGRESS_PILL[st]} ${className ?? ''}`}>
+      {PROGRESS_LABEL[st]}{when}
+    </span>
+  )
+}
+
 export const SITE_OPTIONS: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https', 'certificado_invalido', 'verificar', 'site_proprio']
-export const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https', 'certificado_invalido']
+export const SITE_FILTER_DEFAULT: StatusSite[] = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'fora_do_ar', 'sem_https', 'certificado_invalido', 'verificar']
 
 export type Ordem = 'prioridade' | 'nota' | 'avaliacoes' | 'nome'
 export const ORDEM_LABEL: Record<Ordem, string> = { prioridade: 'Prioridade', nota: 'Nota', avaliacoes: 'Avaliações', nome: 'Nome' }
@@ -189,6 +271,15 @@ export function useClickOutside(ref: RefObject<HTMLElement | null>, onOutside: (
   }, [ref, onOutside, active])
 }
 
+const nfmt = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
+export function instagramStats(lead: Pick<Lead, 'instagramFollowers' | 'instagramMediaCount'>): string | null {
+  const parts = [
+    lead.instagramFollowers != null ? `${nfmt.format(lead.instagramFollowers)} seg.` : null,
+    lead.instagramMediaCount != null ? `${nfmt.format(lead.instagramMediaCount)} posts` : null,
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : null
+}
+
 // @ do Instagram (clicável) e site achado via busca/link na bio, sob a pill de presença digital.
 export function SiteExtras({ lead, className }: { lead: Lead; className?: string }) {
   const found = lead.foundWebsite
@@ -196,7 +287,8 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
   const googleSiteRaw = (lead.statusSite === 'sem_https' || lead.statusSite === 'fora_do_ar' || lead.statusSite === 'certificado_invalido') ? (lead.siteUrl ?? lead.website) : null
   // foundWebsite igual ao site do Google: mostra uma vez só (a linha do achado carrega o aviso de saúde).
   const googleSite = googleSiteRaw && found && hostLabel(googleSiteRaw).replace(/^www\./, '') === hostLabel(found).replace(/^www\./, '') ? null : googleSiteRaw
-  if (!lead.instagramHandle && !found && !googleSite) return null
+  if (!lead.instagramHandle && !found && !googleSite && !lead.enrichError) return null
+  const stats = instagramStats(lead)
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
   const health = lead.foundSiteStatus && lead.foundSiteStatus !== 'ok'
     ? ({ fora_do_ar: 'fora do ar', sem_https: 'sem HTTPS', dominio_parado: 'domínio parado', certificado_invalido: 'problema no certificado' } as const)[lead.foundSiteStatus]
@@ -210,6 +302,7 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
           {lead.instagramVerificar && <span className="shrink-0 text-tone-amber-fg">(possível @, confirmar)</span>}
         </a>
       )}
+      {stats && <span className="truncate text-fg-muted/80" title="Dados do perfil (Instagram Business Discovery)">{stats}</span>}
       {googleSite && (
         <a href={/^https?:\/\//i.test(googleSite) ? googleSite : `http://${googleSite}`} target="_blank" rel="noreferrer" onClick={stop} title={googleSite}
           className="inline-flex items-center gap-1 min-w-0 text-fg-muted hover:text-fg hover:underline">
@@ -224,10 +317,21 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
             <Globe size={11} className="shrink-0" />
             <span className="truncate">{hostLabel(found)}</span>
           </a>
-          <span className="truncate text-fg-muted/80" title={lead.foundSiteCheckReason ?? found}>
-            {lead.foundWebsiteVerificar ? 'possível site, confirmar' : lead.foundWebsiteSource === 'link_na_bio' ? 'via link na bio' : 'não cadastrado no Google'}{health ? `, ${health}` : ''}
-          </span>
+          {lead.foundWebsiteVerificar ? (
+            <span className="inline-flex items-center gap-1 truncate font-medium text-tone-amber-fg" title={`Achei este site, mas não confirmei que é do negócio. ${lead.foundSiteCheckReason ?? ''}`.trim()}>
+              <TriangleAlert size={11} className="shrink-0" />possível site{lead.foundWebsiteSource === 'instagram' ? ' (bio do Instagram)' : ''}, confirmar{health ? `, ${health}` : ''}
+            </span>
+          ) : (
+            <span className="truncate text-fg-muted/80" title={lead.foundSiteCheckReason ?? found}>
+              {lead.foundWebsiteSource === 'instagram' ? 'via bio do Instagram' : lead.foundWebsiteSource === 'link_na_bio' ? 'via link na bio' : 'não cadastrado no Google'}{health ? `, ${health}` : ''}
+            </span>
+          )}
         </>
+      )}
+      {lead.enrichError && (
+        <span className="inline-flex items-center gap-1 text-fg-muted" title={`Erro na busca da última tentativa, será retentado. (${lead.enrichError})`}>
+          <TriangleAlert size={11} className="shrink-0" />Erro na busca, será retentado
+        </span>
       )}
     </div>
   )

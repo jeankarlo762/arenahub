@@ -14,6 +14,11 @@ export const RESPONSAVEIS = ['Max', 'Jean'] as const
 
 export const createNichoSchema = z.object({
   nome: z.string().trim().min(1, 'Nome do nicho obrigatório').max(80),
+  termosBusca: z.array(z.string().trim().min(1).max(80)).max(15).optional(),
+})
+
+export const updateNichoTermosSchema = z.object({
+  termosBusca: z.array(z.string().trim().min(1).max(80)).max(15),
 })
 
 export const buscarLeadsSchema = z.object({
@@ -28,6 +33,10 @@ const statusSiteFilterSchema = z
   .transform((v) => (v ? v.split(',') : undefined))
   .refine((v) => !v || v.every((s) => (STATUS_SITE as readonly string[]).includes(s) || (STATUS_SITE_LEGADO as readonly string[]).includes(s)), 'statusSite inválido')
 
+const csv = (allowed: readonly string[], msg: string) => z.string().optional().transform((v) => (v ? v.split(',') : undefined)).refine((v) => !v || v.every((x) => allowed.includes(x)), msg)
+export const DECISOES = ['HAS_WEBSITE', 'PROBABLY_NO_WEBSITE', 'SOCIAL_ONLY', 'UNKNOWN', 'CONFLICT', 'SEM_DECISAO'] as const
+export const ANDAMENTOS = ['PENDING', 'PROCESSING', 'WAITING_QUOTA', 'WAITING_RETRY', 'DONE', 'MANUAL_REVIEW', 'LEGADO'] as const
+
 export const listLeadsQuerySchema = z.object({
   nichoId: z.string().min(1, 'nichoId obrigatório'),
   statusSite: statusSiteFilterSchema,
@@ -39,9 +48,16 @@ export const listLeadsQuerySchema = z.object({
   numAvaliacoesMin: z.coerce.number().int().min(0).optional(),
   numAvaliacoesMax: z.coerce.number().int().min(0).optional(),
   somenteCelular: z.enum(['true', 'false']).optional().transform((v) => v === 'true' || undefined),
+  decisao: csv(DECISOES, 'decisao inválida'),
+  andamento: csv(ANDAMENTOS, 'andamento inválido'),
+  somenteLiberados: z.enum(['true', 'false']).optional().transform((v) => v === 'true' || undefined),
 })
 
-export const enriquecerSchema = z.object({ nichoId: z.string().min(1, 'Nicho obrigatório') })
+export const enriquecerSchema = z.object({
+  nichoId: z.string().min(1, 'Nicho obrigatório'),
+  limite: z.number().int().min(1).max(200).optional(), // máx. de leads enviados ao Place Details (Enterprise) neste clique
+  ids: z.array(z.string().min(1)).max(200).optional(), // só estes leads (seleção manual)
+})
 
 export const deleteLeadsSchema = z.object({
   ids: z.array(z.string().min(1)).min(1, 'Selecione ao menos um lead').max(5000),

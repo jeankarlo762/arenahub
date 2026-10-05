@@ -4,8 +4,9 @@
 import { UF_SIGLAS } from '../config/site-blocklist'
 import {
   domainRelatesToBusiness, hasOtherStateLabel, isBlockedDomain, isCityGluedToOtherState, isInstitutionalDomain,
-  isSocialHost, looksLikeAggregator, sameRegistrableDomain,
+  isSocialHost, looksLikeAggregator,
 } from './domain-classifier.service'
+import { sharedSlugsOf, siteKeyOf } from './url-classify.service'
 
 export type FoundSiteRejection =
   | 'rede_social' | 'bloqueio' | 'institucional' | 'agregador' | 'mesmo_site_google' | 'outro_estado' | 'sem_relacao'
@@ -52,13 +53,16 @@ export function rejectFoundSite(url: string, lead: FoundSiteLead, opts: { allowU
   }
   const uf = ufOf(lead.state)
   if (isSocialHost(host)) return 'rede_social'
-  if (isBlockedDomain(host)) return 'bloqueio'
+  if (isBlockedDomain(host) && !sharedSlugsOf(url).length) return 'bloqueio' // Google Sites (/view/<negócio>) é site DE um negócio, mesmo sob google.com
   if (isInstitutionalDomain(host)) return 'institucional'
-  if (lead.website && sameRegistrableDomain(url, lead.website)) return 'mesmo_site_google'
+  if (lead.website && siteKeyOf(url) && siteKeyOf(url) === siteKeyOf(lead.website)) return 'mesmo_site_google' // chave do SITE: plataforma compartilhada não colapsa por domínio
   if (hasOtherStateLabel(host, uf)) return 'outro_estado'
   if (looksLikeAggregator(host, lead.arenaName, lead.instagramHandle)) return 'agregador'
   if (nameHasCity(lead.arenaName, lead.city) && isCityGluedToOtherState(host, lead.city, uf)) return 'outro_estado'
-  if (!opts.allowUnrelated && !domainRelatesToBusiness(host, lead.arenaName, lead.instagramHandle)) return 'sem_relacao'
+  // Em plataforma compartilhada (wixsite, /site/<negócio>) o que identifica o negócio é o subdomínio/caminho, não o domínio.
+  const slugs = sharedSlugsOf(url)
+  const related = slugs.length ? slugs.some((s) => domainRelatesToBusiness(`${s}.com`, lead.arenaName, lead.instagramHandle)) : domainRelatesToBusiness(host, lead.arenaName, lead.instagramHandle)
+  if (!opts.allowUnrelated && !related) return 'sem_relacao'
   return null
 }
 

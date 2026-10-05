@@ -24,7 +24,14 @@
     "db:clear-tenants": "tsx prisma/clear-tenants.ts",
     "db:backfill-units": "tsx prisma/backfill-units.ts",
     "db:studio": "prisma studio",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:reclassify-websites": "tsx prisma/reclassify-websites.ts",
+    "eval:websites": "tsx prisma/eval-website-decision.ts",
+    "typecheck": "tsc --noEmit",
+    "db:apply-migrations": "prisma/apply-pending-migrations.sh --confirm-backup",
+    "db:rehearse-migration": "prisma/rehearse-migration.sh",
+    "db:reconcile-quota": "tsx prisma/reconcile-quota.ts",
+    "test:db": "vitest run src/services/investigation.db.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

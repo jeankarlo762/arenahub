@@ -2,6 +2,25 @@ import api from './axios'
 
 export type StatusSite =
   | 'sem_site' | 'so_instagram' | 'so_facebook' | 'link_bio' | 'so_ota' | 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'certificado_invalido' | 'verificar'
+// Decisão (o que sabemos sobre o site) e andamento (em que ponto a investigação está) são eixos SEPARADOS.
+export type WebsiteStatus = 'HAS_WEBSITE' | 'PROBABLY_NO_WEBSITE' | 'SOCIAL_ONLY' | 'UNKNOWN' | 'CONFLICT'
+export type InvestigationState = 'PENDING' | 'PROCESSING' | 'WAITING_QUOTA' | 'WAITING_RETRY' | 'DONE' | 'MANUAL_REVIEW'
+export type DecisionFilter = WebsiteStatus | 'SEM_DECISAO'
+export type ProgressFilter = InvestigationState | 'LEGADO'
+
+export interface WebsiteEvidenceItem { source: string; type: string; value: string | null; confidence: number; at?: string; fromCache?: boolean }
+export interface WebsiteCoverage {
+  sources?: Record<string, string>
+  queries?: { key: string; state: string; results: number; at: string; fromCache: boolean }[]
+  remaining?: { action: string; key: string; paid: boolean }[]
+  blocked?: { step: string; code: string; detail: string }[]
+  candidates?: { url: string; source: string; linkage: string; health: string | null; at: string | null; fromCache: boolean }[]
+  calls?: { tavily: number; meta: number; cacheHits: number; pageFetches: number }
+  calibrated?: boolean
+  at?: string
+}
+export interface WebsiteConfirmation { url: string | null; valid: boolean; source: string | null; confirmedAt: string | null; revalidatedAt: string | null; invalidReason?: string | null; legacy?: boolean }
+
 export type SiteHealth = 'ok' | 'fora_do_ar' | 'sem_https' | 'dominio_parado' | 'certificado_invalido'
 
 export interface LinksEncontrados {
@@ -52,11 +71,29 @@ export interface Lead {
   instagramVerificar: boolean
   foundWebsiteVerificar: boolean
   foundSiteStatus: SiteHealth | null
-  foundWebsiteSource: 'busca' | 'link_na_bio' | 'manual' | null
+  foundWebsiteSource: 'busca' | 'link_na_bio' | 'instagram' | 'manual' | null
+  instagramFollowers: number | null
+  instagramMediaCount: number | null
+  businessDiscoveryCheckedAt: string | null
   instagramManual: boolean
   siteManual: boolean
   enrichedAt: string | null
+  enrichError: string | null
   leadScore: number
+  websiteStatus: WebsiteStatus | null
+  websiteConfidence: number | null // heurística, não é probabilidade calibrada
+  websiteReason: string | null
+  websiteDecidedAt: string | null
+  websiteEvidence: WebsiteEvidenceItem[] | null
+  websiteCoverage: WebsiteCoverage | null
+  websiteConfirmation: WebsiteConfirmation | null
+  confirmedWebsite: string | null
+  investigationState: InvestigationState | null
+  investigationNextAction: string | null
+  investigationNextRunAt: string | null
+  investigationWaitReason: string | null
+  investigationAttempts: number
+  investigationLastError: string | null
   avaliacao: number | null
   numAvaliacoes: number | null
   googleMapsUrl: string | null
@@ -66,12 +103,14 @@ export interface Lead {
   createdAt: string
 }
 
+export interface DetailsResumo { selecionados: number; aguardando: number; ignorados: { duplicados: number; jaComDetails: number }; limiteAplicado: number; saldoDetails: number | null; motivoEspera: 'SALDO' | 'LOTE' | null; retomarEm: string | null }
 export interface BuscaResultado {
   cidades: string[]
   encontrados: number
   novos: number
   duplicados: number
   atualizados: number
+  details?: DetailsResumo
 }
 
 export async function listNichos(): Promise<Nicho[]> {
@@ -118,11 +157,13 @@ export async function exportLeads(
     numAvaliacoesMax?: number
     somenteCelular?: boolean
     responsavel?: Responsavel | 'nenhum'
+    decisao?: DecisionFilter[]
+    andamento?: ProgressFilter[]
   } = {},
 ): Promise<void> {
-  const { statusSite, ...rest } = filters
+  const { statusSite, decisao, andamento, ...rest } = filters
   const res = await api.get<Blob>('/superadmin/leads/export', {
-    params: { nichoId, format, ...rest, ...(statusSite?.length ? { statusSite: statusSite.join(',') } : {}) },
+    params: { nichoId, format, ...rest, ...(statusSite?.length ? { statusSite: statusSite.join(',') } : {}), ...(decisao?.length ? { decisao: decisao.join(',') } : {}), ...(andamento?.length ? { andamento: andamento.join(',') } : {}) },
     responseType: 'blob',
   })
   const match = /filename="([^"]+)"/.exec(String(res.headers['content-disposition'] ?? ''))
@@ -150,8 +191,9 @@ export async function reverificarLead(id: string): Promise<void> {
 }
 
 // Botão "Enriquecer" da aba: busca web + health check + score em segundo plano.
-export async function enriquecerNicho(nichoId: string): Promise<{ enfileirados: number; buscaConfigurada: boolean }> {
-  const res = await api.post<{ enfileirados: number; buscaConfigurada: boolean }>('/superadmin/leads/enriquecer', { nichoId })
+export interface EnriquecerResultado { enfileirados: number; buscaConfigurada: boolean; details?: DetailsResumo }
+export async function enriquecerNicho(nichoId: string): Promise<EnriquecerResultado> {
+  const res = await api.post<EnriquecerResultado>('/superadmin/leads/enriquecer', { nichoId })
   return res.data
 }
 
@@ -167,7 +209,34 @@ export async function bulkUpdateResponsavel(ids: string[], responsavel: Responsa
 
 export interface Quota {
   usadas: number
-  limite: number
+  limite: number | null // null = orçamento mensal do Google não configurado (provedor bloqueado)
+}
+
+export interface ConsumoJanela { usado: number; orcamento: number | null; efetivo: number | null; saldo: number | null; proximoReset?: string | null }
+export interface ConsumoProvedor {
+  configurado: boolean
+  bloqueio: { code: string; detail: string; retryAt: string | null } | null
+  janelas: Record<'H' | 'D' | 'M', ConsumoJanela>
+  capGratuitoDocumentado: number | null
+  nota?: string
+}
+export interface Consumo {
+  usage: Record<'GOOGLE_TEXT_SEARCH_PRO' | 'GOOGLE_PLACE_DETAILS_ENTERPRISE' | 'TAVILY' | 'META', ConsumoProvedor>
+  metrics: { callsSavedByCache: number; callsSavedByShortCircuit: number; callsSkippedByQuota: number; callsReserved: number }
+  limitacoes: string[]
+  integracoes: { provider: string; reason: string | null; since: string }[]
+  atualizadoEm: string
+}
+
+export async function getConsumo(): Promise<Consumo> {
+  const res = await api.get<Consumo>('/superadmin/leads/consumo')
+  return res.data
+}
+
+// Credencial corrigida: retoma a integração pausada e acorda os leads que esperavam por ela.
+export async function retomarIntegracao(provider: string): Promise<{ retomado: string; acordados: number }> {
+  const res = await api.post<{ retomado: string; acordados: number }>(`/superadmin/leads/integracoes/${provider}/retomar`)
+  return res.data
 }
 
 export async function getQuota(): Promise<Quota> {

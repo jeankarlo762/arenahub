@@ -1,37 +1,35 @@
 import ExcelJS from 'exceljs'
 import { prisma } from '../config/database'
-import { parseCidades, searchPlaces, FIELD_MASK, PlaceResult } from './places.service'
-import { enqueueManySiteClassify, enqueueSiteClassify } from './site-classify-queue.service'
+import { parseCidades, searchPlaces, newSearchStats, PlaceResult } from './places.service'
+import { getUsage, QuotaRun } from './api-quota.service'
+import { selectLeadsForDetails, enqueueDetails } from './details-selection.service'
+import { enqueueManySiteClassify, enqueueSiteClassify, getQueueSummary, leadPriority, wakeWaitingFor } from './site-classify-queue.service'
+import { listProviderStates, resumeProvider } from './provider-state.service'
 import { env } from '../config/env'
-import { syncOwnerGroups, ownerGroupSize, withOwnerGroups } from './owner-group.service'
-import { parsePhone } from './phone.service'
+import { ownerGroupSize, withOwnerGroups } from './owner-group.service'
+import { phoneFields } from './phone.service'
 import { isSearchConfigured } from './search-enrich.service'
 import { checkSiteHealth, parseSiteUrl } from './site-health.service'
 import { extractInstagramHandle } from './site-kind.service'
-import { computeLeadScore } from './lead-score.service'
+import { computeLeadScore, eligibleForNoWebsiteCampaign } from './lead-score.service'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
 
 // Campos de telefone de um lead do Places: E.164 é a fonte principal (internacional primeiro).
-export function phoneFields(internacional: string | null, nacional: string | null) {
-  const parsed = parsePhone([internacional, nacional])
-  return {
-    whatsapp: parsed?.display ?? nacional ?? internacional,
-    phoneE164: parsed?.e164 ?? null,
-    phoneCountry: parsed?.country ?? null,
-    phoneMobile: parsed ? parsed.isMobile : null,
-  }
-}
+export { phoneFields } // movido para phone.service (a fila também usa)
 
 // Campos que vêm do Google e podem ser atualizados num lead existente. Telefone, endereço,
 // nota e nº de avaliações só entram se o Google devolveu valor (não apaga o que já temos).
-export function googleFieldsUpdate(p: PlaceResult) {
+// `website` nunca regride: o Text Search é inconsistente entre chamadas e a ausência de websiteUri
+// numa busca não prova que o site saiu do ar (isso é papel do site-health check).
+export function googleFieldsUpdate(p: PlaceResult, currentWebsite?: string | null) {
+  const newWebsite = p.website?.trim() || null
   const hasPhone = !!(p.telefoneInternacional || p.telefone)
   return {
-    // Google omite websiteUri quando o negócio não tem site: só vale como "site removido" se o campo foi pedido.
-    ...(FIELD_MASK.includes('places.websiteUri') ? { website: p.website ?? null } : {}),
+    ...(newWebsite && newWebsite !== (currentWebsite ?? null) ? { website: newWebsite } : {}),
     ...(hasPhone ? phoneFields(p.telefoneInternacional, p.telefone) : {}),
     ...(p.addressComponents ? { addressComponents: p.addressComponents as object } : {}),
     ...(p.endereco ? { address: p.endereco } : {}),
+    ...(p.googleMapsUri ? { googleMapsUrl: p.googleMapsUri } : {}),
     ...(p.avaliacao != null ? { avaliacao: p.avaliacao } : {}),
     ...(p.numAvaliacoes != null ? { numAvaliacoes: p.numAvaliacoes } : {}),
   }
@@ -42,7 +40,6 @@ function httpError(statusCode: number, message: string) {
 }
 
 const MAX_CIDADES = 10
-const COTA_MENSAL = 5000
 const DIAS_BUSCA_REPETIDA = 7
 
 
@@ -52,10 +49,17 @@ export async function listNichos() {
   return prisma.nicho.findMany({ orderBy: { createdAt: 'asc' } })
 }
 
-export async function createNicho(nome: string) {
+export async function createNicho(nome: string, termosBusca: string[] = []) {
   const exists = await prisma.nicho.findUnique({ where: { nome } })
   if (exists) throw httpError(409, 'Já existe uma aba com esse nome')
-  return prisma.nicho.create({ data: { nome } })
+  return prisma.nicho.create({ data: { nome, termosBusca: [...new Set(termosBusca)] } })
+}
+
+// Aliases de busca do nicho: cada um vira uma query extra no Google (limitada por MAX_GOOGLE_QUERIES_PER_CITY).
+export async function updateNichoTermos(id: string, termosBusca: string[]) {
+  const nicho = await prisma.nicho.findUnique({ where: { id }, select: { id: true } })
+  if (!nicho) throw httpError(404, 'Aba não encontrada')
+  return prisma.nicho.update({ where: { id }, data: { termosBusca: [...new Set(termosBusca)] } })
 }
 
 export async function deleteNicho(id: string) {
@@ -76,6 +80,9 @@ interface LeadFilters {
   numAvaliacoesMin?: number
   numAvaliacoesMax?: number
   somenteCelular?: boolean
+  decisao?: string[] // websiteStatus (HAS_WEBSITE, PROBABLY_NO_WEBSITE, SOCIAL_ONLY, UNKNOWN, CONFLICT, SEM_DECISAO)
+  andamento?: string[] // investigationState (PENDING, PROCESSING, WAITING_QUOTA, WAITING_RETRY, DONE, MANUAL_REVIEW, LEGADO)
+  somenteLiberados?: boolean // decisão de ausência de site com confiança mínima (público de campanha "sem site")
 }
 
 // Cidades distintas que têm lead (de um nicho ou de todos) — alimenta os filtros por cidade.
@@ -105,6 +112,8 @@ export async function listLeads(filters: LeadFilters) {
       status: filters.status,
       city: filters.cidade,
       ...(filters.somenteCelular ? { phoneMobile: true } : {}),
+      ...(filters.decisao ? { OR: filters.decisao.map((d) => (d === 'SEM_DECISAO' ? { websiteStatus: null } : { websiteStatus: d })) } : {}),
+      ...(filters.andamento ? { AND: [{ OR: filters.andamento.map((a) => (a === 'LEGADO' ? { investigationState: null } : { investigationState: a })) }] } : {}),
       ...(filters.responsavel ? { responsavel: filters.responsavel === 'nenhum' ? null : filters.responsavel } : {}),
       ...(filters.avaliacaoMin != null ? { avaliacao: { gte: filters.avaliacaoMin } } : {}),
       ...(filters.numAvaliacoesMin != null || filters.numAvaliacoesMax != null
@@ -112,7 +121,8 @@ export async function listLeads(filters: LeadFilters) {
         : {}),
     },
   })
-  return withOwnerGroups(leads.sort(compareLeads))
+  const out = filters.somenteLiberados ? leads.filter((l) => eligibleForNoWebsiteCampaign(l)) : leads
+  return withOwnerGroups(out.sort(compareLeads))
 }
 
 // Exclui leads em lote. Destinatários de campanhas já criadas não são afetados
@@ -152,7 +162,9 @@ export async function updateLead(id: string, data: { status?: string; notes?: st
 
   const updated = await prisma.prospect.update({ where: { id }, data: { ...rest, notes, ...manual } })
   if (Object.keys(manual).length === 0) return updated
-  return prisma.prospect.update({ where: { id }, data: { leadScore: computeLeadScore({ ...updated, ownerGroupSize: await ownerGroupSize(updated) }) } })
+  const scored = await prisma.prospect.update({ where: { id }, data: { leadScore: computeLeadScore({ ...updated, ownerGroupSize: await ownerGroupSize(updated) }) } })
+  await enqueueSiteClassify(id) // decisão recalculada com a informação manual (sem gastar API que a evidência já cobre)
+  return scored
 }
 
 export async function bulkUpdateStatus(ids: string[], status: string) {
@@ -171,7 +183,24 @@ export async function getQuota() {
   const now = new Date()
   const inicioMes = new Date(now.getFullYear(), now.getMonth(), 1)
   const agg = await prisma.buscaLog.aggregate({ _sum: { numChamadas: true }, where: { criadoEm: { gte: inicioMes }, mock: false } })
-  return { usadas: agg._sum.numChamadas ?? 0, limite: COTA_MENSAL }
+  return { usadas: agg._sum.numChamadas ?? 0, limite: env.GOOGLE_TEXT_SEARCH_PRO_MONTHLY_BUDGET ?? null }
+}
+
+// Consumo das APIs externas (hoje/mês/hora) contra o orçamento interno + chamadas poupadas por cache/short-circuit/cota.
+export async function getConsumo() {
+  return { ...(await getUsage()), integracoes: await listProviderStates() }
+}
+
+// Contadores da aba: decisão (o que sabemos) e andamento (em que ponto está) — separados de propósito.
+export async function getResumoInvestigacao(nichoId?: string) {
+  return getQueueSummary(nichoId)
+}
+
+// Credencial corrigida: retoma a integração pausada e acorda os leads que esperavam por ela.
+export async function retomarIntegracao(provider: string) {
+  if (!['GOOGLE_PLACES', 'TAVILY', 'META'].includes(provider)) throw httpError(400, 'Provedor inválido')
+  await resumeProvider(provider)
+  return { retomado: provider, acordados: await wakeWaitingFor(provider) }
 }
 
 // Cidades (da lista digitada) já buscadas nesse nicho nos últimos 7 dias.
@@ -202,13 +231,19 @@ const SITE_LABEL: Record<string, string> = {
   certificado_invalido: 'Problema no certificado',
   verificar: 'Verificar',
 }
+const DECISAO_LABEL: Record<string, string> = {
+  HAS_WEBSITE: 'Tem site', PROBABLY_NO_WEBSITE: 'Sem site (provável)', SOCIAL_ONLY: 'Só rede social', UNKNOWN: 'A confirmar', CONFLICT: 'Conflito',
+}
+const ANDAMENTO_LABEL: Record<string, string> = {
+  PENDING: 'Na fila', PROCESSING: 'Processando', WAITING_QUOTA: 'Aguardando cota', WAITING_RETRY: 'Aguardando nova tentativa', DONE: 'Concluído', MANUAL_REVIEW: 'Revisão manual',
+}
 const CONTATO_LABEL: Record<string, string> = {
   nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
   negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
 
 const EXPORT_HEADERS = [
-  'Nome', 'Cidade', 'Estado', 'Endereço', 'WhatsApp', 'Instagram', 'Site', 'Situação do site',
+  'Nome', 'Cidade', 'Estado', 'Endereço', 'WhatsApp', 'Instagram', 'Site', 'Situação do site', 'Decisão do site', 'Confiança (heurística)', 'Andamento',
   'Avaliação', 'Nº de avaliações', 'Google Maps', 'Status de contato', 'Responsável', 'Notas',
 ]
 
@@ -232,6 +267,9 @@ export async function exportLeads(filters: LeadFilters, format: 'csv' | 'xlsx') 
     safeCell(l.instagramHandle ? `@${l.instagramHandle}` : l.instagram ?? ''),
     safeCell(l.siteUrl ?? l.website ?? l.foundWebsite ?? ''),
     SITE_LABEL[l.statusSite] ?? l.statusSite,
+    DECISAO_LABEL[l.websiteStatus ?? ''] ?? 'Sem decisão',
+    l.websiteConfidence != null && l.websiteStatus ? Math.round(l.websiteConfidence * 100) / 100 : '',
+    ANDAMENTO_LABEL[l.investigationState ?? ''] ?? 'Não investigado',
     l.avaliacao ?? '',
     l.numAvaliacoes ?? '',
     l.googleMapsUrl ?? '',
@@ -279,9 +317,16 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   if (cidades.length > MAX_CIDADES) throw httpError(400, `Máximo de ${MAX_CIDADES} cidades por busca`)
 
   const found = new Map<string, PlaceResult & { city: string; state: string | null }>()
+  let requestsRestantes = env.MAX_GOOGLE_REQUESTS_PER_SEARCH // teto por clique, somando todas as cidades
+  const run = new QuotaRun('buscar', { GOOGLE_TEXT_SEARCH_PRO: Math.min(env.MAX_GOOGLE_REQUESTS_PER_SEARCH, env.GOOGLE_TEXT_SEARCH_PRO_MAX_CALLS_PER_RUN) })
+  let chamadas = 0
   for (const cidade of cidades) {
-    const places = await searchPlaces(nicho.nome, cidade)
-    await prisma.buscaLog.create({ data: { nichoId, cidade, numChamadas: 1, mock: env.PLACES_MOCK === 'true' } })
+    if (requestsRestantes <= 0) break
+    const stats = newSearchStats()
+    const places = await searchPlaces(nicho.nome, cidade, { termos: nicho.termosBusca ?? [], maxRequests: requestsRestantes, stats, run })
+    requestsRestantes -= stats.calls
+    chamadas += stats.calls
+    await prisma.buscaLog.create({ data: { nichoId, cidade, numChamadas: stats.calls || 1, mock: env.PLACES_MOCK === 'true' } })
     for (const p of places) if (!found.has(p.placeId)) found.set(p.placeId, { ...p, ...splitCidade(cidade) })
   }
 
@@ -299,8 +344,8 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   for (const row of existing) {
     const p = found.get(row.placeId as string)
     if (!p) continue
-    const data = googleFieldsUpdate(p)
-    const siteMudou = 'website' in data && (data.website ?? null) !== (row.website ?? null)
+    const data = googleFieldsUpdate(p, row.website)
+    const siteMudou = 'website' in data // só existe quando veio um site novo e diferente
     await prisma.prospect.update({
       where: { id: row.id },
       data: { ...data, ...(siteMudou ? { verificadoEm: null } : {}) }, // site novo: reclassifica
@@ -308,7 +353,7 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
     if (siteMudou) reclassificar.push(row.id)
     atualizados += 1
   }
-  for (const id of reclassificar) enqueueSiteClassify(id, true)
+  for (const id of reclassificar) await enqueueSiteClassify(id, true) // site novo no Google: refaz o que venceu (sempre sob orçamento)
   // Mesmo telefone com placeIds diferentes NÃO é descartado: os leads entram e são agrupados (ownerGroupId).
   const fresh = [...found.values()].filter((p) => !existingIds.has(p.placeId))
 
@@ -322,6 +367,8 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
       addressComponents: (p.addressComponents ?? undefined) as object | undefined,
       ...phoneFields(p.telefoneInternacional, p.telefone),
       website: p.website,
+      googleMapsUrl: p.googleMapsUri ?? null,
+      primaryType: p.primaryType ?? null,
       avaliacao: p.avaliacao,
       numAvaliacoes: p.numAvaliacoes,
       city: p.city,
@@ -333,15 +380,21 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   // concorrência limitada) — não trava a resposta da busca.
   const novosLeads = await prisma.prospect.findMany({
     where: { placeId: { in: fresh.map((p) => p.placeId) } },
-    select: { id: true },
+    select: { id: true, placeId: true, phoneMobile: true, whatsapp: true, numAvaliacoes: true, avaliacao: true, instagramHandle: true },
   })
-  enqueueManySiteClassify(novosLeads.map((l) => l.id))
-  // Agrupa por telefone (novos e atualizados) e recalcula o score dos grupos afetados.
-  const phones = fresh.map((p) => phoneFields(p.telefoneInternacional, p.telefone).phoneE164)
-  for (const row of existing) { const p = found.get(row.placeId as string); if (p) phones.push(phoneFields(p.telefoneInternacional, p.telefone).phoneE164) }
-  await syncOwnerGroups(phones)
+  // A descoberta (Text Search PRO) NÃO traz telefone, website, nota nem avaliações: lead novo fica AGUARDANDO o Place Details
+  // (etapa Enterprise, orçamento próprio) e só é investigado quando priorizado no "Enriquecer". Ausência de website aqui
+  // não é "sem site" — a decisão continua pendente (UNKNOWN) até o Details.
+  await prisma.prospect.updateMany({
+    where: { id: { in: novosLeads.map((l) => l.id) }, investigationState: null },
+    data: { investigationState: 'PENDING', investigationNextRunAt: null, investigationNextAction: 'GOOGLE_DETAILS', investigationWaitReason: 'AWAITING_DETAILS_SELECTION' },
+  })
+  // Fluxo normal automático: depois da descoberta Pro, os melhores leads da aba entram direto no Details Enterprise, dentro do
+  // lote por requisição, do saldo e do teto por execução. O que sobra fica aguardando (UNKNOWN, sem Tavily/Meta) até retomar.
+  const sel = await selectLeadsForDetails({ nichoId, nichoTermos: [nicho.nome, ...(nicho.termosBusca ?? [])] })
+  await enqueueDetails(sel.selecionados)
 
-  return { cidades, encontrados: found.size, novos: created.count, duplicados: found.size - created.count, atualizados }
+  return { cidades, encontrados: found.size, novos: created.count, duplicados: found.size - created.count, atualizados, chamadasGoogle: chamadas, details: detailsResumo(sel) }
 }
 
 // Só dígitos, pra comparar números digitados de formas diferentes (com/sem
@@ -381,7 +434,7 @@ export async function importLeads(input: ImportLeadsInput) {
       where: { nichoId: input.nichoId, whatsapp: { in: toCreate.map((r) => r.whatsapp) } },
       select: { id: true },
     })
-    enqueueManySiteClassify(criados.map((l) => l.id))
+    await enqueueManySiteClassify(criados.map((l) => l.id))
   }
   return { created: toCreate.length, skipped }
 }
@@ -391,15 +444,22 @@ export async function importLeads(input: ImportLeadsInput) {
 export async function reverificarLead(id: string) {
   const lead = await prisma.prospect.findUnique({ where: { id }, select: { id: true } })
   if (!lead) throw httpError(404, 'Lead não encontrado')
-  enqueueSiteClassify(id, true)
+  await enqueueSiteClassify(id, true)
 }
 
-// Botão "Enriquecer" da aba: enfileira os leads do nicho (busca web + score).
+type DetailsSel = Awaited<ReturnType<typeof selectLeadsForDetails>>
+const detailsResumo = (sel: DetailsSel) => ({ selecionados: sel.selecionados.length, aguardando: sel.aguardando, ignorados: sel.ignorados, limiteAplicado: sel.limite, saldoDetails: sel.saldo, motivoEspera: sel.motivoEspera, retomarEm: sel.retomarEm })
+
+// Botão "Enriquecer" (retomar): enfileira os leads do nicho (busca web + score).
 // Respeita o cache de 30 dias — só enriquece quem ainda não foi enriquecido.
-export async function enriquecerNicho(nichoId: string) {
-  const nicho = await prisma.nicho.findUnique({ where: { id: nichoId }, select: { id: true } })
+export async function enriquecerNicho(nichoId: string, opts: { limite?: number; ids?: string[] } = {}) {
+  const nicho = await prisma.nicho.findUnique({ where: { id: nichoId }, select: { id: true, nome: true, termosBusca: true } })
   if (!nicho) throw httpError(404, 'Aba não encontrada')
-  const leads = await prisma.prospect.findMany({ where: { nichoId }, select: { id: true } })
-  enqueueManySiteClassify(leads.map((l) => l.id))
-  return { enfileirados: leads.length, buscaConfigurada: isSearchConfigured() }
+  // Leads com placeId só entram na etapa Enterprise (Place Details) se PRIORIZADOS e dentro do saldo; os sem placeId
+  // (planilha) seguem direto para a investigação (HTTP/Tavily/Meta), como antes.
+  const sel = await selectLeadsForDetails({ nichoId, nichoTermos: [nicho.nome, ...(nicho.termosBusca ?? [])], ids: opts.ids, limite: opts.limite })
+  const semPlace = await prisma.prospect.findMany({ where: { nichoId, placeId: null }, select: { id: true, phoneMobile: true, whatsapp: true, numAvaliacoes: true, avaliacao: true, instagramHandle: true } })
+  await enqueueManySiteClassify(semPlace.map((l) => l.id), new Map(semPlace.map((l) => [l.id, leadPriority(l)])))
+  await enqueueDetails(sel.selecionados)
+  return { enfileirados: sel.selecionados.length + semPlace.length, buscaConfigurada: isSearchConfigured(), details: detailsResumo(sel) }
 }

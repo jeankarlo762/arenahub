@@ -2,12 +2,13 @@ import api from './axios'
 import type { StatusContato } from './lead.api'
 
 export type CampaignStatus = 'DRAFT' | 'RUNNING' | 'PAUSED' | 'DONE'
-export type RecipientStatus = 'PENDING' | 'SENT' | 'FAILED'
+export type RecipientStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED' // SKIPPED: o lead perdeu a elegibilidade "só sem site" depois da inclusão
 
 export interface CampaignRecipientCounts {
   PENDING: number
   SENT: number
   FAILED: number
+  SKIPPED?: number
   total: number
 }
 
@@ -82,6 +83,7 @@ export async function createCampaign(data: {
   cidade?: string | null
   limite: number
   delaySec: number
+  publico?: 'todos' | 'sem_site' // 'sem_site': só decisão de ausência de site com confiança mínima (UNKNOWN/CONFLICT nunca entram)
 }): Promise<CampaignDetail> {
   const res = await api.post<CampaignDetail>('/superadmin/campaigns', data)
   return res.data

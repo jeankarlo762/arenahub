@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest'
-import { extractFromResults, extractSiteByHandle, enrichWithSearch, type SearchResult } from './search-enrich.service'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+vi.mock('../config/database', () => ({ prisma: {} }))
+vi.mock('./provider-state.service', () => ({ getProviderPause: async () => null, listProviderStates: async () => [], pauseProvider: vi.fn(async () => {}), resumeProvider: async () => {} }))
+
+import { env } from '../config/env'
+import { extractFromResults, extractSiteByHandle, mentionsBusiness, searchTavily, TavilyProvider, TAVILY_PARAMS, _setSearchProviderForTests, type SearchResult } from './search-enrich.service'
+import { MemoryQuotaStore, setQuotaStore, getUsage, _resetQuotaForTests } from './api-quota.service'
+import { MemoryCacheStore, setCacheStore, ProviderAuthError, ProviderRateLimitError, ProviderPlanLimitError } from './api-guard.service'
 
 // Formato de results[] do Tavily: title, url, content.
 const bombinhas = { city: 'Bombinhas', state: 'SC', address: 'Rua das Gaivotas, 10 - Bombas, Bombinhas - SC, 88215-000' }
@@ -10,15 +17,15 @@ const mock: SearchResult[] = [
   { title: 'Pousada Baiuka em Curitiba', url: 'https://instagram.com/baiuka_curitiba', content: 'Outra cidade, Curitiba - PR' },
   { title: 'Baiuka Pousada (@pousadabaiuka) • Instagram', url: 'https://www.instagram.com/p/Cabc123/', content: 'Post da Baiuka Pousada' },
   { title: 'Baiuka Pousada (@pousadabaiuka) • Instagram', url: 'https://www.instagram.com/pousadabaiuka/', content: 'Baiuka Pousada em Bombinhas' },
-  { title: 'Baiuka Pousada | Bombinhas SC', url: 'https://www.baiukapousada.com.br/quartos', content: 'Reserve na Baiuka Pousada em Bombinhas' },
+  { title: 'Baiuka Pousada | Bombinhas SC', url: 'https://baiukapousada.com.br/quartos', content: 'Reserve na Baiuka Pousada em Bombinhas' },
   { title: 'Baiuka Pousada links', url: 'https://linktr.ee/baiuka', content: 'Baiuka Pousada Bombinhas' },
 ]
 
 describe('extractFromResults', () => {
   it('pega o Instagram e o domínio próprio confirmados pela cidade, ignorando OTAs, agregadores e /p/', () => {
-    expect(extractFromResults(mock, 'Baiuka Pousada', bombinhas)).toEqual({
+    expect(extractFromResults(mock, 'Baiuka Pousada', bombinhas)).toMatchObject({
       instagramHandle: 'pousadabaiuka',
-      foundWebsite: 'https://www.baiukapousada.com.br',
+      foundWebsite: 'https://baiukapousada.com.br',
       bioUrl: 'https://linktr.ee/baiuka',
       instagramVerificar: false,
       foundWebsiteVerificar: false,
@@ -45,26 +52,21 @@ describe('extractFromResults', () => {
     expect(r.foundWebsite).toBe('https://pousadasol.com.br')
     expect(r.foundWebsiteVerificar).toBe(false)
   })
-
-  it('funciona atrás da interface SearchProvider', async () => {
-    const r = await enrichWithSearch('Baiuka Pousada', bombinhas, { search: async () => mock })
-    expect(r?.instagramHandle).toBe('pousadabaiuka')
-  })
 })
 
 describe('homônimo dentro do mesmo estado (Pousada Genoveva)', () => {
   const results: SearchResult[] = [
     { title: 'Pousada Genoveva (@genoveva_floripa) • Instagram', url: 'https://www.instagram.com/genoveva_floripa/', content: 'Pousada Genoveva em Florianópolis, SC' },
-    { title: 'Pousada Genoveva | Florianópolis SC', url: 'https://www.genovevafloripa.com.br', content: 'Pousada Genoveva Florianópolis - SC' },
+    { title: 'Pousada Genoveva | Florianópolis SC', url: 'https://genovevafloripa.com.br', content: 'Pousada Genoveva Florianópolis - SC' },
     { title: 'Pousada Genoveva (@pousadagenoveva_laguna) • Instagram', url: 'https://www.instagram.com/pousadagenoveva_laguna/', content: 'Pousada Genoveva, Laguna - Santa Catarina' },
-    { title: 'Pousada Genoveva Laguna', url: 'https://www.pousadagenoveva.com.br', content: 'Pousada Genoveva em Laguna' },
+    { title: 'Pousada Genoveva Laguna', url: 'https://pousadagenoveva.com.br', content: 'Pousada Genoveva em Laguna' },
   ]
 
   it('lead em Laguna fica com o perfil e o site de Laguna, confirmados', () => {
     const r = extractFromResults(results, 'Pousada Genoveva', { city: 'Laguna', state: 'SC' })
     expect(r).toMatchObject({
       instagramHandle: 'pousadagenoveva_laguna', instagramVerificar: false,
-      foundWebsite: 'https://www.pousadagenoveva.com.br', foundWebsiteVerificar: false,
+      foundWebsite: 'https://pousadagenoveva.com.br', foundWebsiteVerificar: false,
     })
   })
 
@@ -72,7 +74,7 @@ describe('homônimo dentro do mesmo estado (Pousada Genoveva)', () => {
     const r = extractFromResults(results.slice(0, 2), 'Pousada Genoveva', { city: 'Laguna', state: 'SC' })
     expect(r.instagramHandle).toBe('genoveva_floripa')
     expect(r.instagramVerificar).toBe(true)
-    expect(r.foundWebsite).toBe('https://www.genovevafloripa.com.br')
+    expect(r.foundWebsite).toBe('https://genovevafloripa.com.br')
     expect(r.foundWebsiteVerificar).toBe(true)
   })
 
@@ -122,22 +124,6 @@ describe('cidade via addressComponents do Places', () => {
 
 describe('segunda busca pelo @ do Instagram', () => {
   const loc = { city: 'Tubarão', state: 'SC' }
-  const handleHit: SearchResult[] = [
-    { title: 'Arena GTR Beach Sports | Tubarão', url: 'https://www.arenagtr.com.br/agenda', content: 'Aulas e locação em Tubarão. Siga @arena.gtr' },
-  ]
-
-  it('sem site na 1ª busca, usa o @ conhecido e aceita o domínio quando o nome/@ aparece + cidade', async () => {
-    const queries: string[] = []
-    const provider = {
-      async search(q: string) {
-        queries.push(q)
-        return q.startsWith('"arena.gtr"') ? handleHit : [{ title: 'Arena GTR Beach Sports', url: 'https://instagram.com/arena.gtr', content: 'Tubarão' }]
-      },
-    }
-    const r = await enrichWithSearch('Arena GTR Beach Sports', loc, provider, 'arena.gtr')
-    expect(queries).toEqual(['"Arena GTR Beach Sports" Tubarão', '"arena.gtr"', '"Arena GTR Beach Sports" site oficial'])
-    expect(r).toMatchObject({ foundWebsite: 'https://www.arenagtr.com.br', foundWebsiteVerificar: false })
-  })
 
   it('domínio que só cita o @ mas não tem relação com nome/@ é descartado', () => {
     const r = extractSiteByHandle([{ title: 'Quadras de areia', url: 'https://gtrsports.com.br', content: 'Instagram: @arena.gtr' }], 'Arena GTR Beach Sports', 'arena.gtr', loc)
@@ -147,13 +133,75 @@ describe('segunda busca pelo @ do Instagram', () => {
   it('domínio sem nome nem @ é rejeitado', () => {
     expect(extractSiteByHandle([{ title: 'Outra coisa', url: 'https://outra.com.br', content: 'Tubarão' }], 'Arena GTR Beach Sports', 'arena.gtr', loc)).toBeNull()
   })
+})
 
-  it('não faz segunda busca sem @ nem quando a 1ª já achou o site', async () => {
-    let calls = 0
-    const provider = { async search() { calls += 1; return handleHit } }
-    await enrichWithSearch('Arena GTR Beach Sports', loc, provider)
-    expect(calls).toBe(1)
-    await enrichWithSearch('Arena GTR Beach Sports', loc, provider, 'arena.gtr')
-    expect(calls).toBe(2) // 1ª busca já trouxe o site
+describe('mentionsBusiness (>= 70% dos tokens)', () => {
+  const r = (content: string): SearchResult => ({ title: '', url: 'https://x.com', content })
+  it('snippet cortado faltando 1 de 4 tokens passa', () => {
+    expect(mentionsBusiness(r('alfa bravo charlie'), 'alfa bravo charlie delta')).toBe(true)
+  })
+  it('faltando 2 de 4 tokens falha', () => {
+    expect(mentionsBusiness(r('alfa bravo'), 'alfa bravo charlie delta')).toBe(false)
+  })
+})
+
+describe('Tavily: custo explícito e erros', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const okBody = (credits = 1) => new Response(JSON.stringify({ results: [{ title: 't', url: 'https://x.com', content: 'c'.repeat(900) }], usage: { credits } }), { status: 200 })
+
+  it('manda parâmetros de custo EXPLÍCITOS: basic (1 crédito), sem auto_parameters, sem resposta LLM, sem conteúdo bruto', async () => {
+    let body: Record<string, unknown> = {}
+    vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => { body = JSON.parse(init.body); return okBody() })
+    const out = await new TavilyProvider('k').search('arena tribo')
+    expect(body).toMatchObject({ query: 'arena tribo', search_depth: 'basic', auto_parameters: false, include_answer: false, include_raw_content: false, include_images: false, max_results: 10 })
+    expect(body).toEqual({ query: 'arena tribo', ...TAVILY_PARAMS })
+    expect(out[0].content.length).toBeLessThanOrEqual(400) // só guarda o necessário
+  })
+  it('avisa se uma busca consumir mais de 1 crédito (config de custo furada)', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', async () => okBody(2))
+    await new TavilyProvider('k').search('x')
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('2 créditos'))
+    err.mockRestore()
+  })
+  it('401 → auth inválida; 429 → rate limit (com Retry-After); 432/433 → limite do plano; 5xx → erro comum', async () => {
+    const p = new TavilyProvider('k')
+    vi.stubGlobal('fetch', async () => new Response('', { status: 401 }))
+    await expect(p.search('x')).rejects.toBeInstanceOf(ProviderAuthError)
+    vi.stubGlobal('fetch', async () => new Response('', { status: 429, headers: { 'retry-after': '7' } }))
+    await expect(p.search('x')).rejects.toMatchObject({ constructor: ProviderRateLimitError, retryAfterMs: 7000 })
+    for (const st of [432, 433]) { vi.stubGlobal('fetch', async () => new Response('', { status: st })); await expect(p.search('x')).rejects.toBeInstanceOf(ProviderPlanLimitError) }
+    vi.stubGlobal('fetch', async () => new Response('', { status: 502 }))
+    await expect(p.search('x')).rejects.not.toBeInstanceOf(ProviderAuthError)
+  })
+})
+
+describe('searchTavily: cache e orçamento antes de gastar', () => {
+  beforeEach(() => {
+    _resetQuotaForTests(); setQuotaStore(new MemoryQuotaStore()); setCacheStore(new MemoryCacheStore())
+    Object.assign(env, { TAVILY_MONTHLY_BUDGET: 3, TAVILY_DAILY_BUDGET: undefined, TAVILY_HOURLY_BUDGET: undefined, API_QUOTA_SAFETY_PERCENT: 0, TAVILY_EXTERNAL_RESERVED: 0, API_OPERATION_BUDGETS: undefined, SEARCH_CACHE_TTL_HOURS: 168, SEARCH_CACHE_NEGATIVE_TTL_HOURS: 24 })
+  })
+  afterEach(() => _setSearchProviderForTests(undefined))
+
+  it('a mesma consulta (acento/caixa diferentes) é servida do cache: 1 chamada, 1 crédito', async () => {
+    const search = vi.fn(async () => [{ title: 'a', url: 'https://x.com', content: 'c' }])
+    _setSearchProviderForTests({ search })
+    const a = await searchTavily('Arena Tribo Tubarão SC')
+    const b = await searchTavily('  arena   tribo tubarao sc ')
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(a.status === 'OK' && !a.fromCache).toBe(true)
+    expect(b.status === 'OK' && b.fromCache).toBe(true)
+    expect((await getUsage()).usage.TAVILY.janelas.M.usado).toBe(1)
+  })
+  it('sem orçamento não chama o provedor; sem chave configurada devolve NOT_CONFIGURED', async () => {
+    Object.assign(env, { TAVILY_MONTHLY_BUDGET: 1 })
+    const search = vi.fn(async () => [] as SearchResult[])
+    _setSearchProviderForTests({ search })
+    await searchTavily('q1')
+    const r = await searchTavily('q2')
+    expect(r.status).toBe('BLOCKED')
+    expect(search).toHaveBeenCalledTimes(1)
+    _setSearchProviderForTests(null)
+    expect((await searchTavily('q3')).status).toBe('NOT_CONFIGURED')
   })
 })

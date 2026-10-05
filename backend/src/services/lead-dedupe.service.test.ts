@@ -13,13 +13,13 @@ const mocks = vi.hoisted(() => ({
   prisma: {
     nicho: { findUnique: vi.fn() },
     buscaLog: { create: vi.fn() },
-    prospect: { findMany: vi.fn(), createMany: vi.fn(), update: vi.fn() },
+    prospect: { findMany: vi.fn(), createMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   },
   searchPlaces: vi.fn(),
 }))
 vi.mock('../config/database', () => ({ prisma: mocks.prisma }))
 vi.mock('./places.service', async (orig) => ({ ...(await orig<typeof import('./places.service')>()), searchPlaces: mocks.searchPlaces }))
-vi.mock('./site-classify-queue.service', () => ({ enqueueManySiteClassify: vi.fn(), enqueueSiteClassify: vi.fn() }))
+vi.mock('./site-classify-queue.service', () => ({ enqueueManySiteClassify: vi.fn(), enqueueSiteClassify: vi.fn(), leadPriority: () => 0 }))
 
 describe('buscarLeads: dedupe só por placeId; mesmo telefone é salvo e agrupado', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -70,10 +70,11 @@ describe('buscarLeads: placeId existente atualiza os campos do Google', () => {
     const call = mocks.prisma.prospect.update.mock.calls[0][0]
     expect(call.where).toEqual({ id: 'lead1' })
     expect(call.data).toMatchObject({
-      website: 'https://pousadasol.com.br', whatsapp: '(48) 99908-7963', phoneE164: '+5548999087963', phoneCountry: 'BR', phoneMobile: true,
+      whatsapp: '(48) 99908-7963', phoneE164: '+5548999087963', phoneCountry: 'BR', phoneMobile: true,
       address: place.endereco, addressComponents: place.addressComponents, avaliacao: 4.7, numAvaliacoes: 210,
     })
     for (const campo of ['status', 'responsavel', 'notes', 'nichoId', 'statusSite']) expect(call.data).not.toHaveProperty(campo)
+    expect(call.data).not.toHaveProperty('website') // site igual: nada a escrever
     expect(call.data).not.toHaveProperty('verificadoEm') // site igual: não reclassifica
     expect(mocks.prisma.prospect.createMany.mock.calls[0][0].data).toEqual([])
   })
@@ -89,14 +90,14 @@ describe('buscarLeads: placeId existente atualiza os campos do Google', () => {
     expect(Object.keys(data)).toEqual(['website'])
   })
 
-  it('websiteUri vazio só conta como "site removido" porque o campo está na field mask', async () => {
-    const { FIELD_MASK } = await import('./places.service')
-    expect(FIELD_MASK).toContain('places.websiteUri')
+  it('lead com website e nova chamada sem websiteUri: website permanece (não entra no update)', async () => {
     const { googleFieldsUpdate } = await import('./lead.service')
-    expect(googleFieldsUpdate({ ...place, website: null })).toHaveProperty('website', null)
+    expect(googleFieldsUpdate({ ...place, website: null }, 'https://pousadasol.com.br')).not.toHaveProperty('website')
+    expect(googleFieldsUpdate({ ...place, website: '' }, 'https://pousadasol.com.br')).not.toHaveProperty('website')
   })
 
-  it('site removido no Google não apaga foundWebsite, instagramHandle nem enrichedAt do enriquecimento', async () => {
+
+  it('websiteUri ausente na nova busca não apaga website, nem reclassifica, nem toca no enriquecimento', async () => {
     const { buscarLeads } = await import('./lead.service')
     mocks.prisma.nicho.findUnique.mockResolvedValue({ id: 'n1', nome: 'Pousada' })
     mocks.searchPlaces.mockResolvedValue([{ ...place, website: null }])
@@ -105,8 +106,7 @@ describe('buscarLeads: placeId existente atualiza os campos do Google', () => {
     mocks.prisma.prospect.createMany.mockResolvedValue({ count: 0 })
     await buscarLeads('n1', 'Laguna - SC')
     const data = mocks.prisma.prospect.update.mock.calls[0][0].data
-    expect(data).toMatchObject({ website: null, verificadoEm: null })
-    for (const campo of ['foundWebsite', 'foundSiteStatus', 'foundWebsiteSource', 'foundWebsiteVerificar', 'instagramHandle', 'instagramVerificar', 'enrichedAt', 'instagram']) {
+    for (const campo of ['website', 'verificadoEm', 'foundWebsite', 'foundSiteStatus', 'foundWebsiteSource', 'foundWebsiteVerificar', 'instagramHandle', 'instagramVerificar', 'enrichedAt', 'instagram']) {
       expect(data).not.toHaveProperty(campo)
     }
   })

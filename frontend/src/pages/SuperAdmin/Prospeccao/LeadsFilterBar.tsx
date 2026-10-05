@@ -1,11 +1,34 @@
 import { useRef, useState } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { cn } from '../../../utils/cn'
-import type { StatusSite, StatusContato, Responsavel } from '../../../api/lead.api'
+import type { StatusSite, StatusContato, Responsavel, DecisionFilter, ProgressFilter } from '../../../api/lead.api'
 import {
   SITE_LABEL, SITE_DOT, SITE_TINT, SITE_OPTIONS, SITE_FILTER_DEFAULT, CONTATO_LABEL, CONTATO_OPTIONS, RESPONSAVEL_OPTIONS,
   NOTA_OPTIONS, PAGE_SIZES, EMPTY_FILTERS, selectClass, useClickOutside, type Filters,
+  DECISION_LABEL, DECISION_DOT, DECISION_OPTIONS, PROGRESS_LABEL, PROGRESS_OPTIONS,
 } from './shared'
+
+// Chips de filtro com contador. Nenhum marcado = todos.
+function ChipGroup<T extends string>({ label, options, selected, counts, text, dot, onChange }: {
+  label: string; options: T[]; selected: T[]; counts: Record<T, number>; text: Record<T, string>; dot?: Record<T, string>; onChange: (next: T[]) => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
+      <span className="text-xs font-medium text-fg-muted mr-1">{label}</span>
+      {options.map((o) => {
+        const on = selected.includes(o)
+        return (
+          <button key={o} type="button" aria-pressed={on} onClick={() => onChange(on ? selected.filter((x) => x !== o) : [...selected, o])}
+            className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400',
+              on ? 'border-orange-500 bg-orange-500/10 text-fg' : 'border-border text-fg-muted hover:bg-surface-hover', counts[o] === 0 && !on && 'opacity-50')}>
+            {dot && <span className={cn('w-1.5 h-1.5 rounded-full', dot[o])} />}{text[o]}<span className="tabular-nums font-semibold text-fg">{counts[o]}</span>
+          </button>
+        )
+      })}
+      {selected.length > 0 && <button type="button" onClick={() => onChange([])} className="text-xs text-orange-600 dark:text-orange-400 hover:underline ml-1">limpar</button>}
+    </div>
+  )
+}
 
 const ghostBtn = 'inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium rounded-lg border px-3 h-9 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400'
 const ghostOff = 'border-border text-fg-muted hover:bg-surface-hover hover:text-fg'
@@ -23,10 +46,16 @@ function activeFilterChips(f: Filters): { key: keyof Filters; label: string }[] 
 }
 
 export function LeadsFilterBar({
-  siteFilter, onSiteFilter, counts, total, filters, onFilters, cidades, shown, pageSize, onPageSize,
+  siteFilter, onSiteFilter, decisionFilter, onDecisionFilter, progressFilter, onProgressFilter, decisionCounts, progressCounts, counts, total, filters, onFilters, cidades, shown, pageSize, onPageSize,
 }: {
   siteFilter: StatusSite[]
   onSiteFilter: (next: StatusSite[]) => void
+  decisionFilter: DecisionFilter[]
+  onDecisionFilter: (next: DecisionFilter[]) => void
+  progressFilter: ProgressFilter[]
+  onProgressFilter: (next: ProgressFilter[]) => void
+  decisionCounts: Record<DecisionFilter, number>
+  progressCounts: Record<ProgressFilter, number>
   counts: Record<StatusSite, number>
   total: number
   filters: Filters
@@ -57,7 +86,8 @@ export function LeadsFilterBar({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]" role="group" aria-label="Filtrar por presença digital">
+      <p className="text-[11px] text-fg-muted -mb-2">Evidência por fonte (Google Maps, redes, site): não é a decisão final. A decisão final está em "Decisão do site".</p>
+      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]" role="group" aria-label="Filtrar por evidência de presença digital (não é a decisão final)">
         {cards.map((c) => (
           <button
             key={c.key}
@@ -76,6 +106,12 @@ export function LeadsFilterBar({
             </span>
           </button>
         ))}
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-4 py-3">
+        <ChipGroup label="Decisão do site" options={DECISION_OPTIONS} selected={decisionFilter} counts={decisionCounts} text={DECISION_LABEL} dot={DECISION_DOT} onChange={onDecisionFilter} />
+        <ChipGroup label="Andamento" options={PROGRESS_OPTIONS} selected={progressFilter} counts={progressCounts} text={PROGRESS_LABEL} onChange={onProgressFilter} />
+        <p className="text-[11px] text-fg-muted">Aguardando cota/nova tentativa não é "sem site": a investigação retoma sozinha. Confiança é heurística, não calibrada.</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 -mb-2">

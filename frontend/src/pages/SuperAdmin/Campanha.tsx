@@ -35,12 +35,13 @@ const CAMPAIGN_STATUS_COLOR: Record<CampaignStatus, string> = {
   DONE: 'bg-tone-blue-bg text-tone-blue-fg',
 }
 const RECIPIENT_STATUS_LABEL: Record<RecipientStatus, string> = {
-  PENDING: 'Pendente', SENT: 'Enviada', FAILED: 'Falhou',
+  PENDING: 'Pendente', SENT: 'Enviada', FAILED: 'Falhou', SKIPPED: 'Ignorada',
 }
 const RECIPIENT_STATUS_COLOR: Record<RecipientStatus, string> = {
   PENDING: 'bg-surface-hover text-fg-muted',
   SENT: 'bg-tone-green-bg text-tone-green-fg',
   FAILED: 'bg-tone-red-bg text-tone-red-fg',
+  SKIPPED: 'bg-surface-hover text-fg-muted',
 }
 
 const WA_STATUS_CONFIG = {
@@ -168,6 +169,7 @@ function NewCampaignModal({
   const [messages, setMessages] = useState<string[]>([''])
   const [delaySec, setDelaySec] = useState('5')
   const [limite, setLimite] = useState('0')
+  const [publico, setPublico] = useState<'todos' | 'sem_site'>('todos')
   const [saving, setSaving] = useState(false)
   // Cidade da campanha copiada: só dá pra aplicar depois que a lista de cidades do nicho carrega.
   const pendingCidade = useRef<string | null>(null)
@@ -234,7 +236,7 @@ function NewCampaignModal({
     setSaving(true)
     try {
       await campaignApi.createCampaign({
-        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, cidade: cidade || null, limite: limiteNum, delaySec: delay,
+        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, cidade: cidade || null, limite: limiteNum, delaySec: delay, publico,
       })
       toast.success('Campanha criada')
       onCreated()
@@ -325,6 +327,16 @@ function NewCampaignModal({
             </button>
           )}
         </div>
+
+        <label className="flex flex-col gap-1 text-sm font-medium text-fg">Público
+          <select value={publico} onChange={(e) => setPublico(e.target.value as 'todos' | 'sem_site')} className="text-sm rounded-xl border border-border bg-surface text-fg px-3 py-2.5 outline-none focus:border-orange-400">
+            <option value="todos">Todos os leads com esse status de contato</option>
+            <option value="sem_site">Só quem não tem site (decisão confirmada)</option>
+          </select>
+        </label>
+        <p className="text-xs text-fg-muted -mt-2">
+          "Só quem não tem site" leva apenas leads com decisão de ausência de site e confiança mínima. A confirmar, conflito e sem decisão nunca entram sozinhos.
+        </p>
 
         <Input
           label="Delay entre envios (segundos)"
@@ -547,7 +559,7 @@ export default function CampanhaPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {campaigns.map((c) => {
-              const progress = c.counts.total > 0 ? Math.round(((c.counts.SENT + c.counts.FAILED) / c.counts.total) * 100) : 0
+              const progress = c.counts.total > 0 ? Math.round(((c.counts.SENT + c.counts.FAILED + (c.counts.SKIPPED ?? 0)) / c.counts.total) * 100) : 0
               return (
                 <div key={c.id} className="bg-surface rounded-xl border border-border p-4 flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-2">

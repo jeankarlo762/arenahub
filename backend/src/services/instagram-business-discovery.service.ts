@@ -1,6 +1,10 @@
 // Business Discovery (Instagram Graph API): dado um @username, devolve site/seguidores/posts/bio de uma conta
 // Business ou Creator, consultando a partir da nossa conta Instagram Business (META_IG_BUSINESS_ID).
 // Conta inexistente ou pessoal não é erro: devolve null. Rate limit e falhas de auth/rede lançam BusinessDiscoveryError.
+import { env } from '../config/env'
+import { OPERATIONS, type QuotaRun } from './api-quota.service'
+import { cacheKeyOf, guardedCall, ProviderAuthError, ProviderRateLimitError, type GuardedResult } from './api-guard.service'
+
 const GRAPH_URL = 'https://graph.facebook.com/v21.0'
 const TIMEOUT_MS = 15000
 
@@ -80,4 +84,29 @@ export async function getBusinessDiscovery(rawUsername: string): Promise<Busines
     mediaCount: num(bd.media_count),
     biography: str(bd.biography),
   }
+}
+
+// Consulta com cache persistente (por @), dedupe e reserva atômica (hora/dia). Conta inexistente/pessoal → found:false (NEGATIVE).
+export async function getBusinessDiscoveryGuarded(rawUsername: string, opts: { run?: QuotaRun; refresh?: boolean } = {}): Promise<GuardedResult<{ found: boolean; data: BusinessDiscoveryResult | null }>> {
+  const username = normalizeUsername(rawUsername)
+  return guardedCall<{ found: boolean; data: BusinessDiscoveryResult | null }>({
+    provider: 'META',
+    operation: OPERATIONS.META_BUSINESS_DISCOVERY,
+    cacheKey: cacheKeyOf('META', OPERATIONS.META_BUSINESS_DISCOVERY, 'v1', { u: username, fields: 'username,website,followers_count,media_count,biography' }),
+    run: opts.run,
+    refresh: opts.refresh,
+    classify: (r) => r.found ? { outcome: 'POSITIVE', ttlMs: env.META_CACHE_TTL_HOURS * 3600_000 } : { outcome: 'NEGATIVE', ttlMs: env.META_CACHE_NEGATIVE_TTL_HOURS * 3600_000 },
+    call: async () => {
+      try {
+        const data = await getBusinessDiscovery(username)
+        return { found: !!data, data }
+      } catch (e) {
+        if (e instanceof BusinessDiscoveryError) {
+          if (e.kind === 'auth' || e.kind === 'config') throw new ProviderAuthError(e.message)
+          if (e.kind === 'rate_limit') throw new ProviderRateLimitError(e.message)
+        }
+        throw e
+      }
+    },
+  })
 }
