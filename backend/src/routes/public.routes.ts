@@ -12,6 +12,7 @@ import { getActiveShifts, getShiftsForCourt, findShiftForTime, getBufferForTime 
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
 import { findOrCreateClientByPhone } from '../services/client.service'
+import { isValidBrPhone } from '../utils/phone'
 import { hasBlockingRentalConflict } from '../services/rental.service'
 import { verifyWebhookToken } from '../services/whatsapp-cloud.service'
 import {
@@ -42,8 +43,8 @@ const publicBookingBodySchema = z.object({
   // Telefone obrigatório — usado pra identificar/vincular o cliente (ver
   // findOrCreateClientByPhone) — exige DDD + número (10-11 dígitos), mesma
   // regra do formulário público.
-  customerPhone: z.string().max(20).refine(
-    (v) => v.replace(/\D/g, '').length >= 10,
+  customerPhone: z.string().max(25).refine(
+    isValidBrPhone,
     'Telefone incompleto — informe DDD + número',
   ),
   customerEmail: z.string().email().optional().or(z.literal('')),

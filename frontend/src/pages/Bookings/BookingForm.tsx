@@ -22,7 +22,7 @@ const schema = z.object({
   courtId: z.string().min(1, 'Quadra obrigatória'),
   date: z.string().min(1, 'Data obrigatória'),
   customerName: z.string().min(1, 'Nome obrigatório'),
-  customerPhone: z.string().optional(),
+  customerPhone: z.string().refine((v) => v.replace(/\D/g, '').length >= 10, 'Telefone obrigatório — informe DDD + número'),
   customerEmail: z.string().email('Email inválido').optional().or(z.literal('')),
   notes: z.string().optional(),
 })
@@ -325,11 +325,12 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Nome" placeholder="Nome do cliente" error={errors.customerName?.message} {...register('customerName')} />
             <Input
-              label="Telefone (opcional)"
+              label="Telefone"
               placeholder="(11) 99999-9999"
               inputMode="tel"
+              error={errors.customerPhone?.message}
               {...register('customerPhone')}
-              onChange={(e) => setValue('customerPhone', formatPhone(e.target.value))}
+              onChange={(e) => setValue('customerPhone', formatPhone(e.target.value), { shouldValidate: !!errors.customerPhone })}
             />
             <Input
               label="Email (opcional)"

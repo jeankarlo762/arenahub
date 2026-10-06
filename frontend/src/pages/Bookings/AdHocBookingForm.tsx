@@ -23,7 +23,7 @@ const schema = z.object({
   totalPrice: z.coerce.number().min(0, 'Valor deve ser >= 0'),
   clientName: z.string().min(1, 'Cliente obrigatório'),
   clientId: z.string().optional(),
-  clientPhone: z.string().optional(),
+  clientPhone: z.string().refine((v) => v.replace(/\D/g, '').length >= 10, 'Telefone obrigatório — informe DDD + número'),
   clientEmail: z.string().email('Email inválido').optional().or(z.literal('')),
   notes: z.string().optional(),
 }).refine((d) => !d.startTime || !d.endTime || d.endTime > d.startTime, {
@@ -234,11 +234,12 @@ export function AdHocBookingForm({ open, onClose, onSuccess, courts }: AdHocBook
               error={errors.clientName?.message}
             />
             <Input
-              label="Telefone (opcional)"
+              label="Telefone"
               placeholder="(11) 99999-9999"
               inputMode="tel"
+              error={errors.clientPhone?.message}
               {...register('clientPhone')}
-              onChange={(e) => setValue('clientPhone', formatPhone(e.target.value))}
+              onChange={(e) => setValue('clientPhone', formatPhone(e.target.value), { shouldValidate: !!errors.clientPhone })}
             />
             <Input
               label="Email (opcional)"

@@ -1,5 +1,6 @@
 import { prisma } from '../config/database'
 import { CreateClientInput, UpdateClientInput } from '../schemas/client.schema'
+import { brPhoneKey, samePhone } from '../utils/phone'
 
 // Normaliza telefone para dígitos apenas — mesmo padrão usado em
 // auth.controller.ts (User.phone) pra ter uma forma "canônica" independente
@@ -54,7 +55,7 @@ async function attachStats(clients: ClientRecord[]) {
   return clients.map((client) => {
     const nameQuery = `${client.firstName} ${client.lastName}`.trim()
     const clientBookings = bookings.filter((b) =>
-      client.phone ? b.customerPhone === client.phone : b.customerName === nameQuery,
+      client.phone ? samePhone(b.customerPhone, client.phone) : b.customerName === nameQuery,
     )
     const clientOrders = orders.filter((o) => o.customerName === nameQuery)
     const totalSpent =
@@ -118,12 +119,35 @@ export async function getClient(id: string) {
   return client
 }
 
+// Cliente já cadastrado com o mesmo telefone (ignora formatação, 55 e 9º dígito).
+async function findClientByPhone(phone: string, excludeId?: string) {
+  const digits = normalizePhone(phone)
+  if (!digits) return null
+  const tail = (brPhoneKey(phone) ?? digits).slice(-4)
+  const candidates = await prisma.client.findMany({
+    where: { phone: { contains: tail }, ...(excludeId ? { id: { not: excludeId } } : {}) },
+    select: { id: true, firstName: true, lastName: true, phone: true },
+  })
+  return candidates.find((c) => samePhone(c.phone, phone)) ?? null
+}
+
+async function assertPhoneNotInUse(phone: string | undefined, excludeId?: string) {
+  if (!phone) return
+  const dup = await findClientByPhone(phone, excludeId)
+  if (dup) {
+    const name = `${dup.firstName} ${dup.lastName}`.trim()
+    throw Object.assign(new Error(`Já existe um cliente com este telefone: ${name}`), { statusCode: 409 })
+  }
+}
+
 export async function createClient(input: CreateClientInput) {
+  await assertPhoneNotInUse(input.phone)
   return prisma.client.create({ data: input })
 }
 
 export async function updateClient(id: string, input: UpdateClientInput) {
   await getClient(id)
+  await assertPhoneNotInUse(input.phone, id)
   return prisma.client.update({ where: { id }, data: input })
 }
 
@@ -151,6 +175,10 @@ export async function deleteClient(id: string) {
  * matching). Chamadores devem tratar isso como best-effort: um erro aqui
  * nunca deve impedir a criação do Booking/BarOrder em si.
  */
+// Reservas em lote (vários horários/quadras) chamam isto em paralelo para o mesmo
+// telefone: sem fila, todas achariam "não existe" e criariam clientes duplicados.
+const phoneLocks = new Map<string, Promise<unknown>>()
+
 export async function findOrCreateClientByPhone(
   tenantId: string | null | undefined,
   phone: string | null | undefined,
@@ -159,12 +187,35 @@ export async function findOrCreateClientByPhone(
   const normalizedPhone = phone ? normalizePhone(phone) : ''
   if (!normalizedPhone) return null
 
+  const lockKey = `${tenantId ?? ''}|${brPhoneKey(phone) ?? normalizedPhone}`
+  const previous = phoneLocks.get(lockKey) ?? Promise.resolve()
+  const run = previous.catch(() => undefined).then(() => findOrCreateClientUnlocked(tenantId, normalizedPhone, name))
+  phoneLocks.set(lockKey, run)
+  try {
+    return await run
+  } finally {
+    if (phoneLocks.get(lockKey) === run) phoneLocks.delete(lockKey)
+  }
+}
+
+async function findOrCreateClientUnlocked(
+  tenantId: string | null | undefined,
+  normalizedPhone: string,
+  name: string | null | undefined,
+): Promise<string | null> {
+
   const tid = tenantId ?? null
 
-  const existing = await prisma.client.findFirst({
-    where: { tenantId: tid, phone: normalizedPhone },
-    select: { id: true },
+  // Casa pelo telefone ignorando formatação, o 55 e o 9º dígito: (48) 99908-7963,
+  // 4899087963 e +55 48 99908-7963 são o mesmo cliente. O banco guarda o texto como
+  // foi digitado, então busca candidatos pelos 4 últimos dígitos e confere em código.
+  const tail = normalizedPhone.slice(-4)
+  const candidates = await prisma.client.findMany({
+    where: { tenantId: tid, phone: { contains: tail } },
+    select: { id: true, phone: true },
+    orderBy: { createdAt: 'asc' },
   })
+  const existing = candidates.find((c) => samePhone(c.phone, normalizedPhone))
   if (existing) return existing.id
 
   const { firstName, lastName } = splitCustomerName(name)
@@ -180,12 +231,21 @@ export async function getClientHistory(id: string) {
 
   // Match bookings by phone when available, otherwise exact name
   const nameQuery = `${client.firstName} ${client.lastName}`.trim()
-  const bookings = await prisma.booking.findMany({
-    where: client.phone ? { customerPhone: client.phone } : { customerName: nameQuery },
+  // Com telefone: agendamentos vinculados ao cliente OU com o mesmo telefone (ignorando
+  // formatação, 55 e 9º dígito) — candidatos pelos 4 últimos dígitos, conferidos em código.
+  const phoneTail = (brPhoneKey(client.phone) ?? normalizePhone(client.phone ?? '')).slice(-4)
+  const candidates = await prisma.booking.findMany({
+    where: client.phone
+      ? { OR: [{ clientId: client.id }, ...(phoneTail.length === 4 ? [{ customerPhone: { contains: phoneTail } }] : [])] }
+      : { customerName: nameQuery },
     include: { court: { select: { name: true } } },
     orderBy: { date: 'desc' },
-    take: 50,
   })
+  const bookings = (
+    client.phone
+      ? candidates.filter((b) => b.clientId === client.id || samePhone(b.customerPhone, client.phone))
+      : candidates
+  ).slice(0, 50)
 
   // Match bar orders by exact name (BarOrder has no phone field)
   const orders = await prisma.barOrder.findMany({

@@ -1,11 +1,14 @@
 import { z } from 'zod'
 import { paginationParamsSchema } from '../utils/pagination'
+import { isValidBrPhone } from '../utils/phone'
 
 const createBookingBase = z.object({
   courtId: z.string().min(1, 'Quadra obrigatória'),
   customerName: z.string().min(1, 'Nome do cliente obrigatório'),
-  // Telefone é opcional em agendamentos internos (feitos pelo admin/operador).
-  customerPhone: z.string().optional().or(z.literal('')),
+  // Telefone obrigatório em TODO agendamento (inclusive os feitos pelo admin/operador):
+  // é a chave que identifica o cliente (ver findOrCreateClientByPhone). DDD + número,
+  // com ou sem o 9 e com ou sem o 55.
+  customerPhone: z.string().refine(isValidBrPhone, 'Telefone obrigatório — informe DDD + número'),
   customerEmail: z.string().email().optional().or(z.literal('')),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD'),
   startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
