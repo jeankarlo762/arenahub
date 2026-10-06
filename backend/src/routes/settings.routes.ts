@@ -18,6 +18,7 @@ export async function settingsRoutes(app: FastifyInstance) {
   app.get('/weather', weatherController.getRainForecast)
   app.get('/weather-city', weatherController.getWeatherCity)
   app.put('/weather-city', admin, weatherController.setWeatherCity as RouteHandlerMethod)
+  app.put('/weather-location', admin, weatherController.setWeatherLocation as RouteHandlerMethod)
   app.delete('/weather-city', admin, weatherController.clearWeatherCity as RouteHandlerMethod)
 
   app.get('/business-hours', settingsController.getBusinessHours)

@@ -66,6 +66,18 @@ export async function setWeatherCity(city: string) {
   return { city: label, configured: true }
 }
 
+// Localização obtida pelo navegador (permissão do Chrome): grava as coordenadas direto,
+// sem geocodificar. `label` é só o nome exibido (cidade, quando o navegador conseguiu descobrir).
+export async function setWeatherLocation(latitude: number, longitude: number, label?: string) {
+  const tenantId = requireTenantId()
+  const city = label?.trim() || 'Localização atual'
+  await prisma.tenant.update({
+    where: { id: tenantId },
+    data: { weatherCity: city, weatherLat: latitude, weatherLon: longitude },
+  })
+  return { city, configured: true }
+}
+
 export async function clearWeatherCity() {
   const tenantId = requireTenantId()
   await prisma.tenant.update({

@@ -27,6 +27,11 @@ export async function setWeatherCity(city: string): Promise<WeatherCity> {
   return res.data
 }
 
+export async function setWeatherLocation(latitude: number, longitude: number, label?: string): Promise<WeatherCity> {
+  const res = await api.put<WeatherCity>('/settings/weather-location', { latitude, longitude, label })
+  return res.data
+}
+
 export async function clearWeatherCity(): Promise<WeatherCity> {
   const res = await api.delete<WeatherCity>('/settings/weather-city')
   return res.data
