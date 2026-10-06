@@ -284,7 +284,7 @@ export default function BookingsPage() {
                 title="Transferir para outra quadra"
                 aria-label="Transferir para outra quadra"
                 onClick={(e) => { e.stopPropagation(); setTransferTarget(b) }}
-                className="p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
+                className="p-1.5 rounded-lg text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/20 transition-colors"
               >
                 <ArrowRightLeft size={16} />
               </button>

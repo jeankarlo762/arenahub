@@ -27,19 +27,24 @@ interface BookingDetailProps {
   courts?: Court[]
 }
 
-type Tone = 'default' | 'green' | 'red'
+type Tone = 'blue' | 'green' | 'teal' | 'amber' | 'violet' | 'orange' | 'red'
 
+// Cada ação tem cor própria (sempre visível) para facilitar a identificação.
 const TONES: Record<Tone, string> = {
-  default: 'text-gray-500 dark:text-gray-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20',
-  green: 'text-gray-500 dark:text-gray-400 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20',
-  red: 'text-gray-500 dark:text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20',
+  blue: 'text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20',
+  green: 'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20',
+  teal: 'text-teal-600 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/20',
+  amber: 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20',
+  violet: 'text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/20',
+  orange: 'text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20',
+  red: 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20',
 }
 
 // Ícone compacto de ação do cabeçalho do card (dica ao passar o mouse).
-function IconAction({ label, onClick, tone = 'default', disabled, children }: {
+function IconAction({ label, onClick, tone, disabled, children }: {
   label: string
   onClick: () => void
-  tone?: Tone
+  tone: Tone
   disabled?: boolean
   children: ReactNode
 }) {
@@ -124,7 +129,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
   const headerActions = (
     <>
       {canCreateComanda && (
-        <IconAction label="Criar comanda" onClick={() => setComandaFormOpen(true)}>
+        <IconAction label="Criar comanda" tone="blue" onClick={() => setComandaFormOpen(true)}>
           <ClipboardList size={18} />
         </IconAction>
       )}
@@ -136,7 +141,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
       {isConfirmed && canFinish && (
         <IconAction
           label={bookingEnded ? 'Concluir agendamento' : 'Concluir (disponível após o horário de término)'}
-          tone="green"
+          tone="teal"
           disabled={!bookingEnded || updatingStatus}
           onClick={() => changeStatus('COMPLETED')}
         >
@@ -144,17 +149,17 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
         </IconAction>
       )}
       {isConfirmed && canNoShow && (
-        <IconAction label="Não compareceu" disabled={updatingStatus} onClick={() => changeStatus('NO_SHOW')}>
+        <IconAction label="Não compareceu" tone="amber" disabled={updatingStatus} onClick={() => changeStatus('NO_SHOW')}>
           <UserX size={18} />
         </IconAction>
       )}
       {canTransfer && (
-        <IconAction label="Transferir para outra quadra" onClick={() => setTransferOpen(true)}>
+        <IconAction label="Transferir para outra quadra" tone="violet" onClick={() => setTransferOpen(true)}>
           <ArrowRightLeft size={18} />
         </IconAction>
       )}
       {isConfirmed && canCancel && (
-        <IconAction label="Cancelar agendamento" tone="red" disabled={updatingStatus} onClick={() => setCancelConfirmOpen(true)}>
+        <IconAction label="Cancelar agendamento" tone="orange" disabled={updatingStatus} onClick={() => setCancelConfirmOpen(true)}>
           <XCircle size={18} />
         </IconAction>
       )}
