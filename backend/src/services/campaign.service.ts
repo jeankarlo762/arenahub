@@ -1,7 +1,7 @@
 import { eligibleForNoWebsiteCampaign } from './lead-score.service'
 import { noWebsiteEligibility } from './no-website-eligibility.service'
 import { prisma } from '../config/database'
-import { CreateCampaignInput } from '../schemas/campaign.schema'
+import { CreateCampaignInput, UpdateCampaignInput } from '../schemas/campaign.schema'
 import { compareLeads } from './lead.service'
 
 // Sessão de WhatsApp própria da campanha (mesma conexão Baileys/não-oficial
@@ -93,7 +93,8 @@ function displayName(p: { contactName: string | null; arenaName: string }): stri
   return p.contactName?.trim() || p.arenaName
 }
 
-export async function createCampaign(input: CreateCampaignInput) {
+// Resolve o nicho e os leads que entram na campanha para um alvo (status/nicho/estado/cidade/limite).
+async function selectRecipients(input: CreateCampaignInput) {
   const nicho = input.nichoId
     ? await prisma.nicho.findUnique({ where: { id: input.nichoId }, select: { id: true, nome: true } })
     : null
@@ -118,6 +119,19 @@ export async function createCampaign(input: CreateCampaignInput) {
 
   // Com limite, leva os primeiros N na ordem da tabela de Prospecção (melhores primeiro).
   const prospects = input.limite > 0 ? found.sort(compareLeads).slice(0, input.limite) : found
+  return { nicho, prospects }
+}
+
+function toRecipientRow(p: { id: string; whatsapp: string | null; phoneE164: string | null; contactName: string | null; arenaName: string }) {
+  return {
+    prospectId: p.id,
+    name: displayName(p),
+    phone: p.phoneE164 ?? (p.whatsapp as string), // E.164 quando disponível
+  }
+}
+
+export async function createCampaign(input: CreateCampaignInput) {
+  const { nicho, prospects } = await selectRecipients(input)
 
   const campaign = await prisma.campaign.create({
     data: {
@@ -135,16 +149,57 @@ export async function createCampaign(input: CreateCampaignInput) {
       delayMinSec: input.delaySec,
       delayMaxSec: input.delaySec,
       recipients: {
-        create: prospects.map((p) => ({
-          prospectId: p.id,
-          name: displayName(p),
-          phone: p.phoneE164 ?? (p.whatsapp as string), // E.164 quando disponível
-        })),
+        create: prospects.map(toRecipientRow),
       },
     },
     include: { recipients: true },
   })
   return { ...campaign, messages: input.messages }
+}
+
+// Edita uma campanha parada (rascunho ou pausada). Nome, mensagens e delay sempre
+// podem mudar. O alvo (status/nicho/estado/cidade/limite) só muda enquanto nenhum
+// envio foi processado — aí a lista de destinatários é refeita; depois do primeiro
+// envio ela fica congelada e o alvo enviado é ignorado.
+export async function updateCampaign(id: string, input: UpdateCampaignInput) {
+  const campaign = await prisma.campaign.findUnique({ where: { id } })
+  if (!campaign) throw notFound('Campanha não encontrada')
+  if (campaign.status === 'RUNNING') throw conflict('Pause a campanha antes de editar')
+  if (campaign.status === 'DONE') throw conflict('Campanha concluída não pode ser editada')
+
+  const processed = await prisma.campaignRecipient.count({ where: { campaignId: id, status: { not: 'PENDING' } } })
+
+  const common = {
+    name: input.name,
+    messages: JSON.stringify(input.messages),
+    // Delay único: grava o mesmo valor nas duas colunas (como na criação).
+    delayMinSec: input.delaySec,
+    delayMaxSec: input.delaySec,
+  }
+
+  if (processed > 0) {
+    await prisma.campaign.update({ where: { id }, data: common })
+  } else {
+    const { nicho, prospects } = await selectRecipients(input)
+    await prisma.$transaction([
+      prisma.campaignRecipient.deleteMany({ where: { campaignId: id } }),
+      prisma.campaign.update({
+        where: { id },
+        data: {
+          ...common,
+          targetStatus: input.targetStatus,
+          nichoId: nicho?.id ?? null,
+          nichoNome: nicho?.nome ?? null,
+          estado: input.estado ?? null,
+          cidade: input.cidade ?? null,
+          limite: input.limite > 0 ? input.limite : null,
+          publico: input.publico,
+          recipients: { create: prospects.map(toRecipientRow) },
+        },
+      }),
+    ])
+  }
+  return getCampaign(id)
 }
 
 export async function deleteCampaign(id: string) {

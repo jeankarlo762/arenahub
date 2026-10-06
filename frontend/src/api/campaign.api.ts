@@ -22,6 +22,7 @@ export interface Campaign {
   estado: string | null
   cidade: string | null
   limite: number | null
+  publico?: string // 'todos' | 'sem_site' | 'legacy_unverified' (campanha antiga, público ainda não revisado)
   delayMinSec: number
   delayMaxSec: number
   status: CampaignStatus
@@ -88,6 +89,11 @@ export async function createCampaign(data: {
   publico?: 'todos' | 'sem_site' // 'sem_site': só decisão de ausência de site com confiança mínima (UNKNOWN/CONFLICT nunca entram)
 }): Promise<CampaignDetail> {
   const res = await api.post<CampaignDetail>('/superadmin/campaigns', data)
+  return res.data
+}
+
+export async function updateCampaign(id: string, data: Parameters<typeof createCampaign>[0]): Promise<CampaignDetail> {
+  const res = await api.put<CampaignDetail>(`/superadmin/campaigns/${id}`, data)
   return res.data
 }
 

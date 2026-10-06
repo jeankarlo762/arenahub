@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   Megaphone, Plus, Play, Pause, Trash2, X, CheckCircle2, Loader2, XCircle,
-  QrCode, Clock, Users, Send, Copy,
+  QrCode, Clock, Users, Send, Copy, Pencil,
 } from 'lucide-react'
 import { SuperAdminLayout } from './SuperAdminLayout'
 import { Spinner } from '../../components/ui/Spinner'
@@ -158,8 +158,10 @@ function delayLabel(c: { delayMinSec: number; delayMaxSec: number }): string {
 interface CampaignPrefill { targetStatus?: StatusContato; nichoId?: string; estado?: string; cidade?: string }
 
 function NewCampaignModal({
-  open, duplicateFrom, prefill, onClose, onCreated,
-}: { open: boolean; duplicateFrom: Campaign | null; prefill?: CampaignPrefill | null; onClose: () => void; onCreated: () => void }) {
+  open, duplicateFrom, editing, prefill, onClose, onCreated,
+}: { open: boolean; duplicateFrom: Campaign | null; editing: Campaign | null; prefill?: CampaignPrefill | null; onClose: () => void; onCreated: () => void }) {
+  // Depois do primeiro envio o alvo e os destinatários ficam congelados (só nome, mensagens e delay mudam).
+  const targetLocked = !!editing && editing.counts.SENT + editing.counts.FAILED > 0
   const [name, setName] = useState('')
   const [targetStatus, setTargetStatus] = useState<StatusContato>('nao_contatado')
   const [nichoId, setNichoId] = useState('')
@@ -179,23 +181,25 @@ function NewCampaignModal({
 
   useEffect(() => {
     if (!open) return
-    if (duplicateFrom) {
-      setName(`${duplicateFrom.name} (cópia)`)
-      setTargetStatus(duplicateFrom.targetStatus)
-      setNichoId(duplicateFrom.nichoId ?? '')
-      setMessages(duplicateFrom.messages.length ? duplicateFrom.messages : [''])
-      setDelaySec(String(duplicateFrom.delayMaxSec))
-      setLimite(String(duplicateFrom.limite ?? 0))
-      pendingCidade.current = duplicateFrom.cidade
-      pendingEstado.current = duplicateFrom.estado
+    const source = editing ?? duplicateFrom
+    if (source) {
+      setName(editing ? source.name : `${source.name} (cópia)`)
+      setTargetStatus(source.targetStatus)
+      setNichoId(source.nichoId ?? '')
+      setMessages(source.messages.length ? source.messages : [''])
+      setDelaySec(String(source.delayMaxSec))
+      setLimite(String(source.limite ?? 0))
+      setPublico(source.publico === 'sem_site' ? 'sem_site' : 'todos')
+      pendingCidade.current = source.cidade
+      pendingEstado.current = source.estado
     } else {
-      setName(''); setTargetStatus(prefill?.targetStatus ?? 'nao_contatado'); setNichoId(prefill?.nichoId ?? ''); setMessages(['']); setDelaySec('5'); setLimite('0')
+      setName(''); setTargetStatus(prefill?.targetStatus ?? 'nao_contatado'); setNichoId(prefill?.nichoId ?? ''); setMessages(['']); setDelaySec('5'); setLimite('0'); setPublico('todos')
       pendingCidade.current = prefill?.cidade ?? null
       pendingEstado.current = prefill?.estado ?? null
     }
     setEstado('')
     setCidade('')
-  }, [open, duplicateFrom, prefill])
+  }, [open, duplicateFrom, editing, prefill])
 
   useEffect(() => {
     if (!open) return
@@ -258,14 +262,16 @@ function NewCampaignModal({
 
     setSaving(true)
     try {
-      await campaignApi.createCampaign({
+      const payload = {
         name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, estado: estado || null, cidade: cidade || null, limite: limiteNum, delaySec: delay, publico,
-      })
-      toast.success('Campanha criada')
+      }
+      if (editing) await campaignApi.updateCampaign(editing.id, payload)
+      else await campaignApi.createCampaign(payload)
+      toast.success(editing ? 'Campanha atualizada' : 'Campanha criada')
       onCreated()
       onClose()
     } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao criar campanha')
+      toast.error(errMsg(err) ?? (editing ? 'Erro ao salvar campanha' : 'Erro ao criar campanha'))
     } finally {
       setSaving(false)
     }
@@ -275,39 +281,48 @@ function NewCampaignModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={duplicateFrom ? 'Duplicar campanha' : 'Nova campanha'}
+      title={editing ? 'Editar campanha' : duplicateFrom ? 'Duplicar campanha' : 'Nova campanha'}
       size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-          <Button onClick={handleSubmit} loading={saving}>Criar campanha</Button>
+          <Button onClick={handleSubmit} loading={saving}>{editing ? 'Salvar alterações' : 'Criar campanha'}</Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
+        {targetLocked && (
+          <p className="text-xs rounded-lg border border-border bg-surface-hover text-fg-muted px-3 py-2">
+            Esta campanha já enviou mensagens: o alvo e os destinatários ficam travados. Você pode mudar nome, mensagens e delay.
+          </p>
+        )}
         <Input label="Nome da campanha" value={name} onChange={(e) => setName(e.target.value)} placeholder="ex: Reativação setembro" />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Select
             label="Enviar para prospects com status"
+            disabled={targetLocked}
             value={targetStatus}
             onChange={(e) => setTargetStatus(e.target.value as StatusContato)}
             options={PROSPECT_STATUS_OPTIONS.map((s) => ({ value: s, label: PROSPECT_STATUS_LABEL[s] }))}
           />
           <Select
             label="Nicho"
+            disabled={targetLocked}
             value={nichoId}
             onChange={(e) => setNichoId(e.target.value)}
             options={[{ value: '', label: 'Todos os nichos' }, ...nichos.map((n) => ({ value: n.id, label: n.nome }))]}
           />
           <Select
             label="Estado"
+            disabled={targetLocked}
             value={estado}
             onChange={(e) => setEstado(e.target.value)}
             options={[{ value: '', label: 'Todos os estados' }, ...estados.map((uf) => ({ value: uf, label: uf }))]}
           />
           <Select
             label="Cidade"
+            disabled={targetLocked}
             value={cidade}
             onChange={(e) => setCidade(e.target.value)}
             options={[{ value: '', label: 'Todas as cidades' }, ...cidades.map((c) => ({ value: c, label: c }))]}
@@ -358,7 +373,7 @@ function NewCampaignModal({
         </div>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-fg">Público
-          <select value={publico} onChange={(e) => setPublico(e.target.value as 'todos' | 'sem_site')} className="text-sm rounded-xl border border-border bg-surface text-fg px-3 py-2.5 outline-none focus:border-orange-400">
+          <select value={publico} disabled={targetLocked} onChange={(e) => setPublico(e.target.value as 'todos' | 'sem_site')} className="text-sm rounded-xl border border-border bg-surface text-fg px-3 py-2.5 outline-none focus:border-orange-400">
             <option value="todos">Todos os leads com esse status de contato</option>
             <option value="sem_site">Só quem não tem site (decisão confirmada)</option>
           </select>
@@ -378,6 +393,7 @@ function NewCampaignModal({
 
         <Input
           label="Limite de envios (0 a 5000)"
+          disabled={targetLocked}
           type="number" min={0} max={5000} step={1}
           value={limite} onChange={(e) => setLimite(e.target.value)}
         />
@@ -484,6 +500,7 @@ export default function CampanhaPage() {
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
   const [duplicateFrom, setDuplicateFrom] = useState<Campaign | null>(null)
+  const [editing, setEditing] = useState<Campaign | null>(null)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [actingId, setActingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Campaign | null>(null)
@@ -503,7 +520,7 @@ export default function CampanhaPage() {
       cidade: searchParams.get('cidade') || undefined,
     }
     const applied = !!(found.targetStatus || found.nichoId || found.estado || found.cidade)
-    if (applied) { setPrefill(found); setDuplicateFrom(null); setFormOpen(true) }
+    if (applied) { setPrefill(found); setDuplicateFrom(null); setEditing(null); setFormOpen(true) }
     if (searchParams.get('leads')) {
       toast(applied
         ? 'Seleção individual ainda não é suportada. Campanha aberta com os filtros da Prospecção.'
@@ -574,7 +591,7 @@ export default function CampanhaPage() {
     <SuperAdminLayout
       title="Campanha"
       subtitle="Disparo em massa de WhatsApp pra prospects, com variação de mensagem e delay entre envios"
-      action={<Button onClick={() => { setDuplicateFrom(null); setPrefill(null); setFormOpen(true) }}><Plus size={16} /> Nova campanha</Button>}
+      action={<Button onClick={() => { setDuplicateFrom(null); setEditing(null); setPrefill(null); setFormOpen(true) }}><Plus size={16} /> Nova campanha</Button>}
     >
       <div className="flex flex-col gap-6">
         <WhatsAppConnectionCard />
@@ -631,13 +648,23 @@ export default function CampanhaPage() {
                         </Button>
                       )}
                       <button
-                        onClick={() => { setDuplicateFrom(c); setFormOpen(true) }}
+                        onClick={() => { setDuplicateFrom(c); setEditing(null); setFormOpen(true) }}
                         className="p-1.5 rounded-lg text-fg-muted hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
                         title="Duplicar campanha"
                         aria-label={`Duplicar campanha ${c.name}`}
                       >
                         <Copy size={14} />
                       </button>
+                      {(c.status === 'DRAFT' || c.status === 'PAUSED') && (
+                        <button
+                          onClick={() => { setEditing(c); setDuplicateFrom(null); setPrefill(null); setFormOpen(true) }}
+                          className="p-1.5 rounded-lg text-fg-muted hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
+                          title="Editar campanha"
+                          aria-label={`Editar campanha ${c.name}`}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      )}
                       {c.status !== 'RUNNING' && (
                         <button onClick={() => setDeleting(c)} className="p-1.5 rounded-lg text-fg-muted hover:text-tone-red-solid hover:bg-tone-red-bg transition-colors" title="Excluir campanha">
                           <Trash2 size={14} />
@@ -652,7 +679,7 @@ export default function CampanhaPage() {
         )}
       </div>
 
-      <NewCampaignModal open={formOpen} duplicateFrom={duplicateFrom} prefill={prefill} onClose={() => setFormOpen(false)} onCreated={load} />
+      <NewCampaignModal open={formOpen} duplicateFrom={duplicateFrom} editing={editing} prefill={prefill} onClose={() => setFormOpen(false)} onCreated={load} />
       <CampaignDetailModal campaignId={detailId} onClose={() => setDetailId(null)} />
       <ConfirmDialog
         open={!!deleting}

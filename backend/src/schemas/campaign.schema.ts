@@ -22,6 +22,10 @@ export const createCampaignSchema = z.object({
   delaySec: z.number().int().min(1, 'Mínimo de 1 segundo').max(3600).default(5),
 })
 
+// Edição aceita os mesmos campos da criação.
+export const updateCampaignSchema = createCampaignSchema
+
+export type UpdateCampaignInput = z.infer<typeof updateCampaignSchema>
 export type CreateCampaignInput = z.infer<typeof createCampaignSchema>
 
 // Revisão explícita do público de uma campanha anterior ao controle de público.
