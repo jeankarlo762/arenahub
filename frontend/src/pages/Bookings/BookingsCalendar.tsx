@@ -7,6 +7,8 @@ import type { Rental } from '../../types/rental'
 import * as bookingsApi from '../../api/bookings.api'
 import * as rentalsApi from '../../api/rentals.api'
 import { TransferBookingModal } from './TransferBookingModal'
+import { RainIndicator } from '../../components/RainIndicator'
+import { useRainForecast } from '../../hooks/useRainForecast'
 import { toInputDate } from '../../utils/date'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -151,6 +153,7 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
   const [loading, setLoading] = useState(false)
   const [isDark, setIsDark] = useState(false)
   const [transferTarget, setTransferTarget] = useState<Booking | null>(null)
+  const rainForecast = useRainForecast()
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
@@ -544,12 +547,22 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
                             {isShort ? `${item.startTime} ${title}` : title}
                           </p>
                           {!isShort && (
-                            <p
-                              className="text-[10px] leading-tight truncate opacity-80"
-                              style={{ color: color.text }}
-                            >
-                              {item.startTime}–{item.endTime} · {item.courtName}
-                            </p>
+                            <div className="flex items-center gap-1 min-w-0">
+                              <p
+                                className="text-[10px] leading-tight truncate opacity-80 min-w-0"
+                                style={{ color: color.text }}
+                              >
+                                {item.startTime}–{item.endTime} · {item.courtName}
+                              </p>
+                              <RainIndicator
+                                forecast={rainForecast}
+                                date={toInputDate(day)}
+                                startTime={item.startTime}
+                                endTime={item.endTime}
+                                size={10}
+                                className="shrink-0 rounded bg-white/80 dark:bg-gray-900/70 px-0.5"
+                              />
+                            </div>
                           )}
                         </div>
                         {showTransfer && (

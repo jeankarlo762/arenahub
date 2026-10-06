@@ -9,6 +9,7 @@ import * as settingsApi from '../../api/settings.api'
 import { FEATURE_FLAG_GROUPS, DEFAULT_FEATURE_FLAGS, type FeatureFlagKey, type FeatureFlags } from '../../config/featureFlags'
 import { invalidateFeatureFlagsCache } from '../../hooks/useFeatureFlags'
 import { errMsg } from '../../utils/apiError'
+import { WeatherCityCard } from './WeatherCityCard'
 
 export function GeneralTab() {
   const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS)
@@ -109,6 +110,8 @@ export function GeneralTab() {
           </div>
         </div>
       ))}
+
+      <WeatherCityCard />
 
       {/* Zona de perigo */}
       <div className="border border-red-200 dark:border-red-900/50 rounded-2xl overflow-hidden">

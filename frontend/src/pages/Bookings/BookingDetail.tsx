@@ -8,6 +8,8 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { OrderForm } from '../Bar/OrderForm'
 import { OrderDetail } from '../Bar/OrderDetail'
 import { PaymentForm } from './PaymentForm'
+import { RainIndicator } from '../../components/RainIndicator'
+import { useRainForecast } from '../../hooks/useRainForecast'
 import { TransferBookingModal } from './TransferBookingModal'
 import type { Booking } from '../../types/booking'
 import type { Court } from '../../types/court'
@@ -79,6 +81,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [transferOpen, setTransferOpen] = useState(false)
+  const rainForecast = useRainForecast()
 
   async function handleDelete() {
     setDeleting(true)
@@ -220,7 +223,10 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
             </div>
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Horário</p>
-              <p className="font-medium text-gray-900 dark:text-gray-100">{booking.startTime} – {booking.endTime}</p>
+              <p className="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                {booking.startTime} – {booking.endTime}
+                <RainIndicator forecast={rainForecast} date={booking.date} startTime={booking.startTime} endTime={booking.endTime} />
+              </p>
             </div>
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Valor</p>

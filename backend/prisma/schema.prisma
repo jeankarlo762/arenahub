@@ -40,6 +40,11 @@ model Tenant {
   // (ver PATCH /superadmin/tenants/:id), pra nao ser desativada de novo no
   // proximo ciclo do agendador.
   trialExpiresAt DateTime?
+  // Previsão do tempo (indicador de chuva nos agendamentos): cidade informada
+  // pelo admin em Configurações > Geral e coordenadas obtidas na geocodificação.
+  weatherCity   String?
+  weatherLat    Float?
+  weatherLon    Float?
   users         User[]
   pipelineLead  PipelineLead?
   createdAt     DateTime @default(now())

@@ -15,6 +15,8 @@ import { AdHocBookingForm } from './AdHocBookingForm'
 import { BookingDetail } from './BookingDetail'
 import { BookingsCalendar } from './BookingsCalendar'
 import { TransferBookingModal } from './TransferBookingModal'
+import { RainIndicator } from '../../components/RainIndicator'
+import { useRainForecast } from '../../hooks/useRainForecast'
 import type { Booking } from '../../types/booking'
 import type { Court } from '../../types/court'
 import * as bookingsApi from '../../api/bookings.api'
@@ -68,6 +70,7 @@ export default function BookingsPage() {
   const [detailOpen, setDetailOpen] = useState(false)
   const [selected, setSelected] = useState<Booking | null>(null)
   const [transferTarget, setTransferTarget] = useState<Booking | null>(null)
+  const rainForecast = useRainForecast()
 
   // List filters — filterCreatedDate: when the booking was registered (createdAt)
   const [filterCreatedDate, setFilterCreatedDate] = useState('')
@@ -243,7 +246,10 @@ export default function BookingsPage() {
       cell: (b: Booking) => (
         <div>
           <p>{formatDate(b.date)}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{b.startTime} – {b.endTime}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+            {b.startTime} – {b.endTime}
+            <RainIndicator forecast={rainForecast} date={b.date} startTime={b.startTime} endTime={b.endTime} size={12} />
+          </p>
         </div>
       ),
     },

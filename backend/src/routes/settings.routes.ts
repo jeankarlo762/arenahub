@@ -1,5 +1,6 @@
 import { FastifyInstance, FastifyRequest, RouteHandlerMethod } from 'fastify'
 import * as settingsController from '../controllers/settings.controller'
+import * as weatherController from '../controllers/weather.controller'
 import { authenticate, requireAdmin } from '../middlewares/auth'
 import { prisma } from '../config/database'
 
@@ -12,6 +13,12 @@ export async function settingsRoutes(app: FastifyInstance) {
   app.put('/booking-slug', admin, settingsController.setBookingSlug as RouteHandlerMethod)
   app.get('/payment-fees', settingsController.getPaymentFees)
   app.put('/payment-fees/:method', admin, settingsController.upsertPaymentFee as RouteHandlerMethod)
+
+  // Previsão do tempo: probabilidade de chuva por hora (indicador nos agendamentos)
+  app.get('/weather', weatherController.getRainForecast)
+  app.get('/weather-city', weatherController.getWeatherCity)
+  app.put('/weather-city', admin, weatherController.setWeatherCity as RouteHandlerMethod)
+  app.delete('/weather-city', admin, weatherController.clearWeatherCity as RouteHandlerMethod)
 
   app.get('/business-hours', settingsController.getBusinessHours)
   app.put('/business-hours', admin, settingsController.setBusinessHours as RouteHandlerMethod)
