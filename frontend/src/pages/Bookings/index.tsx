@@ -684,6 +684,7 @@ export default function BookingsPage() {
           onClose={() => setDetailOpen(false)}
           booking={selected}
           onSuccess={() => { load(); loadHistory(); setDetailOpen(false) }}
+          courts={courts}
         />
       )}
     </Layout>

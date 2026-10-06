@@ -1,15 +1,16 @@
-﻿import { useState } from 'react'
+﻿import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ClipboardList, Globe, Flame, Trash2, Ticket } from 'lucide-react'
+import { ClipboardList, Globe, Flame, Trash2, Ticket, ArrowRightLeft, Wallet, CheckCircle2, UserX, XCircle } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
-import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { OrderForm } from '../Bar/OrderForm'
 import { OrderDetail } from '../Bar/OrderDetail'
 import { PaymentForm } from './PaymentForm'
+import { TransferBookingModal } from './TransferBookingModal'
 import type { Booking } from '../../types/booking'
+import type { Court } from '../../types/court'
 import type { BarOrder } from '../../types/bar'
 import * as bookingsApi from '../../api/bookings.api'
 import { useAuthStore } from '../../store/auth.store'
@@ -22,13 +23,45 @@ interface BookingDetailProps {
   onClose: () => void
   booking: Booking
   onSuccess: () => void
+  /** Quadras para a transferência (só administradores veem o ícone de transferir). */
+  courts?: Court[]
+}
+
+type Tone = 'default' | 'green' | 'red'
+
+const TONES: Record<Tone, string> = {
+  default: 'text-gray-500 dark:text-gray-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20',
+  green: 'text-gray-500 dark:text-gray-400 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20',
+  red: 'text-gray-500 dark:text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20',
+}
+
+// Ícone compacto de ação do cabeçalho do card (dica ao passar o mouse).
+function IconAction({ label, onClick, tone = 'default', disabled, children }: {
+  label: string
+  onClick: () => void
+  tone?: Tone
+  disabled?: boolean
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent ${TONES[tone]}`}
+    >
+      {children}
+    </button>
+  )
 }
 
 function getBookingEndDateTime(booking: Booking): Date {
   return new Date(`${booking.date.slice(0, 10)}T${booking.endTime}:00`)
 }
 
-export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDetailProps) {
+export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }: BookingDetailProps) {
   const navigate = useNavigate()
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
@@ -40,6 +73,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [transferOpen, setTransferOpen] = useState(false)
 
   async function handleDelete() {
     setDeleting(true)
@@ -82,24 +116,65 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
   const canNoShow = booking.status === 'CONFIRMED'
   const canFinish = booking.status === 'CONFIRMED'
   const bookingEnded = new Date() >= getBookingEndDateTime(booking)
+  const canTransfer = isAdmin && booking.status === 'CONFIRMED' && !(isRentalBooking && booking.rentalId)
+  const canDelete = isAdmin && !(isRentalBooking && booking.rentalId)
+  const canCreateComanda = !booking.payment && booking.status !== 'CANCELLED'
+  const isConfirmed = booking.status === 'CONFIRMED'
+
+  const headerActions = (
+    <>
+      {canCreateComanda && (
+        <IconAction label="Criar comanda" onClick={() => setComandaFormOpen(true)}>
+          <ClipboardList size={18} />
+        </IconAction>
+      )}
+      {isConfirmed && canRegisterPayment && (
+        <IconAction label="Registrar pagamento" tone="green" onClick={() => setPaymentFormOpen(true)}>
+          <Wallet size={18} />
+        </IconAction>
+      )}
+      {isConfirmed && canFinish && (
+        <IconAction
+          label={bookingEnded ? 'Concluir agendamento' : 'Concluir (disponível após o horário de término)'}
+          tone="green"
+          disabled={!bookingEnded || updatingStatus}
+          onClick={() => changeStatus('COMPLETED')}
+        >
+          <CheckCircle2 size={18} />
+        </IconAction>
+      )}
+      {isConfirmed && canNoShow && (
+        <IconAction label="Não compareceu" disabled={updatingStatus} onClick={() => changeStatus('NO_SHOW')}>
+          <UserX size={18} />
+        </IconAction>
+      )}
+      {canTransfer && (
+        <IconAction label="Transferir para outra quadra" onClick={() => setTransferOpen(true)}>
+          <ArrowRightLeft size={18} />
+        </IconAction>
+      )}
+      {isConfirmed && canCancel && (
+        <IconAction label="Cancelar agendamento" tone="red" disabled={updatingStatus} onClick={() => setCancelConfirmOpen(true)}>
+          <XCircle size={18} />
+        </IconAction>
+      )}
+      {canDelete && (
+        <IconAction label="Excluir agendamento" tone="red" onClick={() => setDeleteConfirmOpen(true)}>
+          <Trash2 size={18} />
+        </IconAction>
+      )}
+      <span className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
+    </>
+  )
 
   return (
     <>
       <Modal
-        open={open && !comandaFormOpen && !comandaDetailOpen}
+        open={open && !comandaFormOpen && !comandaDetailOpen && !transferOpen}
         onClose={onClose}
         title="Detalhes do Agendamento"
         size="md"
-        footer={
-          <>
-            {isAdmin && !(isRentalBooking && booking.rentalId) && (
-              <Button variant="danger" onClick={() => setDeleteConfirmOpen(true)} className="mr-auto">
-                <Trash2 size={14} /> Excluir
-              </Button>
-            )}
-            <Button variant="secondary" onClick={onClose}>Fechar</Button>
-          </>
-        }
+        headerActions={headerActions}
       >
         <div className="flex flex-col gap-5">
           <div className="flex items-center justify-between">
@@ -129,7 +204,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
             <span className="text-xs text-gray-400 dark:text-gray-500">#{booking.id.slice(-6).toUpperCase()}</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <div>
               <p className="text-gray-500 dark:text-gray-400 text-xs">Quadra</p>
               <p className="font-medium text-gray-900 dark:text-gray-100">{booking.court?.name ?? '—'}</p>
@@ -149,94 +224,35 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
                 <p className="text-xs text-teal-600 dark:text-teal-400">− {formatCurrency(Number(booking.discountAmount))} com cupom</p>
               )}
             </div>
-            <div>
-              <p className="text-gray-500 dark:text-gray-400 text-xs">Criado em</p>
-              <p className="font-medium text-gray-900 dark:text-gray-100">{formatDateTime(booking.createdAt)}</p>
-            </div>
           </div>
 
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">Cliente</p>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <p className="text-gray-500 dark:text-gray-400 text-xs">Nome</p>
-                <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>
-              </div>
-              <div>
-                <p className="text-gray-500 dark:text-gray-400 text-xs">Telefone</p>
-                <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerPhone}</p>
-              </div>
-              {booking.customerEmail && (
-                <div className="col-span-2">
-                  <p className="text-gray-500 dark:text-gray-400 text-xs">Email</p>
-                  <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerEmail}</p>
-                </div>
-              )}
-            </div>
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
+            <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              {[booking.customerPhone, booking.customerEmail].filter(Boolean).join(' · ') || '—'}
+            </p>
+            {booking.notes && (
+              <p className="text-xs text-gray-600 dark:text-gray-300 mt-2 italic">“{booking.notes}”</p>
+            )}
           </div>
 
-          {booking.notes && (
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-              <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1">Observações</p>
-              <p className="text-sm text-gray-700 dark:text-gray-300">{booking.notes}</p>
-            </div>
-          )}
-
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">Pagamento</p>
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-3 flex items-center justify-between gap-3 text-sm">
             {booking.payment ? (
-              <div className="flex items-center justify-between bg-gray-50 dark:bg-gray-800 rounded-lg p-3 text-sm">
+              <>
                 <div>
                   <p className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(Number(booking.payment.amount))}</p>
                   <p className="text-gray-500 dark:text-gray-400 text-xs">{PAYMENT_METHOD_LABELS[booking.payment.method]}</p>
                 </div>
                 <Badge label={booking.payment.status === 'PAID' ? 'Pago' : 'Pendente'} status={booking.payment.status} />
-              </div>
+              </>
             ) : (
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : 'Nenhum pagamento registrado'}
-                </p>
-                {booking.status !== 'CANCELLED' && (
-                  <Button size="sm" onClick={() => setComandaFormOpen(true)}>
-                    <ClipboardList size={14} /> Criar comanda
-                  </Button>
-                )}
-              </div>
+              <p className="text-gray-500 dark:text-gray-400">
+                {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : 'Nenhum pagamento registrado'}
+              </p>
             )}
           </div>
 
-          {booking.status === 'CONFIRMED' && (
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4 flex gap-2 flex-wrap">
-              {canRegisterPayment && (
-                <Button size="sm" onClick={() => setPaymentFormOpen(true)}>
-                  Registrar Pagamento
-                </Button>
-              )}
-              {canFinish && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={updatingStatus}
-                  disabled={!bookingEnded}
-                  title={bookingEnded ? undefined : 'Disponível após o horário de término do agendamento'}
-                  onClick={() => changeStatus('COMPLETED')}
-                >
-                  Concluir Agendamento
-                </Button>
-              )}
-              {canNoShow && (
-                <Button variant="secondary" size="sm" loading={updatingStatus} onClick={() => changeStatus('NO_SHOW')}>
-                  Não Compareceu
-                </Button>
-              )}
-              {canCancel && (
-                <Button variant="danger" size="sm" loading={updatingStatus} onClick={() => setCancelConfirmOpen(true)}>
-                  Cancelar
-                </Button>
-              )}
-            </div>
-          )}
+          <p className="text-[11px] text-gray-400 dark:text-gray-500 -mt-2">Criado em {formatDateTime(booking.createdAt)}</p>
         </div>
       </Modal>
 
@@ -245,6 +261,14 @@ export function BookingDetail({ open, onClose, booking, onSuccess }: BookingDeta
         onClose={() => setPaymentFormOpen(false)}
         onSuccess={() => { setPaymentFormOpen(false); onSuccess() }}
         booking={booking}
+      />
+
+      <TransferBookingModal
+        open={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        onSuccess={() => { setTransferOpen(false); onSuccess() }}
+        booking={booking}
+        courts={courts}
       />
 
       <ConfirmDialog

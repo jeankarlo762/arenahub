@@ -8,6 +8,8 @@ interface ModalProps {
   title: string
   children: ReactNode
   footer?: ReactNode
+  /** Ícones/ações compactas exibidas no cabeçalho, antes do botão de fechar. */
+  headerActions?: ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
 }
 
@@ -18,7 +20,7 @@ const sizes = {
   xl: 'max-w-4xl',
 }
 
-export function Modal({ open, onClose, title, children, footer, size = 'md' }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, headerActions, size = 'md' }: ModalProps) {
   useEffect(() => {
     if (!open) return
     const handleKey = (e: KeyboardEvent) => {
@@ -44,12 +46,16 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
           <h2 className="text-lg font-semibold text-fg">{title}</h2>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1 text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
-          >
-            <X size={20} />
-          </button>
+          <div className="flex items-center gap-1">
+            {headerActions}
+            <button
+              onClick={onClose}
+              aria-label="Fechar"
+              className="rounded-lg p-1 text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         <div className="overflow-y-auto flex-1 px-6 py-4">{children}</div>
