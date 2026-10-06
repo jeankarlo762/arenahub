@@ -195,7 +195,7 @@ export function SuperAdminLayout({ children, title, subtitle, action }: {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
-    <div className="min-h-screen flex bg-background text-fg">
+    <div className="min-h-dvh flex bg-background text-fg">
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex w-60 bg-gray-900 text-white flex-col fixed h-full z-30">
         <SidebarContent />

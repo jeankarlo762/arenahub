@@ -57,7 +57,7 @@ const adminItems = [
 
 export function Sidebar() {
   const { user, refreshToken, clearAuth, hasModule } = useAuthStore()
-  const { sidebarOpen, toggleSidebar, darkMode, toggleDarkMode } = useUIStore()
+  const { sidebarOpen, toggleSidebar, setSidebarOpen, darkMode, toggleDarkMode } = useUIStore()
   const navigate = useNavigate()
   const navRef = useRef<HTMLElement>(null)
 
@@ -71,6 +71,12 @@ export function Sidebar() {
 
   const visibleCommon = commonItems.filter((item) => hasModule(item.module))
   const visibleAdmin  = isAdmin ? adminItems.filter((item) => hasModule(item.module)) : []
+
+  // Abaixo de lg o menu é um painel sobreposto ao conteúdo: ao tocar num item
+  // ele precisa fechar, senão continua cobrindo a tela da página nova.
+  function closeOnMobile() {
+    if (window.matchMedia('(max-width: 1023px)').matches) setSidebarOpen(false)
+  }
 
   async function handleLogout() {
     try {
@@ -94,7 +100,7 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          'fixed top-0 left-0 h-screen z-30 flex flex-col bg-gray-900 text-white transition-all duration-200 overflow-hidden',
+          'fixed top-0 left-0 h-dvh pt-[env(safe-area-inset-top)] z-30 flex flex-col bg-gray-900 text-white transition-all duration-200 overflow-hidden',
           sidebarOpen ? 'w-60' : 'w-0 overflow-hidden lg:w-16',
         )}
       >
@@ -116,6 +122,7 @@ export function Sidebar() {
         >
           {/* Dashboard — sempre visível */}
           <NavLink
+            onClick={closeOnMobile}
             to="/"
             end
             className={({ isActive }) =>
@@ -133,6 +140,7 @@ export function Sidebar() {
 
           {visibleCommon.map(({ to, icon: Icon, label }) => (
             <NavLink
+              onClick={closeOnMobile}
               key={to}
               to={to}
               className={({ isActive }) =>
@@ -159,6 +167,7 @@ export function Sidebar() {
               )}
               {visibleAdmin.map(({ to, icon: Icon, label }) => (
                 <NavLink
+                  onClick={closeOnMobile}
                   key={to}
                   to={to}
                   className={({ isActive }) =>
@@ -179,6 +188,7 @@ export function Sidebar() {
           {/* Suporte — sempre visível */}
           <div className="my-3 mx-4 border-t border-gray-700/70" />
           <NavLink
+            onClick={closeOnMobile}
             to="/suporte"
             className={({ isActive }) =>
               cn(
@@ -197,6 +207,7 @@ export function Sidebar() {
         <div className="border-t border-gray-700 p-4 shrink-0">
           {sidebarOpen && user && (
             <NavLink
+              onClick={closeOnMobile}
               to="/minha-conta"
               className="flex items-center gap-3 mb-3 -mx-2 px-2 py-2 rounded-lg hover:bg-gray-700 transition-colors group"
               title="Minha conta"

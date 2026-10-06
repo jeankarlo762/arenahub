@@ -14,7 +14,7 @@ export function Layout({ children, title, breadcrumb }: LayoutProps) {
   const { sidebarOpen } = useUIStore()
 
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-950 overflow-hidden">
+    <div className="flex h-dvh bg-gray-50 dark:bg-gray-950 overflow-hidden">
       <Sidebar />
       <div
         className={cn(
@@ -23,7 +23,7 @@ export function Layout({ children, title, breadcrumb }: LayoutProps) {
         )}
       >
         <Header title={title} breadcrumb={breadcrumb} />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">{children}</main>
       </div>
     </div>
   )

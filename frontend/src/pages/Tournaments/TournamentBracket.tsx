@@ -151,7 +151,7 @@ export default function TournamentBracketPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center">
+      <div className="min-h-dvh bg-[#0A0A0A] flex items-center justify-center">
         <Spinner size="lg" className="text-[#FF5A52]" />
       </div>
     )
@@ -159,7 +159,7 @@ export default function TournamentBracketPage() {
 
   if (!tournament) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center text-gray-400 text-lg">
+      <div className="min-h-dvh bg-[#0A0A0A] flex items-center justify-center text-gray-400 text-lg">
         Torneio não encontrado
       </div>
     )
@@ -170,7 +170,7 @@ export default function TournamentBracketPage() {
   const secondsSinceRefresh = Math.floor((now.getTime() - lastRefresh.getTime()) / 1000)
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col relative overflow-hidden">
+    <div className="min-h-dvh bg-[#0A0A0A] text-white flex flex-col relative overflow-hidden">
       <Toaster position="top-right" />
 
       {/* Brilho ambiente (atmosfera de transmissão) */}

@@ -14,7 +14,7 @@ export default function TermosPage() {
   const navigate = useNavigate()
   const hasHistory = (window.history.state?.idx ?? 0) > 0
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-dvh bg-gray-50">
       {/* Header */}
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center gap-4">

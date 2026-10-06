@@ -151,7 +151,7 @@ export default function PublicLandingPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-dvh flex items-center justify-center">
         <Spinner size="lg" className="text-orange-500" />
       </div>
     )
@@ -159,7 +159,7 @@ export default function PublicLandingPage() {
 
   if (notFound || !page || !content) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-2 text-gray-500 dark:text-gray-400 px-4 text-center">
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-2 text-gray-500 dark:text-gray-400 px-4 text-center">
         <p className="text-lg font-semibold">Página não encontrada</p>
         <p className="text-sm">Esse endereço não existe ou a página ainda não foi publicada.</p>
       </div>
@@ -167,7 +167,7 @@ export default function PublicLandingPage() {
   }
 
   return (
-    <div className="min-h-screen landing-page-scope">
+    <div className="min-h-dvh landing-page-scope">
       <LandingPageView content={content} onCtaClick={() => slug && landingPageApi.trackLandingPageEvent(slug, 'CTA_CLICK')} />
       <FloatingWhatsAppButton content={content} />
       <LandingDarkModeToggle dark={dark} onToggle={toggleDark} accent={content.themeColor || '#f97316'} />

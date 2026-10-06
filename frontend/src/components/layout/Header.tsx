@@ -15,9 +15,10 @@ export function Header({ title, breadcrumb }: HeaderProps) {
   const { toggleSidebar } = useUIStore()
 
   return (
-    <header className="relative h-16 flex items-center gap-4 px-6 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 shrink-0">
+    <header className="relative h-[calc(4rem_+_env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] flex items-center gap-4 px-6 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 shrink-0">
       <button
         onClick={toggleSidebar}
+        aria-label="Abrir menu"
         className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors lg:hidden"
       >
         <Menu size={20} />

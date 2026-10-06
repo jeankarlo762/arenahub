@@ -1,71 +1,94 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { PrivacyBanner } from './components/ui/PrivacyBanner'
 import { Spinner } from './components/ui/Spinner'
 import { useAuthStore } from './store/auth.store'
 import * as authApi from './api/auth.api'
 
 import LoginPage from './pages/Login'
-import SuperAdminLoginPage from './pages/SuperAdmin/Login'
-import SuperAdminDashboard from './pages/SuperAdmin/Dashboard'
-import TenantsPage from './pages/SuperAdmin'
-import PipelinePage from './pages/SuperAdmin/Pipeline'
-import PipelineConfiguracaoPage from './pages/SuperAdmin/Pipeline/ConfiguracaoPage'
-import DeliveryCalendarPage from './pages/SuperAdmin/Pipeline/DeliveryCalendar'
-import ComercialDashboardPage from './pages/SuperAdmin/Pipeline/Dashboard'
-import BriefingPage from './pages/SuperAdmin/Briefing'
-import SuperAdminClientesPage from './pages/SuperAdmin/Clientes'
-import SuperAdminClientesArquivadosPage from './pages/SuperAdmin/ClientesArquivados'
-import ComercialConfiguracoesPage from './pages/SuperAdmin/ComercialConfiguracoes'
-import ProspeccaoPage from './pages/SuperAdmin/Prospeccao'
-import CampanhaPage from './pages/SuperAdmin/Campanha'
-import TenantUsersPage from './pages/SuperAdmin/TenantUsers'
-import FinanceiroPage from './pages/SuperAdmin/Financeiro'
-import SegurancaPage from './pages/SuperAdmin/Seguranca'
-import SuperAdminAuditoria from './pages/SuperAdmin/Auditoria'
-import SuportePage from './pages/SuperAdmin/Suporte'
-import SuporteDashboardPage from './pages/SuperAdmin/Suporte/Dashboard'
-import SuporteKanbanPage from './pages/SuperAdmin/Suporte/Kanban'
-import SuporteClientesPage from './pages/SuperAdmin/Suporte/Clientes'
-import SuporteClientesArquivadosPage from './pages/SuperAdmin/Suporte/ClientesArquivados'
-import SuporteConfiguracoesPage from './pages/SuperAdmin/Suporte/Configuracoes'
-import AlertasPage from './pages/SuperAdmin/Alertas'
-import SuperAdminEmailPage from './pages/SuperAdmin/Email'
-import ContratosPage from './pages/SuperAdmin/Contratos'
-import IntegracoesZapSignPage from './pages/SuperAdmin/Integracoes/ZapSign'
-import IntegracoesAsaasPage from './pages/SuperAdmin/Integracoes/Asaas'
-import IntegracoesWhatsAppCloudPage from './pages/SuperAdmin/Integracoes/WhatsAppCloud'
-import GoogleCalendarPage from './pages/SuperAdmin/Integracoes/GoogleCalendar'
-import IntegracoesConfiguracoesPage from './pages/SuperAdmin/Integracoes/Configuracoes'
-import RelatoriosPage from './pages/SuperAdmin/Relatorios'
-import PagamentosPage from './pages/SuperAdmin/Pagamentos'
-import DashboardPage from './pages/Dashboard'
-import CourtsPage from './pages/Courts'
-import BookingsPage from './pages/Bookings'
-import TournamentsPage from './pages/Tournaments'
-import TournamentPage from './pages/Tournaments/TournamentPage'
-import TournamentTVPage from './pages/Tournaments/TournamentTV'
-import TournamentBracketPage from './pages/Tournaments/TournamentBracket'
-import BarPage from './pages/Bar'
-import ComandasPage from './pages/Comandas'
-import FinancialPage from './pages/Financial'
-import SettingsPage from './pages/Settings'
-import MarketingPage from './pages/Marketing'
-import ClientsPage from './pages/Clients'
-import RentalsPage from './pages/Rentals'
-import ReportsPage from './pages/Reports'
-import AutoBookingPage from './pages/AutoBooking'
-import AuditPage from './pages/Audit'
-import SuporteUserPage from './pages/Suporte'
-import AccountPage from './pages/Account'
-import LandingPageEditorPage from './pages/LandingPageEditor'
-import PublicLandingPage from './pages/PublicLanding'
-import PublicBookingPage from './pages/PublicBooking'
-import BriefingPublicPage from './pages/BriefingPublic'
-import ConfirmPresencePage from './pages/ConfirmPresence'
-import PrivacidadePage from './pages/Privacidade'
-import TermosPage from './pages/Termos'
+const SuperAdminLoginPage = lazyWithRetry(() => import('./pages/SuperAdmin/Login'))
+const SuperAdminDashboard = lazyWithRetry(() => import('./pages/SuperAdmin/Dashboard'))
+const TenantsPage = lazyWithRetry(() => import('./pages/SuperAdmin'))
+const PipelinePage = lazyWithRetry(() => import('./pages/SuperAdmin/Pipeline'))
+const PipelineConfiguracaoPage = lazyWithRetry(() => import('./pages/SuperAdmin/Pipeline/ConfiguracaoPage'))
+const DeliveryCalendarPage = lazyWithRetry(() => import('./pages/SuperAdmin/Pipeline/DeliveryCalendar'))
+const ComercialDashboardPage = lazyWithRetry(() => import('./pages/SuperAdmin/Pipeline/Dashboard'))
+const BriefingPage = lazyWithRetry(() => import('./pages/SuperAdmin/Briefing'))
+const SuperAdminClientesPage = lazyWithRetry(() => import('./pages/SuperAdmin/Clientes'))
+const SuperAdminClientesArquivadosPage = lazyWithRetry(() => import('./pages/SuperAdmin/ClientesArquivados'))
+const ComercialConfiguracoesPage = lazyWithRetry(() => import('./pages/SuperAdmin/ComercialConfiguracoes'))
+const ProspeccaoPage = lazyWithRetry(() => import('./pages/SuperAdmin/Prospeccao'))
+const CampanhaPage = lazyWithRetry(() => import('./pages/SuperAdmin/Campanha'))
+const TenantUsersPage = lazyWithRetry(() => import('./pages/SuperAdmin/TenantUsers'))
+const FinanceiroPage = lazyWithRetry(() => import('./pages/SuperAdmin/Financeiro'))
+const SegurancaPage = lazyWithRetry(() => import('./pages/SuperAdmin/Seguranca'))
+const SuperAdminAuditoria = lazyWithRetry(() => import('./pages/SuperAdmin/Auditoria'))
+const SuportePage = lazyWithRetry(() => import('./pages/SuperAdmin/Suporte'))
+const SuporteDashboardPage = lazyWithRetry(() => import('./pages/SuperAdmin/Suporte/Dashboard'))
+const SuporteKanbanPage = lazyWithRetry(() => import('./pages/SuperAdmin/Suporte/Kanban'))
+const SuporteClientesPage = lazyWithRetry(() => import('./pages/SuperAdmin/Suporte/Clientes'))
+const SuporteClientesArquivadosPage = lazyWithRetry(() => import('./pages/SuperAdmin/Suporte/ClientesArquivados'))
+const SuporteConfiguracoesPage = lazyWithRetry(() => import('./pages/SuperAdmin/Suporte/Configuracoes'))
+const AlertasPage = lazyWithRetry(() => import('./pages/SuperAdmin/Alertas'))
+const SuperAdminEmailPage = lazyWithRetry(() => import('./pages/SuperAdmin/Email'))
+const ContratosPage = lazyWithRetry(() => import('./pages/SuperAdmin/Contratos'))
+const IntegracoesZapSignPage = lazyWithRetry(() => import('./pages/SuperAdmin/Integracoes/ZapSign'))
+const IntegracoesAsaasPage = lazyWithRetry(() => import('./pages/SuperAdmin/Integracoes/Asaas'))
+const IntegracoesWhatsAppCloudPage = lazyWithRetry(() => import('./pages/SuperAdmin/Integracoes/WhatsAppCloud'))
+const GoogleCalendarPage = lazyWithRetry(() => import('./pages/SuperAdmin/Integracoes/GoogleCalendar'))
+const IntegracoesConfiguracoesPage = lazyWithRetry(() => import('./pages/SuperAdmin/Integracoes/Configuracoes'))
+const RelatoriosPage = lazyWithRetry(() => import('./pages/SuperAdmin/Relatorios'))
+const PagamentosPage = lazyWithRetry(() => import('./pages/SuperAdmin/Pagamentos'))
+const DashboardPage = lazyWithRetry(() => import('./pages/Dashboard'))
+const CourtsPage = lazyWithRetry(() => import('./pages/Courts'))
+const BookingsPage = lazyWithRetry(() => import('./pages/Bookings'))
+const TournamentsPage = lazyWithRetry(() => import('./pages/Tournaments'))
+const TournamentPage = lazyWithRetry(() => import('./pages/Tournaments/TournamentPage'))
+const TournamentTVPage = lazyWithRetry(() => import('./pages/Tournaments/TournamentTV'))
+const TournamentBracketPage = lazyWithRetry(() => import('./pages/Tournaments/TournamentBracket'))
+const BarPage = lazyWithRetry(() => import('./pages/Bar'))
+const ComandasPage = lazyWithRetry(() => import('./pages/Comandas'))
+const FinancialPage = lazyWithRetry(() => import('./pages/Financial'))
+const SettingsPage = lazyWithRetry(() => import('./pages/Settings'))
+const MarketingPage = lazyWithRetry(() => import('./pages/Marketing'))
+const ClientsPage = lazyWithRetry(() => import('./pages/Clients'))
+const RentalsPage = lazyWithRetry(() => import('./pages/Rentals'))
+const ReportsPage = lazyWithRetry(() => import('./pages/Reports'))
+const AutoBookingPage = lazyWithRetry(() => import('./pages/AutoBooking'))
+const AuditPage = lazyWithRetry(() => import('./pages/Audit'))
+const SuporteUserPage = lazyWithRetry(() => import('./pages/Suporte'))
+const AccountPage = lazyWithRetry(() => import('./pages/Account'))
+const LandingPageEditorPage = lazyWithRetry(() => import('./pages/LandingPageEditor'))
+const PublicLandingPage = lazyWithRetry(() => import('./pages/PublicLanding'))
+const PublicBookingPage = lazyWithRetry(() => import('./pages/PublicBooking'))
+const BriefingPublicPage = lazyWithRetry(() => import('./pages/BriefingPublic'))
+const ConfirmPresencePage = lazyWithRetry(() => import('./pages/ConfirmPresence'))
+const PrivacidadePage = lazyWithRetry(() => import('./pages/Privacidade'))
+const TermosPage = lazyWithRetry(() => import('./pages/Termos'))
+/**
+ * `lazy` com uma segunda chance: depois de um deploy novo, os arquivos de
+ * versões antigas deixam de existir no servidor e quem estava com a aba aberta
+ * recebe erro ao navegar. Na primeira falha recarregamos a página uma única
+ * vez (o sessionStorage evita laço de recarga) para pegar a versão atual.
+ */
+function lazyWithRetry<T extends React.ComponentType<any>>(factory: () => Promise<{ default: T }>) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  return lazy(async () => {
+    const key = 'chunk-reload'
+    try {
+      const mod = await factory()
+      sessionStorage.removeItem(key)
+      return mod
+    } catch (err) {
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1')
+        window.location.reload()
+        return new Promise<{ default: T }>(() => {}) // aguarda o reload
+      }
+      throw err
+    }
+  })
+}
 
 function RedirectToAgendamento() {
   const { slug } = useParams<{ slug: string }>()
@@ -77,7 +100,7 @@ function RedirectToAgendamento() {
  * vez de decidir redirecionamento com `user` ainda null. */
 function AuthLoading() {
   return (
-    <div className="min-h-screen flex items-center justify-center">
+    <div className="min-h-dvh flex items-center justify-center">
       <Spinner size="lg" className="text-orange-500" />
     </div>
   )
@@ -138,6 +161,7 @@ export default function App() {
           style: { fontSize: '14px', background: 'rgb(var(--surface))', color: 'rgb(var(--fg))', border: '1px solid rgb(var(--border))' },
         }}
       />
+      <Suspense fallback={<AuthLoading />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/superadmin/login" element={<SuperAdminLoginPage />} />
@@ -203,6 +227,7 @@ export default function App() {
         <Route path="/termos" element={<TermosPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }

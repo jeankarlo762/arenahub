@@ -76,7 +76,7 @@ export default function TournamentTVPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+      <div className="min-h-dvh bg-gray-950 flex items-center justify-center">
         <Spinner size="lg" className="text-orange-500" />
       </div>
     )
@@ -84,7 +84,7 @@ export default function TournamentTVPage() {
 
   if (!tournament) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center text-gray-400 text-lg">
+      <div className="min-h-dvh bg-gray-950 flex items-center justify-center text-gray-400 text-lg">
         Torneio não encontrado
       </div>
     )
@@ -107,7 +107,7 @@ export default function TournamentTVPage() {
   const secondsSinceRefresh = Math.floor((now.getTime() - lastRefresh.getTime()) / 1000)
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+    <div className="min-h-dvh bg-gray-950 text-white flex flex-col">
       {/* Top bar */}
       <div className="bg-gray-900 border-b border-gray-800 px-8 py-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">

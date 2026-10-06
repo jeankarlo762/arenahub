@@ -43,7 +43,9 @@ const initial = readSaved()
 const initialDark = applyTheme(initial)
 
 export const useUIStore = create<UIState>((set, get) => ({
-  sidebarOpen: true,
+  // Em telas menores que lg o menu é um painel sobreposto ao conteúdo: começa
+  // fechado para não cobrir a tela ao abrir o sistema no celular/tablet em pé.
+  sidebarOpen: window.matchMedia('(min-width: 1024px)').matches,
   theme: initial,
   darkMode: initialDark,
 

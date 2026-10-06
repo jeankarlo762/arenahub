@@ -165,3 +165,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 input[type="date"]::-webkit-datetime-edit-year-field,
 input[type="date"]::-webkit-datetime-edit-month-field,
 input[type="date"]::-webkit-datetime-edit-day-field { padding: 0 1px; }
+
+/* ── Fallback de altura dinâmica ────────────────────────────────────────────
+   h-dvh / min-h-dvh usam 100dvh (altura real da tela no celular, descontando a
+   barra de endereço). Navegadores sem suporte a dvh voltam para 100vh. */
+@supports not (height: 100dvh) {
+  .h-dvh { height: 100vh; }
+  .min-h-dvh { min-height: 100vh; }
+}
