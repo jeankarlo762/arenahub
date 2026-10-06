@@ -269,7 +269,7 @@ export default function BookingsPage() {
     },
   ]
 
-  // Só na Lista: administradores transferem agendamentos confirmados (exceto
+  // Só na Lista: administradores transferem agendamentos confirmados (inclusive
   // ocorrências de mensalista) para outra quadra.
   const listColumns = isAdmin
     ? [
@@ -278,7 +278,7 @@ export default function BookingsPage() {
           key: 'actions',
           header: '',
           cell: (b: Booking) =>
-            b.status === 'CONFIRMED' && !(b.source === 'RENTAL' && b.rentalId) ? (
+            b.status === 'CONFIRMED' ? (
               <button
                 type="button"
                 title="Transferir para outra quadra"

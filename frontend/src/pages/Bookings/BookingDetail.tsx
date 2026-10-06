@@ -121,7 +121,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
   const canNoShow = booking.status === 'CONFIRMED'
   const canFinish = booking.status === 'CONFIRMED'
   const bookingEnded = new Date() >= getBookingEndDateTime(booking)
-  const canTransfer = isAdmin && booking.status === 'CONFIRMED' && !(isRentalBooking && booking.rentalId)
+  const canTransfer = isAdmin && booking.status === 'CONFIRMED'
   const canDelete = isAdmin && !(isRentalBooking && booking.rentalId)
   const canCreateComanda = !booking.payment && booking.status !== 'CANCELLED'
   const isConfirmed = booking.status === 'CONFIRMED'

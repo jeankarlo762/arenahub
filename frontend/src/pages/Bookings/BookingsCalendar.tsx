@@ -137,7 +137,7 @@ interface Props {
 // Só agendamentos confirmados e avulsos podem trocar de quadra (as ocorrências
 // de mensalista seguem o cadastro do mensalista).
 function isTransferable(b?: Booking): b is Booking {
-  return !!b && b.status === 'CONFIRMED' && !(b.source === 'RENTAL' && b.rentalId)
+  return !!b && b.status === 'CONFIRMED'
 }
 
 export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }: Props) {

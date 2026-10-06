@@ -232,13 +232,18 @@ export async function createBooking(input: CreateBookingInput) {
   }
 }
 
-export async function updateBooking(id: string, input: UpdateBookingInput) {
+export async function updateBooking(
+  id: string,
+  input: UpdateBookingInput,
+  // transferBooking move só a quadra de uma ocorrência de mensalista, mantendo o cadastro dele.
+  opts: { allowRentalCourtMove?: boolean } = {},
+) {
   const existing = await getBooking(id)
 
   // Ocorrência de mensalista: quadra/data/horário/valor vêm do cadastro do mensalista.
   if (
     existing.source === 'RENTAL' && existing.rentalId &&
-    (input.courtId !== undefined || input.date !== undefined || input.startTime !== undefined ||
+    ((input.courtId !== undefined && !opts.allowRentalCourtMove) || input.date !== undefined || input.startTime !== undefined ||
       input.endTime !== undefined || input.totalPrice !== undefined)
   ) {
     throw Object.assign(
@@ -330,7 +335,7 @@ export async function transferBooking(id: string, courtId: string) {
     throw Object.assign(new Error('O agendamento já está nesta quadra'), { statusCode: 400 })
   }
 
-  await updateBooking(id, { courtId })
+  await updateBooking(id, { courtId }, { allowRentalCourtMove: true })
   return getBooking(id)
 }
 
