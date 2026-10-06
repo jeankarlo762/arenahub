@@ -65,6 +65,12 @@ export async function updateBookingStatus(id: string, status: string): Promise<B
   return res.data
 }
 
+// Move o agendamento para outra quadra (mesma data e horário) — só administradores.
+export async function transferBooking(id: string, courtId: string): Promise<Booking> {
+  const res = await api.patch<Booking>(`/bookings/${id}/transfer`, { courtId })
+  return res.data
+}
+
 export async function createPayment(
   bookingId: string,
   data: { amount: number; method: PaymentMethod; paidAt?: string; notes?: string },

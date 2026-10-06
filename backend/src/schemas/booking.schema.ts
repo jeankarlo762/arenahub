@@ -21,6 +21,10 @@ export const createBookingSchema = createBookingBase.refine(
 
 export const updateBookingSchema = createBookingBase.partial()
 
+export const transferBookingSchema = z.object({
+  courtId: z.string().min(1, 'Quadra de destino obrigatória'),
+})
+
 export const bookingStatusSchema = z.object({
   status: z.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
 })

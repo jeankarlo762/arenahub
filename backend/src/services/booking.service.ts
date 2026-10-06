@@ -314,6 +314,26 @@ export async function updateBooking(id: string, input: UpdateBookingInput) {
   }
 }
 
+// Transfere o agendamento para outra quadra, mantendo data, horário e cliente.
+// Reaproveita as validações do updateBooking (quadra ativa, horário de
+// funcionamento da quadra de destino, locação fixa e conflito de horário).
+export async function transferBooking(id: string, courtId: string) {
+  const existing = await getBooking(id)
+
+  if (existing.status !== 'CONFIRMED') {
+    throw Object.assign(
+      new Error('Só é possível transferir agendamentos confirmados'),
+      { statusCode: 409 },
+    )
+  }
+  if (existing.courtId === courtId) {
+    throw Object.assign(new Error('O agendamento já está nesta quadra'), { statusCode: 400 })
+  }
+
+  await updateBooking(id, { courtId })
+  return getBooking(id)
+}
+
 export const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
   CONFIRMED: ['COMPLETED', 'CANCELLED', 'NO_SHOW'],
   COMPLETED: [],

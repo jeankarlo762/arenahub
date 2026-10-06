@@ -3,6 +3,7 @@ import * as bookingService from '../services/booking.service'
 import {
   createBookingSchema,
   updateBookingSchema,
+  transferBookingSchema,
   bookingStatusSchema,
   createPaymentSchema,
   updatePaymentSchema,
@@ -42,6 +43,14 @@ export async function update(
 ) {
   const input = updateBookingSchema.parse(request.body)
   return reply.send(await bookingService.updateBooking(request.params.id, input))
+}
+
+export async function transfer(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const { courtId } = transferBookingSchema.parse(request.body)
+  return reply.send(await bookingService.transferBooking(request.params.id, courtId))
 }
 
 export async function updateStatus(

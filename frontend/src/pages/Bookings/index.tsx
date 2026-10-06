@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useRef } from 'react'
-import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy, Flame, Ticket } from 'lucide-react'
+import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy, Flame, Ticket, ArrowRightLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
 import { Button } from '../../components/ui/Button'
@@ -14,6 +14,7 @@ import { BookingForm } from './BookingForm'
 import { AdHocBookingForm } from './AdHocBookingForm'
 import { BookingDetail } from './BookingDetail'
 import { BookingsCalendar } from './BookingsCalendar'
+import { TransferBookingModal } from './TransferBookingModal'
 import type { Booking } from '../../types/booking'
 import type { Court } from '../../types/court'
 import * as bookingsApi from '../../api/bookings.api'
@@ -66,6 +67,7 @@ export default function BookingsPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
   const [selected, setSelected] = useState<Booking | null>(null)
+  const [transferTarget, setTransferTarget] = useState<Booking | null>(null)
 
   // List filters — filterCreatedDate: when the booking was registered (createdAt)
   const [filterCreatedDate, setFilterCreatedDate] = useState('')
@@ -267,6 +269,30 @@ export default function BookingsPage() {
     },
   ]
 
+  // Só na Lista: administradores transferem agendamentos confirmados (exceto
+  // ocorrências de mensalista) para outra quadra.
+  const listColumns = isAdmin
+    ? [
+        ...columns,
+        {
+          key: 'actions',
+          header: '',
+          cell: (b: Booking) =>
+            b.status === 'CONFIRMED' && !(b.source === 'RENTAL' && b.rentalId) ? (
+              <button
+                type="button"
+                title="Transferir para outra quadra"
+                aria-label="Transferir para outra quadra"
+                onClick={(e) => { e.stopPropagation(); setTransferTarget(b) }}
+                className="p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
+              >
+                <ArrowRightLeft size={16} />
+              </button>
+            ) : null,
+        },
+      ]
+    : columns
+
   return (
     <Layout title="Agendamentos">
       <div className="flex flex-col gap-6">
@@ -423,7 +449,7 @@ export default function BookingsPage() {
             ) : (
               <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden overflow-x-auto">
                 <Table
-                  columns={columns}
+                  columns={listColumns}
                   data={bookings}
                   keyExtractor={(b) => b.id}
                   loading={loading}
@@ -436,7 +462,7 @@ export default function BookingsPage() {
 
         {/* ── Calendário ── */}
         {viewMode === 'calendar' && (
-          <BookingsCalendar courts={courts.filter((c) => c.active)} onBookingClick={openDetail} />
+          <BookingsCalendar courts={courts.filter((c) => c.active)} onBookingClick={openDetail} canTransfer={isAdmin} />
         )}
 
         {/* ── Histórico ── */}
@@ -640,6 +666,16 @@ export default function BookingsPage() {
       <BookingForm open={formOpen} onClose={() => setFormOpen(false)} onSuccess={load} courts={courts} />
       {isAdmin && (
         <AdHocBookingForm open={adHocOpen} onClose={() => setAdHocOpen(false)} onSuccess={load} courts={courts} />
+      )}
+
+      {isAdmin && (
+        <TransferBookingModal
+          open={!!transferTarget}
+          onClose={() => setTransferTarget(null)}
+          onSuccess={load}
+          booking={transferTarget}
+          courts={courts}
+        />
       )}
 
       {selected && (

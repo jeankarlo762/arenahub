@@ -1,11 +1,12 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ArrowRightLeft } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import type { Booking } from '../../types/booking'
 import type { Court } from '../../types/court'
 import type { Rental } from '../../types/rental'
 import * as bookingsApi from '../../api/bookings.api'
 import * as rentalsApi from '../../api/rentals.api'
+import { TransferBookingModal } from './TransferBookingModal'
 import { toInputDate } from '../../utils/date'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -129,9 +130,17 @@ interface CalItem {
 interface Props {
   courts: Court[]
   onBookingClick: (booking: Booking) => void
+  /** Administradores veem o ícone de transferir para outra quadra no card. */
+  canTransfer?: boolean
 }
 
-export function BookingsCalendar({ courts, onBookingClick }: Props) {
+// Só agendamentos confirmados e avulsos podem trocar de quadra (as ocorrências
+// de mensalista seguem o cadastro do mensalista).
+function isTransferable(b?: Booking): b is Booking {
+  return !!b && b.status === 'CONFIRMED' && !(b.source === 'RENTAL' && b.rentalId)
+}
+
+export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }: Props) {
   // No celular a grade semanal fica apertada: abre no dia. No desktop abre na semana.
   const [view, setView] = useState<CalView>(() =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'day' : 'week',
@@ -141,6 +150,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
   const [rentals, setRentals] = useState<Rental[]>([])
   const [loading, setLoading] = useState(false)
   const [isDark, setIsDark] = useState(false)
+  const [transferTarget, setTransferTarget] = useState<Booking | null>(null)
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
@@ -497,12 +507,23 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                     const isNoShow = item.booking?.status === 'NO_SHOW'
                     const title = isRental ? `Mensalista · ${item.title}` : item.title
 
+                    const showTransfer = canTransfer && isTransferable(item.booking)
+                    const clickable = !!item.booking
+
                     return (
-                      <button
+                      <div
                         key={item.key}
-                        onClick={item.booking ? () => onBookingClick(item.booking as Booking) : undefined}
+                        role={clickable ? 'button' : undefined}
+                        tabIndex={clickable ? 0 : undefined}
+                        onClick={clickable ? () => onBookingClick(item.booking as Booking) : undefined}
+                        onKeyDown={clickable ? (e) => {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault()
+                            onBookingClick(item.booking as Booking)
+                          }
+                        } : undefined}
                         title={isRental ? `Mensalista: ${item.title} · ${item.startTime}–${item.endTime} · ${item.courtName}` : undefined}
-                        className={`absolute rounded-md overflow-hidden text-left transition-opacity focus:outline-none ${item.booking ? 'hover:opacity-80' : 'cursor-default'} ${isNoShow ? 'opacity-50' : ''}`}
+                        className={`group absolute rounded-md overflow-hidden text-left transition-opacity focus:outline-none ${clickable ? 'cursor-pointer hover:opacity-80' : 'cursor-default'} ${isNoShow ? 'opacity-50' : ''}`}
                         style={{
                           top,
                           height,
@@ -515,7 +536,7 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                           }),
                         }}
                       >
-                        <div className="px-1.5 py-0.5 h-full flex flex-col justify-center">
+                        <div className={`px-1.5 py-0.5 h-full flex flex-col justify-center ${showTransfer ? 'pr-6' : ''}`}>
                           <p
                             className={`text-[11px] font-semibold leading-tight truncate ${isNoShow ? 'line-through' : ''}`}
                             style={{ color: color.text }}
@@ -531,7 +552,19 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
                             </p>
                           )}
                         </div>
-                      </button>
+                        {showTransfer && (
+                          <button
+                            type="button"
+                            title="Transferir para outra quadra"
+                            aria-label="Transferir para outra quadra"
+                            onClick={(e) => { e.stopPropagation(); setTransferTarget(item.booking as Booking) }}
+                            className="absolute top-0.5 right-0.5 p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+                            style={{ color: color.text }}
+                          >
+                            <ArrowRightLeft size={12} />
+                          </button>
+                        )}
+                      </div>
                     )
                   })}
                 </div>
@@ -540,6 +573,16 @@ export function BookingsCalendar({ courts, onBookingClick }: Props) {
           </div>
         </div>
       </div>
+      )}
+
+      {canTransfer && (
+        <TransferBookingModal
+          open={!!transferTarget}
+          onClose={() => setTransferTarget(null)}
+          onSuccess={load}
+          booking={transferTarget}
+          courts={courts}
+        />
       )}
     </div>
   )

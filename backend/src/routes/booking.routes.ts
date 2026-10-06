@@ -12,6 +12,7 @@ export async function bookingRoutes(app: FastifyInstance) {
   app.post('/', bookingController.create)
   app.get('/:id', bookingController.getById)
   app.put('/:id', bookingController.update)
+  app.patch<{ Params: { id: string } }>('/:id/transfer', { preHandler: requireAdmin }, bookingController.transfer)
   app.patch('/:id/status', bookingController.updateStatus)
   app.post('/:id/payment', bookingController.createPayment)
   app.patch('/:id/payment', bookingController.updatePayment)
