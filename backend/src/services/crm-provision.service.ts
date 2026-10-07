@@ -22,6 +22,10 @@ export const crmProvisionBodySchema = z.object({
 
 export type CrmProvisionBody = z.infer<typeof crmProvisionBodySchema>
 
+function conflict(message: string) {
+  return Object.assign(new Error(message), { statusCode: 409, code: 'CONFLICT' })
+}
+
 function badRequest(message: string) {
   return Object.assign(new Error(message), { statusCode: 400, code: 'BAD_REQUEST' })
 }
@@ -52,6 +56,18 @@ export async function provisionFromCrm(body: CrmProvisionBody): Promise<{ tenant
   if (!parsed.success) throw badRequest(zodMessage(parsed.error))
   const input = parsed.data
 
+  // Nenhum e-mail de usuário do briefing pode já existir em outra arena (login é único no sistema).
+  const wanted = input.additionalUsers.map((u) => u.email.toLowerCase())
+  const dup = new Set(wanted).size !== wanted.length
+  if (dup) throw conflict('E-mail repetido na lista de usuários do briefing')
+  if (wanted.length) {
+    const taken = await prisma.user.findMany({
+      where: { email: { in: wanted, mode: 'insensitive' }, ...(customer.tenantId ? { NOT: { tenantId: customer.tenantId } } : {}) },
+      select: { email: true },
+    })
+    if (taken.length) throw conflict(`E-mail já usado por outra arena: ${taken.map((t) => t.email).join(', ')}`)
+  }
+
   // 2) Resolve o tenant.
   let tenantId: string | null = null
   if (customer.tenantId) {
@@ -61,29 +77,29 @@ export async function provisionFromCrm(body: CrmProvisionBody): Promise<{ tenant
   if (!tenantId) {
     const email = customer.email?.trim()
     if (!email) throw badRequest('Cliente sem e-mail no cadastro')
-    // Reexecução após falha (o CRM pode não ter gravado o tenantId ainda):
-    // reaproveita o tenant ativo com este e-mail em vez de dar 409.
-    const byEmail = await prisma.tenant.findUnique({ where: { email }, select: { id: true, active: true } })
-    if (byEmail?.active) {
-      tenantId = byEmail.id as string
-    } else {
-      const { tenant } = await tenantService.createOrReactivateTenant({
-        name: customer.name,
-        email,
-        phone: customer.phone ?? undefined,
-        mrrValue: customer.mrrValue,
-        setupFee: customer.setupFee,
-        document: customer.document,
-        ownerName: customer.contactName,
-      })
-      tenantId = tenant.id as string
-    }
+    // Uma arena por e-mail de administrador: se já existe arena ativa com este e-mail, não cria outra.
+    // (A reexecução após falha usa o tenantId devolvido no erro e gravado pelo CRM, não o e-mail.)
+    const { tenant } = await tenantService.createOrReactivateTenant({
+      name: customer.name,
+      email,
+      phone: customer.phone ?? undefined,
+      mrrValue: customer.mrrValue,
+      setupFee: customer.setupFee,
+      document: customer.document,
+      ownerName: customer.contactName,
+    })
+    tenantId = tenant.id as string
   }
 
   if (!tenantId) throw badRequest('Não foi possível resolver a arena do cliente')
 
   // 3) Configuração (transação atômica, idempotente por court.count > 0).
-  await provisionTenantCore(tenantId, input)
+  try {
+    await provisionTenantCore(tenantId, input)
+  } catch (err) {
+    // Devolve o tenantId para o CRM gravar e a nova tentativa reaproveitar a mesma arena.
+    throw Object.assign(err as Error, { tenantId })
+  }
 
   return { tenantId, generatedPasswords: built.generatedPasswords }
 }

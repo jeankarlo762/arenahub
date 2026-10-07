@@ -42,9 +42,9 @@ export async function crmIntegrationRoutes(app: FastifyInstance) {
         const result = await provisionFromCrm(parsed.data)
         return reply.status(200).send(result)
       } catch (err) {
-        const e = err as { statusCode?: number; code?: string; message?: string }
+        const e = err as { statusCode?: number; code?: string; message?: string; tenantId?: string }
         if (e.statusCode && e.statusCode < 500) {
-          return reply.status(e.statusCode).send({ error: true, message: e.message, code: e.code ?? 'ERROR' })
+          return reply.status(e.statusCode).send({ error: true, message: e.message, code: e.code ?? 'ERROR', ...(e.tenantId ? { tenantId: e.tenantId } : {}) })
         }
         throw err
       }

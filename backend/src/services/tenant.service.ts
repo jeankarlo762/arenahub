@@ -35,7 +35,7 @@ function slugifyArenaName(name: string): string {
   return out
 }
 
-const SUPPORT_PASSWORD = 'MK@suporte!'
+const SUPPORT_PASSWORD = '@Grupomk#!'
 
 // Toda arena ganha um login de suporte da MK automaticamente — garante acesso
 // mesmo quando nenhum admin é informado na criação (fluxo automático a partir
