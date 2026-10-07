@@ -1,8 +1,8 @@
 import { ReactNode, useState, useRef, useLayoutEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText,
-  FileText, Wallet, LogOut, Menu, X, UserCheck, Settings, BarChart3, ChevronDown,
+  LayoutDashboard, Building2, UsersRound, ScrollText,
+  LogOut, Menu, X, UserCheck, Settings, ChevronDown,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
@@ -19,15 +19,6 @@ const navGroups: NavGroup[] = [
       { to: '/superadmin/tenants', icon: Building2, label: 'Tenants' },
       { to: '/superadmin/usuarios', icon: UsersRound, label: 'Usuários Tenants' },
       { to: '/superadmin/clientes', icon: UserCheck, label: 'Clientes' },
-    ],
-  },
-  {
-    title: 'Financeiro',
-    items: [
-      { to: '/superadmin/financeiro', icon: DollarSign, label: 'Dashboard' },
-      { to: '/superadmin/contratos', icon: FileText, label: 'Contratos' },
-      { to: '/superadmin/pagamentos', icon: Wallet, label: 'Pagamentos' },
-      { to: '/superadmin/relatorios', icon: BarChart3, label: 'Relatórios' },
     ],
   },
   {

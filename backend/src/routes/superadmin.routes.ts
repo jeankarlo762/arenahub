@@ -330,58 +330,6 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.status(204).send()
   })
 
-  // ---------- Financeiro ----------
-  const financialQuerySchema = z.object({
-    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inicial inválida (use o formato AAAA-MM-DD)').optional(),
-    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data final inválida (use o formato AAAA-MM-DD)').optional(),
-  })
-
-  app.get<{ Querystring: { startDate?: string; endDate?: string } }>('/financial', async (req, reply: FastifyReply) => {
-    const { startDate, endDate } = financialQuerySchema.parse(req.query)
-
-    const tenants = await prisma.tenant.findMany({ orderBy: { createdAt: 'desc' } })
-
-    // MRR is recurring (all active tenants). Setup revenue is one-time, counted
-    // by tenant creation date — filtered by the requested period when provided.
-    let start: Date | null = null
-    let end: Date | null = null
-    if (startDate) start = new Date(startDate + 'T00:00:00')
-    if (endDate) { end = new Date(endDate + 'T00:00:00'); end.setDate(end.getDate() + 1) }
-
-    const inPeriod = (d: Date) => (!start || d >= start) && (!end || d < end)
-
-    let mrr = 0
-    let setupRevenue = 0
-    let newTenantsInPeriod = 0
-
-    for (const t of tenants) {
-      if (t.active) mrr += Number(t.mrrValue)
-      if (inPeriod(t.createdAt)) {
-        setupRevenue += Number(t.setupFee)
-        newTenantsInPeriod += 1
-      }
-    }
-
-    const tenantsBilling = tenants.map((t) => ({
-      id: t.id,
-      name: t.name,
-      active: t.active,
-      mrrValue: Number(t.mrrValue),
-      setupFee: Number(t.setupFee),
-      createdAt: t.createdAt,
-    }))
-
-    return reply.send({
-      totalTenants: tenants.length,
-      activeTenants: tenants.filter((t) => t.active).length,
-      mrr,
-      arr: mrr * 12,
-      setupRevenue,
-      newTenantsInPeriod,
-      tenants: tenantsBilling,
-    })
-  })
-
   // ---------- Master Key ----------
   // Senha mestra que permite o super admin acessar qualquer conta (suporte).
   app.get('/master-key', async (_req: FastifyRequest, reply: FastifyReply) => {
@@ -669,51 +617,5 @@ export async function superAdminRoutes(app: FastifyInstance) {
       active: z.boolean().optional(),
     }).parse(req.body)
     return reply.send(await whatsappCloudService.setGlobalConfig(input))
-  })
-
-  // ---------- Contas de pagamento por arena (subcontas Asaas) ----------
-  app.get('/payments/accounts', async (_req: FastifyRequest, reply: FastifyReply) => {
-    const [tenants, accounts] = await Promise.all([
-      prisma.tenant.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, email: true } }),
-      prisma.tenantPaymentAccount.findMany(),
-    ])
-    const map = new Map(accounts.map((a) => [a.tenantId, a]))
-    return reply.send(
-      tenants.map((t) => {
-        const a = map.get(t.id)
-        return {
-          tenantId: t.id,
-          name: t.name,
-          email: t.email,
-          payment: {
-            configured: !!a?.asaasApiKeyEnc,
-            walletId: a?.asaasWalletId ?? null,
-            status: a?.status ?? 'NONE',
-            lastError: a?.lastError ?? null,
-          },
-        }
-      }),
-    )
-  })
-
-  app.post<{ Params: { tenantId: string } }>('/payments/accounts/:tenantId', async (req, reply: FastifyReply) => {
-    const input = z.object({
-      name: z.string().min(1).max(200),
-      email: z.string().email('E-mail inválido'),
-      cpfCnpj: z.string().min(11).max(20),
-      mobilePhone: z.string().min(10).max(20),
-      incomeValue: z.coerce.number().min(0),
-      address: z.string().min(1).max(200),
-      addressNumber: z.string().min(1).max(20),
-      province: z.string().min(1).max(100),
-      postalCode: z.string().min(8).max(9),
-      birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal('')),
-      companyType: z.enum(['MEI', 'LIMITED', 'INDIVIDUAL', 'ASSOCIATION']).optional(),
-    }).parse(req.body)
-    return reply.send(await asaasService.createSubaccount(req.params.tenantId, { ...input, birthDate: input.birthDate || undefined }))
-  })
-
-  app.get<{ Params: { tenantId: string } }>('/payments/accounts/:tenantId', async (req, reply: FastifyReply) => {
-    return reply.send(await asaasService.getTenantPayment(req.params.tenantId))
   })
 }

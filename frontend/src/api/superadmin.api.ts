@@ -1,7 +1,7 @@
 import api from './axios'
 import type {
   Tenant, CreateTenantInput, TenantUser, GlobalUser,
-  CreateTenantUserInput, UpdateUserInput, FinancialOverview,
+  CreateTenantUserInput, UpdateUserInput,
 } from '../types/tenant'
 
 // ---------- Tenants ----------
@@ -80,12 +80,6 @@ export async function listTenantCourts(tenantId: string): Promise<TenantCourt[]>
 
 export async function deleteTenantCourt(tenantId: string, courtId: string): Promise<void> {
   await api.delete(`/superadmin/tenants/${tenantId}/courts/${courtId}`)
-}
-
-// ---------- Financeiro ----------
-export async function getFinancialOverview(params?: { startDate?: string; endDate?: string }): Promise<FinancialOverview> {
-  const res = await api.get<FinancialOverview>('/superadmin/financial', { params })
-  return res.data
 }
 
 // ---------- Master Key ----------

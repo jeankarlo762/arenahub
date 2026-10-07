@@ -4,12 +4,11 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from 'recharts'
 import {
-  Building2, CheckCircle, XCircle, UsersRound, DollarSign, TrendingUp,
+  Building2, CheckCircle, XCircle, UsersRound,
 } from 'lucide-react'
 import * as superAdminApi from '../../api/superadmin.api'
 import type { Tenant, GlobalUser } from '../../types/tenant'
 import { Spinner } from '../../components/ui/Spinner'
-import { formatCurrency } from '../../utils/format'
 import { SuperAdminLayout } from './SuperAdminLayout'
 
 const MONTH_LABELS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
@@ -36,8 +35,6 @@ export default function SuperAdminDashboard() {
 
   const metrics = useMemo(() => {
     const active = tenants.filter((t) => t.active)
-    const mrr = active.reduce((s, t) => s + Number(t.mrrValue || 0), 0)
-    const setupTotal = tenants.reduce((s, t) => s + Number(t.setupFee || 0), 0)
     const admins = users.filter((u) => u.role === 'ADMIN').length
     return {
       total: tenants.length,
@@ -46,9 +43,6 @@ export default function SuperAdminDashboard() {
       users: users.length,
       admins,
       operators: users.length - admins,
-      mrr,
-      arr: mrr * 12,
-      setupTotal,
     }
   }, [tenants, users])
 
@@ -70,15 +64,6 @@ export default function SuperAdminDashboard() {
     return buckets
   }, [tenants])
 
-  // Top arenas por MRR (ativas)
-  const topMrr = useMemo(() => {
-    return [...tenants]
-      .filter((t) => t.active && Number(t.mrrValue) > 0)
-      .sort((a, b) => Number(b.mrrValue) - Number(a.mrrValue))
-      .slice(0, 5)
-  }, [tenants])
-  const maxMrr = topMrr.length ? Number(topMrr[0].mrrValue) : 0
-
   // Arenas recentes
   const recent = useMemo(() => {
     return [...tenants]
@@ -91,8 +76,6 @@ export default function SuperAdminDashboard() {
     { label: 'Arenas Ativas', value: String(metrics.active), icon: CheckCircle, color: 'text-green-600 bg-green-50' },
     { label: 'Arenas Inativas', value: String(metrics.inactive), icon: XCircle, color: 'text-red-500 bg-red-50' },
     { label: 'Usuários', value: String(metrics.users), icon: UsersRound, color: 'text-purple-600 bg-purple-50' },
-    { label: 'MRR (Receita Mensal)', value: formatCurrency(metrics.mrr), icon: DollarSign, color: 'text-green-600 bg-green-50' },
-    { label: 'ARR (Receita Anual)', value: formatCurrency(metrics.arr), icon: TrendingUp, color: 'text-orange-600 bg-orange-50' },
   ]
 
   return (
@@ -105,7 +88,7 @@ export default function SuperAdminDashboard() {
       ) : (
         <div className="flex flex-col gap-6">
           {/* Stat cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {stats.map((s) => (
               <div key={s.label} className="bg-white rounded-xl border border-gray-200 p-5">
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center mb-3 ${s.color}`}>
@@ -117,7 +100,7 @@ export default function SuperAdminDashboard() {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-6">
             {/* Novas arenas por mês */}
             <div className="bg-white rounded-xl border border-gray-200 p-5">
               <h2 className="text-sm font-semibold text-gray-900 mb-4">Novas arenas por mês</h2>
@@ -137,31 +120,6 @@ export default function SuperAdminDashboard() {
                     <Bar dataKey="count" fill="#B80000" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
-              )}
-            </div>
-
-            {/* Top arenas por MRR */}
-            <div className="bg-white rounded-xl border border-gray-200 p-5">
-              <h2 className="text-sm font-semibold text-gray-900 mb-4">Top arenas por MRR</h2>
-              {topMrr.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-12">Nenhuma arena ativa com MRR</p>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {topMrr.map((t) => (
-                    <div key={t.id} className="flex flex-col gap-1">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="font-medium text-gray-700 truncate">{t.name}</span>
-                        <span className="font-semibold text-green-600 shrink-0 ml-2">{formatCurrency(Number(t.mrrValue))}</span>
-                      </div>
-                      <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-orange-500 rounded-full"
-                          style={{ width: maxMrr ? `${(Number(t.mrrValue) / maxMrr) * 100}%` : '0%' }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
               )}
             </div>
           </div>
@@ -221,12 +179,6 @@ export default function SuperAdminDashboard() {
                 <div className="flex items-center justify-between text-sm mt-1.5">
                   <span className="text-gray-600">Operadores</span>
                   <span className="font-semibold text-gray-700">{metrics.operators}</span>
-                </div>
-              </div>
-              <div className="border-t border-gray-100 pt-4">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600">Receita de implantação (total)</span>
-                  <span className="font-semibold text-gray-900">{formatCurrency(metrics.setupTotal)}</span>
                 </div>
               </div>
             </div>

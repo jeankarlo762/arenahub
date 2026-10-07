@@ -57,19 +57,3 @@ export interface UpdateUserInput {
   password?: string
 }
 
-export interface FinancialOverview {
-  totalTenants: number
-  activeTenants: number
-  mrr: number
-  arr: number
-  setupRevenue: number
-  newTenantsInPeriod: number
-  tenants: {
-    id: string
-    name: string
-    active: boolean
-    mrrValue: number
-    setupFee: number
-    createdAt: string
-  }[]
-}
