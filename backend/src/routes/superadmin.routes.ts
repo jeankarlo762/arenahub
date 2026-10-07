@@ -6,10 +6,8 @@ import { hashPassword } from '../utils/password'
 import * as emailService from '../services/email.service'
 import * as contractService from '../services/contract.service'
 import * as zapsignService from '../services/zapsign.service'
-import * as asaasService from '../services/asaas.service'
 import * as whatsappCloudService from '../services/whatsapp-cloud.service'
 import * as supportService from '../services/support.service'
-import * as commercialSettingsService from '../services/commercial-settings.service'
 import { sendTicketMessageSchema } from '../schemas/support.schema'
 import { getUser } from '../config/tenant-context'
 import * as tenantService from '../services/tenant.service'
@@ -546,30 +544,6 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.send(await contractService.markSigned(req.params.id))
   })
 
-  // ---------- Configurações Comerciais (link padrão do Meet + mensagens) ----------
-  app.get('/commercial-settings', async (_req: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(await commercialSettingsService.getSettings())
-  })
-
-  app.put('/commercial-settings', async (req: FastifyRequest, reply: FastifyReply) => {
-    const { meetDefaultLink } = z.object({
-      meetDefaultLink: z.string().url('Link inválido').or(z.literal('')).nullable().optional(),
-    }).parse(req.body)
-    return reply.send(await commercialSettingsService.updateSettings(meetDefaultLink || null))
-  })
-
-  app.get('/commercial-message-templates', async (_req: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(await commercialSettingsService.listMessageTemplates())
-  })
-
-  app.put<{ Params: { key: string } }>('/commercial-message-templates/:key', async (req, reply: FastifyReply) => {
-    const { label, body } = z.object({
-      label: z.string().min(1, 'Nome obrigatório').max(100),
-      body: z.string().min(1, 'Texto obrigatório').max(2000),
-    }).parse(req.body)
-    return reply.send(await commercialSettingsService.updateMessageTemplate(req.params.key, label, body))
-  })
-
   // ---------- Integrações (ZapSign) ----------
   app.get('/integrations/zapsign', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await zapsignService.getConfig())
@@ -582,25 +556,6 @@ export async function superAdminRoutes(app: FastifyInstance) {
       active: z.boolean().optional(),
     }).parse(req.body)
     return reply.send(await zapsignService.setConfig(input))
-  })
-
-  // ---------- Integrações (Asaas — pagamentos) ----------
-  app.get('/integrations/asaas', async (_req: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(await asaasService.getConfig())
-  })
-
-  app.put('/integrations/asaas', async (req: FastifyRequest, reply: FastifyReply) => {
-    const input = z.object({
-      apiKey: z.string().max(600).optional(),
-      sandbox: z.boolean().optional(),
-      active: z.boolean().optional(),
-    }).parse(req.body)
-    return reply.send(await asaasService.setConfig(input))
-  })
-
-  // Testa a API key do Asaas (consulta /myAccount).
-  app.post('/integrations/asaas/test', async (_req: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(await asaasService.testConnection())
   })
 
   // ---------- Integrações (WhatsApp Cloud API — App global pra Coexistência) ----------

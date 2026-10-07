@@ -18,7 +18,6 @@ import SuperAdminAuditoria from './pages/SuperAdmin/Auditoria'
 import AlertasPage from './pages/SuperAdmin/Alertas'
 import SuperAdminEmailPage from './pages/SuperAdmin/Email'
 import IntegracoesZapSignPage from './pages/SuperAdmin/Integracoes/ZapSign'
-import IntegracoesAsaasPage from './pages/SuperAdmin/Integracoes/Asaas'
 import IntegracoesWhatsAppCloudPage from './pages/SuperAdmin/Integracoes/WhatsAppCloud'
 import GoogleCalendarPage from './pages/SuperAdmin/Integracoes/GoogleCalendar'
 import IntegracoesConfiguracoesPage from './pages/SuperAdmin/Integracoes/Configuracoes'
@@ -132,7 +131,6 @@ export default function App() {
         <Route path="/superadmin/seguranca" element={<RequireSuperAdmin><SegurancaPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/email" element={<RequireSuperAdmin><SuperAdminEmailPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/integracoes/zapsign" element={<RequireSuperAdmin><IntegracoesZapSignPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/integracoes/asaas" element={<RequireSuperAdmin><IntegracoesAsaasPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/integracoes/whatsapp-cloud" element={<RequireSuperAdmin><IntegracoesWhatsAppCloudPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/integracoes/google-calendar" element={<RequireSuperAdmin><GoogleCalendarPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/integracoes/configuracoes" element={<RequireSuperAdmin><IntegracoesConfiguracoesPage /></RequireSuperAdmin>} />

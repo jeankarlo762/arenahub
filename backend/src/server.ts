@@ -10,10 +10,8 @@ import { errorHandler } from './middlewares/errorHandler'
 import { prisma } from './config/database'
 import { tenantStore, createStore } from './config/tenant-context'
 import { initSeedIfNeeded } from './seed'
-import { remapLegacyStatusSite } from './services/status-site-legacy.service'
 import { startReminderScheduler } from './services/reminder.service'
 import { startTenantExpiryScheduler } from './services/tenant-expiry.service'
-import { startInvestigationWorker, stopInvestigationWorker } from './services/site-classify-queue.service'
 import { startRentalBookingScheduler } from './services/rental-booking.service'
 
 // bodyLimit raised to 8MB so base64 image payloads (player/team photos) fit.
@@ -65,15 +63,10 @@ app.get('/health', async () => ({ status: 'ok', version: 'als-onrequest-2', time
 async function start() {
   try {
     await initSeedIfNeeded(prisma)
-    // Leads de versões antigas com statusSite antigo: remapeia (idempotente). Falha aqui não impede o boot.
-    await remapLegacyStatusSite(prisma)
-      .then((n) => { if (n > 0) console.log(`[boot] statusSite antigo remapeado em ${n} lead(s)`) })
-      .catch((err) => console.error('[boot] falha ao remapear statusSite antigo:', err))
     await app.listen({ port: env.PORT, host: '0.0.0.0' })
     console.log(`Server running on http://localhost:${env.PORT}`)
     startReminderScheduler()
     startTenantExpiryScheduler()
-    startInvestigationWorker() // fila persistente da investigação de site (claim com lease; retoma jobs interrompidos)
     startRentalBookingScheduler()
   } catch (err) {
     app.log.error(err)
@@ -88,7 +81,6 @@ process.on('SIGINT', async () => {
 })
 
 process.on('SIGTERM', async () => {
-  stopInvestigationWorker()
   await app.close()
   await prisma.$disconnect()
   process.exit(0)
