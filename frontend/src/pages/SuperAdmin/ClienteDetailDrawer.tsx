@@ -662,9 +662,6 @@ export function ClienteDetailDrawer({ lead, open, onClose, onUpdated }: {
                                 ))}
                               </div>
                             )}
-                            <a href="/superadmin/suporte" className="text-xs text-orange-600 hover:text-orange-700 self-start mt-1">
-                              Ver e responder na tela de Suporte →
-                            </a>
                           </div>
                         )}
                       </div>

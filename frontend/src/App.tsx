@@ -10,26 +10,12 @@ import LoginPage from './pages/Login'
 import SuperAdminLoginPage from './pages/SuperAdmin/Login'
 import SuperAdminDashboard from './pages/SuperAdmin/Dashboard'
 import TenantsPage from './pages/SuperAdmin'
-import PipelinePage from './pages/SuperAdmin/Pipeline'
-import PipelineConfiguracaoPage from './pages/SuperAdmin/Pipeline/ConfiguracaoPage'
-import DeliveryCalendarPage from './pages/SuperAdmin/Pipeline/DeliveryCalendar'
-import ComercialDashboardPage from './pages/SuperAdmin/Pipeline/Dashboard'
 import BriefingPage from './pages/SuperAdmin/Briefing'
 import SuperAdminClientesPage from './pages/SuperAdmin/Clientes'
-import SuperAdminClientesArquivadosPage from './pages/SuperAdmin/ClientesArquivados'
-import ComercialConfiguracoesPage from './pages/SuperAdmin/ComercialConfiguracoes'
-import ProspeccaoPage from './pages/SuperAdmin/Prospeccao'
-import CampanhaPage from './pages/SuperAdmin/Campanha'
 import TenantUsersPage from './pages/SuperAdmin/TenantUsers'
 import FinanceiroPage from './pages/SuperAdmin/Financeiro'
 import SegurancaPage from './pages/SuperAdmin/Seguranca'
 import SuperAdminAuditoria from './pages/SuperAdmin/Auditoria'
-import SuportePage from './pages/SuperAdmin/Suporte'
-import SuporteDashboardPage from './pages/SuperAdmin/Suporte/Dashboard'
-import SuporteKanbanPage from './pages/SuperAdmin/Suporte/Kanban'
-import SuporteClientesPage from './pages/SuperAdmin/Suporte/Clientes'
-import SuporteClientesArquivadosPage from './pages/SuperAdmin/Suporte/ClientesArquivados'
-import SuporteConfiguracoesPage from './pages/SuperAdmin/Suporte/Configuracoes'
 import AlertasPage from './pages/SuperAdmin/Alertas'
 import SuperAdminEmailPage from './pages/SuperAdmin/Email'
 import ContratosPage from './pages/SuperAdmin/Contratos'
@@ -143,16 +129,8 @@ export default function App() {
         <Route path="/superadmin/login" element={<SuperAdminLoginPage />} />
         <Route path="/superadmin" element={<RequireSuperAdmin><SuperAdminDashboard /></RequireSuperAdmin>} />
         <Route path="/superadmin/tenants" element={<RequireSuperAdmin><TenantsPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/pipeline" element={<RequireSuperAdmin><PipelinePage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/pipeline/calendario" element={<RequireSuperAdmin><DeliveryCalendarPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/pipeline/:id/configurar" element={<RequireSuperAdmin><PipelineConfiguracaoPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/comercial/dashboard" element={<RequireSuperAdmin><ComercialDashboardPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/briefing" element={<RequireSuperAdmin><BriefingPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/clientes" element={<RequireSuperAdmin><SuperAdminClientesPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/clientes-arquivados" element={<RequireSuperAdmin><SuperAdminClientesArquivadosPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/comercial/configuracoes" element={<RequireSuperAdmin><ComercialConfiguracoesPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/comercial/prospeccao" element={<RequireSuperAdmin><ProspeccaoPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/comercial/campanha" element={<RequireSuperAdmin><CampanhaPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/usuarios" element={<RequireSuperAdmin><TenantUsersPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/financeiro" element={<RequireSuperAdmin><FinanceiroPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/auditoria" element={<RequireSuperAdmin><SuperAdminAuditoria /></RequireSuperAdmin>} />
@@ -166,12 +144,6 @@ export default function App() {
         <Route path="/superadmin/integracoes/configuracoes" element={<RequireSuperAdmin><IntegracoesConfiguracoesPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/relatorios" element={<RequireSuperAdmin><RelatoriosPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/pagamentos" element={<RequireSuperAdmin><PagamentosPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/suporte" element={<RequireSuperAdmin><SuportePage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/suporte/dashboard" element={<RequireSuperAdmin><SuporteDashboardPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/suporte/kanban" element={<RequireSuperAdmin><SuporteKanbanPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/suporte/clientes" element={<RequireSuperAdmin><SuporteClientesPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/suporte/clientes-arquivados" element={<RequireSuperAdmin><SuporteClientesArquivadosPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/suporte/configuracoes" element={<RequireSuperAdmin><SuporteConfiguracoesPage /></RequireSuperAdmin>} />
         <Route path="/superadmin/alertas" element={<RequireSuperAdmin><AlertasPage /></RequireSuperAdmin>} />
         <Route path="/" element={<RequireAuth><DashboardPage /></RequireAuth>} />
         <Route path="/courts" element={<RequireAuth><CourtsPage /></RequireAuth>} />

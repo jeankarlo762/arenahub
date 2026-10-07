@@ -7,7 +7,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import { PipelineLead } from '../../types/pipeline'
 import * as pipelineApi from '../../api/pipeline.api'
 import { ClienteDetailDrawer } from './ClienteDetailDrawer'
-import { LeadFormModal } from './Pipeline/LeadFormModal'
+import { LeadFormModal } from './LeadFormModal'
 
 export default function ClientesPage() {
   const [leads, setLeads] = useState<PipelineLead[]>([])

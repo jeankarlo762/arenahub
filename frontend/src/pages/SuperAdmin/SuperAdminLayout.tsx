@@ -1,8 +1,8 @@
 import { ReactNode, useState, useRef, useLayoutEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText, LifeBuoy,
-  FileText, Wallet, LogOut, Menu, X, Kanban, UserCheck, Archive, Settings, BarChart3, ChevronDown, Target, Megaphone,
+  LayoutDashboard, Building2, UsersRound, DollarSign, ScrollText,
+  FileText, Wallet, LogOut, Menu, X, UserCheck, Settings, BarChart3, ChevronDown,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
@@ -19,28 +19,6 @@ const navGroups: NavGroup[] = [
       { to: '/superadmin/tenants', icon: Building2, label: 'Tenants' },
       { to: '/superadmin/usuarios', icon: UsersRound, label: 'Usuários Tenants' },
       { to: '/superadmin/clientes', icon: UserCheck, label: 'Clientes' },
-    ],
-  },
-  {
-    title: 'Comercial',
-    items: [
-      { to: '/superadmin/comercial/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-      { to: '/superadmin/comercial/prospeccao', icon: Target, label: 'Prospecção' },
-      { to: '/superadmin/comercial/campanha', icon: Megaphone, label: 'Campanha' },
-      { to: '/superadmin/pipeline', icon: Kanban, label: 'Kanban' },
-      { to: '/superadmin/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },
-      { to: '/superadmin/comercial/configuracoes', icon: Settings, label: 'Configurações' },
-    ],
-  },
-  {
-    title: 'Suporte',
-    items: [
-      { to: '/superadmin/suporte/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-      { to: '/superadmin/suporte', icon: LifeBuoy, label: 'Tickets', end: true },
-      { to: '/superadmin/suporte/kanban', icon: Kanban, label: 'Kanban' },
-      { to: '/superadmin/suporte/clientes', icon: UserCheck, label: 'Clientes' },
-      { to: '/superadmin/suporte/clientes-arquivados', icon: Archive, label: 'Clientes arquivados' },
-      { to: '/superadmin/suporte/configuracoes', icon: Settings, label: 'Configurações' },
     ],
   },
   {

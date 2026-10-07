@@ -54,44 +54,13 @@ export async function createTenantFromLead(leadId: string) {
 }
 
 /**
- * Autoprovisiona a base completa de um cliente: cria (ou reaproveita, numa
- * reexecução após falha) o tenant + usuário admin, depois cria quadras,
- * horários, taxas, bar e importa clientes dentro de UMA transação atômica —
- * ou tudo é criado, ou nada é. Ao final, avança o lead pra "Validação". Usada
- * tanto pelo botão "Auto configuração" (input vem do briefing técnico, via
- * `autoConfigure`) quanto pela tela manual `ConfiguracaoPage` (input vem do
- * formulário preenchido à mão) — mesma função, duas origens de input.
+ * Núcleo do provisionamento, independente de PipelineLead: cria quadras,
+ * horários, taxas, bar, clientes, usuários extras, faixas, cupons e
+ * bookingSlug numa transação atômica, dentro do contexto do tenant.
+ * Idempotente: se o tenant já tem quadra, pula (reexecução após falha).
+ * Usada por `provisionTenant` (pipeline) e pela integração CRM.
  */
-export async function provisionTenant(leadId: string, input: ProvisionInput) {
-  const lead = await pipelineService.getLead(leadId)
-
-  let tenantId = lead.tenantId
-  if (!tenantId) {
-    const { tenant } = await tenantService.createOrReactivateTenant({
-      name: lead.arenaName,
-      email: lead.email,
-      phone: lead.phone,
-      mrrValue: Number(lead.mrrValue),
-      setupFee: Number(lead.setupFee),
-      adminName: input.adminName,
-      adminEmail: input.adminEmail,
-      adminPassword: input.adminPassword,
-    })
-    tenantId = tenant.id
-    // Persiste o vínculo já — se o passo seguinte falhar, uma nova tentativa
-    // reaproveita esse tenant em vez de tentar criar outro com o mesmo email.
-    await prisma.pipelineLead.update({ where: { id: leadId }, data: { tenantId } })
-  }
-
-  // Move pra Configuração ANTES de tentar provisionar — se a transação
-  // abaixo falhar, o lead fica visivelmente parado aqui (rede de segurança:
-  // a tela manual de Configuração resolve dados inconsistentes do briefing).
-  try {
-    await pipelineService.changeStage(leadId, 'CONFIGURACAO')
-  } catch (err) {
-    console.error(`[Pipeline] Falha ao mover lead ${leadId} pra Configuração antes de provisionar:`, err)
-  }
-
+export async function provisionTenantCore(tenantId: string, input: ProvisionInput): Promise<void> {
   await tenantStore.run({ tenantId, unitId: null, user: getUser() ?? null }, async () => {
     // Idempotência em reexecuções: se uma tentativa anterior já commitou a
     // transação abaixo (quadras/produtos/clientes) mas falhou antes do
@@ -156,6 +125,48 @@ export async function provisionTenant(leadId: string, input: ProvisionInput) {
       throw err
     }
   })
+}
+
+/**
+ * Autoprovisiona a base completa de um cliente: cria (ou reaproveita, numa
+ * reexecução após falha) o tenant + usuário admin, depois cria quadras,
+ * horários, taxas, bar e importa clientes dentro de UMA transação atômica —
+ * ou tudo é criado, ou nada é. Ao final, avança o lead pra "Validação". Usada
+ * tanto pelo botão "Auto configuração" (input vem do briefing técnico, via
+ * `autoConfigure`) quanto pela tela manual `ConfiguracaoPage` (input vem do
+ * formulário preenchido à mão) — mesma função, duas origens de input.
+ */
+export async function provisionTenant(leadId: string, input: ProvisionInput) {
+  const lead = await pipelineService.getLead(leadId)
+
+  let tenantId = lead.tenantId
+  if (!tenantId) {
+    const { tenant } = await tenantService.createOrReactivateTenant({
+      name: lead.arenaName,
+      email: lead.email,
+      phone: lead.phone,
+      mrrValue: Number(lead.mrrValue),
+      setupFee: Number(lead.setupFee),
+      adminName: input.adminName,
+      adminEmail: input.adminEmail,
+      adminPassword: input.adminPassword,
+    })
+    tenantId = tenant.id
+    // Persiste o vínculo já — se o passo seguinte falhar, uma nova tentativa
+    // reaproveita esse tenant em vez de tentar criar outro com o mesmo email.
+    await prisma.pipelineLead.update({ where: { id: leadId }, data: { tenantId } })
+  }
+
+  // Move pra Configuração ANTES de tentar provisionar — se a transação
+  // abaixo falhar, o lead fica visivelmente parado aqui (rede de segurança:
+  // a tela manual de Configuração resolve dados inconsistentes do briefing).
+  try {
+    await pipelineService.changeStage(leadId, 'CONFIGURACAO')
+  } catch (err) {
+    console.error(`[Pipeline] Falha ao mover lead ${leadId} pra Configuração antes de provisionar:`, err)
+  }
+
+  await provisionTenantCore(tenantId, input)
 
   return pipelineService.changeStage(leadId, 'VALIDACAO')
 }
@@ -167,7 +178,83 @@ export async function provisionTenant(leadId: string, input: ProvisionInput) {
 // aqui só remontamos o ProvisionInput a partir do fieldType de cada campo do
 // template TECNICO ativo (o id do campo — chave do JSON de respostas — não
 // diz sozinho qual bloco é).
-type GeneratedUserPassword = { name: string; email: string; password: string }
+export type GeneratedUserPassword = { name: string; email: string; password: string }
+
+/**
+ * Versão pura do mapeamento: monta o ProvisionInput a partir dos campos
+ * (id + fieldType) e do mapa de respostas (answers[fieldId]). Sem acesso a
+ * banco. Fonte única de verdade usada pelo briefing e pela integração CRM.
+ */
+export function buildProvisionInput(
+  fields: { id: string; fieldType: string }[],
+  answers: Record<string, unknown>,
+): { input: ProvisionInput; generatedPasswords: GeneratedUserPassword[] } {
+  const generatedPasswords: GeneratedUserPassword[] = []
+
+  const input: ProvisionInput = {
+    courts: [],
+    businessHours: [],
+    paymentFees: [],
+    barCategories: [],
+    barProducts: [],
+    clients: [],
+    additionalUsers: [],
+    timePeriods: [],
+    coupons: [],
+  }
+  let bookingSlug: string | undefined
+
+  for (const field of fields) {
+    const value = answers[field.id]
+    if (value === undefined) continue
+    switch (field.fieldType) {
+      case 'COURTS_LIST':
+        input.courts = value as ProvisionInput['courts']
+        break
+      case 'BUSINESS_HOURS':
+        input.businessHours = value as ProvisionInput['businessHours']
+        break
+      case 'PAYMENT_FEES':
+        input.paymentFees = value as ProvisionInput['paymentFees']
+        break
+      case 'BAR_CATEGORIES':
+        input.barCategories = value as string[]
+        break
+      case 'BAR_PRODUCTS':
+        input.barProducts = value as ProvisionInput['barProducts']
+        break
+      case 'TIME_PERIODS':
+        input.timePeriods = value as ProvisionInput['timePeriods']
+        break
+      case 'COUPONS':
+        input.coupons = value as ProvisionInput['coupons']
+        break
+      case 'PUBLIC_SLUG':
+        bookingSlug = value as string
+        break
+      case 'USERS': {
+        const users = (Array.isArray(value) ? value : []) as { name: string; email: string; role: 'ADMIN' | 'OPERATOR' }[]
+        input.additionalUsers = users.map((u) => {
+          const password = randomBytes(6).toString('base64url')
+          generatedPasswords.push({ name: u.name, email: u.email, password })
+          return { ...u, password }
+        })
+        break
+      }
+      default:
+        break
+    }
+  }
+
+  if (input.courts.length === 0) {
+    throw Object.assign(new Error('A ficha técnica não tem nenhuma quadra cadastrada'), { statusCode: 409 })
+  }
+  if (input.businessHours.length !== 7) {
+    throw Object.assign(new Error('A ficha técnica não tem o horário de funcionamento completo'), { statusCode: 409 })
+  }
+
+  return { input: { ...input, bookingSlug }, generatedPasswords }
+}
 
 /**
  * Monta o ProvisionInput a partir da última resposta TECNICO do lead, pronto
@@ -198,71 +285,7 @@ export async function buildProvisionInputFromBriefing(
   }
 
   const answers = JSON.parse(response.answers) as Record<string, unknown>
-  const generatedPasswords: GeneratedUserPassword[] = []
-
-  const input: ProvisionInput = {
-    courts: [],
-    businessHours: [],
-    paymentFees: [],
-    barCategories: [],
-    barProducts: [],
-    clients: [],
-    additionalUsers: [],
-    timePeriods: [],
-    coupons: [],
-  }
-  let bookingSlug: string | undefined
-
-  for (const field of template.fields) {
-    const value = answers[field.id]
-    if (value === undefined) continue
-    switch (field.fieldType) {
-      case 'COURTS_LIST':
-        input.courts = value as ProvisionInput['courts']
-        break
-      case 'BUSINESS_HOURS':
-        input.businessHours = value as ProvisionInput['businessHours']
-        break
-      case 'PAYMENT_FEES':
-        input.paymentFees = value as ProvisionInput['paymentFees']
-        break
-      case 'BAR_CATEGORIES':
-        input.barCategories = value as string[]
-        break
-      case 'BAR_PRODUCTS':
-        input.barProducts = value as ProvisionInput['barProducts']
-        break
-      case 'TIME_PERIODS':
-        input.timePeriods = value as ProvisionInput['timePeriods']
-        break
-      case 'COUPONS':
-        input.coupons = value as ProvisionInput['coupons']
-        break
-      case 'PUBLIC_SLUG':
-        bookingSlug = value as string
-        break
-      case 'USERS': {
-        const users = value as { name: string; email: string; role: 'ADMIN' | 'OPERATOR' }[]
-        input.additionalUsers = users.map((u) => {
-          const password = randomBytes(6).toString('base64url')
-          generatedPasswords.push({ name: u.name, email: u.email, password })
-          return { ...u, password }
-        })
-        break
-      }
-      default:
-        break
-    }
-  }
-
-  if (input.courts.length === 0) {
-    throw Object.assign(new Error('A ficha técnica não tem nenhuma quadra cadastrada'), { statusCode: 409 })
-  }
-  if (input.businessHours.length !== 7) {
-    throw Object.assign(new Error('A ficha técnica não tem o horário de funcionamento completo'), { statusCode: 409 })
-  }
-
-  return { input: { ...input, bookingSlug }, generatedPasswords }
+  return buildProvisionInput(template.fields, answers)
 }
 
 /** Botão "Auto configuração": monta o input a partir da ficha técnica e provisiona. */
