@@ -6,11 +6,12 @@ import { useTheme } from '../../theme';
 import { DISPLAY, MONO } from './shared';
 
 // Posição (em %) de cada operação na composição orbital + id da seção de destino.
-const ORBIT: Record<string, { top: string; left: string; id: string; delay: string }> = {
+// As pílulas da direita são ancoradas por `right` para nunca ultrapassarem a borda em telas estreitas.
+const ORBIT: Record<string, { top: string; left?: string; right?: string; id: string; delay: string }> = {
   arenahub: { top: '10%', left: '2%', id: 'mk-arena', delay: '0s' },
-  'mk-core': { top: '4%', left: '58%', id: 'mk-core', delay: '0.8s' },
+  'mk-core': { top: '4%', right: '0%', id: 'mk-core', delay: '0.8s' },
   'mk-scale': { top: '74%', left: '0%', id: 'mk-growth', delay: '1.6s' },
-  'mk-sport-store': { top: '82%', left: '52%', id: 'mk-sport-store', delay: '2.4s' },
+  'mk-sport-store': { top: '82%', right: '0%', id: 'mk-sport-store', delay: '2.4s' },
 };
 
 function OrbitComposition() {
@@ -52,10 +53,11 @@ function OrbitComposition() {
             key={b.slug}
             type="button"
             onClick={() => goToSection(pos.id)}
-            className="gm-float absolute inline-flex items-center gap-2 rounded-full border gm-border-strong px-3.5 py-2 text-[11px] md:text-xs font-bold uppercase tracking-wider gm-text"
+            className="gm-float absolute inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-full border gm-border-strong px-3 sm:px-3.5 py-2 text-[10px] sm:text-[11px] md:text-xs font-bold uppercase tracking-wider gm-text"
             style={{
               top: pos.top,
               left: pos.left,
+              right: pos.right,
               animationDelay: pos.delay,
               background: 'var(--gm-navbar-bg)',
               backdropFilter: 'blur(8px)',
@@ -85,7 +87,7 @@ export default function HeroGroup() {
         className="absolute inset-0 pointer-events-none gm-grid-bg"
       />
 
-      <div className="relative max-w-6xl mx-auto px-4 md:px-6 grid lg:grid-cols-2 gap-14 items-center">
+      <div className="relative max-w-6xl mx-auto px-4 md:px-6 grid lg:grid-cols-2 gap-12 lg:gap-14 items-center">
         <div>
           <AnimatedSection>
             <span className="text-xs text-brand-red uppercase tracking-widest" style={MONO}>
@@ -93,7 +95,7 @@ export default function HeroGroup() {
             </span>
           </AnimatedSection>
           <AnimatedSection delay={0.08}>
-            <h1 className="text-4xl sm:text-5xl font-black italic uppercase gm-text mt-5 leading-[1.05]" style={DISPLAY}>
+            <h1 className="text-[2rem] min-[380px]:text-4xl sm:text-5xl font-black italic uppercase gm-text mt-5 leading-[1.05]" style={DISPLAY}>
               Construímos tecnologia para <span className="text-brand-red">arenas.</span>
             </h1>
           </AnimatedSection>
@@ -103,11 +105,11 @@ export default function HeroGroup() {
             </p>
           </AnimatedSection>
           <AnimatedSection delay={0.24}>
-            <div className="flex flex-wrap gap-3 mt-9">
+            <div className="flex flex-col min-[480px]:flex-row min-[480px]:flex-wrap gap-3 mt-9">
               <button
                 type="button"
                 onClick={() => goToSection('ecossistema')}
-                className="inline-flex items-center gap-2 bg-brand-red text-white font-semibold px-7 py-3.5 rounded hover:bg-[#8F0000] transition-colors text-base"
+                className="inline-flex items-center justify-center gap-2 bg-brand-red text-white font-semibold px-7 py-3.5 rounded hover:bg-[#8F0000] transition-colors text-base"
               >
                 Conheça nossas soluções
                 <ArrowDown size={17} />
@@ -116,7 +118,7 @@ export default function HeroGroup() {
                 href={LINKS.whatsappReuniao}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 font-semibold px-7 py-3.5 rounded border gm-border-strong gm-text gm-btn-ghost text-base"
+                className="inline-flex items-center justify-center gap-2 font-semibold px-7 py-3.5 rounded border gm-border-strong gm-text gm-btn-ghost text-base"
               >
                 <MessageCircle size={18} />
                 Agendar reunião

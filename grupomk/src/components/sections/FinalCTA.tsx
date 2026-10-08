@@ -8,7 +8,7 @@ export default function FinalCTA() {
       <div className="max-w-3xl mx-auto px-4 md:px-6 text-center">
         <AnimatedSection>
           <h2
-            className="text-4xl md:text-5xl font-black italic uppercase gm-text leading-tight"
+            className="text-[2rem] min-[380px]:text-4xl md:text-5xl font-black italic uppercase gm-text leading-tight"
             style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
           >
             Quer saber qual operação<br />

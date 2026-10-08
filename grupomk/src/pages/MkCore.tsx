@@ -138,7 +138,7 @@ export default function MkCore() {
 
             {/* Bolha de automação */}
             <motion.div
-              className="absolute -bottom-5 -left-5 flex items-center gap-2.5 pl-3 pr-4 py-2.5 rounded-full border"
+              className="absolute -bottom-5 -left-2 sm:-left-5 flex items-center gap-2.5 pl-3 pr-4 py-2.5 rounded-full border"
               style={{ background: BG_ALT, borderColor: light ? 'rgba(14,116,144,0.35)' : 'rgba(34,211,238,0.35)', boxShadow: '0 12px 30px -10px rgba(34,211,238,0.35)' }}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}

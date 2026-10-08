@@ -23,7 +23,7 @@ export default function EcosystemIntro() {
           <span className="text-xs text-brand-red uppercase tracking-widest" style={MONO}>
             // ECOSSISTEMA MK
           </span>
-          <h2 className="text-3xl md:text-5xl font-black italic uppercase gm-text mt-4 leading-[1.08]" style={DISPLAY}>
+          <h2 className="text-[1.75rem] min-[380px]:text-3xl md:text-5xl font-black italic uppercase gm-text mt-4 leading-[1.08]" style={DISPLAY}>
             Quatro operações. Um único objetivo: <span className="text-brand-red">construir negócios melhores.</span>
           </h2>
           <p className="gm-text-70 text-base md:text-lg mt-5 leading-relaxed">

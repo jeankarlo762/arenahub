@@ -45,7 +45,7 @@ export function OperationHead({
         </div>
       </AnimatedSection>
       <AnimatedSection delay={0.08}>
-        <h2 className="text-4xl md:text-5xl font-black italic uppercase gm-text mt-5 leading-[1.05]" style={DISPLAY}>
+        <h2 className="text-[2rem] min-[380px]:text-4xl md:text-5xl font-black italic uppercase gm-text mt-5 leading-[1.05]" style={DISPLAY}>
           {headline}
         </h2>
       </AnimatedSection>
@@ -82,7 +82,7 @@ export function OperationCtas({
         <button
           type="button"
           onClick={() => navigate(path)}
-          className="inline-flex items-center gap-2 font-semibold px-6 py-3 rounded text-sm md:text-base transition-transform hover:-translate-y-0.5"
+          className="inline-flex items-center justify-center gap-2 max-[479px]:w-full font-semibold px-6 py-3 rounded text-sm md:text-base transition-transform hover:-translate-y-0.5"
           style={{ background: light ? accentText(brand, theme) : brand.accent, color: light ? '#F8F8F8' : brand.ctaText }}
         >
           {primaryLabel}
@@ -92,7 +92,7 @@ export function OperationCtas({
           href={waLink(waText)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 font-semibold px-6 py-3 rounded text-sm md:text-base border gm-border-strong gm-text gm-btn-ghost"
+          className="inline-flex items-center justify-center gap-2 max-[479px]:w-full font-semibold px-6 py-3 rounded text-sm md:text-base border gm-border-strong gm-text gm-btn-ghost"
         >
           <MessageCircle size={17} />
           {secondaryLabel}

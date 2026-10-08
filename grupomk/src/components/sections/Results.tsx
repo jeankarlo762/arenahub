@@ -19,7 +19,7 @@ export default function Results() {
             // CASES & RESULTADOS
           </span>
           <h2
-            className="text-4xl md:text-5xl font-black italic uppercase gm-text mt-4 leading-tight"
+            className="text-[2rem] min-[380px]:text-4xl md:text-5xl font-black italic uppercase gm-text mt-4 leading-tight"
             style={{ fontFamily: '"Archivo", sans-serif', letterSpacing: '-0.03em' }}
           >
             O que cada operação<br />

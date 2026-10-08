@@ -23,7 +23,7 @@ export default function ConnectedSection() {
           <span className="text-xs text-brand-red uppercase tracking-widest" style={MONO}>
             // INTEGRAÇÃO
           </span>
-          <h2 className="text-3xl md:text-5xl font-black italic uppercase gm-text mt-4 leading-[1.08]" style={DISPLAY}>
+          <h2 className="text-[1.75rem] min-[380px]:text-3xl md:text-5xl font-black italic uppercase gm-text mt-4 leading-[1.08]" style={DISPLAY}>
             Um ecossistema que <span className="text-brand-red">trabalha conectado.</span>
           </h2>
         </AnimatedSection>

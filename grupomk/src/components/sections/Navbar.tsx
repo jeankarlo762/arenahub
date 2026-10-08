@@ -102,7 +102,7 @@ export default function Navbar() {
       </nav>
 
       {open && (
-        <div className="lg:hidden gm-border px-4 pb-4" style={{ background: 'var(--gm-navbar-bg)', backdropFilter: 'blur(12px)', borderTopWidth: 1 }}>
+        <div className="lg:hidden gm-border px-4 pb-4 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain" style={{ background: 'var(--gm-navbar-bg)', backdropFilter: 'blur(12px)', borderTopWidth: 1 }}>
           <div className="flex flex-col gap-1 pt-2">
             {NAV_LINKS.map((link) => (
               <button
