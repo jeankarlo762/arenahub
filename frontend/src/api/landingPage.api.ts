@@ -27,6 +27,18 @@ export async function removeLandingPageAsset(assetId: string): Promise<void> {
   await api.delete(`/landing-page/assets/${assetId}`)
 }
 
+export async function importLandingPageProject(file: File): Promise<LandingPageAdmin> {
+  const body = new FormData()
+  body.append('file', file)
+  const res = await api.post<LandingPageAdmin>('/landing-page/import', body, { headers: { 'Content-Type': 'multipart/form-data' } })
+  return res.data
+}
+
+export async function removeLandingPageImport(): Promise<LandingPageAdmin> {
+  const res = await api.delete<LandingPageAdmin>('/landing-page/import')
+  return res.data
+}
+
 export interface LandingPageStats {
   views: number
   ctaClicks: number

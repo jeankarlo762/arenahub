@@ -1302,7 +1302,13 @@ model LandingPage {
   showCourtsHighlight Boolean  @default(true)
   differentialsJson   String? // JSON: [{ title, description }] — seção "Diferenciais"
   testimonialsJson    String? // JSON: [{ text, author }] — seção "Depoimentos"
+  // Projeto importado (.zip de site estático feito fora do sistema). Quando
+  // customMode=true, /site/:slug serve esses arquivos no lugar das seções acima.
+  customMode          Boolean   @default(false)
+  customFileName      String?
+  customImportedAt    DateTime?
   assets              LandingPageAsset[]
+  files               LandingPageFile[]
   updatedAt           DateTime @updatedAt
   createdAt           DateTime @default(now())
 
@@ -1325,6 +1331,22 @@ model LandingPageAsset {
 
   @@index([landingPageId])
   @@index([tenantId])
+}
+
+// Arquivos do projeto importado (HTML/CSS/JS/imagens/fontes), guardados como
+// bytea pelo mesmo motivo de LandingPageAsset. path é relativo à raiz do site
+// (ex: "index.html", "assets/app.js").
+model LandingPageFile {
+  id            String      @id @default(cuid())
+  landingPageId String
+  landingPage   LandingPage @relation(fields: [landingPageId], references: [id], onDelete: Cascade)
+  path          String
+  mimeType      String
+  size          Int
+  data          Bytes
+  createdAt     DateTime    @default(now())
+
+  @@unique([landingPageId, path])
 }
 
 // Contador simples de visitas/cliques da Landing Page pública — um evento

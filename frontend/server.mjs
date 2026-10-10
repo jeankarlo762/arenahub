@@ -92,8 +92,38 @@ async function fetchLandingPage(slug) {
   }
 }
 
+/** Projeto importado (.zip feito fora do sistema): proxy dos arquivos do
+ * backend. O backend já injeta <base> e o CSP sandbox (origem opaca — o
+ * código de terceiros não enxerga o localStorage/token do ArenaHub). */
+async function proxyProjectFile(res, slug, filePath) {
+  try {
+    const upstream = await fetch(
+      `${API_URL}/api/public/site-files/${encodeURIComponent(slug)}/${filePath.split('/').map(encodeURIComponent).join('/')}`,
+      { signal: AbortSignal.timeout(8000) },
+    )
+    if (!upstream.ok) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('Arquivo não encontrado')
+      return
+    }
+    const headers = {
+      'Content-Type': upstream.headers.get('content-type') || 'application/octet-stream',
+      'Cache-Control': upstream.headers.get('cache-control') || 'public, max-age=60',
+      'Access-Control-Allow-Origin': '*',
+      'Content-Security-Policy': 'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals',
+      'X-Content-Type-Options': 'nosniff',
+    }
+    res.writeHead(200, headers)
+    res.end(Buffer.from(await upstream.arrayBuffer()))
+  } catch {
+    res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' })
+    res.end('Não foi possível carregar a página')
+  }
+}
+
 async function handleSitePage(req, res, slug) {
   const page = await fetchLandingPage(slug)
+  if (page?.custom) return proxyProjectFile(res, slug, '')
   const meta = buildMeta(page, slug)
   const html = injectMeta(baseHtml, meta)
 
@@ -107,6 +137,16 @@ async function handleSitePage(req, res, slug) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`)
   const siteMatch = url.pathname.match(/^\/site\/([^/]+)\/?$/)
+
+  // /site/:slug/<arquivo> — só existe no modo "projeto importado".
+  const fileMatch = url.pathname.match(/^\/site\/([^/]+)\/(.+)$/)
+  if (fileMatch && req.method === 'GET') {
+    proxyProjectFile(res, decodeURIComponent(fileMatch[1]), decodeURIComponent(fileMatch[2])).catch(() => {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('Internal Server Error')
+    })
+    return
+  }
 
   if (siteMatch && req.method === 'GET') {
     handleSitePage(req, res, decodeURIComponent(siteMatch[1])).catch((err) => {

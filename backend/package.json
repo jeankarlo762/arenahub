@@ -42,6 +42,7 @@
     "dotenv": "^16.4.5",
     "exceljs": "^4.4.0",
     "fastify": "^4.28.1",
+    "fflate": "^0.8.2",
     "isomorphic-git": "^1.41.9",
     "jsonwebtoken": "^9.0.2",
     "libphonenumber-js": "^1.13.14",

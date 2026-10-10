@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from 'react'
-import { Loader2, Globe, ExternalLink, Download, Eye, Clock, BarChart3 } from 'lucide-react'
+import { useEffect, useState, useCallback, useRef } from 'react'
+import { Loader2, Globe, ExternalLink, Download, Eye, Clock, BarChart3, Upload, Trash2, PackageOpen } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
 import { Input } from '../../components/ui/Input'
@@ -52,6 +52,8 @@ export default function LandingPageEditorPage() {
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const importInputRef = useRef<HTMLInputElement>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   const load = useCallback(async () => {
@@ -135,6 +137,36 @@ export default function LandingPageEditorPage() {
       toast.error(errMsg(err) ?? 'Erro ao exportar projeto')
     } finally {
       setExporting(false)
+    }
+  }
+
+  async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (page?.customMode && !window.confirm('Isto substitui o projeto importado atual. Continuar?')) return
+    setImporting(true)
+    try {
+      const updated = await landingPageApi.importLandingPageProject(file)
+      setPage(updated)
+      toast.success('Projeto importado')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao importar projeto')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  async function handleRemoveImport() {
+    if (!window.confirm('Remover o projeto importado e voltar ao editor padrão? Os arquivos importados serão apagados.')) return
+    setImporting(true)
+    try {
+      setPage(await landingPageApi.removeLandingPageImport())
+      toast.success('Voltou ao editor padrão')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao remover projeto')
+    } finally {
+      setImporting(false)
     }
   }
 
@@ -232,6 +264,44 @@ export default function LandingPageEditorPage() {
                 {page.published ? 'Despublicar' : 'Publicar'}
               </Button>
             </div>
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-gray-900 dark:bg-gray-700 rounded-xl flex items-center justify-center shrink-0">
+                <PackageOpen size={18} className="text-white" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Importar projeto</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">Crie a página fora do sistema e publique aqui</p>
+              </div>
+            </div>
+            {page.customMode && page.importedProject ? (
+              <div className="text-xs text-gray-600 dark:text-gray-300 bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/30 rounded-xl px-3 py-2">
+                <strong>Projeto importado ativo</strong> — o endereço público mostra{' '}
+                <strong>{page.importedProject.fileName ?? 'o projeto'}</strong> ({page.importedProject.fileCount} arquivos,{' '}
+                {(page.importedProject.totalBytes / 1024 / 1024).toFixed(1)} MB). As seções abaixo ficam guardadas, mas não aparecem enquanto o projeto estiver ativo.
+              </div>
+            ) : (
+              <p className="text-xs text-gray-400 dark:text-gray-500">
+                Envie um <strong>.zip</strong> de site estático (HTML/CSS/JS/imagens) com um <code>index.html</code> na raiz. Limites: 15 MB o zip,
+                5 MB por arquivo, 300 arquivos. Gere o projeto com caminhos relativos (no Vite: <code>base: './'</code>).
+              </p>
+            )}
+            <input ref={importInputRef} type="file" accept=".zip,application/zip" className="hidden" onChange={handleImportFile} />
+            <div className="flex gap-2">
+              <Button variant="secondary" size="sm" onClick={() => importInputRef.current?.click()} loading={importing}>
+                <Upload size={14} /> {page.customMode ? 'Substituir projeto' : 'Importar .zip'}
+              </Button>
+              {page.customMode && (
+                <Button variant="secondary" size="sm" onClick={handleRemoveImport} disabled={importing}>
+                  <Trash2 size={14} /> Voltar ao editor padrão
+                </Button>
+              )}
+            </div>
+            <p className="text-[11px] text-gray-400 dark:text-gray-500">
+              O projeto roda isolado do sistema: não acessa a sessão do ArenaHub nem o armazenamento local do navegador (localStorage).
+            </p>
           </div>
 
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">

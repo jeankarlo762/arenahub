@@ -2,6 +2,7 @@ import { prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
 import { UpdateLandingPageInput, AddLandingPageAssetInput } from '../schemas/landing-page.schema'
 import { getActiveShifts } from './shift.service'
+import { getImportSummary } from './landing-page-import.service'
 
 // Mesmos limites já validados em court.service.ts (fotos guardadas como bytea
 // no Postgres — o deploy não tem disco persistente).
@@ -49,8 +50,12 @@ export async function getLandingPageForAdmin() {
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { landingSlug: true, bookingSlug: true, name: true } }),
   ])
   const { differentialsJson, testimonialsJson, ...rest } = landingPage
+  const imported = rest.customMode ? await getImportSummary(rest.id) : null
   return {
     ...rest,
+    importedProject: imported
+      ? { fileName: rest.customFileName, importedAt: rest.customImportedAt, ...imported }
+      : null,
     differentials: parseListField<{ title: string; description: string }>(differentialsJson),
     testimonials: parseListField<{ text: string; author: string }>(testimonialsJson),
     landingSlug: tenant?.landingSlug ?? null,
@@ -204,6 +209,7 @@ export async function getPublicLandingPage(slug: string) {
   }
 
   return {
+    custom: landingPage.customMode,
     tenantName: tenant.name,
     bookingSlug: tenant.bookingSlug,
     heroTitle: landingPage.heroTitle,

@@ -25,6 +25,7 @@ import {
 } from '../services/marketing.service'
 import * as briefingService from '../services/briefing.service'
 import * as landingPageService from '../services/landing-page.service'
+import { getPublicProjectFile } from '../services/landing-page-import.service'
 import * as pipelineService from '../services/pipeline.service'
 import { createLeadSchema } from '../schemas/pipeline.schema'
 import { submitBriefingSchema, briefingTypeParamSchema } from '../schemas/briefing.schema'
@@ -439,6 +440,24 @@ export async function publicRoutes(app: FastifyInstance) {
     const recorded = await landingPageService.recordLandingPageEvent(slug, parsed.data.type)
     if (!recorded) return reply.status(404).send({ message: 'Página não encontrada' })
     return reply.status(204).send()
+  })
+
+  // GET /api/public/site-files/:slug/* — arquivos do projeto importado na
+  // Landing Page (index.html quando o caminho é vazio). O frontend
+  // (server.mjs) faz proxy de /site/:slug/* para cá.
+  app.get('/site-files/:slug/*', async (request, reply) => {
+    const { slug, '*': filePath } = request.params as { slug: string; '*': string }
+    const file = await getPublicProjectFile(slug, filePath ?? '')
+    if (!file) return reply.status(404).send({ message: 'Arquivo não encontrado' })
+    return reply
+      .header('Content-Type', file.mimeType)
+      .header('Cache-Control', 'public, max-age=60')
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .header('Access-Control-Allow-Origin', '*')
+      // Código de terceiros: roda isolado (origem opaca), sem acesso ao
+      // localStorage/token do ArenaHub.
+      .header('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals')
+      .send(file.body)
   })
 
   // GET /api/public/landing-photos/:id — bytes da imagem da landing page.

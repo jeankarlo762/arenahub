@@ -34,6 +34,8 @@ export interface LandingPageAdmin {
   differentials: LandingDifferential[]
   testimonials: LandingTestimonial[]
   assets: LandingPageAsset[]
+  customMode: boolean
+  importedProject: { fileName: string | null; importedAt: string | null; fileCount: number; totalBytes: number } | null
   landingSlug: string | null
   bookingSlug: string | null
   tenantName: string
@@ -73,6 +75,7 @@ export interface LandingShiftHours {
 }
 
 export interface PublicLandingPage {
+  custom: boolean
   tenantName: string
   bookingSlug: string | null
   heroTitle: string | null
