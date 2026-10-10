@@ -138,6 +138,36 @@ function DayRow({ day, hours, today, tomorrow }: {
   )
 }
 
+// Legenda das cores das barrinhas por hora (mesmas faixas de rainColor/RainIndicator).
+const LEGEND_ITEMS: { swatch: string; label: string }[] = [
+  { swatch: 'bg-amber-400', label: `Baixa (0–${RAIN_LOW_MAX}%)` },
+  { swatch: 'bg-slate-400', label: `Média (${RAIN_LOW_MAX + 1}–${RAIN_MEDIUM_MAX}%)` },
+  { swatch: 'bg-blue-500', label: `Alta (${RAIN_MEDIUM_MAX + 1}% ou mais)` },
+  { swatch: 'bg-gray-200 dark:bg-gray-700', label: 'Sem previsão' },
+]
+
+function RainLegend() {
+  return (
+    <div className="mb-2 rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/40 px-3 py-2">
+      <p className="text-[11px] font-medium text-gray-600 dark:text-gray-300 mb-1.5">
+        Barras: chance de chuva por hora
+      </p>
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        {LEGEND_ITEMS.map((item) => (
+          <li key={item.label} className="flex items-center gap-1.5 text-[11px] text-gray-600 dark:text-gray-400">
+            <span className={`inline-block h-3 w-3 rounded-sm ${item.swatch}`} aria-hidden />
+            {item.label}
+          </li>
+        ))}
+        <li className="flex items-center gap-1.5 text-[11px] text-gray-600 dark:text-gray-400">
+          <span className="inline-block h-3 w-3 rounded-sm bg-slate-400 opacity-30" aria-hidden />
+          Horas que já passaram
+        </li>
+      </ul>
+    </div>
+  )
+}
+
 export function WeeklyForecastModal({ open, onClose, forecast }: {
   open: boolean
   onClose: () => void
@@ -162,6 +192,7 @@ export function WeeklyForecastModal({ open, onClose, forecast }: {
           <MapPin size={12} aria-hidden /> {forecast.city}
         </p>
       )}
+      {daily.length > 0 && <RainLegend />}
       {daily.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">
           Previsão indisponível no momento. Confira a cidade em Configurações &gt; Geral.
@@ -174,7 +205,7 @@ export function WeeklyForecastModal({ open, onClose, forecast }: {
             ))}
           </ul>
           <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-3">
-            Barras: chance de chuva por hora (sol = baixa, nuvem = média, azul = alta). Dados: Open-Meteo.
+            Dados: Open-Meteo.
           </p>
         </>
       )}
