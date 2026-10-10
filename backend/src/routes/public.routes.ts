@@ -370,7 +370,10 @@ export async function publicRoutes(app: FastifyInstance) {
     // Sem Landing Page configurada ainda, cai no padrão de sempre (null).
     const landingPage = await prisma.landingPage.findUnique({
       where: { tenantId: tenant.id },
-      select: { themeColor: true, assets: { where: { kind: 'LOGO' }, select: { id: true }, take: 1 } },
+      select: {
+        themeColor: true, whatsapp: true, address: true,
+        assets: { where: { kind: 'LOGO' }, select: { id: true }, take: 1 },
+      },
     })
 
     return reply.send({
@@ -378,6 +381,10 @@ export async function publicRoutes(app: FastifyInstance) {
         name: tenant.name,
         themeColor: landingPage?.themeColor ?? null,
         logoId: landingPage?.assets[0]?.id ?? null,
+        // Contato da Landing Page — o cabeçalho do agendamento mostra o
+        // endereço e um botão de WhatsApp quando a arena preencheu.
+        whatsapp: landingPage?.whatsapp ?? null,
+        address: landingPage?.address ?? null,
       },
       courts,
     })
