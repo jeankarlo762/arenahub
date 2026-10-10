@@ -5,6 +5,21 @@ export interface RainForecast {
   city: string | null
   /** "YYYY-MM-DD" -> 24 posições (hora 0..23) com a probabilidade de chuva em % */
   days: Record<string, (number | null)[]>
+  /** Resumo por dia para a previsão semanal (pode faltar em respostas antigas em cache). */
+  daily?: DailyForecast[]
+}
+
+export interface DailyForecast {
+  /** "YYYY-MM-DD" */
+  date: string
+  /** Código WMO do Open-Meteo (0 = céu limpo, 61 = chuva, 95 = trovoada...) */
+  weatherCode: number | null
+  tempMax: number | null
+  tempMin: number | null
+  /** Maior chance de chuva do dia, em % */
+  rainChance: number | null
+  /** Chuva acumulada no dia, em mm */
+  rainMm: number | null
 }
 
 export interface WeatherCity {

@@ -16,9 +16,20 @@ export interface RainForecast {
   city: string | null
   // "YYYY-MM-DD" -> 24 posições (hora 0..23) com a probabilidade de chuva em %
   days: Record<string, (number | null)[]>
+  // Resumo por dia (previsão semanal, aberta ao clicar no indicador do cabeçalho)
+  daily: DailyForecast[]
 }
 
-interface ForecastCacheEntry { at: number; days: RainForecast['days'] }
+export interface DailyForecast {
+  date: string // "YYYY-MM-DD"
+  weatherCode: number | null // código WMO do Open-Meteo
+  tempMax: number | null // °C
+  tempMin: number | null // °C
+  rainChance: number | null // maior probabilidade de chuva do dia, em %
+  rainMm: number | null // chuva acumulada no dia, em mm
+}
+
+interface ForecastCacheEntry { at: number; days: RainForecast['days']; daily: DailyForecast[] }
 const forecastCache = new Map<string, ForecastCacheEntry>()
 
 function requireTenantId(): string {
@@ -94,20 +105,32 @@ export async function getRainForecast(): Promise<RainForecast> {
     select: { weatherCity: true, weatherLat: true, weatherLon: true },
   })
   if (!tenant || tenant.weatherLat == null || tenant.weatherLon == null) {
-    return { available: false, city: null, days: {} }
+    return { available: false, city: null, days: {}, daily: [] }
   }
 
   const key = `${tenant.weatherLat.toFixed(2)},${tenant.weatherLon.toFixed(2)}`
   const cached = forecastCache.get(key)
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
-    return { available: true, city: tenant.weatherCity, days: cached.days }
+    return { available: true, city: tenant.weatherCity, days: cached.days, daily: cached.daily }
   }
 
   try {
     const url =
       `${FORECAST_URL}?latitude=${tenant.weatherLat}&longitude=${tenant.weatherLon}` +
-      `&hourly=precipitation_probability&timezone=America%2FSao_Paulo&forecast_days=${FORECAST_DAYS}`
-    const data = await fetchJson<{ hourly?: { time: string[]; precipitation_probability: (number | null)[] } }>(url)
+      `&hourly=precipitation_probability` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum` +
+      `&timezone=America%2FSao_Paulo&forecast_days=${FORECAST_DAYS}`
+    const data = await fetchJson<{
+      hourly?: { time: string[]; precipitation_probability: (number | null)[] }
+      daily?: {
+        time: string[]
+        weather_code?: (number | null)[]
+        temperature_2m_max?: (number | null)[]
+        temperature_2m_min?: (number | null)[]
+        precipitation_probability_max?: (number | null)[]
+        precipitation_sum?: (number | null)[]
+      }
+    }>(url)
     const times = data.hourly?.time ?? []
     const probs = data.hourly?.precipitation_probability ?? []
 
@@ -121,12 +144,22 @@ export async function getRainForecast(): Promise<RainForecast> {
       days[date][hour] = probs[i] ?? null
     })
 
-    forecastCache.set(key, { at: Date.now(), days })
-    return { available: true, city: tenant.weatherCity, days }
+    const d = data.daily
+    const daily: DailyForecast[] = (d?.time ?? []).map((date, i) => ({
+      date,
+      weatherCode: d?.weather_code?.[i] ?? null,
+      tempMax: d?.temperature_2m_max?.[i] ?? null,
+      tempMin: d?.temperature_2m_min?.[i] ?? null,
+      rainChance: d?.precipitation_probability_max?.[i] ?? null,
+      rainMm: d?.precipitation_sum?.[i] ?? null,
+    }))
+
+    forecastCache.set(key, { at: Date.now(), days, daily })
+    return { available: true, city: tenant.weatherCity, days, daily }
   } catch {
     // Previsão é só informativa: se o serviço estiver fora, devolve o último cache
     // (mesmo vencido) ou nada, sem derrubar a tela.
-    if (cached) return { available: true, city: tenant.weatherCity, days: cached.days }
-    return { available: false, city: tenant.weatherCity, days: {} }
+    if (cached) return { available: true, city: tenant.weatherCity, days: cached.days, daily: cached.daily }
+    return { available: false, city: tenant.weatherCity, days: {}, daily: [] }
   }
 }

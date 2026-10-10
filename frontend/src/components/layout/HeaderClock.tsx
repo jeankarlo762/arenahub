@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { RainIndicator } from '../RainIndicator'
+import { RainIndicator, rainChanceFor } from '../RainIndicator'
+import { WeeklyForecastModal } from '../WeeklyForecastModal'
 import { useRainForecast } from '../../hooks/useRainForecast'
 
 const TZ = 'America/Sao_Paulo'
@@ -28,6 +29,7 @@ const hourFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit'
 export function HeaderClock({ compact = false }: { compact?: boolean }) {
   const [now, setNow] = useState(() => new Date())
   const rainForecast = useRainForecast()
+  const [weekOpen, setWeekOpen] = useState(false)
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000)
@@ -35,15 +37,29 @@ export function HeaderClock({ compact = false }: { compact?: boolean }) {
   }, [])
 
   const hh = hourFmt.format(now).slice(0, 2)
-  const rain = (
-    <RainIndicator
-      forecast={rainForecast}
-      date={ymdFmt.format(now)}
-      startTime={`${hh}:00`}
-      endTime={`${hh}:59`}
-      size={compact ? 14 : 18}
-    />
-  )
+  const today = ymdFmt.format(now)
+  const hasRain = rainChanceFor(rainForecast, today, `${hh}:00`, `${hh}:59`) != null
+  // Clicar na previsão abre a previsão da semana.
+  const rain = hasRain ? (
+    <>
+      <button
+        type="button"
+        onClick={() => setWeekOpen(true)}
+        className="pointer-events-auto inline-flex items-center rounded-md px-1 -mx-1 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+        title="Ver previsão da semana"
+        aria-label="Ver previsão da semana"
+      >
+        <RainIndicator
+          forecast={rainForecast}
+          date={today}
+          startTime={`${hh}:00`}
+          endTime={`${hh}:59`}
+          size={compact ? 14 : 18}
+        />
+      </button>
+      <WeeklyForecastModal open={weekOpen} onClose={() => setWeekOpen(false)} forecast={rainForecast} />
+    </>
+  ) : null
 
   if (compact) {
     return (
