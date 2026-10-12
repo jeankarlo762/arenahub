@@ -1,5 +1,6 @@
 import { prisma, Db } from '../config/database'
-import { generateContractPdf, ContractPdfInput } from './contract-pdf.service'
+import { generateContractPdf, ContractPdfInput, isContratadaConfigured, MAX_DURATION_MONTHS } from './contract-pdf.service'
+import { isValidCpfOrCnpj } from '../utils/br-document'
 import { createDocument, parseWebhook } from './zapsign.service'
 import * as pipelineService from './pipeline.service'
 
@@ -9,13 +10,10 @@ export interface ContractInput {
   clientEmail?: string | null
   clientPhone?: string | null
   clientAddress?: string | null
-  title?: string
-  serviceObject?: string | null
   monthlyValue?: number
   paymentDay?: number | null
   startDate?: string | null
   durationMonths?: number | null
-  bodyText?: string | null
   notes?: string | null
 }
 
@@ -46,13 +44,11 @@ export async function createContract(input: ContractInput, createdBy?: string, c
       clientEmail: input.clientEmail ?? null,
       clientPhone: input.clientPhone ?? null,
       clientAddress: input.clientAddress ?? null,
-      title: input.title || 'Contrato de Prestação de Serviço',
-      serviceObject: input.serviceObject ?? null,
+      title: 'Contrato de Prestação de Serviço',
       monthlyValue: input.monthlyValue ?? 0,
       paymentDay: input.paymentDay ?? null,
       startDate: input.startDate ? new Date(input.startDate + 'T00:00:00') : null,
       durationMonths: input.durationMonths ?? null,
-      bodyText: input.bodyText ?? null,
       notes: input.notes ?? null,
       createdBy: createdBy ?? null,
     },
@@ -76,13 +72,10 @@ export async function updateContract(id: string, input: Partial<ContractInput>) 
       ...(input.clientEmail !== undefined && { clientEmail: input.clientEmail }),
       ...(input.clientPhone !== undefined && { clientPhone: input.clientPhone }),
       ...(input.clientAddress !== undefined && { clientAddress: input.clientAddress }),
-      ...(input.title !== undefined && { title: input.title }),
-      ...(input.serviceObject !== undefined && { serviceObject: input.serviceObject }),
       ...(input.monthlyValue !== undefined && { monthlyValue: input.monthlyValue }),
       ...(input.paymentDay !== undefined && { paymentDay: input.paymentDay }),
       ...(input.startDate !== undefined && { startDate: input.startDate ? new Date(input.startDate + 'T00:00:00') : null }),
       ...(input.durationMonths !== undefined && { durationMonths: input.durationMonths }),
-      ...(input.bodyText !== undefined && { bodyText: input.bodyText }),
       ...(input.notes !== undefined && { notes: input.notes }),
     },
   })
@@ -100,6 +93,7 @@ export async function deleteContract(id: string) {
   return prisma.contract.delete({ where: { id } })
 }
 
+// Cláusulas, título e objeto são sempre os do modelo padrão (não editáveis).
 function toPdfInput(c: Awaited<ReturnType<typeof getContract>>): ContractPdfInput {
   return {
     id: c.id,
@@ -108,12 +102,10 @@ function toPdfInput(c: Awaited<ReturnType<typeof getContract>>): ContractPdfInpu
     clientDocument: c.clientDocument,
     clientEmail: c.clientEmail,
     clientAddress: c.clientAddress,
-    serviceObject: c.serviceObject,
     monthlyValue: Number(c.monthlyValue),
     paymentDay: c.paymentDay,
     startDate: c.startDate,
     durationMonths: c.durationMonths,
-    bodyText: c.bodyText,
   }
 }
 
@@ -133,6 +125,22 @@ export async function sendForSignature(id: string) {
   }
   if (!c.clientEmail && !c.clientPhone) {
     throw Object.assign(new Error('Informe e-mail ou telefone do cliente para enviar a assinatura'), { statusCode: 400 })
+  }
+
+  // Requisitos mínimos de validade (CC art. 104: partes identificadas, objeto
+  // determinado e forma prevista em lei) antes de colher a assinatura.
+  const missing: string[] = []
+  if (!isContratadaConfigured()) missing.push('CNPJ da CONTRATADA (variável CONTRATADA_CNPJ) inválido ou não configurado')
+  if (!c.clientDocument || !isValidCpfOrCnpj(c.clientDocument)) missing.push('CPF/CNPJ válido do cliente')
+  if (!c.clientAddress?.trim()) missing.push('endereço do cliente')
+  if (Number(c.monthlyValue) <= 0) missing.push('valor mensal maior que zero')
+  if (!c.paymentDay) missing.push('dia de vencimento')
+  if (!c.startDate) missing.push('data de início da vigência')
+  if (c.durationMonths && c.durationMonths > MAX_DURATION_MONTHS) {
+    missing.push(`vigência de no máximo ${MAX_DURATION_MONTHS} meses (Código Civil, art. 598)`)
+  }
+  if (missing.length) {
+    throw Object.assign(new Error(`Complete antes de enviar para assinatura: ${missing.join('; ')}`), { statusCode: 400 })
   }
 
   const buffer = await generateContractPdf(toPdfInput(c))

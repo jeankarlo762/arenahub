@@ -27,6 +27,26 @@ export function isValidCNPJ(value: string): boolean {
   return digits === base + String(d1) + String(d2)
 }
 
+/** Valida CPF pelo algoritmo oficial dos dois dígitos verificadores. */
+export function isValidCPF(value: string): boolean {
+  const digits = onlyDigits(value)
+  if (digits.length !== 11) return false
+  if (/^(\d)\1{10}$/.test(digits)) return false
+
+  const calc = (len: number): number => {
+    let sum = 0
+    for (let i = 0; i < len; i++) sum += Number(digits[i]) * (len + 1 - i)
+    const rest = (sum * 10) % 11
+    return rest === 10 ? 0 : rest
+  }
+  return calc(9) === Number(digits[9]) && calc(10) === Number(digits[10])
+}
+
+/** CPF (11 dígitos) ou CNPJ (14 dígitos) válido. */
+export function isValidCpfOrCnpj(value: string): boolean {
+  return isValidCPF(value) || isValidCNPJ(value)
+}
+
 /** Valida telefone BR (fixo/celular) com DDD: 10 ou 11 dígitos, DDD 11-99. */
 export function isValidBrazilianPhone(value: string): boolean {
   const digits = onlyDigits(value)

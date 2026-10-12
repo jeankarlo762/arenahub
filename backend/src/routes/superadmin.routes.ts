@@ -487,13 +487,12 @@ export async function superAdminRoutes(app: FastifyInstance) {
     clientEmail: z.string().email('E-mail inválido').or(z.literal('')).optional().nullable(),
     clientPhone: z.string().max(30).optional().nullable(),
     clientAddress: z.string().max(300).optional().nullable(),
-    title: z.string().max(200).optional(),
-    serviceObject: z.string().max(2000).optional().nullable(),
+    // Título, objeto e cláusulas (nosso lado) são fixos e NÃO editáveis: o
+    // contrato sempre usa o modelo padrão revisado. Campos extras são descartados.
     monthlyValue: z.coerce.number().min(0).optional(),
     paymentDay: z.coerce.number().int().min(1).max(31).optional().nullable(),
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal('')),
-    durationMonths: z.coerce.number().int().min(0).optional().nullable(),
-    bodyText: z.string().max(20000).optional().nullable(),
+    durationMonths: z.coerce.number().int().min(0).max(48, 'Vigência máxima de 48 meses (Código Civil, art. 598)').optional().nullable(),
     notes: z.string().max(2000).optional().nullable(),
   })
 
@@ -516,7 +515,7 @@ export async function superAdminRoutes(app: FastifyInstance) {
 
   app.patch<{ Params: { id: string } }>('/contracts/:id', async (req, reply: FastifyReply) => {
     const input = contractSchema.partial().parse(req.body)
-    const c = await contractService.updateContract(req.params.id, { ...input, startDate: input.startDate || null })
+    const c = await contractService.updateContract(req.params.id, { ...input, ...(input.startDate !== undefined && { startDate: input.startDate || null }) })
     return reply.send(c)
   })
 

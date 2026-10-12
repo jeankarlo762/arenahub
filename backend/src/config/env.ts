@@ -121,6 +121,14 @@ const envSchema = z.object({
     (v) => (typeof v === 'string' && v.trim() !== '' ? v : undefined),
     z.string().min(32).optional(),
   ),
+  // Dados da CONTRATADA impressos nos contratos (qualificação das partes — CC art. 104 / Lei 14.063/2020).
+  // Sem CONTRATADA_CNPJ válido o envio para assinatura é bloqueado.
+  CONTRATADA_NAME: z.string().default('Grupo MK Sistemas'),
+  CONTRATADA_CNPJ: z.string().optional(),
+  CONTRATADA_ADDRESS: z.string().default('Santa Catarina, Brasil'),
+  CONTRATADA_REPRESENTATIVE: z.string().optional(),
+  CONTRATADA_EMAIL: z.string().optional(),
+  CONTRATADA_FORO: z.string().default('Comarca da sede da CONTRATADA'),
   ZAPSIGN_BASE_URL: z.string().default('https://api.zapsign.com.br/api/v1'),
 })
 

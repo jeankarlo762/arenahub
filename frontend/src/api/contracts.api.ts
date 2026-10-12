@@ -33,13 +33,10 @@ export interface ContractInput {
   clientEmail?: string | null
   clientPhone?: string | null
   clientAddress?: string | null
-  title?: string
-  serviceObject?: string | null
   monthlyValue?: number
   paymentDay?: number | null
   startDate?: string | null
   durationMonths?: number | null
-  bodyText?: string | null
   notes?: string | null
 }
 
