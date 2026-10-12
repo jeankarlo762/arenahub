@@ -476,6 +476,27 @@ model BarOrderItem {
   @@index([unitId])
 }
 
+// Despesa fixa da arena (aluguel, energia, folha, internet...): custo recorrente MENSAL, de valor `amount`, que vence
+// todo mês no `dueDay` (dia 31 vale o último dia de meses mais curtos). Pausar (`active = false`) tira a despesa dos
+// totais sem apagar o histórico. Segue o padrão de tenantId/unitId: arena com mais de uma unidade lança por unidade.
+// category: RENT | UTILITIES | PAYROLL | INTERNET | ACCOUNTING | MAINTENANCE | TAXES | MARKETING | OTHER
+model FixedExpense {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  unitId    String?
+  name      String
+  category  String   @default("OTHER")
+  amount    Decimal
+  dueDay    Int
+  active    Boolean  @default(true)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([unitId])
+}
+
 model PaymentFee {
   tenantId   String
   method     String
@@ -1302,10 +1323,37 @@ model LandingPage {
   showCourtsHighlight Boolean  @default(true)
   differentialsJson   String? // JSON: [{ title, description }] — seção "Diferenciais"
   testimonialsJson    String? // JSON: [{ text, author }] — seção "Depoimentos"
+  // O que /site/:slug exibe: BUILDER = página montada pelas seções acima;
+  // IMPORTED = site estático enviado pelo admin (arquivos em LandingSiteFile).
+  // Os dois conteúdos convivem: trocar de modo não apaga nada.
+  mode                String   @default("BUILDER")
+  importedEntry       String?  // caminho do HTML de entrada dentro de siteFiles (ex.: "index.html")
+  importedName        String?  // nome do arquivo enviado (.zip/.html), só para exibir no editor
+  importedAt          DateTime?
   assets              LandingPageAsset[]
+  siteFiles           LandingSiteFile[]
   updatedAt           DateTime @updatedAt
   createdAt           DateTime @default(now())
 
+  @@index([tenantId])
+}
+
+// Arquivos do site estático importado (HTML, CSS, JS, imagens, fontes) — bytea
+// no próprio banco, mesmo esquema de LandingPageAsset (o deploy não tem disco
+// persistente). Servidos por /api/public/site-files/:slug/* dentro de um
+// iframe isolado (CSP sandbox). `path` é relativo à raiz do site, sem "..".
+model LandingSiteFile {
+  id            String      @id @default(cuid())
+  tenantId      String?
+  landingPageId String
+  landingPage   LandingPage @relation(fields: [landingPageId], references: [id], onDelete: Cascade)
+  path          String
+  mimeType      String
+  size          Int
+  data          Bytes
+  createdAt     DateTime    @default(now())
+
+  @@unique([landingPageId, path])
   @@index([tenantId])
 }
 

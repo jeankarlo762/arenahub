@@ -39,6 +39,8 @@ const TENANT_MODELS = new Set<string>([
   'Unit',
   'LandingPage',
   'LandingPageAsset',
+  'LandingSiteFile',
+  'FixedExpense',
 ])
 
 // Subconjunto de TENANT_MODELS que também carrega `unitId` (módulo de
@@ -62,6 +64,7 @@ const UNIT_MODELS = new Set<string>([
   'Rental',
   'RentalPayment',
   'Player',
+  'FixedExpense',
 ])
 
 function delegateFor(model: string) {
@@ -167,7 +170,7 @@ const AUDITABLE_MODELS = new Set<string>([
   'Coupon', 'Promotion',
   'BarProduct', 'BarOrder', 'BarOrderItem', 'BarCategory', 'BarTransaction',
   'Client', 'Rental', 'RentalPayment', 'Player', 'User', 'Tenant', 'PaymentFee', 'Unit',
-  'PipelineLead', 'Contract', 'MasterKey', 'LandingPage',
+  'PipelineLead', 'Contract', 'MasterKey', 'LandingPage', 'FixedExpense',
 ])
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -179,7 +182,7 @@ const ENTITY_LABELS: Record<string, string> = {
   BarTransaction: 'Transação do bar', Client: 'Cliente', Rental: 'Locação',
   RentalPayment: 'Pagamento de locação', Player: 'Jogador', User: 'Usuário',
   Tenant: 'Arena', PaymentFee: 'Taxa de pagamento', Unit: 'Unidade', PipelineLead: 'Lead do Pipeline',
-  Contract: 'Contrato', MasterKey: 'Chave mestra', LandingPage: 'Landing page',
+  Contract: 'Contrato', MasterKey: 'Chave mestra', LandingPage: 'Landing page', FixedExpense: 'Despesa fixa'
 }
 
 const ACTION_LABELS: Record<string, string> = {

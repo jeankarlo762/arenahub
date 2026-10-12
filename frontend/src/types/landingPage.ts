@@ -16,10 +16,31 @@ export interface LandingTestimonial {
   author: string
 }
 
+/** O que /site/:slug exibe: a página montada pelo editor ou o site estático importado. */
+export type LandingMode = 'BUILDER' | 'IMPORTED'
+
+export interface ImportedSiteInfo {
+  name: string | null
+  entry: string
+  fileCount: number
+  totalBytes: number
+  importedAt: string | null
+}
+
+export interface ImportSiteResult {
+  fileCount: number
+  totalBytes: number
+  entry: string
+  ignored: { path: string; reason: string }[]
+  ignoredCount: number
+}
+
 export interface LandingPageAdmin {
   id: string
   tenantId: string
   published: boolean
+  mode: LandingMode
+  importedSite: ImportedSiteInfo | null
   heroTitle: string | null
   heroSubtitle: string | null
   aboutText: string | null
@@ -73,6 +94,9 @@ export interface LandingShiftHours {
 }
 
 export interface PublicLandingPage {
+  mode: LandingMode
+  /** Caminho (relativo à API) do site importado, quando mode = IMPORTED. */
+  siteUrl: string | null
   tenantName: string
   bookingSlug: string | null
   heroTitle: string | null

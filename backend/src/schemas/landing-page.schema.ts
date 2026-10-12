@@ -47,5 +47,9 @@ export const addLandingPageAssetSchema = z.object({
   mimeType: z.string().min(1, 'Tipo do arquivo obrigatório'),
 })
 
+export const setLandingModeSchema = z.object({
+  mode: z.enum(['BUILDER', 'IMPORTED']),
+})
+
 export type UpdateLandingPageInput = z.infer<typeof updateLandingPageSchema>
 export type AddLandingPageAssetInput = z.infer<typeof addLandingPageAssetSchema>

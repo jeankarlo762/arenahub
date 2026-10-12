@@ -166,6 +166,19 @@ export default function PublicLandingPage() {
     )
   }
 
+  // Site estático importado pelo admin: ocupa a tela inteira, isolado num iframe (o HTML é de terceiros; ver
+  // landing-site-files.routes.ts). A visita já foi contada acima, no carregamento da página.
+  if (page.mode === 'IMPORTED' && page.siteUrl) {
+    return (
+      <iframe
+        title={page.tenantName}
+        src={landingPageApi.landingSiteUrl(page.siteUrl)}
+        sandbox={landingPageApi.LANDING_SITE_IFRAME_SANDBOX}
+        className="fixed inset-0 w-full h-full border-0 bg-white"
+      />
+    )
+  }
+
   return (
     <div className="min-h-screen landing-page-scope">
       <LandingPageView content={content} onCtaClick={() => slug && landingPageApi.trackLandingPageEvent(slug, 'CTA_CLICK')} />

@@ -18,3 +18,20 @@ export interface RevenueItem {
   revenue: number
   count: number
 }
+
+export type FixedExpenseCategory =
+  | 'RENT' | 'UTILITIES' | 'PAYROLL' | 'INTERNET' | 'ACCOUNTING' | 'MAINTENANCE' | 'TAXES' | 'MARKETING' | 'OTHER'
+
+export interface FixedExpense {
+  id: string
+  name: string
+  category: FixedExpenseCategory
+  amount: number
+  dueDay: number
+  active: boolean
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type FixedExpenseInput = Omit<FixedExpense, 'id' | 'createdAt' | 'updatedAt'>

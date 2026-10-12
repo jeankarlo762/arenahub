@@ -25,6 +25,7 @@ import {
 } from '../services/marketing.service'
 import * as briefingService from '../services/briefing.service'
 import * as landingPageService from '../services/landing-page.service'
+import { landingSiteFilesRoutes } from './landing-site-files.routes'
 import * as pipelineService from '../services/pipeline.service'
 import { createLeadSchema } from '../schemas/pipeline.schema'
 import { submitBriefingSchema, briefingTypeParamSchema } from '../schemas/briefing.schema'
@@ -346,6 +347,9 @@ async function applyCouponToBookings(
 }
 
 export async function publicRoutes(app: FastifyInstance) {
+  // Arquivos do site estático importado para a landing page (/site-files/:slug/*, /site-preview/:token/*)
+  await landingSiteFilesRoutes(app)
+
   // GET /api/public/booking/:slug — tenant info + courts for self-booking page
   app.get('/booking/:slug', async (request, reply) => {
     const { slug } = request.params as { slug: string }

@@ -9,6 +9,11 @@ export const MAX_GALLERY_PHOTOS = 8
 export const MAX_ASSET_BYTES = 3 * 1024 * 1024
 const ALLOWED_ASSET_MIME = ['image/jpeg', 'image/png', 'image/webp']
 
+// Onde os arquivos do site importado são servidos (rotas públicas, ver
+// landing-site-files.routes.ts). O prefixo /api/public vem do registro em routes/index.ts.
+export const PUBLIC_SITE_FILES_PATH = '/api/public/site-files'
+export const PUBLIC_SITE_PREVIEW_PATH = '/api/public/site-preview'
+
 function currentTenantId(): string {
   const tenantId = getTenantId()
   if (!tenantId) throw Object.assign(new Error('Contexto de arena ausente'), { statusCode: 403 })
@@ -48,9 +53,22 @@ export async function getLandingPageForAdmin() {
     getOrCreateLandingPage(tenantId),
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { landingSlug: true, bookingSlug: true, name: true } }),
   ])
-  const { differentialsJson, testimonialsJson, ...rest } = landingPage
+  const { differentialsJson, testimonialsJson, importedEntry, importedName, importedAt, ...rest } = landingPage
+
+  // Resumo do site importado (sem os bytes dos arquivos).
+  let importedSite: { name: string | null; entry: string; fileCount: number; totalBytes: number; importedAt: Date | null } | null = null
+  if (importedEntry) {
+    const totals = await prisma.landingSiteFile.aggregate({
+      where: { landingPageId: landingPage.id },
+      _count: { _all: true },
+      _sum: { size: true },
+    })
+    importedSite = { name: importedName, entry: importedEntry, fileCount: totals._count._all, totalBytes: totals._sum.size ?? 0, importedAt }
+  }
+
   return {
     ...rest,
+    importedSite,
     differentials: parseListField<{ title: string; description: string }>(differentialsJson),
     testimonials: parseListField<{ text: string; author: string }>(testimonialsJson),
     landingSlug: tenant?.landingSlug ?? null,
@@ -203,7 +221,14 @@ export async function getPublicLandingPage(slug: string) {
     return asset ? { id: asset.id } : null
   }
 
+  // IMPORTED sem arquivo de entrada não é servível: cai no editor em vez de mostrar uma página em branco.
+  const imported = landingPage.mode === 'IMPORTED' && !!landingPage.importedEntry
+
   return {
+    mode: imported ? ('IMPORTED' as const) : ('BUILDER' as const),
+    // Endereço (relativo à API) do site importado, embutido num iframe pelo front. O resto do payload continua
+    // sendo devolvido porque o frontend/server.mjs usam título, subtítulo e imagem para o preview de link.
+    siteUrl: imported ? `${PUBLIC_SITE_FILES_PATH}/${encodeURIComponent(slug)}/` : null,
     tenantName: tenant.name,
     bookingSlug: tenant.bookingSlug,
     heroTitle: landingPage.heroTitle,

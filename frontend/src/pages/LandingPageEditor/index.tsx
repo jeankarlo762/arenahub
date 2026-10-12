@@ -14,6 +14,7 @@ import type { Shift } from '../../api/settings.api'
 import type { LandingPageStats } from '../../api/landingPage.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { LandingImagesField } from './LandingImagesField'
+import { ImportedSiteCard } from './ImportedSiteCard'
 import { DifferentialsField } from './DifferentialsField'
 import { TestimonialsField } from './TestimonialsField'
 import type { LandingDifferential, LandingPageAdmin, LandingTestimonial, UpdateLandingPageInput } from '../../types/landingPage'
@@ -48,6 +49,7 @@ export default function LandingPageEditorPage() {
   const [courts, setCourts] = useState<LandingCourtPreview[]>([])
   const [shifts, setShifts] = useState<Shift[]>([])
   const [stats, setStats] = useState<LandingPageStats | null>(null)
+  const [sitePreviewSrc, setSitePreviewSrc] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
@@ -75,6 +77,18 @@ export default function LandingPageEditorPage() {
   useEffect(() => {
     landingPageApi.getLandingPageStats().then(setStats).catch(() => setStats(null))
   }, [])
+
+  // Prévia do site importado (iframe): o endereço leva um token de 30 min, renovado a cada nova importação.
+  const showingImported = page?.mode === 'IMPORTED' && !!page.importedSite
+  const importedAt = page?.importedSite?.importedAt ?? null
+  useEffect(() => {
+    if (!showingImported) { setSitePreviewSrc(null); return }
+    let cancelled = false
+    landingPageApi.getImportedSitePreviewUrl()
+      .then((url) => { if (!cancelled) setSitePreviewSrc(url) })
+      .catch(() => { if (!cancelled) setSitePreviewSrc(null) })
+    return () => { cancelled = true }
+  }, [showingImported, importedAt])
 
   useEffect(() => {
     if (!form?.showCourtsHighlight) { setCourts([]); return }
@@ -234,6 +248,8 @@ export default function LandingPageEditorPage() {
             </div>
           </div>
 
+          <ImportedSiteCard page={page} onChanged={load} />
+
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
             <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Hero</p>
             <Input label="Título" value={form.heroTitle ?? ''} onChange={(e) => update('heroTitle', e.target.value)} placeholder={page.tenantName} />
@@ -338,11 +354,26 @@ export default function LandingPageEditorPage() {
         {/* Preview */}
         <div className="hidden xl:flex flex-col gap-2">
           <div className="flex items-center gap-2 text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wide">
-            <Eye size={13} /> Pré-visualização
+            <Eye size={13} /> Pré-visualização{showingImported ? ' — site importado' : ''}
           </div>
-          <div className="border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden max-h-[calc(100vh-140px)] overflow-y-auto">
-            <LandingPageView content={previewContent} />
-          </div>
+          {showingImported ? (
+            <div className="border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden bg-white">
+              {sitePreviewSrc ? (
+                <iframe
+                  title="Pré-visualização do site importado"
+                  src={sitePreviewSrc}
+                  sandbox={landingPageApi.LANDING_SITE_IFRAME_SANDBOX}
+                  className="w-full h-[calc(100vh-140px)] border-0 bg-white"
+                />
+              ) : (
+                <div className="flex justify-center py-16"><Spinner size="md" className="text-orange-500" /></div>
+              )}
+            </div>
+          ) : (
+            <div className="border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden max-h-[calc(100vh-140px)] overflow-y-auto">
+              <LandingPageView content={previewContent} />
+            </div>
+          )}
         </div>
       </div>
     </Layout>

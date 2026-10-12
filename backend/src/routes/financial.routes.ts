@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import * as financialController from '../controllers/financial.controller'
+import * as fixedExpenseController from '../controllers/fixed-expense.controller'
 import * as financialService from '../services/financial.service'
 import { financialFiltersSchema } from '../schemas/financial.schema'
 import { paginationParamsSchema } from '../utils/pagination'
@@ -33,4 +34,10 @@ export async function financialRoutes(app: FastifyInstance) {
     const pagination = paginationParamsSchema.parse(request.query)
     return reply.send(await financialService.getTransactions({ ...filters, source, ...pagination }))
   })
+
+  // Despesas fixas (cadastro recorrente mensal)
+  app.get('/expenses', fixedExpenseController.list)
+  app.post('/expenses', fixedExpenseController.create)
+  app.patch('/expenses/:id', fixedExpenseController.update)
+  app.delete('/expenses/:id', fixedExpenseController.remove)
 }

@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect, useCallback, useRef } from 'react'
 import toast from 'react-hot-toast'
+import { useSearchParams } from 'react-router-dom'
 import { Download, AlertTriangle } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Card } from '../../components/ui/Card'
@@ -19,6 +20,7 @@ import { formatDate } from '../../utils/date'
 import { CHART_COLORS, METHOD_LABELS } from '../../constants/shared'
 import { errMsg } from '../../utils/apiError'
 import { downloadCsv } from '../../utils/csv'
+import FixedExpensesTab from './FixedExpensesTab'
 
 const COLORS = CHART_COLORS
 
@@ -45,7 +47,7 @@ function getPeriodDates(period: QuickPeriod): { start: string; end: string } {
   return { start: `${today.slice(0, 7)}-01`, end: today }
 }
 
-export default function FinancialPage() {
+function RevenueView() {
   const today = new Date().toISOString().slice(0, 10)
   const monthStart = `${today.slice(0, 7)}-01`
 
@@ -221,7 +223,7 @@ export default function FinancialPage() {
   ]
 
   return (
-    <Layout title="Financeiro">
+    <>
       <div className="flex flex-col gap-6">
         <Card>
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -425,6 +427,47 @@ export default function FinancialPage() {
             )}
           </>
         )}
+      </div>
+    </>
+  )
+}
+
+type FinancialTab = 'receitas' | 'despesas'
+
+const TABS: { key: FinancialTab; label: string }[] = [
+  { key: 'receitas', label: 'Receitas' },
+  { key: 'despesas', label: 'Despesas fixas' },
+]
+
+export default function FinancialPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab: FinancialTab = searchParams.get('tab') === 'despesas' ? 'despesas' : 'receitas'
+
+  function selectTab(next: FinancialTab) {
+    setSearchParams(next === 'receitas' ? {} : { tab: next }, { replace: true })
+  }
+
+  return (
+    <Layout title="Financeiro">
+      <div className="flex flex-col gap-6">
+        <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700" role="tablist">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              role="tab"
+              aria-selected={tab === t.key}
+              onClick={() => selectTab(t.key)}
+              className={`px-4 py-2 text-sm font-medium -mb-px border-b-2 transition-colors ${
+                tab === t.key
+                  ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {tab === 'receitas' ? <RevenueView /> : <FixedExpensesTab />}
       </div>
     </Layout>
   )

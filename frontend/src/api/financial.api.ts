@@ -1,5 +1,5 @@
 import api from './axios'
-import type { FinancialSummary, DailyRevenue, RevenueItem } from '../types/financial'
+import type { FinancialSummary, DailyRevenue, RevenueItem, FixedExpense, FixedExpenseInput } from '../types/financial'
 
 type Source = 'courts' | 'bar' | 'rentals' | 'all'
 
@@ -43,4 +43,23 @@ export interface FinancialTransaction {
 export async function getTransactions(params?: DateRange): Promise<FinancialTransaction[]> {
   const res = await api.get<FinancialTransaction[]>('/financial/transactions', { params })
   return res.data
+}
+
+export async function listFixedExpenses(): Promise<FixedExpense[]> {
+  const res = await api.get<FixedExpense[]>('/financial/expenses')
+  return res.data
+}
+
+export async function createFixedExpense(data: FixedExpenseInput): Promise<FixedExpense> {
+  const res = await api.post<FixedExpense>('/financial/expenses', data)
+  return res.data
+}
+
+export async function updateFixedExpense(id: string, data: Partial<FixedExpenseInput>): Promise<FixedExpense> {
+  const res = await api.patch<FixedExpense>(`/financial/expenses/${id}`, data)
+  return res.data
+}
+
+export async function deleteFixedExpense(id: string): Promise<void> {
+  await api.delete(`/financial/expenses/${id}`)
 }
