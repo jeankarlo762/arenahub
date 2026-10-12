@@ -123,6 +123,9 @@ export async function sendForSignature(id: string) {
   if (c.status === 'SIGNED') {
     throw Object.assign(new Error('Contrato já assinado'), { statusCode: 409 })
   }
+  if (c.status === 'CANCELLED') {
+    throw Object.assign(new Error('Contrato inativo — reative-o antes de enviar'), { statusCode: 409 })
+  }
   if (!c.clientEmail && !c.clientPhone) {
     throw Object.assign(new Error('Informe e-mail ou telefone do cliente para enviar a assinatura'), { statusCode: 400 })
   }
@@ -218,4 +221,21 @@ export async function handleWebhook(payload: unknown) {
   })
   await advanceLeadAfterSigned(contract.id)
   return { handled: true }
+}
+
+// Inativa o contrato (status CANCELLED). Não apaga nada: o histórico, o PDF e a
+// assinatura ficam preservados, e o contrato pode ser reativado.
+export async function deactivate(id: string) {
+  const c = await getContract(id)
+  if (c.status === 'CANCELLED') return c
+  return prisma.contract.update({ where: { id }, data: { status: 'CANCELLED' } })
+}
+
+// Reativa um contrato inativo, voltando ao estado anterior deduzido dos dados:
+// assinado -> SIGNED, enviado ao ZapSign -> SENT, senão rascunho.
+export async function reactivate(id: string) {
+  const c = await getContract(id)
+  if (c.status !== 'CANCELLED') return c
+  const status = c.signed ? 'SIGNED' : c.zapsignToken ? 'SENT' : 'DRAFT'
+  return prisma.contract.update({ where: { id }, data: { status } })
 }

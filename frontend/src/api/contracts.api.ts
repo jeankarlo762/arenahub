@@ -75,6 +75,17 @@ export async function markContractSigned(id: string): Promise<Contract> {
   return res.data
 }
 
+// Inativa o contrato (não exclui) e permite reativá-lo depois.
+export async function deactivateContract(id: string): Promise<Contract> {
+  const res = await api.post<Contract>(`/superadmin/contracts/${id}/deactivate`)
+  return res.data
+}
+
+export async function reactivateContract(id: string): Promise<Contract> {
+  const res = await api.post<Contract>(`/superadmin/contracts/${id}/reactivate`)
+  return res.data
+}
+
 // Baixa o PDF gerado do contrato (rascunho/preview).
 export async function downloadContractPdf(id: string, filename: string): Promise<void> {
   const res = await api.get(`/superadmin/contracts/${id}/pdf`, { responseType: 'blob' })

@@ -33,7 +33,7 @@ const CONTRACT_STATUS_LABEL: Record<string, string> = {
   DRAFT: 'Rascunho — ainda não enviado',
   SENT: 'Enviado — aguardando assinatura do cliente',
   SIGNED: 'Assinado',
-  CANCELLED: 'Cancelado',
+  CANCELLED: 'Inativo',
 }
 
 const TICKET_STATUS_LABEL: Record<string, string> = {
@@ -316,6 +316,22 @@ export function ClienteDetailDrawer({ lead, open, onClose, onUpdated }: {
     }
   }
 
+  async function handleToggleContractActive(activate: boolean) {
+    if (!lead?.contractId) return
+    if (!activate && !window.confirm('Inativar este contrato? Ele deixa de valer para novos envios, mas o histórico é mantido e pode ser reativado.')) return
+    setBusy(true)
+    try {
+      if (activate) await contractsApi.reactivateContract(lead.contractId)
+      else await contractsApi.deactivateContract(lead.contractId)
+      onUpdated(await pipelineApi.getLead(lead.id))
+      toast.success(activate ? 'Contrato reativado' : 'Contrato inativado')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao alterar o contrato')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (!lead) return null
 
   const openTickets = tickets.filter((t) => t.status === 'OPEN' || t.status === 'IN_PROGRESS').length
@@ -513,6 +529,15 @@ export function ClienteDetailDrawer({ lead, open, onClose, onUpdated }: {
                     {(lead.contract.status === 'DRAFT' || lead.contract.status === 'SENT') && (
                       <Button variant="secondary" size="sm" onClick={handleMarkSigned} loading={busy}>
                         <CheckCircle2 size={14} /> Marcar como assinado
+                      </Button>
+                    )}
+                    {lead.contract.status === 'CANCELLED' ? (
+                      <Button variant="secondary" size="sm" onClick={() => handleToggleContractActive(true)} loading={busy}>
+                        Reativar contrato
+                      </Button>
+                    ) : (
+                      <Button variant="secondary" size="sm" onClick={() => handleToggleContractActive(false)} loading={busy}>
+                        Inativar contrato
                       </Button>
                     )}
                     {lead.contract.signUrl && lead.contract.status === 'SENT' && (

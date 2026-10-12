@@ -543,6 +543,15 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.send(await contractService.markSigned(req.params.id))
   })
 
+  // Inativar / reativar (não exclui; preserva histórico e assinatura)
+  app.post<{ Params: { id: string } }>('/contracts/:id/deactivate', async (req, reply: FastifyReply) => {
+    return reply.send(await contractService.deactivate(req.params.id))
+  })
+
+  app.post<{ Params: { id: string } }>('/contracts/:id/reactivate', async (req, reply: FastifyReply) => {
+    return reply.send(await contractService.reactivate(req.params.id))
+  })
+
   // ---------- Integrações (ZapSign) ----------
   app.get('/integrations/zapsign', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await zapsignService.getConfig())
