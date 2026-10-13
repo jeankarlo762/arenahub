@@ -115,12 +115,6 @@ const envSchema = z.object({
   INVESTIGATION_LEASE_MS: z.coerce.number().int().min(30000).default(300000),
   INVESTIGATION_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
   INVESTIGATION_BACKOFF_BASE_SEC: z.coerce.number().int().min(5).default(60),
-  // Chave da integração CRM MK -> ArenaHub (POST /api/integrations/crm/provision, header x-api-key).
-  // Opcional: sem ela a rota responde 503 DISABLED. Vazio é tratado como não-definido.
-  CRM_PROVISION_API_KEY: z.preprocess(
-    (v) => (typeof v === 'string' && v.trim() !== '' ? v : undefined),
-    z.string().min(32).optional(),
-  ),
   ZAPSIGN_BASE_URL: z.string().default('https://api.zapsign.com.br/api/v1'),
 })
 
