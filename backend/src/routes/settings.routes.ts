@@ -9,6 +9,20 @@ const admin = { preHandler: requireAdmin }
 export async function settingsRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
 
+  // Identificação da arena no seletor da barra lateral: nome, cidade e a primeira foto de quadra.
+  app.get('/arena', async (req: FastifyRequest, reply) => {
+    if (!req.user.tenantId) return reply.send(null)
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: req.user.tenantId },
+      select: { name: true, weatherCity: true },
+    })
+    const photo = await prisma.courtPhoto.findFirst({
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true },
+    })
+    return reply.send({ name: tenant?.name ?? null, city: tenant?.weatherCity ?? null, photoId: photo?.id ?? null })
+  })
+
   app.get('/booking-slug', settingsController.getBookingSlug)
   app.put('/booking-slug', admin, settingsController.setBookingSlug as RouteHandlerMethod)
   app.get('/payment-fees', settingsController.getPaymentFees)

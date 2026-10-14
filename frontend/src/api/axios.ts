@@ -10,6 +10,11 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  // Unidade ativa escolhida no seletor da arena (ausente = todas as unidades).
+  try {
+    const unitId = localStorage.getItem('unitId')
+    if (unitId) config.headers['x-unit-id'] = unitId
+  } catch { /* sem localStorage */ }
   return config
 })
 
