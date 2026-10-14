@@ -15,16 +15,16 @@ export function Header({ title, breadcrumb }: HeaderProps) {
   const { toggleSidebar } = useUIStore()
 
   return (
-    <header className="relative h-16 flex items-center gap-4 px-6 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 shrink-0">
+    <header className="relative h-16 flex items-center gap-4 px-6 bg-surface border-b border-border shrink-0">
       <button
         onClick={toggleSidebar}
-        className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors lg:hidden"
+        className="p-1.5 rounded-lg hover:bg-surface-hover text-fg-muted transition-colors lg:hidden"
       >
         <Menu size={20} />
       </button>
       <div className="min-w-0 flex-1 overflow-hidden">
-        {breadcrumb && <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{breadcrumb}</p>}
-        <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100 truncate">{title}</h1>
+        {breadcrumb && <p className="text-xs text-fg-muted truncate">{breadcrumb}</p>}
+        <h1 className="text-xl font-extrabold italic text-fg truncate">{title}</h1>
       </div>
       {/* Relógio centralizado no navbar (md+); no celular vai compacto ao lado dos ícones */}
       <div className="hidden md:block absolute left-1/2 -translate-x-1/2 pointer-events-none">
