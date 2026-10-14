@@ -43,7 +43,8 @@ const initial = readSaved()
 const initialDark = applyTheme(initial)
 
 export const useUIStore = create<UIState>((set, get) => ({
-  sidebarOpen: true,
+  // Aberta no computador; no celular começa fechada (é uma gaveta por cima da tela).
+  sidebarOpen: window.matchMedia('(min-width: 1024px)').matches,
   theme: initial,
   darkMode: initialDark,
 

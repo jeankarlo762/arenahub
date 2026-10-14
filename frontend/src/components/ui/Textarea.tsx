@@ -13,7 +13,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className="flex flex-col gap-1">
         {label && (
-          <label htmlFor={textareaId} className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label htmlFor={textareaId} className="text-sm font-semibold text-fg">
             {label}
           </label>
         )}
@@ -22,16 +22,16 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={textareaId}
           rows={3}
           className={cn(
-            'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100',
-            'placeholder:text-gray-400 dark:placeholder:text-gray-500 resize-none transition-colors',
-            'focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400',
-            'disabled:bg-gray-50 dark:disabled:bg-gray-700 disabled:cursor-not-allowed',
-            error && 'border-red-500 focus:border-red-500 focus:ring-red-500',
+            'w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg shadow-card',
+            'placeholder:text-fg-muted/60 resize-none transition-[border-color,box-shadow] duration-200',
+            'hover:border-fg-muted/40 focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/15',
+            'disabled:cursor-not-allowed disabled:bg-surface-hover disabled:opacity-70',
+            error && 'border-tone-red-solid focus:border-tone-red-solid focus:ring-tone-red-solid/15',
             className,
           )}
           {...props}
         />
-        {error && <p className="text-xs text-red-600">{error}</p>}
+        {error && <p className="anim-fade-up text-xs font-medium text-tone-red-fg">{error}</p>}
       </div>
     )
   },

@@ -155,60 +155,58 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex">
-      {/* Left panel */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-orange-500 to-orange-700 flex-col items-center justify-center p-12 relative overflow-hidden">
-        {/* Background circles */}
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-white/10 rounded-full" />
-        <div className="absolute -bottom-32 -left-16 w-80 h-80 bg-white/10 rounded-full" />
-        <div className="absolute top-1/2 right-8 w-48 h-48 bg-white/5 rounded-full" />
+    <div className="mk-app min-h-screen flex">
+      {/* Left panel — piso de quadra à noite, com a marca */}
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-[#0F1013] p-12 text-white lg:flex lg:w-1/2">
+        {/* Luz de refletor */}
+        <div
+          className="pointer-events-none absolute -top-40 left-1/2 h-[720px] w-[720px] -translate-x-1/2 rounded-full opacity-40"
+          style={{ background: 'radial-gradient(circle, rgba(184,0,0,0.55) 0%, rgba(184,0,0,0) 65%)' }}
+          aria-hidden
+        />
+        {/* Linhas da quadra */}
+        <svg aria-hidden viewBox="0 0 600 800" fill="none" stroke="currentColor" className="login-court pointer-events-none absolute inset-0 h-full w-full text-white/[0.07]" preserveAspectRatio="xMidYMid slice">
+          <rect x="60" y="60" width="480" height="680" strokeWidth="4" />
+          <line x1="60" y1="400" x2="540" y2="400" strokeWidth="7" />
+          <line x1="110" y1="60" x2="110" y2="740" strokeWidth="3" />
+          <line x1="490" y1="60" x2="490" y2="740" strokeWidth="3" />
+          <line x1="110" y1="240" x2="490" y2="240" strokeWidth="3" />
+          <line x1="110" y1="560" x2="490" y2="560" strokeWidth="3" />
+          <line x1="300" y1="240" x2="300" y2="560" strokeWidth="3" />
+        </svg>
 
-        <div className="relative z-10 flex flex-col items-center text-center space-y-8">
-          {/* Logo centralizada e grande */}
-          <div className="flex flex-col items-center gap-4">
-            <div className="w-28 h-28 bg-white/20 rounded-3xl flex items-center justify-center shadow-2xl">
-              <span
-                className="font-black italic text-6xl text-white leading-none select-none"
-                style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif' }}
-              >
-                MK
-              </span>
-            </div>
-            <div>
-              <p className="text-white font-bold text-3xl tracking-tight">ArenaHub</p>
-              <p className="text-white/70 text-sm mt-1">MK Sistemas</p>
-            </div>
-          </div>
-
-          <div className="w-16 h-px bg-white/30" />
-
-          <div className="space-y-3">
-            <h1 className="text-2xl font-semibold text-white leading-snug">
-              Gestão de quadras<br />esportivas simplificada
-            </h1>
-            <p className="text-white/70 text-sm leading-relaxed max-w-xs">
-              Agendamentos, torneios e controle financeiro em um só lugar.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-2.5">
-            {['Agendamentos em tempo real', 'Controle financeiro completo', 'Gestão de torneios'].map((item) => (
-              <div key={item} className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                  <svg viewBox="0 0 24 24" fill="none" className="w-3 h-3" stroke="white" strokeWidth={3}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
-                <span className="text-white/80 text-sm">{item}</span>
-              </div>
-            ))}
+        <div className="relative flex items-center gap-3 anim-fade-up">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-white shadow-[0_10px_30px_-10px_rgba(184,0,0,0.9)]">
+            <span className="text-lg font-black italic leading-none tracking-tighter text-[#B80000]">MK</span>
+          </span>
+          <div className="leading-tight">
+            <p className="text-lg font-extrabold italic tracking-tight">ArenaHub</p>
+            <p className="text-xs text-white/50">por Grupo MK</p>
           </div>
         </div>
+
+        <div className="relative max-w-md space-y-5">
+          <h1 className="text-[2.6rem] font-black italic leading-[1.05] tracking-tight anim-fade-up" style={{ animationDelay: '80ms' }}>
+            A sua arena,<br />do primeiro horário ao último ponto.
+          </h1>
+          <p className="text-[15px] leading-relaxed text-white/65 anim-fade-up" style={{ animationDelay: '160ms' }}>
+            Agendamentos, torneios, comandas e financeiro no mesmo lugar, do celular ou do computador.
+          </p>
+          <ul className="flex flex-wrap gap-2 pt-2 anim-fade-up" style={{ animationDelay: '240ms' }}>
+            {['Agenda ao vivo', 'Chaveamento de torneios', 'Confirmação por WhatsApp'].map((item) => (
+              <li key={item} className="rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-semibold italic text-white/80">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="relative text-xs text-white/35">© {new Date().getFullYear()} Grupo MK</p>
       </div>
 
       {/* Right panel */}
       <div className="flex-1 flex flex-col items-center justify-center p-8 bg-gray-50">
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-sm anim-fade-up">
           {/* Mobile logo */}
           <div className="flex items-center gap-2 mb-10 lg:hidden">
             <div className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center">

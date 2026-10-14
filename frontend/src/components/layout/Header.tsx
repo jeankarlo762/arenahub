@@ -1,4 +1,4 @@
-import { Menu } from 'lucide-react'
+import { Menu, ChevronRight } from 'lucide-react'
 import { useUIStore } from '../../store/ui.store'
 import { NotificationBell } from '../ui/NotificationBell'
 import { SupportTicketButton } from '../ui/SupportTicketButton'
@@ -15,25 +15,32 @@ export function Header({ title, breadcrumb }: HeaderProps) {
   const { toggleSidebar } = useUIStore()
 
   return (
-    <header className="relative h-16 flex items-center gap-4 px-6 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 shrink-0">
+    <header className="relative z-10 flex h-16 shrink-0 items-center gap-3 border-b border-border/80 bg-surface/80 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-surface/70 sm:px-6 lg:px-8">
       <button
         onClick={toggleSidebar}
-        className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors lg:hidden"
+        className="btn-press -ml-1 rounded-lg p-2 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg lg:hidden"
+        aria-label="Abrir menu"
       >
         <Menu size={20} />
       </button>
       <div className="min-w-0 flex-1 overflow-hidden">
-        {breadcrumb && <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{breadcrumb}</p>}
-        <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100 truncate">{title}</h1>
+        {breadcrumb && (
+          <p className="flex items-center gap-1 truncate text-xs font-medium text-fg-muted">
+            {breadcrumb} <ChevronRight size={12} className="shrink-0 opacity-60" />
+          </p>
+        )}
+        <h1 key={title} className="animate-fade-in truncate text-lg font-extrabold italic tracking-tight text-fg sm:text-xl">
+          {title}
+        </h1>
       </div>
       {/* Relógio centralizado no navbar (md+); no celular vai compacto ao lado dos ícones */}
-      <div className="hidden md:block absolute left-1/2 -translate-x-1/2 pointer-events-none">
+      <div className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 md:block">
         <HeaderClock />
       </div>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-2 sm:gap-3">
         <div className="md:hidden"><HeaderClock compact /></div>
         <TemporaryAccessBadge />
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
           <ThemeToggle />
           <SupportTicketButton />
           <NotificationBell />

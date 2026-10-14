@@ -58,8 +58,12 @@ function RedirectToAgendamento() {
  * vez de decidir redirecionamento com `user` ainda null. */
 function AuthLoading() {
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <Spinner size="lg" className="text-orange-500" />
+    <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-background" role="status" aria-label="Carregando">
+      <span className="relative grid h-14 w-14 place-items-center rounded-2xl bg-[#B80000] shadow-[0_14px_34px_-12px_rgba(184,0,0,0.8)]">
+        <span className="absolute inset-0 animate-ping rounded-2xl bg-[#B80000] opacity-25" />
+        <span className="relative text-xl font-black italic tracking-tighter text-white">MK</span>
+      </span>
+      <Spinner size="sm" className="text-fg-muted" />
     </div>
   )
 }
@@ -114,9 +118,22 @@ export default function App() {
       <PrivacyBanner />
       <Toaster
         position="top-right"
+        gutter={10}
         toastOptions={{
           duration: 3000,
-          style: { fontSize: '14px', background: 'rgb(var(--surface))', color: 'rgb(var(--fg))', border: '1px solid rgb(var(--border))' },
+          style: {
+            fontSize: '14px',
+            fontWeight: 600,
+            fontFamily: "'Montserrat', -apple-system, 'Segoe UI', sans-serif",
+            background: 'rgb(var(--surface))',
+            color: 'rgb(var(--fg))',
+            border: '1px solid rgb(var(--border))',
+            borderRadius: '12px',
+            padding: '10px 14px',
+            boxShadow: '0 18px 40px -18px rgb(var(--shadow) / 0.45)',
+          },
+          success: { iconTheme: { primary: 'rgb(var(--tone-green-solid))', secondary: '#fff' } },
+          error: { iconTheme: { primary: '#B80000', secondary: '#fff' } },
         }}
       />
       <Routes>
