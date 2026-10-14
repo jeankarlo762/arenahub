@@ -19,7 +19,7 @@ Estado em 05/10/2026: a `main` remota está em 0eb935b, com o merge da `develope
 
 ## Mudança de processo de deploy
 
-- [ ] **Trocar o `prisma db push --accept-data-loss` do script `start` do backend por `prisma migrate deploy`** (alinhar com o Jean). Hoje cada subida pode apagar coluna/tabela que não esteja no schema. Isso exige que as colunas do Jean ganhem migration (`Booking.rentalId`/índice, `Campaign.estado`) e que o histórico de `_prisma_migrations` de produção esteja consistente com a pasta `backend/prisma/migrations`.
+- [~] **`--accept-data-loss` removido do `start`** (agora `prisma db push` falha em vez de apagar dados). Falta ainda migrar para `prisma migrate deploy`: **Trocar o `prisma db push` do script `start` do backend por `prisma migrate deploy`** (alinhar com o Jean). Hoje cada subida pode apagar coluna/tabela que não esteja no schema. Isso exige que as colunas do Jean ganhem migration (`Booking.rentalId`/índice, `Campaign.estado`) e que o histórico de `_prisma_migrations` de produção esteja consistente com a pasta `backend/prisma/migrations`.
 
 ## Limpeza (resquícios do commit d89ab5f)
 
