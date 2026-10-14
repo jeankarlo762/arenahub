@@ -58,7 +58,7 @@ export async function createTenantFromLead(leadId: string) {
  * horários, taxas, bar, clientes, usuários extras, faixas, cupons e
  * bookingSlug numa transação atômica, dentro do contexto do tenant.
  * Idempotente: se o tenant já tem quadra, pula (reexecução após falha).
- * Usada por `provisionTenant` (pipeline).
+ * Usada por `provisionTenant` (pipeline) e pela integração CRM.
  */
 export async function provisionTenantCore(tenantId: string, input: ProvisionInput): Promise<void> {
   await tenantStore.run({ tenantId, unitId: null, user: getUser() ?? null }, async () => {
@@ -183,7 +183,7 @@ export type GeneratedUserPassword = { name: string; email: string; password: str
 /**
  * Versão pura do mapeamento: monta o ProvisionInput a partir dos campos
  * (id + fieldType) e do mapa de respostas (answers[fieldId]). Sem acesso a
- * banco. Fonte única de verdade usada pelo briefing.
+ * banco. Fonte única de verdade usada pelo briefing e pela integração CRM.
  */
 export function buildProvisionInput(
   fields: { id: string; fieldType: string }[],

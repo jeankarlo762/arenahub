@@ -21,6 +21,7 @@ import { emailRoutes } from './email.routes'
 import { zapsignRoutes } from './zapsign.routes'
 import { marketingRoutes } from './marketing.routes'
 import { landingPageRoutes } from './landing-page.routes'
+import { crmIntegrationRoutes } from './crm-integration.routes'
 
 export async function registerRoutes(app: FastifyInstance) {
   app.register(authRoutes, { prefix: '/api/auth' })
@@ -57,4 +58,6 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(zapsignRoutes, { prefix: '/api/zapsign' })
   app.register(marketingRoutes, { prefix: '/api/marketing' })
   app.register(landingPageRoutes, { prefix: '/api/landing-page' })
+  // Integração server-to-server do CRM MK: autenticada só por x-api-key (sem JWT/tenant).
+  app.register(crmIntegrationRoutes, { prefix: '/api/integrations/crm' })
 }
