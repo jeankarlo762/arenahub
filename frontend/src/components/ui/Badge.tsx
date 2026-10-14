@@ -3,13 +3,13 @@ import { cn } from '../../utils/cn'
 type Variant = 'green' | 'red' | 'sky' | 'yellow' | 'gray' | 'purple' | 'orange' | 'teal'
 
 const variants: Record<Variant, string> = {
-  green:  'bg-green-100  text-green-800  dark:bg-green-900/30  dark:text-green-400',
-  red:    'bg-red-100    text-red-800    dark:bg-red-900/30    dark:text-red-400',
-  sky:    'bg-sky-100    text-sky-800    dark:bg-sky-900/30    dark:text-sky-400',
-  yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-  gray:   'bg-gray-100   text-gray-700   dark:bg-gray-700      dark:text-gray-300',
+  green:  'bg-tone-green-bg text-tone-green-fg',
+  red:    'bg-tone-red-bg text-tone-red-fg',
+  sky:    'bg-tone-sky-bg text-tone-sky-fg',
+  yellow: 'bg-tone-amber-bg text-tone-amber-fg',
+  gray:   'bg-tone-gray-bg text-tone-gray-fg',
   purple: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
-  orange: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
+  orange: 'bg-primary-soft text-primary-soft-fg',
   teal:   'bg-teal-100   text-teal-800   dark:bg-teal-900/30   dark:text-teal-400',
 }
 
@@ -41,7 +41,7 @@ export function Badge({ label, status, variant, className }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
+        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold italic',
         variants[resolvedVariant],
         className,
       )}

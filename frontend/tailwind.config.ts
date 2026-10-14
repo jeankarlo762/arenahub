@@ -5,6 +5,8 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      fontFamily: { sans: ['Montserrat', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] },
+      boxShadow: { card: 'var(--shadow)' },
       // Qualquer `border`/`divide` sem cor explícita usa o token (evita o gray-200 padrão do Tailwind, que fica branco no dark).
       borderColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },
       divideColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },
@@ -17,6 +19,9 @@ export default {
         fg: 'rgb(var(--fg) / <alpha-value>)',
         'fg-muted': 'rgb(var(--fg-muted) / <alpha-value>)',
         'primary-soft': 'rgb(var(--primary-soft) / <alpha-value>)',
+        rail: { DEFAULT: 'rgb(var(--rail) / <alpha-value>)', 2: 'rgb(var(--rail-2) / <alpha-value>)', fg: 'rgb(var(--rail-fg) / <alpha-value>)', muted: 'rgb(var(--rail-muted) / <alpha-value>)' },
+        link: 'rgb(var(--link) / <alpha-value>)',
+        chart: { 2: 'rgb(var(--c2) / <alpha-value>)', 3: 'rgb(var(--c3) / <alpha-value>)' },
         overlay: 'rgb(var(--overlay) / <alpha-value>)',
         'primary-soft-fg': 'rgb(var(--primary-soft-fg) / <alpha-value>)',
         tone: {

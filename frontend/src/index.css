@@ -20,9 +20,19 @@
   --divider: 240 240 242;
   --fg: 17 24 39;
   --fg-muted: 75 85 99;
-  --primary-soft: 254 226 226;
-  --primary-soft-fg: 127 29 29;
+  --primary-soft: 254 242 242;
+  --primary-soft-fg: 143 0 0;
   --overlay: 0 0 0;
+  --primary: 184 0 0;
+  --primary-hover: 159 0 0;
+  --link: 184 0 0;
+  --rail: 17 24 39;
+  --rail-2: 31 41 55;
+  --rail-fg: 209 213 219;
+  --rail-muted: 156 163 175;
+  --c2: 67 56 202;
+  --c3: 156 163 175;
+  --shadow: 0 1px 2px rgba(17,24,39,.05), 0 1px 3px rgba(17,24,39,.04);
 
   --tone-green-bg: 220 252 231;  --tone-green-fg: 20 83 45;   --tone-green-solid: 21 128 61;
   --tone-amber-bg: 254 243 199;  --tone-amber-fg: 120 53 15;  --tone-amber-solid: 180 83 9;
@@ -47,6 +57,15 @@
   --primary-soft: 69 10 10;
   --primary-soft-fg: 254 202 202;
   --overlay: 0 0 0;
+  --primary-hover: 209 26 26;
+  --link: 240 138 138;
+  --rail: 15 15 18;
+  --rail-2: 28 28 33;
+  --rail-fg: 209 213 219;
+  --rail-muted: 139 145 156;
+  --c2: 129 140 248;
+  --c3: 75 85 99;
+  --shadow: 0 1px 2px rgba(0,0,0,.4);
 
   --tone-green-bg: 20 60 38;     --tone-green-fg: 187 247 208;  --tone-green-solid: 21 128 61;
   --tone-amber-bg: 69 47 8;      --tone-amber-fg: 253 230 138;  --tone-amber-solid: 180 83 9;
@@ -120,7 +139,7 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+  font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
   background-color: rgb(var(--background));
   color: rgb(var(--fg));
 }
@@ -128,6 +147,13 @@ body {
 .dark body {
   color-scheme: dark;
 }
+
+/* ── Tipografia do redesign: itálico em títulos, botões, abas e badges;
+   corpo, células de tabela e campos de formulário ficam sem itálico. ── */
+h1, h2, h3, h4 { font-style: italic; font-weight: 800; }
+input, textarea, select, td { font-style: normal; }
+.pulse-live { animation: pulse-live 1.6s ease-in-out infinite; }
+@keyframes pulse-live { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
 /* ── Rolagem horizontal visível ─────────────────────────────────────────────
    Toda área que rola pro lado (tabelas, calendário) mostra uma barra fina e
