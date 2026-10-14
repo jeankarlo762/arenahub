@@ -23,6 +23,9 @@ interface TenantWaState {
   qrDataUrl: string | null
   status: Status
   reconnectTimer: ReturnType<typeof setTimeout> | null
+  // true quando o socket está (re)abrindo uma sessão já pareada — sem QR pra
+  // mostrar. A tela usa isso pra exibir "Conectando…" em vez de "Gerando QR".
+  restoring: boolean
 }
 
 // Uma conexão de WhatsApp por tenant (arena), isoladas entre si.
@@ -31,7 +34,7 @@ const tenants = new Map<string, TenantWaState>()
 function getState(tenantId: string): TenantWaState {
   let s = tenants.get(tenantId)
   if (!s) {
-    s = { sock: null, qrDataUrl: null, status: 'disconnected', reconnectTimer: null }
+    s = { sock: null, qrDataUrl: null, status: 'disconnected', reconnectTimer: null, restoring: false }
     tenants.set(tenantId, s)
   }
   return s
@@ -39,7 +42,7 @@ function getState(tenantId: string): TenantWaState {
 
 export function getInfo(tenantId: string) {
   const s = getState(tenantId)
-  return { status: s.status, qr: s.qrDataUrl }
+  return { status: s.status, qr: s.qrDataUrl, restoring: s.status === 'connecting' && s.restoring }
 }
 
 // ── Auth state persistido no PostgreSQL ──────────────────────────────
@@ -110,6 +113,14 @@ async function useDatabaseAuthState(tenantId: string): Promise<{
 export async function connect(tenantId: string): Promise<void> {
   const s = getState(tenantId)
   if (s.status === 'connected' || s.status === 'connecting') return
+  await openSocket(tenantId)
+}
+
+// Abre (ou reabre) o socket do tenant. Separado de connect() porque a
+// reconexão automática acontece com o status ainda em 'connecting' — e
+// connect() ignora chamadas nesse estado.
+async function openSocket(tenantId: string): Promise<void> {
+  const s = getState(tenantId)
   if (s.reconnectTimer) {
     clearTimeout(s.reconnectTimer)
     s.reconnectTimer = null
@@ -117,24 +128,36 @@ export async function connect(tenantId: string): Promise<void> {
   s.status = 'connecting'
   s.qrDataUrl = null
 
-  const { state, saveCreds } = await useDatabaseAuthState(tenantId)
-  const { version } = await fetchLatestBaileysVersion()
+  let sock: any // eslint-disable-line @typescript-eslint/no-explicit-any
+  try {
+    const { state, saveCreds } = await useDatabaseAuthState(tenantId)
+    s.restoring = !!state.creds.me
+    const { version } = await fetchLatestBaileysVersion()
 
-  const sock = makeWASocket({
-    version,
-    auth: state,
-    logger: pino({ level: 'silent' }),
-    browser: Browsers.ubuntu('ArenaHub'),
-    connectTimeoutMs: 30_000,
-  })
-  s.sock = sock
-
-  sock.ev.on('creds.update', saveCreds)
+    sock = makeWASocket({
+      version,
+      auth: state,
+      logger: pino({ level: 'silent' }),
+      browser: Browsers.ubuntu('ArenaHub'),
+      connectTimeoutMs: 30_000,
+    })
+    s.sock = sock
+    sock.ev.on('creds.update', saveCreds)
+  } catch (err) {
+    // Falha antes de abrir o socket (banco/rede): volta pra desconectado em
+    // vez de ficar preso em "conectando" pra sempre.
+    s.status = 'disconnected'
+    s.sock = null
+    throw err
+  }
 
   sock.ev.on('connection.update', async (update: { connection?: string; lastDisconnect?: { error: unknown }; qr?: string }) => {
+    // Evento de um socket antigo (já substituído ou desligado manualmente): ignora.
+    if (s.sock !== sock) return
     const { connection, lastDisconnect, qr } = update
 
     if (qr) {
+      s.restoring = false
       s.qrDataUrl = await QRCode.toDataURL(qr)
     }
 
@@ -147,20 +170,64 @@ export async function connect(tenantId: string): Promise<void> {
     if (connection === 'close') {
       const code = (lastDisconnect?.error as Boom)?.output?.statusCode
       const loggedOut = code === DisconnectReason.loggedOut
-      s.status = 'disconnected'
       s.qrDataUrl = null
       s.sock = null
       console.log(`[WhatsApp] Desconectado (tenant=${tenantId}, código ${code})`)
 
       if (loggedOut) {
         // Sessão invalidada pelo WhatsApp — limpa credenciais para novo QR
+        s.status = 'disconnected'
         await prisma.whatsAppAuth.deleteMany({ where: { tenantId } }).catch(() => {})
-      } else {
-        console.log(`[WhatsApp] Reconectando em 5s... (tenant=${tenantId})`)
-        s.reconnectTimer = setTimeout(() => connect(tenantId), 5000)
+        return
       }
+
+      if (code === DisconnectReason.connectionReplaced) {
+        // Outra instância do servidor abriu a mesma sessão (ex.: durante um
+        // deploy, o container novo restaura a sessão antes do antigo desligar).
+        // Quem foi substituído para de tentar, senão os dois ficam se
+        // derrubando em loop.
+        s.status = 'disconnected'
+        console.log(`[WhatsApp] Sessão aberta em outra instância — esta para de reconectar (tenant=${tenantId})`)
+        return
+      }
+
+      // Logo depois de escanear o QR o WhatsApp SEMPRE fecha a conexão pedindo
+      // um restart (código 515). Antes o status caía pra 'disconnected' por 5s
+      // e a tela parava de consultar — o usuário só via "conectado" dando F5.
+      // Agora o status continua 'connecting' durante a reconexão, e o restart
+      // pós-QR reconecta em 1s (tempo de as credenciais novas irem pro banco).
+      s.status = 'connecting'
+      const delay = code === DisconnectReason.restartRequired ? 1000 : 5000
+      console.log(`[WhatsApp] Reconectando em ${delay}ms... (tenant=${tenantId})`)
+      s.reconnectTimer = setTimeout(() => {
+        s.reconnectTimer = null
+        openSocket(tenantId).catch((err) => {
+          console.error(`[WhatsApp] Falha ao reconectar (tenant=${tenantId})`, err)
+        })
+      }, delay)
     }
   })
+}
+
+// Reabre, na subida do servidor, as sessões que já estavam pareadas.
+// As credenciais ficam no banco justamente pra sobreviver a reinícios/deploys,
+// mas nada reabria o socket — depois de cada deploy o WhatsApp aparecia como
+// desconectado e as confirmações falhavam até alguém clicar em "Conectar".
+// Só restaura quem já escaneou o QR (creds.me preenchido); quem abriu o QR e
+// desistiu não fica gerando QR em loop.
+export async function restoreSessions(): Promise<void> {
+  const rows = await prisma.whatsAppAuth.findMany({ where: { id: 'creds' }, select: { tenantId: true, value: true } })
+  for (const row of rows) {
+    let paired = false
+    try { paired = !!JSON.parse(row.value, BufferJSON.reviver)?.me } catch { /* creds corrompidas: ignora */ }
+    if (!paired) continue
+    const s = getState(row.tenantId)
+    if (s.status !== 'disconnected') continue
+    console.log(`[WhatsApp] Restaurando sessão salva (tenant=${row.tenantId})`)
+    openSocket(row.tenantId).catch((err) => {
+      console.error(`[WhatsApp] Falha ao restaurar sessão (tenant=${row.tenantId})`, err)
+    })
+  }
 }
 
 export async function disconnect(tenantId: string): Promise<void> {
@@ -169,10 +236,13 @@ export async function disconnect(tenantId: string): Promise<void> {
     clearTimeout(s.reconnectTimer)
     s.reconnectTimer = null
   }
-  try { await s.sock?.logout() } catch { /* ignore */ }
+  // Solta a referência antes do logout: o 'close' que o logout dispara vira
+  // evento de socket antigo e não agenda reconexão.
+  const sock = s.sock
   s.sock = null
   s.status = 'disconnected'
   s.qrDataUrl = null
+  try { await sock?.logout() } catch { /* ignore */ }
   await prisma.whatsAppAuth.deleteMany({ where: { tenantId } }).catch(() => {})
 }
 

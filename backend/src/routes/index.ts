@@ -50,6 +50,10 @@ export async function registerRoutes(app: FastifyInstance) {
   try {
     const { whatsappRoutes } = await import('./whatsapp.routes')
     app.register(whatsappRoutes, { prefix: '/api/settings/whatsapp' })
+    // Sem await: a subida do servidor não espera o WhatsApp conectar.
+    import('../services/baileys.service')
+      .then((baileys) => baileys.restoreSessions())
+      .catch((err) => app.log.error({ err }, 'Falha ao restaurar sessões de WhatsApp'))
   } catch (err) {
     app.log.error({ err }, 'Módulo de WhatsApp (Baileys) não pôde ser carregado — rotas de WhatsApp desativadas nesta instância.')
   }

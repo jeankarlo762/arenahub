@@ -3,6 +3,8 @@ import api from './axios'
 export interface WhatsAppInfo {
   status: 'disconnected' | 'connecting' | 'connected'
   qr: string | null
+  /** Reabrindo uma sessão já pareada (logo após ler o QR ou depois de um deploy) — não há QR pra mostrar. */
+  restoring?: boolean
 }
 
 export async function getWhatsAppStatus(): Promise<WhatsAppInfo> {
