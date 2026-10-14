@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { jwtConfig } from '../config/jwt'
 
@@ -27,8 +28,11 @@ export function signAccessToken(payload: TokenPayload): string {
 }
 
 export function signRefreshToken(payload: TokenPayload): string {
+  // jwtid garante token único mesmo com dois logins no mesmo segundo
+  // (o hash do token é chave única na tabela RefreshToken).
   return jwt.sign(payload, jwtConfig.refreshSecret, {
     expiresIn: jwtConfig.refreshExpiresIn as jwt.SignOptions['expiresIn'],
+    jwtid: crypto.randomUUID(),
   })
 }
 
@@ -38,4 +42,13 @@ export function verifyAccessToken(token: string): TokenPayload {
 
 export function verifyRefreshToken(token: string): TokenPayload {
   return validatePayload(jwt.verify(token, jwtConfig.refreshSecret, { algorithms: ['HS256'] }))
+}
+
+export function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex')
+}
+
+export function refreshTokenExpiry(token: string): Date {
+  const decoded = jwt.decode(token) as { exp?: number } | null
+  return new Date((decoded?.exp ?? Math.floor(Date.now() / 1000)) * 1000)
 }

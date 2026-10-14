@@ -643,9 +643,23 @@ model PasswordResetToken {
   codeHash  String
   expiresAt DateTime
   used      Boolean  @default(false)
+  attempts  Int      @default(0)
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// Refresh tokens ativos (guardamos só o SHA-256 do JWT). Persistido no banco
+// para sobreviver a deploys/reinícios e funcionar com mais de uma réplica.
+model RefreshToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 // status: OPEN | IN_PROGRESS | RESOLVED | CLOSED

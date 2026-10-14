@@ -19,7 +19,8 @@ import { startRentalBookingScheduler } from './services/rental-booking.service'
 // obter o IP real do cliente. Não usar `true` para não confiar em headers
 // X-Forwarded-For forjados pelo cliente (evita burlar o rate limit por IP).
 const app = Fastify({
-  logger: env.NODE_ENV === 'development',
+  // Em produção loga só warn/error (antes: nada), para dar para investigar falhas.
+  logger: env.NODE_ENV === 'development' ? true : env.NODE_ENV === 'test' ? false : { level: 'warn' },
   bodyLimit: 8 * 1024 * 1024,
   trustProxy: 1,
 })
@@ -58,7 +59,16 @@ registerRoutes(app)
 
 app.setErrorHandler(errorHandler)
 
-app.get('/health', async () => ({ status: 'ok', version: 'als-onrequest-2', timestamp: new Date().toISOString() }))
+// Healthcheck do Railway: confere também o banco. Se o Postgres cair, responde 503
+// (o Railway não promove um deploy sem banco).
+app.get('/health', async (_request, reply) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`
+    return { status: 'ok', timestamp: new Date().toISOString() }
+  } catch {
+    return reply.status(503).send({ status: 'error', db: 'unreachable', timestamp: new Date().toISOString() })
+  }
+})
 
 async function start() {
   try {

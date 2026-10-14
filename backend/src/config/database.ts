@@ -271,8 +271,9 @@ prisma.$use(async (params, next) => {
       dataPath: [],
       runInTransaction: params.runInTransaction,
     })
-  } catch {
-    // Never let an audit failure break the real operation
+  } catch (err) {
+    // Never let an audit failure break the real operation — mas registra no log
+    console.error('[audit] falha ao gravar trilha de auditoria:', err)
   }
 
   return result

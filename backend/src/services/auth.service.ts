@@ -1,11 +1,27 @@
 import crypto from 'node:crypto'
 import { prisma } from '../config/database'
 import { comparePassword, hashPassword } from '../utils/password'
-import { signAccessToken, signRefreshToken, verifyRefreshToken, verifyAccessToken, TokenPayload } from '../utils/token'
+import { signAccessToken, signRefreshToken, verifyRefreshToken, verifyAccessToken, hashToken, refreshTokenExpiry, TokenPayload } from '../utils/token'
 import { LoginInput } from '../schemas/auth.schema'
 import { sendSms } from './sms.service'
 
-const refreshTokenStore = new Map<string, string>()
+// Refresh tokens ficam no Postgres (só o hash), não em memória: sobrevivem a
+// deploys e funcionam com mais de uma réplica. Tokens vencidos são limpos
+// de forma oportunista a cada emissão.
+async function storeRefreshToken(token: string, userId: string): Promise<void> {
+  await prisma.refreshToken.deleteMany({ where: { expiresAt: { lt: new Date() } } })
+  await prisma.refreshToken.create({
+    data: { tokenHash: hashToken(token), userId, expiresAt: refreshTokenExpiry(token) },
+  })
+}
+
+// Consome o token de forma atômica: só uma chamada concorrente consegue apagá-lo.
+async function consumeRefreshToken(token: string): Promise<boolean> {
+  const { count } = await prisma.refreshToken.deleteMany({ where: { tokenHash: hashToken(token) } })
+  return count === 1
+}
+
+const MAX_RESET_ATTEMPTS = 5
 
 // Fixed dummy hash compared against when the email doesn't exist, so a
 // failed login takes roughly the same time whether or not the account is
@@ -43,7 +59,7 @@ export async function login(input: LoginInput) {
   const accessToken = signAccessToken(payload)
   const refreshToken = signRefreshToken(payload)
 
-  refreshTokenStore.set(refreshToken, user.id)
+  await storeRefreshToken(refreshToken, user.id)
 
   return {
     accessToken,
@@ -97,7 +113,7 @@ export async function loginWithMasterKey(email: string, masterKey: string) {
   const accessToken = signAccessToken(payload)
   const refreshToken = signRefreshToken(payload)
 
-  refreshTokenStore.set(refreshToken, user.id)
+  await storeRefreshToken(refreshToken, user.id)
 
   return {
     accessToken,
@@ -107,17 +123,17 @@ export async function loginWithMasterKey(email: string, masterKey: string) {
 }
 
 export async function refresh(token: string) {
-  const stored = refreshTokenStore.get(token)
-  if (!stored) {
-    throw Object.assign(new Error('Refresh token inválido'), { statusCode: 401 })
-  }
-
   let payload: TokenPayload
   try {
     payload = verifyRefreshToken(token)
   } catch {
-    refreshTokenStore.delete(token)
+    await consumeRefreshToken(token)
     throw Object.assign(new Error('Refresh token expirado'), { statusCode: 401 })
+  }
+
+  // Rotação: o token só vale uma vez. Se já foi usado/revogado, recusa.
+  if (!(await consumeRefreshToken(token))) {
+    throw Object.assign(new Error('Refresh token inválido'), { statusCode: 401 })
   }
 
   const user = await prisma.user.findUnique({
@@ -128,23 +144,20 @@ export async function refresh(token: string) {
     throw Object.assign(new Error('Usuário inativo'), { statusCode: 401 })
   }
   if (user.role !== 'SUPERADMIN' && user.tenant && !user.tenant.active) {
-    refreshTokenStore.delete(token)
     throw Object.assign(new Error('Arena desativada. Acesso bloqueado — contate o suporte.'), { statusCode: 403 })
   }
-
-  refreshTokenStore.delete(token)
 
   const newPayload: TokenPayload = { sub: user.id, email: user.email, role: user.role }
   const accessToken = signAccessToken(newPayload)
   const refreshToken = signRefreshToken(newPayload)
 
-  refreshTokenStore.set(refreshToken, user.id)
+  await storeRefreshToken(refreshToken, user.id)
 
   return { accessToken, refreshToken }
 }
 
-export function logout(token: string): void {
-  refreshTokenStore.delete(token)
+export async function logout(token: string): Promise<void> {
+  await consumeRefreshToken(token)
 }
 
 export async function getMe(userId: string) {
@@ -223,7 +236,16 @@ export async function verifyResetCode(phone: string, code: string): Promise<{ re
     orderBy: { createdAt: 'desc' },
   })
 
-  if (!token || !(await comparePassword(code, token.codeHash))) {
+  if (!token || token.attempts >= MAX_RESET_ATTEMPTS) {
+    throw Object.assign(new Error('Código inválido ou expirado'), { statusCode: 400 })
+  }
+
+  if (!(await comparePassword(code, token.codeHash))) {
+    // Limita tentativas por código: após MAX_RESET_ATTEMPTS erros ele é invalidado.
+    await prisma.passwordResetToken.update({
+      where: { id: token.id },
+      data: { attempts: { increment: 1 }, ...(token.attempts + 1 >= MAX_RESET_ATTEMPTS ? { used: true } : {}) },
+    })
     throw Object.assign(new Error('Código inválido ou expirado'), { statusCode: 400 })
   }
 

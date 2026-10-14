@@ -43,7 +43,7 @@ export async function refresh(request: FastifyRequest, reply: FastifyReply) {
 
 export async function logout(request: FastifyRequest, reply: FastifyReply) {
   const { refreshToken } = refreshSchema.parse(request.body)
-  authService.logout(refreshToken)
+  await authService.logout(refreshToken)
   return reply.send({ success: true })
 }
 
