@@ -141,10 +141,10 @@ export function CourtPhotosField({ courtId, pending, onPendingChange }: CourtPho
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Fotos da quadra</label>
-        <span className="text-xs text-gray-400 dark:text-gray-500">{total}/{MAX_COURT_PHOTOS}</span>
+        <label className="block text-sm font-medium text-fg">Fotos da quadra</label>
+        <span className="text-xs text-fg-muted">{total}/{MAX_COURT_PHOTOS}</span>
       </div>
-      <p className="text-xs text-gray-400 dark:text-gray-500">
+      <p className="text-xs text-fg-muted">
         Aparecem no link público de agendamento. A primeira foto é a capa.
       </p>
 
@@ -153,7 +153,7 @@ export function CourtPhotosField({ courtId, pending, onPendingChange }: CourtPho
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
           {photoIds.map((id) => (
-            <div key={id} className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 group">
+            <div key={id} className="relative aspect-video rounded-lg overflow-hidden border border-border group">
               <img src={courtsApi.courtPhotoUrl(id)} alt="Foto da quadra" className="w-full h-full object-cover" />
               <button
                 type="button"
@@ -168,7 +168,7 @@ export function CourtPhotosField({ courtId, pending, onPendingChange }: CourtPho
           ))}
 
           {pending.map((photo, i) => (
-            <div key={`pending-${i}`} className="relative aspect-video rounded-lg overflow-hidden border-2 border-dashed border-orange-300 dark:border-orange-700">
+            <div key={`pending-${i}`} className="relative aspect-video rounded-lg overflow-hidden border-2 border-dashed border-primary-500/40">
               <img src={photo.preview} alt="Foto a enviar" className="w-full h-full object-cover" />
               <span className="absolute bottom-0 inset-x-0 bg-orange-500/90 text-white text-[10px] text-center py-0.5">
                 ao salvar
@@ -189,7 +189,7 @@ export function CourtPhotosField({ courtId, pending, onPendingChange }: CourtPho
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={busy}
-              className="aspect-video rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex flex-col items-center justify-center gap-1 text-gray-400 dark:text-gray-500 hover:border-orange-400 hover:text-orange-500 transition-colors disabled:opacity-50"
+              className="aspect-video rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-fg-muted hover:border-primary-500/60 hover:text-orange-500 transition-colors disabled:opacity-50"
             >
               {busy ? <Spinner size="sm" /> : <><ImagePlus size={18} /><span className="text-[11px]">Adicionar</span></>}
             </button>

@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { CheckCircle, XCircle, CalendarDays, Clock, MapPin, Loader2 } from 'lucide-react'
+import { CheckCircle, XCircle, CalendarDays, Clock, MapPin } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Spinner } from '../../components/ui/Spinner'
+import { Button } from '../../components/ui/Button'
 import { publicApi } from '../../api/public.api'
 
 interface PresenceInfo {
@@ -68,12 +69,15 @@ export default function ConfirmPresencePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-surface rounded-xl shadow-card border border-border overflow-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-br from-orange-500 to-orange-600 px-6 py-6 text-center">
-          <p className="text-white font-bold text-xl tracking-tight">ArenaHub</p>
-          <p className="text-white/80 text-sm mt-0.5">Confirmação de presença</p>
+        <div className="bg-rail px-6 py-6 text-center flex flex-col items-center gap-2">
+          <div className="bg-white rounded-lg px-2 py-1 flex">
+            <span className="font-black italic text-lg text-orange-500 tracking-[-0.05em] leading-none select-none">MK</span>
+          </div>
+          <p className="text-rail-fg font-extrabold italic text-xl tracking-tight">ArenaHub</p>
+          <p className="text-rail-muted text-sm">Confirmação de presença</p>
         </div>
 
         <div className="p-6">
@@ -81,35 +85,32 @@ export default function ConfirmPresencePage() {
             <div className="flex justify-center py-10"><Spinner size="lg" className="text-orange-500" /></div>
           ) : networkError ? (
             <div className="text-center py-8">
-              <XCircle size={44} className="mx-auto text-gray-300 mb-3" />
-              <p className="text-gray-700 font-medium">Erro de conexão</p>
-              <p className="text-sm text-gray-400 mt-1">Não foi possível conectar ao servidor. Tente novamente em instantes.</p>
-              <button
-                onClick={() => setRetryKey((k) => k + 1)}
-                className="mt-4 px-4 py-2 bg-orange-500 text-white rounded-xl text-sm font-medium hover:bg-orange-600 transition-colors"
-              >
+              <XCircle size={44} className="mx-auto text-fg-muted mb-3" />
+              <p className="text-fg font-bold italic">Erro de conexão</p>
+              <p className="text-sm text-fg-muted mt-1">Não foi possível conectar ao servidor. Tente novamente em instantes.</p>
+              <Button className="mt-4" onClick={() => setRetryKey((k) => k + 1)}>
                 Tentar novamente
-              </button>
+              </Button>
             </div>
           ) : notFound ? (
             <div className="text-center py-8">
-              <XCircle size={44} className="mx-auto text-gray-300 mb-3" />
-              <p className="text-gray-700 font-medium">Agendamento não encontrado</p>
-              <p className="text-sm text-gray-400 mt-1">O link pode ter expirado ou o agendamento foi removido.</p>
+              <XCircle size={44} className="mx-auto text-fg-muted mb-3" />
+              <p className="text-fg font-bold italic">Agendamento não encontrado</p>
+              <p className="text-sm text-fg-muted mt-1">O link pode ter expirado ou o agendamento foi removido.</p>
             </div>
           ) : (
             <>
               {/* Detalhes */}
               <div className="mb-5">
-                <p className="text-gray-500 text-sm">Olá, <span className="font-semibold text-gray-800">{info?.customerName}</span>!</p>
-                <div className="mt-4 flex flex-col gap-2.5 bg-gray-50 rounded-xl p-4 border border-gray-100">
-                  <div className="flex items-center gap-2 text-sm text-gray-700">
+                <p className="text-fg-muted text-sm">Olá, <span className="font-semibold text-fg">{info?.customerName}</span>!</p>
+                <div className="mt-4 flex flex-col gap-2.5 bg-surface-hover rounded-[10px] p-4">
+                  <div className="flex items-center gap-2 text-sm text-fg">
                     <MapPin size={15} className="text-orange-500 shrink-0" /> {info?.courtName}
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-700">
+                  <div className="flex items-center gap-2 text-sm text-fg">
                     <CalendarDays size={15} className="text-orange-500 shrink-0" /> {info && formatDate(info.date)}
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-700">
+                  <div className="flex items-center gap-2 text-sm text-fg">
                     <Clock size={15} className="text-orange-500 shrink-0" /> {info?.startTime} às {info?.endTime}
                   </div>
                 </div>
@@ -117,56 +118,48 @@ export default function ConfirmPresencePage() {
 
               {/* Resultado ou botões */}
               {result === 'confirmed' ? (
-                <div className="text-center py-4 bg-green-50 border border-green-200 rounded-xl">
-                  <CheckCircle size={40} className="mx-auto text-green-500 mb-2" />
-                  <p className="text-green-800 font-semibold">Presença confirmada!</p>
-                  <p className="text-sm text-green-600 mt-1">Te esperamos no horário. Até lá! 👋</p>
+                <div className="text-center py-4 bg-tone-green-bg rounded-[10px]">
+                  <CheckCircle size={40} className="mx-auto text-tone-green-fg mb-2" />
+                  <p className="text-tone-green-fg font-bold italic">Presença confirmada!</p>
+                  <p className="text-sm text-tone-green-fg mt-1">Te esperamos no horário. Até lá! 👋</p>
                 </div>
               ) : result === 'no_show' ? (
-                <div className="text-center py-4 bg-gray-50 border border-gray-200 rounded-xl">
-                  <XCircle size={40} className="mx-auto text-gray-400 mb-2" />
-                  <p className="text-gray-700 font-semibold">Agendamento cancelado</p>
-                  <p className="text-sm text-gray-500 mt-1">Tudo bem! O horário foi liberado. Esperamos você numa próxima. 🙌</p>
+                <div className="text-center py-4 bg-surface-hover rounded-[10px]">
+                  <XCircle size={40} className="mx-auto text-fg-muted mb-2" />
+                  <p className="text-fg font-bold italic">Agendamento cancelado</p>
+                  <p className="text-sm text-fg-muted mt-1">Tudo bem! O horário foi liberado. Esperamos você numa próxima. 🙌</p>
                 </div>
               ) : result === 'cancelled' ? (
-                <div className="text-center py-4 bg-gray-50 border border-gray-200 rounded-xl">
-                  <XCircle size={40} className="mx-auto text-gray-400 mb-2" />
-                  <p className="text-gray-700 font-semibold">Este agendamento foi cancelado</p>
-                  <p className="text-sm text-gray-500 mt-1">Não é mais possível confirmar presença para este horário.</p>
+                <div className="text-center py-4 bg-surface-hover rounded-[10px]">
+                  <XCircle size={40} className="mx-auto text-fg-muted mb-2" />
+                  <p className="text-fg font-bold italic">Este agendamento foi cancelado</p>
+                  <p className="text-sm text-fg-muted mt-1">Não é mais possível confirmar presença para este horário.</p>
                 </div>
               ) : result === 'completed' ? (
-                <div className="text-center py-4 bg-gray-50 border border-gray-200 rounded-xl">
-                  <CheckCircle size={40} className="mx-auto text-gray-400 mb-2" />
-                  <p className="text-gray-700 font-semibold">Este agendamento já ocorreu</p>
-                  <p className="text-sm text-gray-500 mt-1">Não é mais possível confirmar presença para este horário.</p>
+                <div className="text-center py-4 bg-surface-hover rounded-[10px]">
+                  <CheckCircle size={40} className="mx-auto text-fg-muted mb-2" />
+                  <p className="text-fg font-bold italic">Este agendamento já ocorreu</p>
+                  <p className="text-sm text-fg-muted mt-1">Não é mais possível confirmar presença para este horário.</p>
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
-                  <p className="text-center text-sm text-gray-600 mb-1">Você vai comparecer?</p>
-                  <button
-                    onClick={() => respond(true)}
-                    disabled={submitting !== null}
-                    className="flex items-center justify-center gap-2 w-full py-3 bg-green-500 hover:bg-green-600 disabled:opacity-50 text-white font-semibold rounded-xl transition-colors"
-                  >
-                    {submitting === 'yes' ? <Loader2 size={18} className="animate-spin" /> : <CheckCircle size={18} />}
+                  <p className="text-center text-sm text-fg-muted mb-1">Você vai comparecer?</p>
+                  <Button size="lg" className="w-full" onClick={() => respond(true)} disabled={submitting !== null} loading={submitting === 'yes'}>
+                    {submitting !== 'yes' && <CheckCircle size={18} />}
                     Sim, vou comparecer
-                  </button>
-                  <button
-                    onClick={() => respond(false)}
-                    disabled={submitting !== null}
-                    className="flex items-center justify-center gap-2 w-full py-3 bg-white hover:bg-red-50 border border-red-200 text-red-600 font-semibold rounded-xl transition-colors disabled:opacity-50"
-                  >
-                    {submitting === 'no' ? <Loader2 size={18} className="animate-spin" /> : <XCircle size={18} />}
+                  </Button>
+                  <Button variant="secondary" size="lg" className="w-full" onClick={() => respond(false)} disabled={submitting !== null} loading={submitting === 'no'}>
+                    {submitting !== 'no' && <XCircle size={18} />}
                     Não poderei ir
-                  </button>
+                  </Button>
                 </div>
               )}
             </>
           )}
         </div>
 
-        <div className="border-t border-gray-100 py-3 text-center">
-          <p className="text-xs text-gray-400">Powered by <span className="font-semibold text-gray-500">ArenaHub</span></p>
+        <div className="border-t border-border py-3 text-center">
+          <p className="text-xs text-fg-muted">Powered by <span className="font-semibold text-fg">ArenaHub</span></p>
         </div>
       </div>
     </div>

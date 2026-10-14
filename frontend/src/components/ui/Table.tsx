@@ -20,15 +20,15 @@ interface TableProps<T> {
 
 export function Table<T>({ columns, data, keyExtractor, emptyMessage = 'Nenhum registro encontrado', loading, onRowClick }: TableProps<T>) {
   return (
-    <ScrollX className="rounded-xl border border-gray-200 dark:border-gray-700">
-      <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-        <thead className="bg-gray-50 dark:bg-gray-800">
+    <ScrollX className="rounded-xl border border-border">
+      <table className="min-w-full divide-y divide-border">
+        <thead className="bg-surface-hover">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
                 className={cn(
-                  'px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider',
+                  'px-4 py-3 text-left text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]',
                   col.className,
                 )}
               >
@@ -37,7 +37,7 @@ export function Table<T>({ columns, data, keyExtractor, emptyMessage = 'Nenhum r
             ))}
           </tr>
         </thead>
-        <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-700">
+        <tbody className="bg-surface divide-y divide-divider">
           {loading ? (
             <tr>
               <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-400 dark:text-gray-500 text-sm">
@@ -55,7 +55,7 @@ export function Table<T>({ columns, data, keyExtractor, emptyMessage = 'Nenhum r
               <tr
                 key={keyExtractor(row)}
                 onClick={() => onRowClick?.(row)}
-                className={cn('hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors', onRowClick && 'cursor-pointer')}
+                className={cn('hover:bg-surface-hover transition-colors', onRowClick && 'cursor-pointer')}
               >
                 {columns.map((col) => (
                   <td key={col.key} className={cn('px-4 py-3 text-sm text-gray-700 dark:text-gray-300', col.className)}>

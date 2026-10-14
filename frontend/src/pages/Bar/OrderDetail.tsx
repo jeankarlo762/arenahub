@@ -21,9 +21,9 @@ interface OrderDetailProps {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  OPEN: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400',
-  CLOSED: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400',
-  CANCELLED: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400',
+  OPEN: 'bg-tone-green-bg text-tone-green-fg',
+  CLOSED: 'bg-primary-soft text-primary-soft-fg',
+  CANCELLED: 'bg-tone-red-bg text-tone-red-fg',
 }
 const STATUS_LABELS: Record<string, string> = {
   OPEN: 'Aberta',
@@ -172,7 +172,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                     onClick={() => setConfirmCancel(true)}
                     disabled={changingStatus}
                   >
-                    <XCircle size={15} className="text-red-500" />
+                    <XCircle size={15} className="text-tone-red-fg" />
                     Cancelar
                   </Button>
                 )}
@@ -204,13 +204,13 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
         ) : (
           <div className="flex flex-col gap-5">
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-gray-800">
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-border">
               <div>
-                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">#{order.number}</p>
-                <p className="text-gray-600 dark:text-gray-400 font-medium">{order.customerName}</p>
-                {order.notes && <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">{order.notes}</p>}
+                <p className="text-xl font-bold text-fg">#{order.number}</p>
+                <p className="text-fg font-medium">{order.customerName}</p>
+                {order.notes && <p className="text-sm text-fg-muted mt-0.5">{order.notes}</p>}
                 {order.paymentMethod && (
-                  <p className="text-xs text-orange-600 font-medium mt-1">
+                  <p className="text-xs text-primary-soft-fg font-medium mt-1">
                     Pago via {METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}
                   </p>
                 )}
@@ -219,11 +219,11 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                 <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLORS[order.status]}`}>
                   {STATUS_LABELS[order.status]}
                 </span>
-                <p className="text-2xl font-bold text-orange-600 mt-2">{formatCurrency(Number(order.total))}</p>
+                <p className="text-2xl font-bold text-primary-soft-fg mt-2">{formatCurrency(Number(order.total))}</p>
                 {hasPartialPayment && order.status === 'OPEN' && (
                   <div className="mt-1">
-                    <p className="text-xs text-gray-400 dark:text-gray-500">Já pago: {formatCurrency(Number((order as unknown as { paidAmount?: number }).paidAmount ?? 0))}</p>
-                    <p className="text-sm font-semibold text-orange-700 dark:text-orange-400">Restante: {formatCurrency(remainingToPay)}</p>
+                    <p className="text-xs text-fg-muted">Já pago: {formatCurrency(Number((order as unknown as { paidAmount?: number }).paidAmount ?? 0))}</p>
+                    <p className="text-sm font-semibold text-primary-soft-fg">Restante: {formatCurrency(remainingToPay)}</p>
                   </div>
                 )}
               </div>
@@ -231,9 +231,9 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
 
             {/* Add item */}
             {canEdit && (
-              <div className="flex gap-2 items-end bg-gray-50 dark:bg-gray-800 rounded-xl p-3">
+              <div className="flex gap-2 items-end bg-surface-hover rounded-xl p-3">
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Produto</p>
+                  <p className="text-xs font-medium text-fg mb-1">Produto</p>
                   <SearchableSelect
                     options={products.map((p) => ({
                       value: p.id,
@@ -246,12 +246,12 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                   />
                 </div>
                 <div className="w-28 shrink-0">
-                  <p className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Qtd</p>
+                  <p className="text-xs font-medium text-fg mb-1">Qtd</p>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                      className="w-7 h-9 flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                      className="w-7 h-9 flex items-center justify-center rounded-lg border border-border bg-surface text-fg-muted hover:bg-surface-hover transition-colors"
                     >
                       <Minus size={13} />
                     </button>
@@ -260,12 +260,12 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                       min={1}
                       value={quantity}
                       onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
-                      className="w-10 text-center rounded-lg border border-gray-200 dark:border-gray-700 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-900 focus:border-orange-400 outline-none"
+                      className="w-10 text-center rounded-lg border border-border py-2 text-sm text-fg bg-surface focus:border-orange-500 outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => q + 1)}
-                      className="w-7 h-9 flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                      className="w-7 h-9 flex items-center justify-center rounded-lg border border-border bg-surface text-fg-muted hover:bg-surface-hover transition-colors"
                     >
                       <Plus size={13} />
                     </button>
@@ -278,12 +278,12 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
             )}
 
             {/* Items list */}
-            <div className="flex flex-col gap-0 divide-y divide-gray-100 dark:divide-gray-700">
+            <div className="flex flex-col gap-0 divide-y divide-divider">
               {order.items.length === 0 ? (
-                <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-6">Nenhum item adicionado ainda</p>
+                <p className="text-sm text-fg-muted text-center py-6">Nenhum item adicionado ainda</p>
               ) : (
                 <>
-                  <div className="grid grid-cols-[1fr_60px_100px_100px_40px] gap-3 pb-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                  <div className="grid grid-cols-[1fr_60px_100px_100px_40px] gap-3 pb-2 text-xs font-semibold text-fg-muted uppercase tracking-wider">
                     <span>Produto</span>
                     <span className="text-center">Qtd</span>
                     <span className="text-right">Unit.</span>
@@ -296,19 +296,19 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                       className="grid grid-cols-[1fr_60px_100px_100px_40px] gap-3 items-center py-3"
                     >
                       <div>
-                        <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{item.product.name}</p>
+                        <p className="text-sm font-medium text-fg">{item.product.name}</p>
                         {item.product.category && (
-                          <p className="text-xs text-gray-400 dark:text-gray-500">{item.product.category}</p>
+                          <p className="text-xs text-fg-muted">{item.product.category}</p>
                         )}
                       </div>
-                      <p className="text-sm text-center text-gray-700 dark:text-gray-300">{item.quantity}x</p>
-                      <p className="text-sm text-right text-gray-600 dark:text-gray-400">{formatCurrency(Number(item.unitPrice))}</p>
-                      <p className="text-sm font-semibold text-right text-gray-900 dark:text-gray-100">{formatCurrency(Number(item.subtotal))}</p>
+                      <p className="text-sm text-center text-fg">{item.quantity}x</p>
+                      <p className="text-sm text-right text-fg">{formatCurrency(Number(item.unitPrice))}</p>
+                      <p className="text-sm font-semibold text-right text-fg">{formatCurrency(Number(item.subtotal))}</p>
                       {canEdit ? (
                         <button
                           onClick={() => handleRemoveItem(item.id)}
                           disabled={removingItemId === item.id}
-                          className="p-1 text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors flex justify-center"
+                          className="p-1 text-fg-muted hover:text-tone-red-fg transition-colors flex justify-center"
                         >
                           {removingItemId === item.id ? <Spinner size="sm" /> : <Trash2 size={15} />}
                         </button>
@@ -316,7 +316,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                     </div>
                   ))}
                   <div className="flex justify-end pt-3">
-                    <p className="text-base font-bold text-orange-600">
+                    <p className="text-base font-bold text-primary-soft-fg">
                       Total: {formatCurrency(Number(order.total))}
                     </p>
                   </div>
@@ -343,11 +343,11 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
         }
       >
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-fg-muted">
             Selecione como o cliente pagou a comanda #{order?.number}
             {order && ` — ${formatCurrency(hasPartialPayment ? remainingToPay : Number(order.total))}`}.
             {hasPartialPayment && (
-              <span className="block text-xs text-orange-600 mt-1">
+              <span className="block text-xs text-primary-soft-fg mt-1">
                 Valor já pago anteriormente: {formatCurrency(Number((order as unknown as { paidAmount?: number }).paidAmount ?? 0))}
               </span>
             )}
@@ -360,14 +360,14 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                 onClick={() => setSelectedPayMethod(m)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-left transition-all ${
                   selectedPayMethod === m
-                    ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400'
-                    : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
+                    ? 'border-orange-500 bg-primary-soft text-primary-soft-fg'
+                    : 'border-border text-fg hover:bg-surface-hover'
                 }`}
               >
                 <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                  selectedPayMethod === m ? 'border-orange-500 bg-orange-500' : 'border-gray-300 dark:border-gray-600'
+                  selectedPayMethod === m ? 'border-orange-500 bg-orange-500' : 'border-border'
                 }`}>
-                  {selectedPayMethod === m && <span className="w-2 h-2 rounded-full bg-white" />}
+                  {selectedPayMethod === m && <span className="w-2 h-2 rounded-full bg-surface" />}
                 </span>
                 <span className="text-sm font-medium">{METHOD_LABELS[m] ?? m}</span>
               </button>

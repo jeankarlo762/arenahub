@@ -130,15 +130,15 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Código do cupom</label>
+          <label className="text-sm font-medium text-fg">Código do cupom</label>
           <input
             value={code}
             onChange={(e) => handleCodeChange(e.target.value)}
             placeholder="VERAO10"
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-base font-mono font-bold tracking-widest uppercase text-gray-900 dark:text-gray-100 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base font-mono font-bold tracking-widest uppercase text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
           />
-          <p className="text-xs text-gray-400 dark:text-gray-500">Sempre em maiúsculo, sem espaços.</p>
-          {errors.code && <p className="text-xs text-red-500">{errors.code.message}</p>}
+          <p className="text-xs text-fg-muted">Sempre em maiúsculo, sem espaços.</p>
+          {errors.code && <p className="text-xs text-tone-red-fg">{errors.code.message}</p>}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -192,13 +192,13 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
 
         <Textarea label="Descrição (opcional)" placeholder="Ex.: campanha de verão" {...register('description')} />
 
-        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+        <label className="flex items-center gap-2 text-sm text-fg">
           <input type="checkbox" checked={!!active} {...register('active')} className="accent-orange-500" />
           Cupom ativo (aceito no link público)
         </label>
 
         {isEdit && (
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-xs text-fg-muted">
             Usos até agora: {coupon?.usedCount ?? 0}
             {coupon?.maxUses != null ? ` de ${coupon.maxUses}` : ''}
           </p>

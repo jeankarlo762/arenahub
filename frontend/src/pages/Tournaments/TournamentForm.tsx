@@ -152,18 +152,18 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
       <div className="flex flex-col gap-4">
         {/* Image upload */}
         <div>
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Imagem do torneio</p>
+          <p className="text-sm font-medium text-fg mb-2">Imagem do torneio</p>
           {imagePreview ? (
             <div className="relative">
               <img
                 src={imagePreview}
                 alt="Preview"
-                className="w-full h-40 object-contain rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800"
+                className="w-full h-40 object-contain rounded-xl border border-border bg-surface-hover"
               />
               <button
                 type="button"
                 onClick={() => setImagePreview('')}
-                className="absolute top-2 right-2 p-1.5 bg-white dark:bg-gray-800 rounded-full shadow border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                className="absolute top-2 right-2 p-1.5 bg-surface rounded-full shadow border border-border text-fg-muted hover:text-tone-red-fg transition-colors"
               >
                 <X size={14} />
               </button>
@@ -186,13 +186,13 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
               }}
               className={`w-full h-32 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors ${
                 dragging
-                  ? 'border-orange-400 bg-orange-50 dark:bg-orange-900/20'
-                  : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 hover:border-orange-300 hover:bg-orange-50 dark:hover:bg-orange-900/20'
+                  ? 'border-primary-500 bg-primary-soft'
+                  : 'border-border bg-surface-hover hover:border-primary-500/40 hover:bg-primary-soft'
               }`}
             >
-              <ImagePlus size={24} className="text-gray-400 dark:text-gray-500" />
-              <p className="text-sm text-gray-500 dark:text-gray-400">Arraste uma imagem ou clique para selecionar</p>
-              <p className="text-xs text-gray-400 dark:text-gray-500">PNG, JPG, GIF, WEBP, etc.</p>
+              <ImagePlus size={24} className="text-fg-muted" />
+              <p className="text-sm text-fg-muted">Arraste uma imagem ou clique para selecionar</p>
+              <p className="text-xs text-fg-muted">PNG, JPG, GIF, WEBP, etc.</p>
             </div>
           )}
         </div>
@@ -202,7 +202,7 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
 
         {/* Match type selector */}
         <div>
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo de confronto</p>
+          <p className="text-sm font-medium text-fg mb-2">Tipo de confronto</p>
           <div className="grid grid-cols-3 gap-2">
             {MATCH_TYPE_OPTIONS.map((opt) => (
               <button
@@ -211,12 +211,12 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
                 onClick={() => setValue('matchType', opt.value)}
                 className={`flex flex-col items-center gap-1 rounded-xl border-2 px-2 py-3 text-center transition-all ${
                   matchType === opt.value
-                    ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400'
-                    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
+                    ? 'border-orange-500 bg-primary-soft text-primary-soft-fg'
+                    : 'border-border bg-surface text-fg-muted hover:border-border'
                 }`}
               >
                 <span className="text-sm font-semibold">{opt.label}</span>
-                <span className="text-xs text-gray-400 dark:text-gray-500 leading-tight hidden sm:block">{opt.description}</span>
+                <span className="text-xs text-fg-muted leading-tight hidden sm:block">{opt.description}</span>
               </button>
             ))}
           </div>
@@ -224,25 +224,25 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
 
         {/* Court selector */}
         <div>
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Arena / Quadra</p>
+          <p className="text-sm font-medium text-fg mb-2">Arena / Quadra</p>
           {courts.length === 0 ? (
-            <p className="text-xs text-gray-400 dark:text-gray-500">Nenhuma quadra ativa cadastrada</p>
+            <p className="text-xs text-fg-muted">Nenhuma quadra ativa cadastrada</p>
           ) : (
             <div className="grid grid-cols-1 gap-2 max-h-36 overflow-y-auto pr-1">
               <label className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 cursor-pointer transition-all ${
-                !selectedCourtId ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                !selectedCourtId ? 'border-orange-500 bg-primary-soft' : 'border-border hover:border-border'
               }`}>
                 <input type="radio" className="accent-orange-500" checked={!selectedCourtId} onChange={() => setValue('courtId', null)} />
-                <p className={`text-sm font-medium ${!selectedCourtId ? 'text-orange-700 dark:text-orange-400' : 'text-gray-700 dark:text-gray-300'}`}>Sem arena definida</p>
+                <p className={`text-sm font-medium ${!selectedCourtId ? 'text-primary-soft-fg' : 'text-fg'}`}>Sem arena definida</p>
               </label>
               {courts.map((court) => (
                 <label key={court.id} className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 cursor-pointer transition-all ${
-                  selectedCourtId === court.id ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                  selectedCourtId === court.id ? 'border-orange-500 bg-primary-soft' : 'border-border hover:border-border'
                 }`}>
                   <input type="radio" className="accent-orange-500" checked={selectedCourtId === court.id} onChange={() => setValue('courtId', court.id)} />
                   <div className="min-w-0">
-                    <p className={`text-sm font-semibold truncate ${selectedCourtId === court.id ? 'text-orange-700 dark:text-orange-400' : 'text-gray-900 dark:text-gray-100'}`}>{court.name}</p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500">{court.type}</p>
+                    <p className={`text-sm font-semibold truncate ${selectedCourtId === court.id ? 'text-primary-soft-fg' : 'text-fg'}`}>{court.name}</p>
+                    <p className="text-xs text-fg-muted">{court.type}</p>
                   </div>
                 </label>
               ))}
@@ -260,18 +260,18 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
 
         {/* Scoring config */}
         <div>
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Pontuação do ranking</p>
+          <p className="text-sm font-medium text-fg mb-2">Pontuação do ranking</p>
           <div className="grid grid-cols-3 gap-3">
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500 dark:text-gray-400">1º lugar</label>
+              <label className="text-xs text-fg-muted">1º lugar</label>
               <Input type="number" min="0" error={errors.pointsFirst?.message} {...register('pointsFirst')} />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500 dark:text-gray-400">2º lugar</label>
+              <label className="text-xs text-fg-muted">2º lugar</label>
               <Input type="number" min="0" error={errors.pointsSecond?.message} {...register('pointsSecond')} />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500 dark:text-gray-400">3º lugar</label>
+              <label className="text-xs text-fg-muted">3º lugar</label>
               <Input type="number" min="0" error={errors.pointsThird?.message} {...register('pointsThird')} />
             </div>
           </div>

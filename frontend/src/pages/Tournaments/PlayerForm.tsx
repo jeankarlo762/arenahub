@@ -92,25 +92,25 @@ export function PlayerForm({ open, onClose, onSuccess, player }: PlayerFormProps
               }
               input.click()
             }}
-            className="relative shrink-0 w-20 h-20 rounded-full overflow-hidden border-2 border-dashed border-gray-300 dark:border-gray-600 hover:border-orange-400 transition-colors group"
+            className="relative shrink-0 w-20 h-20 rounded-full overflow-hidden border-2 border-dashed border-border hover:border-primary-500/60 transition-colors group"
             title="Foto do jogador"
           >
             {photo ? (
               <img src={photo} alt={name} className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800 group-hover:bg-orange-50 dark:group-hover:bg-orange-900/20">
-                <Camera size={22} className="text-gray-400 dark:text-gray-500 group-hover:text-orange-400" />
+              <div className="w-full h-full flex items-center justify-center bg-surface-hover group-hover:bg-primary-soft">
+                <Camera size={22} className="text-fg-muted group-hover:text-orange-500" />
               </div>
             )}
           </button>
           <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Foto do jogador</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500">Clique no círculo para escolher uma imagem</p>
+            <p className="text-sm font-medium text-fg">Foto do jogador</p>
+            <p className="text-xs text-fg-muted">Clique no círculo para escolher uma imagem</p>
             {photo && (
               <button
                 type="button"
                 onClick={() => setPhoto('')}
-                className="flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 transition-colors w-fit"
+                className="flex items-center gap-1 text-xs text-fg-muted hover:text-tone-red-fg transition-colors w-fit"
               >
                 <X size={12} /> Remover foto
               </button>

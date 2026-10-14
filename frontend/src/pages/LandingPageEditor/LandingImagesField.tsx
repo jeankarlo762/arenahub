@@ -118,17 +118,17 @@ export function LandingImagesField({ assets, onChange }: LandingImagesFieldProps
 
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Galeria</label>
-          <span className="text-xs text-gray-400 dark:text-gray-500">{gallery.length}/{MAX_GALLERY}</span>
+          <label className="block text-sm font-medium text-fg-muted">Galeria</label>
+          <span className="text-xs text-fg-muted">{gallery.length}/{MAX_GALLERY}</span>
         </div>
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
           {gallery.map((asset) => (
-            <div key={asset.id} className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 group">
+            <div key={asset.id} className="relative aspect-video rounded-lg overflow-hidden border border-border group">
               <img src={landingPageApi.landingPhotoUrl(asset.id)} alt="Galeria" className="w-full h-full object-cover" />
               <button
                 type="button"
                 onClick={() => handleRemove(asset.id)}
-                className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
+                className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center hover:brightness-110 transition-colors"
               >
                 <X size={13} />
               </button>
@@ -139,7 +139,7 @@ export function LandingImagesField({ assets, onChange }: LandingImagesFieldProps
               type="button"
               onClick={() => galleryInputRef.current?.click()}
               disabled={busy === 'gallery'}
-              className="aspect-video rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex flex-col items-center justify-center gap-1 text-gray-400 dark:text-gray-500 hover:border-orange-400 hover:text-orange-500 transition-colors disabled:opacity-50"
+              className="aspect-video rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-fg-muted hover:border-primary-500 hover:text-link transition-colors disabled:opacity-50"
             >
               {busy === 'gallery' ? <Spinner size="sm" /> : <><ImagePlus size={18} /><span className="text-[11px]">Adicionar</span></>}
             </button>
@@ -181,15 +181,15 @@ function SingleSlot({
 
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{label}</label>
-      {hint && <p className="text-xs text-gray-400 dark:text-gray-500 mb-2 -mt-1">{hint}</p>}
+      <label className="block text-sm font-medium text-fg-muted mb-2">{label}</label>
+      {hint && <p className="text-xs text-fg-muted mb-2 -mt-1">{hint}</p>}
       {asset ? (
-        <div className={`relative overflow-hidden border border-gray-200 dark:border-gray-700 group bg-white ${boxClass}`}>
+        <div className={`relative overflow-hidden border border-border group bg-surface ${boxClass}`}>
           <img src={landingPageApi.landingPhotoUrl(asset.id)} alt={label} className={`w-full h-full ${shape === 'circle' ? 'object-contain' : 'object-cover'}`} />
           <button
             type="button"
             onClick={() => onRemove(asset.id)}
-            className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
+            className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center hover:brightness-110 transition-colors"
           >
             <X size={13} />
           </button>
@@ -199,7 +199,7 @@ function SingleSlot({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={busy}
-          className={`border-2 border-dashed border-gray-300 dark:border-gray-600 flex flex-col items-center justify-center gap-1 text-gray-400 dark:text-gray-500 hover:border-orange-400 hover:text-orange-500 transition-colors disabled:opacity-50 ${boxClass}`}
+          className={`border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-fg-muted hover:border-primary-500 hover:text-link transition-colors disabled:opacity-50 ${boxClass}`}
         >
           {busy ? <Spinner size="sm" /> : <><ImagePlus size={18} /><span className="text-[11px]">Adicionar</span></>}
         </button>

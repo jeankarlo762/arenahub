@@ -62,18 +62,18 @@ export function BusinessDaysSection() {
   }
 
   if (loading) {
-    return <div className="flex justify-center py-10"><Spinner size="lg" className="text-orange-500" /></div>
+    return <div className="flex justify-center py-10"><Spinner size="lg" className="text-link" /></div>
   }
 
   return (
-    <div className="max-w-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden">
-      <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-100 dark:border-gray-800">
+    <div className="max-w-2xl bg-surface border border-border rounded-xl shadow-card overflow-hidden">
+      <div className="flex items-center gap-3 px-6 py-4 border-b border-border">
         <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center">
           <CalendarDays size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Dias da semana</p>
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-base font-bold italic text-fg">Dias da semana</p>
+          <p className="text-xs text-fg-muted">
             Dias em que o estabelecimento atende. Nos dias desmarcados, nenhuma quadra aceita reservas.
           </p>
         </div>
@@ -91,7 +91,7 @@ export function BusinessDaysSection() {
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                   active
                     ? 'bg-orange-500 border-orange-500 text-white'
-                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-orange-300'
+                    : 'bg-surface border-border text-fg-muted hover:border-primary-500/40'
                 }`}
               >
                 {label}

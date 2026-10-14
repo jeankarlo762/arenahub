@@ -73,7 +73,7 @@ export function EditUserForm({ user, onClose, onSuccess, lockRole }: EditUserFor
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="text-xs text-gray-400 dark:text-gray-500">{user?.email}</p>
+        <p className="text-xs text-fg-muted">{user?.email}</p>
         <Input label="Nome" error={errors.name?.message} {...register('name')} />
         <Select
           label="Perfil"
@@ -86,7 +86,7 @@ export function EditUserForm({ user, onClose, onSuccess, lockRole }: EditUserFor
           {...register('role')}
         />
         {lockRole && (
-          <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">
+          <p className="text-xs text-fg-muted -mt-2">
             Único administrador ativo da arena — promova outro usuário antes de alterar este perfil.
           </p>
         )}

@@ -3,572 +3,474 @@ import { useNavigate } from 'react-router-dom'
 import { Layout } from '../../components/layout/Layout'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
-import {
-  CalendarDays, CalendarPlus, MapPin, Trophy, AlertTriangle, ReceiptText,
-  Crown, DollarSign, Clock, TrendingUp, TrendingDown,
-} from 'lucide-react'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { Button } from '../../components/ui/Button'
+import { AlertTriangle, ReceiptText, Wallet, CalendarClock, ArrowRight, Clock } from 'lucide-react'
 import * as bookingsApi from '../../api/bookings.api'
 import * as financialApi from '../../api/financial.api'
 import * as courtsApi from '../../api/courts.api'
-import * as tournamentsApi from '../../api/tournaments.api'
 import * as barApi from '../../api/bar.api'
 import * as rentalsApi from '../../api/rentals.api'
 import type { OverduePayment } from '../../api/rentals.api'
-import type { Booking } from '../../types/booking'
+import type { Booking, BookingSource } from '../../types/booking'
 import type { BarOrder } from '../../types/bar'
-import type { FinancialSummary, DailyRevenue } from '../../types/financial'
-import { formatCurrency, BOOKING_STATUS_LABELS } from '../../utils/format'
-import { formatDate, toInputDate } from '../../utils/date'
+import type { Court } from '../../types/court'
+import type { FinancialSummary } from '../../types/financial'
+import { formatCurrency } from '../../utils/format'
+import { formatDate } from '../../utils/date'
 import { useAuthStore } from '../../store/auth.store'
-import { useUIStore } from '../../store/ui.store'
-import toast from 'react-hot-toast'
+import { cn } from '../../utils/cn'
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// ── Horário de Brasília (mesmo fuso do HeaderClock) ───────────────────────────
 
-function SkeletonCard() {
+const TZ = 'America/Sao_Paulo'
+const ymdFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+const hmFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false })
+
+function brasilia(now: Date) {
+  const [h, m] = hmFmt.format(now).split(':').map(Number)
+  return { date: ymdFmt.format(now), minutes: (h % 24) * 60 + m }
+}
+
+const toMin = (t: string) => {
+  const [h, m] = t.split(':').map(Number)
+  return h * 60 + m
+}
+const fmtMin = (min: number) =>
+  `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+
+const DAY_START = 7 * 60
+const DAY_END = 23 * 60
+const DAY_SPAN = DAY_END - DAY_START
+const REFRESH_MS = 60_000
+
+const SOURCE_LABEL: Record<BookingSource, string> = { MANUAL: 'Balcão', PUBLIC: 'Online', RENTAL: 'Mensalista' }
+const SOURCE_BLOCK: Record<BookingSource, string> = {
+  MANUAL: 'bg-tone-gray-bg text-tone-gray-fg',
+  PUBLIC: 'bg-tone-sky-bg text-tone-sky-fg',
+  RENTAL: 'bg-tone-indigo-bg text-tone-indigo-fg',
+}
+const SOURCE_DOT: Record<BookingSource, string> = {
+  MANUAL: 'bg-tone-gray-solid',
+  PUBLIC: 'bg-tone-sky-solid',
+  RENTAL: 'bg-tone-indigo-solid',
+}
+
+const isPaid = (b: Booking) => b.payment?.status === 'PAID'
+
+// ── Pequenos blocos ───────────────────────────────────────────────────────────
+
+function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 animate-pulse">
-      <div className="flex items-center gap-4">
-        <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-xl shrink-0" />
-        <div className="flex-1">
-          <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-24 mb-2" />
-          <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-16" />
-        </div>
-      </div>
+    <div className="flex items-center justify-between gap-3 mb-4">
+      <h2 className="text-base font-bold italic text-fg">{children}</h2>
+      {action}
     </div>
   )
 }
 
-function SkeletonRows({ n = 3 }: { n?: number }) {
+function Skeleton({ className }: { className?: string }) {
+  return <div className={cn('bg-surface-hover rounded-lg animate-pulse', className)} />
+}
+
+function Kpi({ label, value, hint, children, loading }: {
+  label: string; value: string; hint?: string; children?: React.ReactNode; loading: boolean
+}) {
+  if (loading) return <Card className="p-4"><Skeleton className="h-16" /></Card>
   return (
-    <div className="flex flex-col gap-2">
-      {Array.from({ length: n }).map((_, i) => (
-        <div key={i} className="h-14 bg-gray-100 dark:bg-gray-800 rounded-lg animate-pulse" />
-      ))}
-    </div>
+    <Card className="p-4">
+      <p className="text-xs text-fg-muted">{label}</p>
+      <p className="text-2xl font-extrabold italic tracking-tight text-fg mt-1">{value}</p>
+      {children}
+      {hint && <p className="text-xs text-fg-muted mt-1">{hint}</p>}
+    </Card>
   )
 }
 
-function isUrgent(b: Booking, today: string): boolean {
-  if (b.date !== today || b.status === 'CANCELLED' || b.status === 'COMPLETED') return false
-  const now = new Date()
-  const [h, m] = b.startTime.split(':').map(Number)
-  const start = new Date()
-  start.setHours(h, m, 0, 0)
-  const diff = start.getTime() - now.getTime()
-  return diff > 0 && diff <= 2 * 60 * 60 * 1000
-}
+// ── Página ────────────────────────────────────────────────────────────────────
 
-function MoMBadge({ current, previous }: { current: number; previous: number }) {
-  if (!previous) return null
-  const pct = Math.round(((current - previous) / previous) * 100)
-  const up = pct >= 0
-  return (
-    <span className={`flex items-center gap-0.5 text-xs font-medium mt-0.5 ${up ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
-      {up ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
-      {up ? '+' : ''}{pct}% vs mês ant.
-    </span>
-  )
-}
+export default function DashboardPage() {
+  const navigate = useNavigate()
+  const isAdmin = useAuthStore((s) => s.user?.role) === 'ADMIN'
 
-function RefreshBar({ loading, lastUpdated }: { loading: boolean; lastUpdated: Date | null }) {
-  return (
-    <div className="flex items-center justify-end gap-2 text-xs text-gray-400 dark:text-gray-500">
-      {lastUpdated && !loading && (
-        <span>Atualizado às {lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
-      )}
-    </div>
-  )
-}
+  const [now, setNow] = useState(() => new Date())
+  const { date: today, minutes: nowMin } = brasilia(now)
 
-function BookingRow({ b, today }: { b: Booking; today: string }) {
-  const urgent = isUrgent(b, today)
-  return (
-    <div className={`flex items-center justify-between p-3 rounded-lg text-sm gap-2 ${
-      urgent
-        ? 'bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700'
-        : 'bg-gray-50 dark:bg-gray-800'
-    }`}>
-      <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          {urgent && <Clock size={12} className="text-amber-500 shrink-0" />}
-          <p className="font-medium text-gray-900 dark:text-gray-100 truncate">{b.customerName}</p>
-        </div>
-        <p className="text-gray-500 dark:text-gray-400 text-xs">{b.court?.name ?? '—'} · {b.startTime}–{b.endTime}</p>
-      </div>
-      <Badge label={BOOKING_STATUS_LABELS[b.status]} status={b.status} />
-    </div>
-  )
-}
-
-// ── Operator dashboard ────────────────────────────────────────────────────────
-
-function OperatorDashboard() {
-  const today = useMemo(() => toInputDate(new Date()), [])
-  const [todayBookings, setTodayBookings] = useState<Booking[]>([])
-  const [activeCourts, setActiveCourts] = useState(0)
-  const [upcomingTournaments, setUpcomingTournaments] = useState(0)
+  const [bookings, setBookings] = useState<Booking[]>([])
+  const [courts, setCourts] = useState<Court[]>([])
+  const [summary, setSummary] = useState<FinancialSummary | null>(null)
+  const [openOrders, setOpenOrders] = useState<BarOrder[]>([])
+  const [overdue, setOverdue] = useState<OverduePayment[]>([])
+  const [pending, setPending] = useState<Booking[]>([])
   const [loading, setLoading] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
-  const load = useCallback(() => {
-    setLoading(true)
-    Promise.all([
-      bookingsApi.listBookings({ date: today }),
-      courtsApi.listCourts({ active: true }),
-      tournamentsApi.listTournaments(),
-    ])
-      .then(([bookings, courts, tournaments]) => {
-        setTodayBookings(bookings)
-        setActiveCourts(courts.length)
-        setUpcomingTournaments(
-          tournaments.filter((t) => t.status === 'OPEN' || t.status === 'IN_PROGRESS').length,
-        )
-        setLastUpdated(new Date())
-      })
-      .catch(() => toast.error('Erro ao carregar dados do dashboard'))
-      .finally(() => setLoading(false))
-  }, [today])
-
-  useEffect(() => { load() }, [load])
-
-  const metrics = [
-    { label: 'Agendamentos Hoje', value: todayBookings.length, icon: CalendarDays, color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20' },
-    { label: 'Quadras Ativas', value: activeCourts, icon: MapPin, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20' },
-    { label: 'Torneios Ativos', value: upcomingTournaments, icon: Trophy, color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20' },
-  ]
-
-  return (
-    <div className="flex flex-col gap-6">
-      <RefreshBar loading={loading} lastUpdated={lastUpdated} />
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {loading
-          ? [0, 1, 2].map((i) => <SkeletonCard key={i} />)
-          : metrics.map((m) => (
-            <Card key={m.label}>
-              <div className="flex items-center gap-3 sm:gap-4">
-                <div className={`${m.bg} ${m.color} rounded-xl p-2 sm:p-3 shrink-0`}>
-                  <m.icon size={20} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">{m.label}</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{m.value}</p>
-                </div>
-              </div>
-            </Card>
-          ))}
-      </div>
-
-      <Card>
-        <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-4">Agendamentos Hoje</h2>
-        {loading ? (
-          <SkeletonRows />
-        ) : todayBookings.length === 0 ? (
-          <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-8">Nenhum agendamento hoje</p>
-        ) : (
-          <div className="flex flex-col gap-2 max-h-80 overflow-y-auto">
-            {todayBookings.map((b) => <BookingRow key={b.id} b={b} today={today} />)}
-          </div>
-        )}
-      </Card>
-    </div>
-  )
-}
-
-// ── Admin dashboard ───────────────────────────────────────────────────────────
-
-function AdminDashboard() {
-  const today = useMemo(() => toInputDate(new Date()), [])
-  const tomorrow = useMemo(() => {
-    const d = new Date()
-    d.setDate(d.getDate() + 1)
-    return toInputDate(d)
-  }, [])
-  const navigate = useNavigate()
-  const { darkMode } = useUIStore()
-
-  const monthStart = useMemo(() => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+  // Relógio interno (a cada 30s) para blocos "ao vivo" e linha do horário atual.
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(id)
   }, [])
 
-  const [prevMonthStart, prevMonthEnd] = useMemo(() => {
-    const s = new Date()
-    s.setDate(1)
-    s.setMonth(s.getMonth() - 1)
-    const e = new Date()
-    e.setDate(0)
-    return [
-      `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, '0')}-01`,
-      toInputDate(e),
-    ]
-  }, [])
-
-  const pendingPaymentsSince = useMemo(() => {
+  const pendingSince = useMemo(() => {
     const d = new Date()
     d.setDate(d.getDate() - 90)
-    return toInputDate(d)
+    return ymdFmt.format(d)
   }, [])
 
-  const [todayBookings, setTodayBookings] = useState<Booking[]>([])
-  const [tomorrowBookings, setTomorrowBookings] = useState<Booking[]>([])
-  const [newBookingsToday, setNewBookingsToday] = useState<Booking[]>([])
-  const [summary, setSummary] = useState<FinancialSummary | null>(null)
-  const [prevSummary, setPrevSummary] = useState<FinancialSummary | null>(null)
-  const [dailyRevenue, setDailyRevenue] = useState<DailyRevenue[]>([])
-  const [activeCourts, setActiveCourts] = useState(0)
-  const [upcomingTournaments, setUpcomingTournaments] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [pendingBookings, setPendingBookings] = useState<Booking[]>([])
-  const [openOrders, setOpenOrders] = useState<BarOrder[]>([])
-  const [topClients, setTopClients] = useState<{ customerName: string; total: number; orderCount: number }[]>([])
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
-  const [overduePayments, setOverduePayments] = useState<OverduePayment[]>([])
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const [
-        bookingsRes, finRes, dailyRes, courtsRes, tournamentsRes,
-        confirmedRes, ordersRes, topRes, prevFinRes, tomorrowRes, overdueRes, newTodayRes,
-      ] = await Promise.allSettled([
-        bookingsApi.listBookings({ date: today }),
-        financialApi.getSummary({ startDate: monthStart }),
-        financialApi.getDailyRevenue({ days: 7 }),
-        courtsApi.listCourts({ active: true }),
-        tournamentsApi.listTournaments(),
-        bookingsApi.listBookings({ status: 'CONFIRMED', startDate: pendingPaymentsSince }),
-        barApi.listOrders('OPEN'),
-        barApi.getTopClients(),
-        financialApi.getSummary({ startDate: prevMonthStart, endDate: prevMonthEnd }),
-        bookingsApi.listBookings({ date: tomorrow }),
-        rentalsApi.getOverduePayments(),
-        // Reservas criadas hoje (independente da data do jogo).
-        bookingsApi.listBookings({ createdDate: today }),
-      ])
-
-      const get = <T,>(r: PromiseSettledResult<T>, fallback: T): T =>
-        r.status === 'fulfilled' ? r.value : fallback
-
-      setTodayBookings(get(bookingsRes, []))
-      setSummary(get(finRes, null))
-      setDailyRevenue(get(dailyRes, []))
-      setActiveCourts(get(courtsRes, []).length)
-      setUpcomingTournaments(
-        get(tournamentsRes, []).filter((t) => t.status === 'OPEN' || t.status === 'IN_PROGRESS').length,
-      )
-      const confirmed = get(confirmedRes, [])
-      setPendingBookings(confirmed.filter((b) => !b.payment || b.payment.status === 'PENDING').slice(0, 5))
-      setOpenOrders(get(ordersRes, []))
-      setTopClients(get(topRes, []) as { customerName: string; total: number; orderCount: number }[])
-      setPrevSummary(get(prevFinRes, null))
-      setTomorrowBookings(get(tomorrowRes, []))
-      setOverduePayments(get(overdueRes, []))
-      // Mensalista não conta: a agenda dele é gerada automaticamente, ninguém agendou.
-      setNewBookingsToday(get(newTodayRes, []).filter((b) => b.status !== 'CANCELLED' && b.source !== 'RENTAL'))
-      setLastUpdated(new Date())
-    } catch {
-      toast.error('Erro ao carregar dados do dashboard')
-    } finally {
-      setLoading(false)
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
+    const day = brasilia(new Date()).date
+    const [bRes, cRes, fRes, oRes, ovRes, pRes] = await Promise.allSettled([
+      bookingsApi.listBookings({ date: day }),
+      courtsApi.listCourts({ active: true }),
+      isAdmin ? financialApi.getSummary({ startDate: day, endDate: day }) : Promise.resolve(null),
+      barApi.listOrders('OPEN'),
+      rentalsApi.getOverduePayments(),
+      bookingsApi.listBookings({ status: 'COMPLETED', startDate: pendingSince }),
+    ])
+    if (bRes.status === 'fulfilled') setBookings(bRes.value)
+    if (cRes.status === 'fulfilled') setCourts(cRes.value)
+    if (fRes.status === 'fulfilled') setSummary(fRes.value)
+    if (oRes.status === 'fulfilled') setOpenOrders(oRes.value)
+    if (ovRes.status === 'fulfilled') setOverdue(ovRes.value)
+    if (pRes.status === 'fulfilled') {
+      setPending(pRes.value.filter((b) => !b.payment || b.payment.status === 'PENDING'))
     }
-  }, [today, tomorrow, monthStart, prevMonthStart, prevMonthEnd, pendingPaymentsSince])
+    setLastUpdated(new Date())
+    setLoading(false)
+  }, [isAdmin, pendingSince])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+    const id = setInterval(() => load(true), REFRESH_MS)
+    return () => clearInterval(id)
+  }, [load])
 
-  const chartColor = '#B80000'
-  const chartGrid  = darkMode ? '#374151' : '#f0f0f0'
-  const chartTick  = darkMode ? '#9ca3af' : '#6b7280'
+  // ── Derivados ──
+  const active = useMemo(
+    () => bookings.filter((b) => b.status !== 'CANCELLED').sort((a, b) => a.startTime.localeCompare(b.startTime)),
+    [bookings],
+  )
+
+  const revenue = summary
+    ? summary.received
+    : active.filter(isPaid).reduce((s, b) => s + Number(b.payment?.amount ?? b.totalPrice), 0)
+  const toReceive = active.filter((b) => !isPaid(b)).reduce((s, b) => s + Number(b.totalPrice), 0)
+
+  const bookedMin = active.reduce((s, b) => {
+    const a = Math.max(toMin(b.startTime), DAY_START)
+    const e = Math.min(toMin(b.endTime), DAY_END)
+    return s + Math.max(0, e - a)
+  }, 0)
+  const occupancy = courts.length ? Math.min(100, Math.round((bookedMin / (courts.length * DAY_SPAN)) * 100)) : 0
+
+  const live = (courtId: string) =>
+    active.find((b) => b.courtId === courtId && toMin(b.startTime) <= nowMin && nowMin < toMin(b.endTime))
+  const nextAfterNow = (courtId: string) =>
+    active.find((b) => b.courtId === courtId && toMin(b.startTime) > nowMin)
+
+  const arriving = active.filter((b) => toMin(b.startTime) > nowMin && b.status === 'CONFIRMED').slice(0, 4)
+
+  const staleOrders = openOrders.filter((o) => now.getTime() - new Date(o.createdAt).getTime() > 60 * 60 * 1000)
+
+  const attention = [
+    ...pending.slice(0, 4).map((b) => ({
+      key: `p-${b.id}`,
+      icon: Wallet,
+      tone: 'bg-tone-amber-bg text-tone-amber-fg',
+      title: `${b.customerName} — pagamento pendente`,
+      sub: `${b.court?.name ?? '—'} · ${formatDate(b.date, 'dd/MM')} ${b.startTime} · ${formatCurrency(Number(b.totalPrice))}`,
+      action: 'Receber',
+      to: '/bookings',
+    })),
+    ...overdue.slice(0, 4).map((p) => ({
+      key: `o-${p.id}`,
+      icon: AlertTriangle,
+      tone: 'bg-tone-red-bg text-tone-red-fg',
+      title: `${p.rental.clientName} — mensalidade em atraso`,
+      sub: `Venceu em ${new Date(p.dueDate).toLocaleDateString('pt-BR')} · ${formatCurrency(Number(p.amount))}`,
+      action: 'Cobrar',
+      to: '/rentals',
+    })),
+    ...staleOrders.slice(0, 4).map((o) => ({
+      key: `c-${o.id}`,
+      icon: ReceiptText,
+      tone: 'bg-tone-sky-bg text-tone-sky-fg',
+      title: `Comanda #${o.number} — ${o.customerName}`,
+      sub: `Aberta há mais de 1h · ${formatCurrency(Number(o.total))}`,
+      action: 'Fechar',
+      to: '/comandas',
+    })),
+  ]
+  const attentionTotal = pending.length + overdue.length + staleOrders.length
+
+  const nowPct = ((nowMin - DAY_START) / DAY_SPAN) * 100
+  const showNow = nowMin >= DAY_START && nowMin <= DAY_END
+  const hours = Array.from({ length: DAY_SPAN / 60 + 1 }, (_, i) => 7 + i)
 
   return (
-    <div className="flex flex-col gap-6">
-      <RefreshBar loading={loading} lastUpdated={lastUpdated} />
-
-      {/* Alerts strip — comandas em aberto */}
-      {!loading && openOrders.length > 0 && (
-        <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl flex-wrap">
-          <div className="flex items-center gap-1.5 shrink-0">
-            <AlertTriangle size={14} className="text-amber-500" />
-            <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">Comandas em aberto:</span>
-          </div>
-          <div className="flex gap-1.5 flex-wrap flex-1 min-w-0">
-            {openOrders.slice(0, 6).map((o) => (
-              <button
-                key={o.id}
-                onClick={() => navigate('/comandas')}
-                className="flex items-center gap-1 px-2 py-0.5 bg-amber-100 dark:bg-amber-900/30 hover:bg-amber-200 dark:hover:bg-amber-800/40 border border-amber-300 dark:border-amber-600 rounded-full text-xs font-medium text-amber-800 dark:text-amber-300 transition-colors whitespace-nowrap"
-              >
-                <ReceiptText size={11} />
-                #{o.number} {o.customerName}
-              </button>
-            ))}
-            {openOrders.length > 6 && (
-              <button
-                onClick={() => navigate('/comandas')}
-                className="px-2 py-0.5 bg-amber-100 dark:bg-amber-900/30 hover:bg-amber-200 dark:hover:bg-amber-800/40 border border-amber-300 dark:border-amber-600 rounded-full text-xs text-amber-700 dark:text-amber-400 transition-colors"
-              >
-                +{openOrders.length - 6} mais
-              </button>
-            )}
-          </div>
+    <Layout title="Hoje">
+      <div className="flex flex-col gap-5">
+        <div className="flex items-center justify-between gap-3 text-xs text-fg-muted">
+          <span className="capitalize">{formatDate(today, "EEEE, dd 'de' MMMM")}</span>
+          {lastUpdated && (
+            <span>Atualizado às {lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TZ })}</span>
+          )}
         </div>
-      )}
 
-      {/* Overdue rental payments */}
-      {!loading && overduePayments.length > 0 && (
-        <div className="flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-xl flex-wrap">
-          <div className="flex items-center gap-1.5 shrink-0">
-            <AlertTriangle size={14} className="text-red-500" />
-            <span className="text-xs font-semibold text-red-700 dark:text-red-400">
-              {overduePayments.length} mensalidade{overduePayments.length > 1 ? 's' : ''} em atraso:
-            </span>
-          </div>
-          <div className="flex gap-1.5 flex-wrap flex-1 min-w-0">
-            {overduePayments.slice(0, 5).map((p) => (
-              <button
-                key={p.id}
-                onClick={() => navigate('/rentals')}
-                className="flex items-center gap-1 px-2 py-0.5 bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-800/40 border border-red-300 dark:border-red-600 rounded-full text-xs font-medium text-red-800 dark:text-red-300 transition-colors whitespace-nowrap"
-              >
-                {p.rental.clientName} — {new Date(p.dueDate).toLocaleDateString('pt-BR')}
-              </button>
-            ))}
-            {overduePayments.length > 5 && (
-              <button
-                onClick={() => navigate('/rentals')}
-                className="px-2 py-0.5 bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-800/40 border border-red-300 dark:border-red-600 rounded-full text-xs text-red-700 dark:text-red-400 transition-colors"
-              >
-                +{overduePayments.length - 5} mais
-              </button>
-            )}
-          </div>
+        {/* KPIs */}
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+          <Kpi loading={loading} label="Receita de hoje" value={formatCurrency(revenue)} hint="Pagamentos recebidos" />
+          <Kpi loading={loading} label="Ocupação" value={`${occupancy}%`}>
+            <div className="h-1.5 rounded-full bg-surface-hover mt-2 overflow-hidden">
+              <div className="h-full rounded-full bg-primary-500" style={{ width: `${occupancy}%` }} />
+            </div>
+          </Kpi>
+          <Kpi
+            loading={loading}
+            label="Reservas"
+            value={String(active.length)}
+            hint={`${active.filter((b) => b.source === 'PUBLIC').length} online · ${active.filter((b) => b.source === 'RENTAL').length} mensalistas`}
+          />
+          <Kpi loading={loading} label="A receber" value={formatCurrency(toReceive)} hint={`${active.filter((b) => !isPaid(b)).length} em aberto`} />
         </div>
-      )}
 
-      {/* Metric cards */}
-      <div className="grid grid-cols-2 xl:grid-cols-5 gap-4">
-        {loading ? (
-          [0, 1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)
-        ) : (
-          <>
-            <Card>
-              <div className="flex items-center gap-3 sm:gap-4">
-                <div className="bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 rounded-xl p-2 sm:p-3 shrink-0">
-                  <CalendarDays size={20} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Agendamentos Hoje</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{todayBookings.length}</p>
-                </div>
+        {/* Quadras agora */}
+        <section>
+          <SectionTitle>Quadras agora</SectionTitle>
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-32" />)}
+            </div>
+          ) : courts.length === 0 ? (
+            <Card><p className="text-sm text-fg-muted text-center py-4">Nenhuma quadra ativa</p></Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {courts.map((c) => {
+                const b = live(c.id)
+                const next = nextAfterNow(c.id)
+                if (b) {
+                  const start = toMin(b.startTime)
+                  const end = toMin(b.endTime)
+                  const pct = Math.min(100, Math.max(0, ((nowMin - start) / (end - start)) * 100))
+                  return (
+                    <Card key={c.id} className="p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold italic text-fg truncate">{c.name}</p>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold italic text-primary-500">
+                          <span className="w-2 h-2 rounded-full bg-primary-500 animate-pulse" /> Em jogo
+                        </span>
+                      </div>
+                      <p className="text-sm text-fg mt-2 truncate">{b.customerName}</p>
+                      <p className="text-xs text-fg-muted">{b.startTime}–{b.endTime} · {SOURCE_LABEL[b.source]}</p>
+                      <div className="h-1.5 rounded-full bg-surface-hover mt-3 overflow-hidden">
+                        <div className="h-full rounded-full bg-primary-500" style={{ width: `${pct}%` }} />
+                      </div>
+                      <p className="text-xs text-fg-muted mt-1.5">termina em {end - nowMin} min</p>
+                    </Card>
+                  )
+                }
+                const freeFrom = Math.max(nowMin, DAY_START)
+                const slotStart = Math.ceil(freeFrom / 30) * 30
+                return (
+                  <Card key={c.id} className="p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-bold italic text-fg truncate">{c.name}</p>
+                      <Badge label="Livre" variant="green" />
+                    </div>
+                    <p className="text-sm text-fg mt-2">
+                      {next ? `Livre até ${next.startTime}` : 'Livre o resto do dia'}
+                    </p>
+                    <p className="text-xs text-fg-muted">{c.type}</p>
+                    {slotStart < DAY_END && (!next || slotStart < toMin(next.startTime)) && (
+                      <Button size="sm" className="mt-3" onClick={() => navigate('/bookings')}>
+                        Reservar {fmtMin(slotStart)}
+                      </Button>
+                    )}
+                  </Card>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Linha do dia */}
+        <Card>
+          <SectionTitle
+            action={
+              <div className="flex items-center gap-3 text-xs text-fg-muted">
+                {(Object.keys(SOURCE_LABEL) as BookingSource[]).map((s) => (
+                  <span key={s} className="inline-flex items-center gap-1.5">
+                    <span className={cn('w-2.5 h-2.5 rounded-sm', SOURCE_DOT[s])} /> {SOURCE_LABEL[s]}
+                  </span>
+                ))}
               </div>
-            </Card>
-
-            <Card>
-              <button type="button" onClick={() => navigate('/bookings')} className="flex items-center gap-3 sm:gap-4 w-full text-left">
-                <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-xl p-2 sm:p-3 shrink-0">
-                  <CalendarPlus size={20} />
+            }
+          >
+            Linha do dia
+          </SectionTitle>
+          {loading ? (
+            <Skeleton className="h-40" />
+          ) : courts.length === 0 ? (
+            <p className="text-sm text-fg-muted text-center py-6">Sem quadras para exibir</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <div className="min-w-[760px]">
+                <div className="flex">
+                  <div className="w-28 shrink-0" />
+                  <div className="relative flex-1 h-5">
+                    {hours.map((h) => (
+                      <span
+                        key={h}
+                        className="absolute text-[11px] text-fg-muted -translate-x-1/2"
+                        style={{ left: `${((h * 60 - DAY_START) / DAY_SPAN) * 100}%` }}
+                      >
+                        {String(h).padStart(2, '0')}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-tight">Novos agendamentos hoje</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{newBookingsToday.length}</p>
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
-                    {newBookingsToday.filter((b) => b.source === 'PUBLIC').length} online · {newBookingsToday.filter((b) => b.source !== 'PUBLIC').length} manual
-                  </p>
-                </div>
-              </button>
-            </Card>
-
-            <Card>
-              <div className="flex items-center gap-3 sm:gap-4">
-                <div className="bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 rounded-xl p-2 sm:p-3 shrink-0">
-                  <DollarSign size={20} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Receita do Mês</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{formatCurrency(summary?.received ?? 0)}</p>
-                  {summary && prevSummary && (
-                    <MoMBadge current={summary.received} previous={prevSummary.received} />
+                <div className="relative">
+                  {courts.map((c) => (
+                    <div key={c.id} className="flex items-center border-t border-border">
+                      <div className="w-28 shrink-0 pr-2 text-sm font-semibold italic text-fg truncate">{c.name}</div>
+                      <div className="relative flex-1 h-12">
+                        {hours.map((h) => (
+                          <span
+                            key={h}
+                            className="absolute top-0 bottom-0 border-l border-border"
+                            style={{ left: `${((h * 60 - DAY_START) / DAY_SPAN) * 100}%` }}
+                          />
+                        ))}
+                        {active.filter((b) => b.courtId === c.id).map((b) => {
+                          const s = Math.max(toMin(b.startTime), DAY_START)
+                          const e = Math.min(toMin(b.endTime), DAY_END)
+                          if (e <= s) return null
+                          return (
+                            <button
+                              key={b.id}
+                              type="button"
+                              onClick={() => navigate('/bookings')}
+                              title={`${b.customerName} · ${b.startTime}–${b.endTime} · ${SOURCE_LABEL[b.source]}`}
+                              className={cn(
+                                'absolute top-1.5 bottom-1.5 rounded-lg px-2 text-left overflow-hidden transition-colors hover:brightness-95',
+                                SOURCE_BLOCK[b.source],
+                              )}
+                              style={{
+                                left: `${((s - DAY_START) / DAY_SPAN) * 100}%`,
+                                width: `${((e - s) / DAY_SPAN) * 100}%`,
+                              }}
+                            >
+                              <span className="block text-[11px] font-semibold truncate">{b.customerName}</span>
+                              <span className="block text-[10px] opacity-80 truncate">{b.startTime}–{b.endTime}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  {showNow && (
+                    <div className="absolute top-0 bottom-0 left-28 right-0 pointer-events-none">
+                      <div className="absolute top-0 bottom-0 w-0.5 bg-primary-500" style={{ left: `${nowPct}%` }}>
+                        <span className="absolute -top-1 -left-[3px] w-2 h-2 rounded-full bg-primary-500" />
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>
-            </Card>
-
-            <Card>
-              <div className="flex items-center gap-3 sm:gap-4">
-                <div className="bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 rounded-xl p-2 sm:p-3 shrink-0">
-                  <MapPin size={20} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Quadras Ativas</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{activeCourts}</p>
-                </div>
-              </div>
-            </Card>
-
-            <Card>
-              <div className="flex items-center gap-3 sm:gap-4">
-                <div className="bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 rounded-xl p-2 sm:p-3 shrink-0">
-                  <Trophy size={20} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Torneios Ativos</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{upcomingTournaments}</p>
-                </div>
-              </div>
-            </Card>
-          </>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* Revenue chart */}
-        <Card>
-          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-4">Receita — Últimos 7 dias</h2>
-          {loading ? (
-            <div className="h-[200px] bg-gray-100 dark:bg-gray-800 rounded-lg animate-pulse" />
-          ) : dailyRevenue.length === 0 ? (
-            <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-16">Sem dados de receita</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={dailyRevenue}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGrid} />
-                <XAxis dataKey="date" tickFormatter={(d) => formatDate(d, 'dd/MM')} tick={{ fontSize: 11, fill: chartTick }} />
-                <YAxis tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11, fill: chartTick }} width={55} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: darkMode ? '#1f2937' : '#fff',
-                    border: `1px solid ${darkMode ? '#374151' : '#e5e7eb'}`,
-                    borderRadius: 8,
-                    color: darkMode ? '#f3f4f6' : '#111827',
-                  }}
-                  formatter={(v) => [formatCurrency(Number(v)), 'Receita']}
-                  labelFormatter={(l) => formatDate(l as string)}
-                />
-                <Bar dataKey="revenue" fill={chartColor} radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </Card>
-
-        {/* Today's bookings */}
-        <Card>
-          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-4">Agendamentos Hoje</h2>
-          {loading ? (
-            <SkeletonRows />
-          ) : todayBookings.length === 0 ? (
-            <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-8">Nenhum agendamento hoje</p>
-          ) : (
-            <div className="flex flex-col gap-2 max-h-52 overflow-y-auto">
-              {todayBookings.map((b) => <BookingRow key={b.id} b={b} today={today} />)}
             </div>
           )}
         </Card>
-      </div>
 
-      {/* Tomorrow's bookings */}
-      {(loading || tomorrowBookings.length > 0) && (
-        <Card>
-          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-4">
-            Agendamentos Amanhã
-            {!loading && (
-              <span className="ml-2 px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 text-xs font-medium rounded-full">
-                {tomorrowBookings.length}
-              </span>
-            )}
-          </h2>
-          {loading ? (
-            <SkeletonRows n={2} />
-          ) : (
-            <div className="flex flex-col gap-2 max-h-52 overflow-y-auto">
-              {tomorrowBookings.map((b) => (
-                <div key={b.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-sm gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium text-gray-900 dark:text-gray-100 truncate">{b.customerName}</p>
-                    <p className="text-gray-500 dark:text-gray-400 text-xs">{b.court?.name ?? '—'} · {b.startTime}–{b.endTime}</p>
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          {/* Precisa de você */}
+          <Card>
+            <SectionTitle
+              action={!loading && attentionTotal > 0 ? <Badge label={String(attentionTotal)} variant="red" /> : undefined}
+            >
+              Precisa de você
+            </SectionTitle>
+            {loading ? (
+              <div className="flex flex-col gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14" />)}</div>
+            ) : attention.length === 0 ? (
+              <p className="text-sm text-fg-muted text-center py-6">Tudo em dia por aqui.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {attention.map((a) => (
+                  <div key={a.key} className="flex items-center gap-3 p-3 rounded-[10px] bg-surface-hover">
+                    <span className={cn('w-8 h-8 rounded-lg flex items-center justify-center shrink-0', a.tone)}>
+                      <a.icon size={16} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-fg truncate">{a.title}</p>
+                      <p className="text-xs text-fg-muted truncate">{a.sub}</p>
+                    </div>
+                    <Button size="sm" variant="secondary" onClick={() => navigate(a.to)}>{a.action}</Button>
                   </div>
-                  <Badge label={BOOKING_STATUS_LABELS[b.status]} status={b.status} />
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      )}
-
-      {/* Top clients */}
-      {!loading && topClients.length > 0 && (
-        <Card>
-          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-4 flex items-center gap-2">
-            <Crown size={16} className="text-orange-500" /> Top Clientes — Consumo no Bar
-          </h2>
-          <div className="flex flex-col gap-1">
-            {topClients.slice(0, 8).map((c, i) => (
-              <div key={c.customerName} className="flex items-center gap-3 py-2 border-b border-gray-50 dark:border-gray-700/50 last:border-0">
-                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                  i === 0 ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400'
-                  : i === 1 ? 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
-                  : i === 2 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400'
-                  : 'bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500'
-                }`}>
-                  {i + 1}
-                </span>
-                <p className="flex-1 text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{c.customerName}</p>
-                <p className="text-xs text-gray-400 dark:text-gray-500 shrink-0">{c.orderCount} comanda{c.orderCount !== 1 ? 's' : ''}</p>
-                <p className="text-sm font-semibold text-green-700 dark:text-green-400 shrink-0">{formatCurrency(c.total)}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {/* Pending payments */}
-      <Card>
-        <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-4">Pendentes de Pagamento</h2>
-        {loading ? (
-          <SkeletonRows n={2} />
-        ) : pendingBookings.length === 0 ? (
-          <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-4">Nenhum pagamento pendente</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-gray-500 dark:text-gray-400 uppercase">
-                  <th className="pb-2 pr-4 whitespace-nowrap">Cliente</th>
-                  <th className="pb-2 pr-4 whitespace-nowrap">Quadra</th>
-                  <th className="pb-2 pr-4 whitespace-nowrap hidden sm:table-cell">Data</th>
-                  <th className="pb-2 pr-4 whitespace-nowrap hidden sm:table-cell">Horário</th>
-                  <th className="pb-2 whitespace-nowrap">Valor</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                {pendingBookings.map((b) => (
-                  <tr key={b.id}>
-                    <td className="py-2 pr-4 font-medium text-gray-900 dark:text-gray-100">{b.customerName}</td>
-                    <td className="py-2 pr-4 text-gray-600 dark:text-gray-400">{b.court?.name ?? '—'}</td>
-                    <td className="py-2 pr-4 text-gray-600 dark:text-gray-400 hidden sm:table-cell">{formatDate(b.date)}</td>
-                    <td className="py-2 pr-4 text-gray-600 dark:text-gray-400 hidden sm:table-cell">{b.startTime}–{b.endTime}</td>
-                    <td className="py-2 font-medium text-gray-900 dark:text-gray-100">{formatCurrency(Number(b.totalPrice))}</td>
-                  </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+                {attentionTotal > attention.length && (
+                  <p className="text-xs text-fg-muted text-center pt-1">+{attentionTotal - attention.length} outros itens</p>
+                )}
+              </div>
+            )}
+          </Card>
+
+          {/* Chegando */}
+          <Card>
+            <SectionTitle
+              action={
+                <button
+                  type="button"
+                  onClick={() => navigate('/bookings')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold italic text-primary-500 hover:underline"
+                >
+                  Abrir agenda <ArrowRight size={12} />
+                </button>
+              }
+            >
+              Chegando
+            </SectionTitle>
+            {loading ? (
+              <div className="flex flex-col gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14" />)}</div>
+            ) : arriving.length === 0 ? (
+              <p className="text-sm text-fg-muted text-center py-6">Nenhuma reserva chegando hoje.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {arriving.map((b) => {
+                  const diff = toMin(b.startTime) - nowMin
+                  return (
+                    <div key={b.id} className="flex items-center gap-3 p-3 rounded-[10px] bg-surface-hover">
+                      <span className="w-12 shrink-0 text-center">
+                        <span className="block text-sm font-extrabold italic text-fg">{b.startTime}</span>
+                        <span className="block text-[10px] text-fg-muted">
+                          {diff < 60 ? `em ${diff} min` : `em ${Math.floor(diff / 60)}h${String(diff % 60).padStart(2, '0')}`}
+                        </span>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-fg truncate">{b.customerName}</p>
+                        <p className="text-xs text-fg-muted truncate">
+                          {b.court?.name ?? '—'} · {SOURCE_LABEL[b.source]}
+                        </p>
+                      </div>
+                      {isPaid(b)
+                        ? <Badge label="Pago" status="PAID" />
+                        : <Badge label="A receber" status="PENDING" />}
+                      <Button size="sm" variant="secondary" onClick={() => navigate('/bookings')}>
+                        <Clock size={14} /> Ver
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {!loading && active.length === 0 && (
+          <p className="text-xs text-fg-muted flex items-center gap-1.5 justify-center">
+            <CalendarClock size={14} /> Nenhuma reserva para hoje ainda.
+          </p>
         )}
-      </Card>
-    </div>
-  )
-}
-
-// ── Main export ───────────────────────────────────────────────────────────────
-
-export default function DashboardPage() {
-  const { user } = useAuthStore()
-  const isAdmin = user?.role === 'ADMIN'
-
-  return (
-    <Layout title="Dashboard">
-      {isAdmin ? <AdminDashboard /> : <OperatorDashboard />}
+      </div>
     </Layout>
   )
 }

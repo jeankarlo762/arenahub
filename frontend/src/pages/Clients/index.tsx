@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Plus, Search, Pencil, Trash2, Users, ArrowUp, ArrowDown, RotateCcw } from 'lucide-react'
+import { Plus, Search, Users, ArrowUp, ArrowDown, RotateCcw, Download } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -15,7 +15,43 @@ import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import type { Client } from '../../types/client'
 import * as clientsApi from '../../api/clients.api'
+import type { Rental } from '../../types/rental'
+import * as rentalsApi from '../../api/rentals.api'
+import { downloadCsv } from '../../utils/csv'
 import { ClientDetailModal } from './ClientDetailModal'
+import { ClientProfile } from './ClientProfile'
+
+type ClientFilter = 'all' | 'frequent' | 'rental' | 'inactive'
+const CLIENT_FILTERS: { value: ClientFilter; label: string }[] = [
+  { value: 'all', label: 'Todos' },
+  { value: 'frequent', label: 'Frequentes' },
+  { value: 'rental', label: 'Mensalistas' },
+  { value: 'inactive', label: 'Inativos' },
+]
+
+function digitsOnly(v?: string | null): string { return (v ?? '').replace(/\D/g, '') }
+
+function isRentalClient(c: Client, rentals: Rental[]): boolean {
+  const name = `${c.firstName} ${c.lastName}`.trim().toLowerCase()
+  const phone = digitsOnly(c.phone)
+  return rentals.some((r) =>
+    r.clientId === c.id ||
+    (phone.length >= 8 && digitsOnly(r.clientPhone).endsWith(phone.slice(-8))) ||
+    r.clientName.trim().toLowerCase() === name,
+  )
+}
+
+function useIsDesktop(): boolean {
+  const query = '(min-width: 1024px)'
+  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const onChange = () => setMatches(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return matches
+}
 
 type SortField = 'nome' | 'totalSpent' | 'totalBookings' | 'totalOrders'
 const SORT_OPTIONS: { value: SortField; label: string }[] = [
@@ -28,13 +64,13 @@ const DEFAULT_SORT_FIELD: SortField = 'nome'
 const DEFAULT_SORT_DIR: 'asc' | 'desc' = 'asc'
 
 const AVATAR_COLORS = [
-  'bg-orange-100 text-orange-700',
-  'bg-sky-100 text-sky-700',
-  'bg-emerald-100 text-emerald-700',
-  'bg-violet-100 text-violet-700',
-  'bg-rose-100 text-rose-700',
-  'bg-amber-100 text-amber-700',
-  'bg-teal-100 text-teal-700',
+  'bg-primary-soft text-primary-soft-fg',
+  'bg-tone-sky-bg text-tone-sky-fg',
+  'bg-tone-green-bg text-tone-green-fg',
+  'bg-tone-indigo-bg text-tone-indigo-fg',
+  'bg-tone-red-bg text-tone-red-fg',
+  'bg-tone-amber-bg text-tone-amber-fg',
+  'bg-tone-gray-bg text-tone-gray-fg',
 ]
 
 function avatarColor(name: string): string {
@@ -64,6 +100,10 @@ export default function ClientsPage() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [sortField, setSortField] = useState<SortField>(DEFAULT_SORT_FIELD)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>(DEFAULT_SORT_DIR)
+  const [clientFilter, setClientFilter] = useState<ClientFilter>('all')
+  const [profileId, setProfileId] = useState<string | null>(null)
+  const [rentals, setRentals] = useState<Rental[]>([])
+  const isDesktop = useIsDesktop()
   const filtersActive = sortField !== DEFAULT_SORT_FIELD || sortDir !== DEFAULT_SORT_DIR
 
   const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({ resolver: zodResolver(schema) })
@@ -81,6 +121,7 @@ export default function ClientsPage() {
   }, [debouncedSearch])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => { rentalsApi.listRentals({ active: true }).then(setRentals).catch(() => {}) }, [])
 
   function openCreate() { setSelected(null); reset({ firstName: '', lastName: '', phone: '' }); setFormOpen(true) }
   function openEdit(c: Client) { setSelected(c); reset({ firstName: c.firstName, lastName: c.lastName, phone: c.phone ?? '' }); setFormOpen(true) }
@@ -128,6 +169,7 @@ export default function ClientsPage() {
     try {
       await clientsApi.deleteClient(selected.id)
       toast.success('Cliente removido')
+      if (profileId === selected.id) setProfileId(null)
       setDeleteOpen(false)
       load()
     } catch (err: unknown) {
@@ -137,107 +179,152 @@ export default function ClientsPage() {
     finally { setDeleting(false) }
   }
 
+  const visibleClients = useMemo(() => sortedClients.filter((c) => {
+    if (clientFilter === 'frequent') return (c.totalBookings ?? 0) >= 5
+    if (clientFilter === 'rental') return isRentalClient(c, rentals)
+    if (clientFilter === 'inactive') return (c.totalBookings ?? 0) === 0 && (c.totalOrders ?? 0) === 0
+    return true
+  }), [sortedClients, clientFilter, rentals])
+
+  const profileClient = profileId ? clients.find((c) => c.id === profileId) ?? null : null
+
+  function selectClient(c: Client) {
+    if (isDesktop) setProfileId(c.id)
+    else openDetail(c)
+  }
+
+  function exportCsv() {
+    downloadCsv(
+      [
+        ['Nome', 'Sobrenome', 'Telefone', 'Agendamentos', 'Comandas', 'Total gasto'],
+        ...visibleClients.map((c) => [c.firstName, c.lastName, c.phone ?? '', c.totalBookings ?? 0, c.totalOrders ?? 0, (c.totalSpent ?? 0).toFixed(2)]),
+      ],
+      'clientes.csv',
+    )
+  }
+
   return (
     <Layout title="Clientes">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         <div className="flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-48">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
             <input
               type="text"
               placeholder="Buscar por nome ou telefone..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+              className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted"
             />
           </div>
-          <Button onClick={openCreate}><Plus size={16} /> Novo Cliente</Button>
+          <Button variant="secondary" onClick={exportCsv} disabled={visibleClients.length === 0}><Download size={15} /> Exportar CSV</Button>
+          <Button onClick={openCreate}><Plus size={16} /> Novo cliente</Button>
         </div>
 
-        {!loading && clients.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <Select
-              options={SORT_OPTIONS}
-              value={sortField}
-              onChange={(e) => setSortField(e.target.value as SortField)}
-              className="w-auto min-w-40"
-            />
+        <div className="flex items-center gap-2 flex-wrap">
+          {CLIENT_FILTERS.map((f) => (
             <button
-              type="button"
-              onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
-              title={sortDir === 'asc' ? 'Crescente' : 'Decrescente'}
-              className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-orange-500 transition-colors"
+              key={f.value}
+              onClick={() => setClientFilter(f.value)}
+              className={`px-3.5 h-8 rounded-full text-xs font-semibold italic transition-colors ${
+                clientFilter === f.value ? 'bg-fg text-background' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
+              }`}
             >
-              {sortDir === 'asc' ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+              {f.label}
             </button>
-            {filtersActive && (
+          ))}
+          {!loading && clients.length > 0 && (
+            <div className="flex items-center gap-2 ml-auto">
+              <Select
+                options={SORT_OPTIONS}
+                value={sortField}
+                onChange={(e) => setSortField(e.target.value as SortField)}
+                className="w-auto min-w-40"
+              />
               <button
                 type="button"
-                onClick={clearFilters}
-                className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+                title={sortDir === 'asc' ? 'Crescente' : 'Decrescente'}
+                className="p-2 rounded-lg border border-border text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors"
               >
-                <RotateCcw size={13} /> Limpar filtros
+                {sortDir === 'asc' ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
               </button>
-            )}
-          </div>
-        )}
+              {filtersActive && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="flex items-center gap-1.5 text-xs font-semibold italic text-fg-muted hover:text-tone-red-fg transition-colors"
+                >
+                  <RotateCcw size={13} /> Limpar
+                </button>
+              )}
+            </div>
+          )}
+        </div>
 
         {loading ? (
           <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
         ) : clients.length === 0 ? (
-          <EmptyState icon={<Users size={48} />} title="Nenhum cliente cadastrado" description="Adicione clientes para gerenciá-los aqui" action={{ label: 'Novo Cliente', onClick: openCreate }} />
+          <EmptyState icon={<Users size={48} />} title="Nenhum cliente cadastrado" description="Adicione clientes para gerenciá-los aqui" action={{ label: 'Novo cliente', onClick: openCreate }} />
         ) : (
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 overflow-hidden">
-            {sortedClients.map((c) => (
-              <div key={c.id} className="flex items-center gap-4 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors group">
-                {/* Clicking the row (not actions) opens detail */}
-                <button
-                  className="flex items-center gap-4 flex-1 min-w-0 text-left"
-                  onClick={() => openDetail(c)}
-                >
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${avatarColor(c.firstName + c.lastName)}`}>
-                    <span className="text-sm font-bold">{c.firstName[0]}{c.lastName[0]}</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{c.firstName} {c.lastName}</p>
-                    {c.phone && <p className="text-xs text-gray-400 dark:text-gray-500">{c.phone}</p>}
-                  </div>
-                  <div className="hidden sm:flex items-center gap-4 shrink-0 text-xs text-gray-500 dark:text-gray-400 px-2">
-                    <span className="text-right w-20">
-                      <span className="block font-semibold text-green-600 dark:text-green-400">{formatCurrency(c.totalSpent ?? 0)}</span>
-                      <span className="block">Total gasto</span>
-                    </span>
-                    <span className="text-right w-16">
-                      <span className="block font-semibold text-gray-900 dark:text-gray-100">{c.totalBookings ?? 0}</span>
-                      <span className="block">Agendamentos</span>
-                    </span>
-                    <span className="text-right w-16">
-                      <span className="block font-semibold text-gray-900 dark:text-gray-100">{c.totalOrders ?? 0}</span>
-                      <span className="block">Comandas</span>
-                    </span>
-                  </div>
-                </button>
-                <div className="flex gap-2 shrink-0">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); openEdit(c) }}
-                    className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setSelected(c); setDeleteOpen(true) }}
-                    className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+            <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="min-w-full">
+                  <thead className="bg-surface-hover">
+                    <tr>
+                      {['Cliente', 'Telefone', 'Reservas', 'Comandas', 'Total gasto'].map((h, i) => (
+                        <th key={h} className={`px-4 py-3 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em] ${i >= 2 ? 'text-right' : 'text-left'}`}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-divider">
+                    {visibleClients.length === 0 ? (
+                      <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-fg-muted">Nenhum cliente neste filtro</td></tr>
+                    ) : visibleClients.map((c) => (
+                      <tr
+                        key={c.id}
+                        onClick={() => selectClient(c)}
+                        className={`cursor-pointer transition-colors ${profileId === c.id ? 'bg-primary-soft' : 'hover:bg-surface-hover'}`}
+                      >
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${avatarColor(c.firstName + c.lastName)}`}>
+                              <span className="text-xs font-extrabold italic">{c.firstName[0]}{c.lastName[0]}</span>
+                            </div>
+                            <span className="text-sm font-semibold text-fg">{c.firstName} {c.lastName}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-sm text-fg-muted whitespace-nowrap">{c.phone || '—'}</td>
+                        <td className="px-4 py-3 text-sm text-fg text-right">{c.totalBookings ?? 0}</td>
+                        <td className="px-4 py-3 text-sm text-fg text-right">{c.totalOrders ?? 0}</td>
+                        <td className="px-4 py-3 text-sm font-bold italic text-fg text-right whitespace-nowrap">{formatCurrency(c.totalSpent ?? 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
-          </div>
-        )}
+              <p className="text-xs text-fg-muted text-right px-4 py-2 border-t border-border">
+                {visibleClients.length} cliente{visibleClients.length !== 1 ? 's' : ''}
+              </p>
+            </div>
 
-        {!loading && clients.length > 0 && (
-          <p className="text-xs text-gray-400 dark:text-gray-500 text-right">{clients.length} cliente{clients.length !== 1 ? 's' : ''}</p>
+            <aside className="hidden lg:block lg:sticky lg:top-24 bg-surface rounded-xl border border-border shadow-card p-5">
+              {profileClient ? (
+                <ClientProfile
+                  key={profileClient.id}
+                  client={profileClient}
+                  onEdit={() => openEdit(profileClient)}
+                  onDelete={() => { setSelected(profileClient); setDeleteOpen(true) }}
+                />
+              ) : (
+                <div className="text-center py-10 text-fg-muted">
+                  <Users size={36} className="mx-auto mb-2 opacity-40" />
+                  <p className="text-sm">Selecione um cliente para ver o perfil</p>
+                </div>
+              )}
+            </aside>
+          </div>
         )}
       </div>
 

@@ -38,23 +38,23 @@ export function CourtDeleteConfirmModal({ open, onClose, onConfirm, court, loadi
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex items-start gap-2 p-3 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-xl">
-          <Info size={16} className="text-blue-500 shrink-0 mt-0.5" />
-          <p className="text-xs text-blue-700 dark:text-blue-400">
+        <div className="flex items-start gap-2 p-3 bg-tone-sky-bg border border-border rounded-xl">
+          <Info size={16} className="text-tone-sky-fg shrink-0 mt-0.5" />
+          <p className="text-xs text-tone-sky-fg">
             <strong>"{court.name}"</strong> vai sumir de todas as telas e do link público, inclusive se já tiver
             agendamentos, locações ou torneios — nada disso é apagado, continua registrado normalmente nos
             relatórios e no histórico do cliente.
           </p>
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-gray-500 dark:text-gray-400">
+          <label className="text-xs text-fg-muted">
             Digite <strong>{court.name}</strong> para confirmar
           </label>
           <input
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             placeholder={court.name}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:border-red-400 focus:ring-1 focus:ring-red-200 outline-none"
+            className="w-full rounded-lg border border-border bg-surface text-fg px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none"
           />
         </div>
       </div>

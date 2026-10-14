@@ -272,7 +272,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
         {/* Quadras — uma locação independente por quadra marcada */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            <p className="text-sm font-medium text-fg">
               {isEdit ? 'Quadra *' : 'Quadras *'}
             </p>
             {!isEdit && selectableCourts.length > 1 && (
@@ -283,7 +283,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                   setSelectedCourtIds(all)
                   setValue('courtIds', all, { shouldValidate: true })
                 }}
-                className="text-xs font-semibold text-orange-600 hover:text-orange-700"
+                className="text-xs font-semibold text-primary-soft-fg hover:text-primary-soft-fg"
               >
                 {selectedCourtIds.length === selectableCourts.length ? 'Limpar' : 'Todas as quadras'}
               </button>
@@ -302,7 +302,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                     selected
                       ? 'border-orange-500 bg-orange-500 text-white'
-                      : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-orange-400'
+                      : 'border-border text-fg hover:border-orange-400'
                   }`}
                 >
                   {c.active ? c.name : `${c.name} (inativa)`}
@@ -312,11 +312,11 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
           </div>
 
           {!isEdit && (
-            <p className="text-xs text-gray-400 dark:text-gray-500">
+            <p className="text-xs text-fg-muted">
               Cada quadra marcada vira um mensalista próprio, com os mesmos dias e horários.
             </p>
           )}
-          {errors.courtIds && <p className="text-xs text-red-500">{errors.courtIds.message}</p>}
+          {errors.courtIds && <p className="text-xs text-tone-red-fg">{errors.courtIds.message}</p>}
         </div>
 
         {/* Cliente + Telefone */}
@@ -349,7 +349,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
         {/* Dias da semana — apenas para planos mensais, após plano selecionado */}
         {showWeekdays && (
           <div>
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Dias da semana *</p>
+            <p className="text-sm font-medium text-fg mb-1.5">Dias da semana *</p>
             <div className="flex gap-2 flex-wrap">
               {WEEKDAY_LABELS.map((label, i) => {
                 const isAvailable = availableDays.has(i)
@@ -363,10 +363,10 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                     title={!isAvailable ? 'Sem funcionamento nesta quadra' : undefined}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                       !isAvailable
-                        ? 'bg-gray-50 dark:bg-gray-800 text-gray-300 dark:text-gray-600 border-gray-100 dark:border-gray-800 cursor-not-allowed'
+                        ? 'bg-surface-hover text-fg-muted border-border cursor-not-allowed'
                         : isSelected
                         ? 'bg-orange-500 text-white border-orange-500'
-                        : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-600 hover:border-orange-300'
+                        : 'bg-surface text-fg border-border hover:border-orange-300'
                     }`}
                   >
                     {label}
@@ -375,7 +375,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
               })}
             </div>
             {errors.weekdays && (
-              <p className="text-xs text-red-500 dark:text-red-400 mt-1">{errors.weekdays.message}</p>
+              <p className="text-xs text-tone-red-fg mt-1">{errors.weekdays.message}</p>
             )}
           </div>
         )}
@@ -383,22 +383,22 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
         {/* Horários e Valores */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Horários e Valores *</p>
+            <p className="text-sm font-medium text-fg">Horários e Valores *</p>
             <button
               type="button"
               onClick={() => append({ startTime: '', endTime: '', price: 0 })}
-              className="flex items-center gap-1 text-xs text-orange-500 hover:text-orange-600 font-medium"
+              className="flex items-center gap-1 text-xs text-orange-500 hover:text-primary-soft-fg font-medium"
             >
               <Plus size={13} /> Adicionar horário
             </button>
           </div>
 
-          <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 flex flex-col gap-2">
+          <div className="bg-surface-hover rounded-xl p-3 flex flex-col gap-2">
             <div className="grid grid-cols-[1fr_auto_1fr_1fr_auto] gap-2 items-center px-1">
-              <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Início</span>
-              <span className="text-xs text-gray-400 dark:text-gray-500 w-4 text-center">–</span>
-              <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Fim</span>
-              <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Valor (R$)</span>
+              <span className="text-xs font-semibold text-fg-muted">Início</span>
+              <span className="text-xs text-fg-muted w-4 text-center">–</span>
+              <span className="text-xs font-semibold text-fg-muted">Fim</span>
+              <span className="text-xs font-semibold text-fg-muted">Valor (R$)</span>
               <span className="w-6" />
             </div>
 
@@ -408,36 +408,36 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                   <input
                     type="time"
                     {...register(`slots.${i}.startTime`)}
-                    className="px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 bg-white dark:bg-gray-800 dark:text-gray-100"
+                    className="px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
                   />
-                  <span className="text-gray-400 dark:text-gray-500 text-sm text-center">–</span>
+                  <span className="text-fg-muted text-sm text-center">–</span>
                   <input
                     type="time"
                     {...register(`slots.${i}.endTime`)}
-                    className="px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 bg-white dark:bg-gray-800 dark:text-gray-100"
+                    className="px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
                   />
                   <div className="relative">
-                    <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 text-xs pointer-events-none">R$</span>
+                    <span className="absolute left-2 top-1/2 -translate-y-1/2 text-fg-muted text-xs pointer-events-none">R$</span>
                     <input
                       type="number"
                       min={0}
                       step={0.01}
                       placeholder="0,00"
                       {...register(`slots.${i}.price`)}
-                      className="w-full pl-7 pr-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg outline-none focus:border-orange-400 bg-white dark:bg-gray-800 dark:text-gray-100"
+                      className="w-full pl-7 pr-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={() => remove(i)}
                     disabled={fields.length === 1}
-                    className="p-1.5 text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="p-1.5 text-fg-muted hover:text-tone-red-fg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                   >
                     <Trash2 size={14} />
                   </button>
                 </div>
                 {(errors.slots?.[i]?.startTime?.message || errors.slots?.[i]?.endTime?.message) && (
-                  <p className="text-xs text-red-500 dark:text-red-400 pl-1">
+                  <p className="text-xs text-tone-red-fg pl-1">
                     {errors.slots?.[i]?.endTime?.message ?? errors.slots?.[i]?.startTime?.message}
                   </p>
                 )}
@@ -445,7 +445,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
             ))}
           </div>
           {errors.slots?.root?.message && (
-            <p className="text-xs text-red-500 dark:text-red-400 mt-1">{errors.slots.root.message}</p>
+            <p className="text-xs text-tone-red-fg mt-1">{errors.slots.root.message}</p>
           )}
         </div>
 
@@ -461,7 +461,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
           <>
             <Input label="Data de início *" type="date" error={errors.startDate?.message} {...register('startDate')} />
             {computedEndDate && (
-              <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg px-4 py-3 text-sm text-orange-700 dark:text-orange-400">
+              <div className="bg-primary-soft border border-border rounded-lg px-4 py-3 text-sm text-primary-soft-fg">
                 Término previsto: <strong>{formatDateBR(computedEndDate)}</strong>
                 {' '}({PLAN_MONTHS[plan]} mês{PLAN_MONTHS[plan] > 1 ? 'es' : ''})
               </div>
@@ -478,8 +478,8 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
 
         {/* Pagamento */}
         {planSelected && (
-          <div className="border border-gray-100 dark:border-gray-800 rounded-xl p-4 flex flex-col gap-4">
-            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">Pagamento</p>
+          <div className="border border-border rounded-xl p-4 flex flex-col gap-4">
+            <p className="text-sm font-semibold text-fg">Pagamento</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Select label="Forma de pagamento" options={PAYMENT_METHOD_OPTIONS} {...register('paymentMethod')} />
               {!isDaily && (

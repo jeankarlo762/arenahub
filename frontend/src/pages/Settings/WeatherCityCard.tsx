@@ -99,13 +99,13 @@ export function WeatherCityCard() {
   }
 
   return (
-    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden">
-      <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800 flex items-center gap-2">
-        <CloudSun size={15} className="text-sky-500" />
-        <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">Previsão do tempo</p>
+    <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
+      <div className="px-5 py-3 border-b border-border flex items-center gap-2">
+        <CloudSun size={15} className="text-tone-sky-fg" />
+        <p className="text-base font-bold italic text-fg-muted">Previsão do tempo</p>
       </div>
       <div className="px-5 py-4 flex flex-col gap-3">
-        <p className="text-xs text-gray-400 dark:text-gray-500">
+        <p className="text-xs text-fg-muted">
           Use a localização do navegador (de preferência com o computador na arena) ou informe a cidade para mostrar a chance de chuva ao lado do horário dos agendamentos
           (próximos 7 dias): sol = baixa, nuvem = média, chuva = alta.
         </p>
@@ -131,7 +131,7 @@ export function WeatherCityCard() {
             </Button>
           )}
         </div>
-        {savedCity && <p className="text-xs text-gray-500 dark:text-gray-400">Configurado: {savedCity}</p>}
+        {savedCity && <p className="text-xs text-fg-muted">Configurado: {savedCity}</p>}
       </div>
     </div>
   )

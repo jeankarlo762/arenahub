@@ -1,5 +1,5 @@
-﻿import { useState, useEffect, useCallback, useRef } from 'react'
-import { Plus, Search, Pencil, Trash2, CalendarRange, Power, PowerOff, MapPin, ChevronRight } from 'lucide-react'
+﻿import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { Plus, Search, Pencil, Trash2, CalendarRange, Power, PowerOff, MapPin, ChevronRight, Check, MessageCircle } from 'lucide-react'
 import { RentalDetailModal } from './RentalDetailModal'
 import { formatCurrency } from '../../utils/format'
 import toast from 'react-hot-toast'
@@ -12,7 +12,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { RentalForm } from './RentalForm'
-import type { Rental } from '../../types/rental'
+import type { Rental, RentalPayment } from '../../types/rental'
 import type { Court } from '../../types/court'
 import type { RentalReport } from '../../api/rentals.api'
 import * as rentalsApi from '../../api/rentals.api'
@@ -20,29 +20,11 @@ import * as courtsApi from '../../api/courts.api'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { WEEKDAY_LABELS } from '../../constants/shared'
 import { errMsg } from '../../utils/apiError'
+import { formatDate } from '../../utils/date'
 
 // Sum of all slot prices for a single occurrence
 function rentalSlotRevenue(r: Rental): number {
   return r.slots.reduce((s, sl) => s + (Number(sl.price) || 0), 0)
-}
-
-function countWeekdayOccurrences(weekdays: number[], start: Date, end: Date): number {
-  let count = 0
-  const cur = new Date(start)
-  while (cur <= end) {
-    if (weekdays.includes(cur.getDay())) count++
-    cur.setDate(cur.getDate() + 1)
-  }
-  return count
-}
-
-// Total value over the whole rental period (needs endDate)
-function rentalTotalValue(r: Rental): number | null {
-  if (!r.endDate) return null
-  const start = new Date(r.startDate.slice(0, 10) + 'T00:00:00')
-  const end = new Date(r.endDate.slice(0, 10) + 'T00:00:00')
-  if (end < start) return 0
-  return countWeekdayOccurrences(r.weekdays, start, end) * rentalSlotRevenue(r)
 }
 
 // Approx monthly value (slot revenue × weekday count × ~4.33 weeks)
@@ -75,9 +57,80 @@ function expirationLabel(r: Rental): { text: string; tone: 'gray' | 'green' | 'o
   return { text: `Expira em ${days} dias`, tone: 'green' }
 }
 
+type PayFilter = 'all' | 'overdue' | 'week' | 'ok'
+type DotState = 'paid' | 'overdue' | 'pending' | 'none'
+
+const PAY_FILTERS: { value: PayFilter; label: string }[] = [
+  { value: 'all', label: 'Todos' },
+  { value: 'overdue', label: 'Em atraso' },
+  { value: 'week', label: 'Vence esta semana' },
+  { value: 'ok', label: 'Em dia' },
+]
+
+const DOT_CLASS: Record<DotState, string> = {
+  paid: 'bg-tone-green-solid',
+  overdue: 'bg-tone-red-solid',
+  pending: 'bg-tone-amber-solid',
+  none: 'bg-surface-hover border border-border',
+}
+
+const MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+function todayIso(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function lastSixMonths(): { key: string; label: string }[] {
+  const now = new Date()
+  const out: { key: string; label: string }[] = []
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    out.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: MONTH_SHORT[d.getMonth()] })
+  }
+  return out
+}
+
+interface PaymentInfo {
+  status: Exclude<PayFilter, 'all'>
+  target: RentalPayment | null
+  dots: DotState[]
+}
+
+function analyzePayments(payments: RentalPayment[], months: { key: string }[]): PaymentInfo {
+  const today = todayIso()
+  const pending = payments.filter((p) => p.status !== 'PAID').sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  const overdue = pending.filter((p) => p.dueDate.slice(0, 10) < today)
+  const target = overdue[0] ?? pending[0] ?? null
+
+  let status: PaymentInfo['status'] = 'ok'
+  if (overdue.length > 0) status = 'overdue'
+  else if (target) {
+    const diff = Math.round((new Date(target.dueDate.slice(0, 10) + 'T00:00:00').getTime() - new Date(today + 'T00:00:00').getTime()) / 86400000)
+    if (diff <= 7) status = 'week'
+  }
+
+  const dots = months.map(({ key }): DotState => {
+    const inMonth = payments.filter((p) => p.dueDate.slice(0, 7) === key)
+    if (inMonth.length === 0) return 'none'
+    if (inMonth.some((p) => p.status !== 'PAID' && p.dueDate.slice(0, 10) < today)) return 'overdue'
+    if (inMonth.some((p) => p.status !== 'PAID')) return 'pending'
+    return 'paid'
+  })
+  return { status, target, dots }
+}
+
+function whatsappLink(phone: string | null | undefined, text: string): string | null {
+  const digits = (phone ?? '').replace(/\D/g, '')
+  if (digits.length < 10) return null
+  const full = digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits}`
+  return `https://wa.me/${full}?text=${encodeURIComponent(text)}`
+}
+
 export default function RentalsPage() {
   const [tab, setTab] = useState<'list' | 'report'>('list')
   const [rentals, setRentals] = useState<Rental[]>([])
+  const [payments, setPayments] = useState<Record<string, RentalPayment[]>>({})
   const [courts, setCourts] = useState<Court[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -86,25 +139,53 @@ export default function RentalsPage() {
   const [selected, setSelected] = useState<Rental | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [filterActive, setFilterActive] = useState<'all' | 'active' | 'inactive'>('active')
+  const [payFilter, setPayFilter] = useState<PayFilter>('all')
   const [detailRental, setDetailRental] = useState<Rental | null>(null)
+  const [payTarget, setPayTarget] = useState<{ rental: Rental; payment: RentalPayment } | null>(null)
+  const [paying, setPaying] = useState(false)
+
+  const months = useMemo(lastSixMonths, [])
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const params = filterActive === 'all' ? {} : { active: filterActive === 'active' }
-      setRentals(await rentalsApi.listRentals(params))
+      const list = await rentalsApi.listRentals(params)
+      setRentals(list)
+      const results = await Promise.allSettled(list.map((r) => rentalsApi.listRentalPayments(r.id)))
+      const map: Record<string, RentalPayment[]> = {}
+      list.forEach((r, i) => {
+        const res = results[i]
+        map[r.id] = res.status === 'fulfilled' ? res.value : []
+      })
+      setPayments(map)
     } finally { setLoading(false) }
   }, [filterActive])
 
   useEffect(() => { load() }, [load])
   useEffect(() => { courtsApi.listCourts().then(setCourts) }, [])
 
-  const filtered = search.trim()
+  const infoById = useMemo(() => {
+    const m: Record<string, PaymentInfo> = {}
+    for (const r of rentals) m[r.id] = analyzePayments(payments[r.id] ?? [], months)
+    return m
+  }, [rentals, payments, months])
+
+  const searched = search.trim()
     ? rentals.filter(r =>
         r.clientName.toLowerCase().includes(search.toLowerCase()) ||
         (r.court?.name ?? '').toLowerCase().includes(search.toLowerCase())
       )
     : rentals
+  const filtered = payFilter === 'all' ? searched : searched.filter((r) => infoById[r.id]?.status === payFilter)
+
+  const activeRentals = rentals.filter((r) => r.active)
+  const forecast = activeRentals.reduce((s, r) => s + rentalMonthlyValue(r), 0)
+  const overdueRentals = activeRentals.filter((r) => infoById[r.id]?.status === 'overdue')
+  const overdueTotal = overdueRentals.reduce((s, r) => {
+    const today = todayIso()
+    return s + (payments[r.id] ?? []).filter((p) => p.status !== 'PAID' && p.dueDate.slice(0, 10) < today).reduce((a, p) => a + Number(p.amount), 0)
+  }, 0)
 
   async function handleToggleActive(rental: Rental) {
     try {
@@ -126,18 +207,32 @@ export default function RentalsPage() {
     finally { setDeleting(false) }
   }
 
+  async function handleRegisterPayment() {
+    if (!payTarget) return
+    setPaying(true)
+    try {
+      await rentalsApi.toggleRentalPayment(payTarget.rental.id, payTarget.payment.id, true)
+      toast.success('Pagamento registrado')
+      setPayTarget(null)
+      load()
+    } catch (err) { toast.error(errMsg(err) ?? 'Erro ao registrar pagamento') }
+    finally { setPaying(false) }
+  }
+
+  function openNew() { setSelected(null); setFormOpen(true) }
+
   return (
     <Layout title="Mensalistas">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         {/* Tabs */}
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700">
+          <div className="flex gap-1 border-b border-border">
             {(['list', 'report'] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
-                className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                  tab === t ? 'border-orange-500 text-orange-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                className={`px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${
+                  tab === t ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'
                 }`}
               >
                 {t === 'list' ? 'Mensalistas' : 'Relatório'}
@@ -145,171 +240,174 @@ export default function RentalsPage() {
             ))}
           </div>
           {tab === 'list' && (
-            <Button onClick={() => { setSelected(null); setFormOpen(true) }}>
-              <Plus size={16} /> Novo Mensalista
+            <Button onClick={openNew}>
+              <Plus size={16} /> Novo mensalista
             </Button>
           )}
         </div>
 
         {tab === 'list' && (
           <>
+            {/* Resumo */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Card className="!p-4">
+                <p className="text-xs text-fg-muted mb-1">Mensalistas ativos</p>
+                <p className="text-[26px] leading-tight font-extrabold italic tracking-[-.02em] text-fg">{activeRentals.length}</p>
+              </Card>
+              <Card className="!p-4">
+                <p className="text-xs text-fg-muted mb-1">Receita prevista / mês</p>
+                <p className="text-[26px] leading-tight font-extrabold italic tracking-[-.02em] text-fg">{formatCurrency(forecast)}</p>
+              </Card>
+              <Card className="!p-4">
+                <p className="text-xs text-fg-muted mb-1">Em atraso</p>
+                <p className="text-[26px] leading-tight font-extrabold italic tracking-[-.02em] text-tone-red-fg">
+                  {overdueRentals.length}
+                  {overdueTotal > 0 && <span className="text-sm font-semibold text-fg-muted ml-2">{formatCurrency(overdueTotal)}</span>}
+                </p>
+              </Card>
+            </div>
+
+            {/* Filtros */}
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shrink-0">
+              <div className="flex gap-1.5 flex-wrap">
+                {PAY_FILTERS.map((f) => (
+                  <button
+                    key={f.value}
+                    onClick={() => setPayFilter(f.value)}
+                    className={`px-3.5 h-8 rounded-full text-xs font-semibold italic transition-colors ${
+                      payFilter === f.value ? 'bg-fg text-background' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex rounded-lg border border-border overflow-hidden shrink-0 ml-auto">
                 {(['all', 'active', 'inactive'] as const).map((f) => (
                   <button key={f} onClick={() => setFilterActive(f)}
-                    className={`px-3 py-2 text-sm font-medium transition-colors ${filterActive === f ? 'bg-orange-500 text-white' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'} ${f !== 'all' ? 'border-l border-gray-200 dark:border-gray-700' : ''}`}
+                    className={`px-3 h-8 text-xs font-semibold italic transition-colors ${filterActive === f ? 'bg-fg text-background' : 'bg-surface text-fg-muted hover:bg-surface-hover'} ${f !== 'all' ? 'border-l border-border' : ''}`}
                   >
                     {f === 'all' ? 'Todos' : f === 'active' ? 'Ativos' : 'Inativos'}
                   </button>
                 ))}
               </div>
-              <div className="relative flex-1 min-w-40">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
+              <div className="relative w-full sm:w-64">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
                 <input type="text" placeholder="Buscar cliente ou quadra..." value={search} onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
+                  className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted" />
               </div>
             </div>
 
             {loading ? (
               <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
             ) : filtered.length === 0 ? (
-              <EmptyState icon={<CalendarRange size={48} />} title="Nenhum mensalista cadastrado" description="Cadastre mensalistas recorrentes de quadras" action={{ label: 'Novo Mensalista', onClick: () => { setSelected(null); setFormOpen(true) } }} />
+              <EmptyState icon={<CalendarRange size={48} />} title="Nenhum mensalista encontrado" description="Cadastre mensalistas recorrentes de quadras" action={{ label: 'Novo mensalista', onClick: openNew }} />
             ) : (
               <div className="flex flex-col gap-3">
+                {/* legenda dos meses */}
+                <div className="hidden md:flex justify-end items-center gap-4 text-[11px] text-fg-muted px-5">
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-tone-green-solid" /> Pago</span>
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-tone-amber-solid" /> A vencer</span>
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-tone-red-solid" /> Atrasado</span>
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-surface-hover border border-border" /> Sem cobrança</span>
+                </div>
                 {filtered.map((r) => {
-                  const total = rentalTotalValue(r)
+                  const info = infoById[r.id]
                   const exp = expirationLabel(r)
                   const toneClass =
-                    exp.tone === 'red' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
-                    : exp.tone === 'orange' ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400'
-                    : exp.tone === 'green' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+                    exp.tone === 'red' ? 'bg-tone-red-bg text-tone-red-fg'
+                    : exp.tone === 'orange' ? 'bg-primary-soft text-primary-soft-fg'
+                    : exp.tone === 'green' ? 'bg-tone-green-bg text-tone-green-fg'
+                    : 'bg-tone-gray-bg text-tone-gray-fg'
+                  const target = info?.target ?? null
+                  const amount = target ? Number(target.amount) : rentalMonthlyValue(r)
+                  const wa = r.active && info?.status === 'overdue' && target
+                    ? whatsappLink(
+                        r.clientPhone ?? null,
+                        `Olá ${r.clientName.split(' ')[0]}, tudo bem? Identificamos a mensalidade de ${formatCurrency(amount)} com vencimento em ${formatDate(target.dueDate.slice(0, 10))} em aberto. Pode nos confirmar o pagamento? Obrigado!`,
+                      )
+                    : null
+                  const statusBadge = !r.active
+                    ? <Badge label="Inativo" variant="gray" />
+                    : info?.status === 'overdue' ? <Badge label="Em atraso" variant="red" />
+                    : info?.status === 'week' ? <Badge label="Vence esta semana" variant="yellow" />
+                    : <Badge label="Em dia" variant="green" />
                   return (
-                  <div
-                    key={r.id}
-                    onClick={() => setDetailRental(r)}
-                    className={`bg-white dark:bg-gray-900 rounded-xl border px-4 sm:px-5 py-3.5 cursor-pointer hover:border-orange-300 hover:shadow-sm transition-all ${r.active ? 'border-gray-200 dark:border-gray-700' : 'border-gray-100 dark:border-gray-800 opacity-60'}`}
-                  >
-                    {/* ── Desktop layout (sm+) ── */}
-                    <div className="hidden sm:flex items-center gap-6">
-                      {/* Col 1 — Cliente + Quadra */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{r.clientName}</p>
-                          <Badge label={r.active ? 'Ativo' : 'Inativo'} status={r.active ? 'active' : 'inactive'} />
-                        </div>
-                        <div className="flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                          <MapPin size={11} className="shrink-0" />
-                          <span className="truncate">{r.court?.name ?? 'Sem quadra definida'}</span>
-                        </div>
-                        {r.notes && <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{r.notes}</p>}
-                      </div>
-                      {/* Col 2 — Dias */}
-                      <div className="shrink-0">
-                        <p className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1">Dias</p>
-                        <div className="flex gap-1 flex-wrap max-w-[160px]">
-                          {r.weekdays.map(d => (
-                            <span key={d} className="px-1.5 py-0.5 bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 text-xs font-medium rounded-md">{WEEKDAY_LABELS[d]}</span>
-                          ))}
-                        </div>
-                      </div>
-                      {/* Col 3 — Horários */}
-                      <div className="shrink-0 min-w-[130px]">
-                        <p className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1">Horários</p>
-                        <div className="flex flex-col gap-0.5">
-                          {r.slots.map((s, i) => (
-                            <div key={i} className="flex items-center gap-1.5 text-xs">
-                              <span className="font-medium text-gray-700 dark:text-gray-300">{s.startTime}–{s.endTime}</span>
-                              {s.price > 0 && <span className="text-green-700 dark:text-green-400 font-semibold">{formatCurrency(s.price)}</span>}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                      {/* Col 4 — Valor / Expiração */}
-                      <div className="shrink-0 min-w-[130px]">
-                        <p className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1">Valor total</p>
-                        {total !== null ? (
-                          <p className="text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(total)}</p>
-                        ) : (
-                          <p className="text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(rentalMonthlyValue(r))}<span className="text-xs font-normal text-gray-400 dark:text-gray-500">/mês</span></p>
-                        )}
-                        <span className={`mt-1 inline-block px-2 py-0.5 text-xs font-semibold rounded-full ${toneClass}`}>
-                          {exp.text}
-                        </span>
-                      </div>
-                      {/* Col 5 — Ações */}
-                      <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
-                        <button onClick={() => handleToggleActive(r)} className={`p-1.5 rounded-lg transition-colors ${r.active ? 'text-gray-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20' : 'text-gray-400 dark:text-gray-500 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20'}`} title={r.active ? 'Desativar' : 'Ativar'}>
-                          {r.active ? <PowerOff size={15} /> : <Power size={15} />}
-                        </button>
-                        <button onClick={() => { setSelected(r); setFormOpen(true) }} className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors">
-                          <Pencil size={15} />
-                        </button>
-                        <button onClick={() => { setSelected(r); setDeleteOpen(true) }} className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
-                          <Trash2 size={15} />
-                        </button>
-                        <ChevronRight size={15} className="text-gray-300 dark:text-gray-600 ml-1" />
-                      </div>
-                    </div>
-
-                    {/* ── Mobile layout (< sm) ── */}
-                    <div className="sm:hidden flex flex-col gap-2.5">
-                      {/* Linha 1 — Nome + badge + ações */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
+                    <div
+                      key={r.id}
+                      onClick={() => setDetailRental(r)}
+                      className={`bg-surface rounded-xl border border-border shadow-card px-4 sm:px-5 py-3.5 cursor-pointer hover:bg-surface-hover transition-colors ${r.active ? '' : 'opacity-60'}`}
+                    >
+                      <div className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
+                        {/* Cliente + quadra */}
+                        <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-semibold text-gray-900 dark:text-gray-100">{r.clientName}</p>
-                            <Badge label={r.active ? 'Ativo' : 'Inativo'} status={r.active ? 'active' : 'inactive'} />
+                            <p className="font-semibold text-fg truncate">{r.clientName}</p>
+                            {statusBadge}
                           </div>
-                          <div className="flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                          <div className="flex items-center gap-1 text-xs text-fg-muted mt-0.5">
                             <MapPin size={11} className="shrink-0" />
                             <span className="truncate">{r.court?.name ?? 'Sem quadra definida'}</span>
+                            <span>·</span>
+                            <span className="truncate">{r.weekdays.map(d => WEEKDAY_LABELS[d]).join(', ')}</span>
                           </div>
-                          {r.notes && <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 line-clamp-1">{r.notes}</p>}
+                          <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                            {r.slots.map((s, i) => (
+                              <span key={i} className="text-xs text-fg-muted">{s.startTime}–{s.endTime}</span>
+                            ))}
+                            <span className={`px-2 py-0.5 text-[11px] font-semibold italic rounded-full ${toneClass}`}>{exp.text}</span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-0.5 shrink-0" onClick={e => e.stopPropagation()}>
-                          <button onClick={() => handleToggleActive(r)} className={`p-1.5 rounded-lg transition-colors ${r.active ? 'text-gray-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20' : 'text-gray-400 dark:text-gray-500 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20'}`} title={r.active ? 'Desativar' : 'Ativar'}>
-                            {r.active ? <PowerOff size={14} /> : <Power size={14} />}
-                          </button>
-                          <button onClick={() => { setSelected(r); setFormOpen(true) }} className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors">
-                            <Pencil size={14} />
-                          </button>
-                          <button onClick={() => { setSelected(r); setDeleteOpen(true) }} className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
-                            <Trash2 size={14} />
-                          </button>
+
+                        {/* Valor + vencimento */}
+                        <div className="shrink-0 lg:w-36">
+                          <p className="text-base font-extrabold italic tracking-[-.02em] text-fg">
+                            {formatCurrency(amount)}
+                            {!target && <span className="text-xs font-normal not-italic text-fg-muted">/mês</span>}
+                          </p>
+                          <p className="text-xs text-fg-muted">
+                            {target ? `Vence ${formatDate(target.dueDate.slice(0, 10), 'dd/MM')}` : r.paymentDay ? `Dia ${r.paymentDay}` : 'Sem vencimento'}
+                          </p>
                         </div>
-                      </div>
-                      {/* Linha 2 — Dias */}
-                      <div className="flex gap-1 flex-wrap">
-                        {r.weekdays.map(d => (
-                          <span key={d} className="px-1.5 py-0.5 bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 text-xs font-medium rounded-md">{WEEKDAY_LABELS[d]}</span>
-                        ))}
-                      </div>
-                      {/* Linha 3 — Horários + valor */}
-                      <div className="flex items-end justify-between gap-2">
-                        <div className="flex flex-col gap-0.5">
-                          {r.slots.map((s, i) => (
-                            <div key={i} className="flex items-center gap-1.5 text-xs">
-                              <span className="font-medium text-gray-700 dark:text-gray-300">{s.startTime}–{s.endTime}</span>
-                              {s.price > 0 && <span className="text-green-700 dark:text-green-400 font-semibold">{formatCurrency(s.price)}</span>}
+
+                        {/* Bolinhas 6 meses */}
+                        <div className="flex items-start gap-2 shrink-0">
+                          {months.map((m, i) => (
+                            <div key={m.key} className="flex flex-col items-center gap-1" title={`${m.label}: ${info?.dots[i] ?? 'none'}`}>
+                              <span className={`w-3.5 h-3.5 rounded-full ${DOT_CLASS[info?.dots[i] ?? 'none']}`} />
+                              <span className="text-[10px] text-fg-muted">{m.label}</span>
                             </div>
                           ))}
                         </div>
-                        <div className="text-right shrink-0">
-                          {total !== null ? (
-                            <p className="text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(total)}</p>
-                          ) : (
-                            <p className="text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(rentalMonthlyValue(r))}<span className="text-xs font-normal text-gray-400 dark:text-gray-500">/mês</span></p>
+
+                        {/* Ações */}
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap" onClick={e => e.stopPropagation()}>
+                          {wa && (
+                            <a href={wa} target="_blank" rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold italic bg-surface border border-border text-fg hover:bg-surface-hover transition-colors">
+                              <MessageCircle size={14} /> Cobrar no WhatsApp
+                            </a>
                           )}
-                          <span className={`inline-block px-2 py-0.5 text-xs font-semibold rounded-full ${toneClass}`}>
-                            {exp.text}
-                          </span>
+                          {r.active && target && (
+                            <Button size="sm" onClick={() => setPayTarget({ rental: r, payment: target })}>
+                              <Check size={14} /> Registrar pagamento
+                            </Button>
+                          )}
+                          <button onClick={() => handleToggleActive(r)} className="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors" title={r.active ? 'Desativar' : 'Ativar'}>
+                            {r.active ? <PowerOff size={15} /> : <Power size={15} />}
+                          </button>
+                          <button onClick={() => { setSelected(r); setFormOpen(true) }} className="p-1.5 rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors" title="Editar">
+                            <Pencil size={15} />
+                          </button>
+                          <button onClick={() => { setSelected(r); setDeleteOpen(true) }} className="p-1.5 rounded-lg text-fg-muted hover:text-tone-red-fg hover:bg-tone-red-bg transition-colors" title="Remover">
+                            <Trash2 size={15} />
+                          </button>
+                          <ChevronRight size={15} className="text-fg-muted ml-1 hidden lg:block" />
                         </div>
                       </div>
                     </div>
-                  </div>
-                )})}
-
+                  )
+                })}
               </div>
             )}
           </>
@@ -318,13 +416,18 @@ export default function RentalsPage() {
         {tab === 'report' && <RentalReportTab />}
       </div>
 
-      <RentalDetailModal open={!!detailRental} onClose={() => setDetailRental(null)} rental={detailRental} />
+      <RentalDetailModal open={!!detailRental} onClose={() => { setDetailRental(null); load() }} rental={detailRental} />
 
       <RentalForm open={formOpen} onClose={() => setFormOpen(false)} onSuccess={load} courts={courts} rental={selected ?? undefined} />
 
       <ConfirmDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} onConfirm={handleDelete}
         title="Remover mensalista" message={`Remover o mensalista "${selected?.clientName}"${selected?.court ? ` em ${selected.court.name}` : ''}?`}
         confirmLabel="Remover" loading={deleting} />
+
+      <ConfirmDialog open={!!payTarget} onClose={() => setPayTarget(null)} onConfirm={handleRegisterPayment}
+        title="Registrar pagamento"
+        message={payTarget ? `Confirmar o pagamento de ${formatCurrency(Number(payTarget.payment.amount))} (vencimento ${formatDate(payTarget.payment.dueDate.slice(0, 10))}) de ${payTarget.rental.clientName}?` : ''}
+        confirmLabel="Registrar" loading={paying} />
     </Layout>
   )
 }
@@ -377,43 +480,43 @@ function RentalReportTab() {
           {/* Summary cards */}
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
             <Card>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Mensalistas Ativos</p>
-              <p className="text-2xl font-bold text-green-700 dark:text-green-400">{report.activeCount}</p>
+              <p className="text-xs text-fg-muted mb-1">Mensalistas Ativos</p>
+              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg">{report.activeCount}</p>
             </Card>
             <Card>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Mensalistas Inativos</p>
-              <p className="text-2xl font-bold text-gray-500 dark:text-gray-400">{report.inactiveCount}</p>
+              <p className="text-xs text-fg-muted mb-1">Mensalistas Inativos</p>
+              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-fg-muted">{report.inactiveCount}</p>
             </Card>
             <Card>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Total de Mensalistas</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{report.totalCount}</p>
+              <p className="text-xs text-fg-muted mb-1">Total de Mensalistas</p>
+              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-fg">{report.totalCount}</p>
             </Card>
             <Card>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Receita Estimada</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{formatCurrency(report.estimatedRevenue)}</p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">No período selecionado</p>
+              <p className="text-xs text-fg-muted mb-1">Receita Estimada</p>
+              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-primary-soft-fg">{formatCurrency(report.estimatedRevenue)}</p>
+              <p className="text-xs text-fg-muted mt-1">No período selecionado</p>
             </Card>
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             {/* Top courts */}
             <Card>
-              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-4">Quadras com mais mensalistas</h2>
+              <h2 className="text-base font-semibold text-fg mb-4">Quadras com mais mensalistas</h2>
               {report.topCourts.length === 0 ? (
-                <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-8">Sem dados</p>
+                <p className="text-sm text-fg-muted text-center py-8">Sem dados</p>
               ) : (
                 <div className="flex flex-col gap-2">
                   {report.topCourts.map((court, i) => (
-                    <div key={i} className="flex items-center justify-between gap-3 py-2 border-b border-gray-100 dark:border-gray-800 last:border-0">
+                    <div key={i} className="flex items-center justify-between gap-3 py-2 border-b border-border last:border-0">
                       <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-6 h-6 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-xs font-bold text-orange-600 dark:text-orange-400 shrink-0">
+                        <div className="w-6 h-6 rounded-full bg-primary-soft flex items-center justify-center text-xs font-bold text-primary-soft-fg shrink-0">
                           {i + 1}
                         </div>
-                        <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{court.courtName}</p>
+                        <p className="text-sm font-medium text-fg truncate">{court.courtName}</p>
                       </div>
                       <div className="flex items-center gap-4 shrink-0 text-sm">
-                        <span className="text-gray-500 dark:text-gray-400">{court.rentalCount} mensalista{court.rentalCount !== 1 ? 's' : ''}</span>
-                        <span className="font-semibold text-orange-600 dark:text-orange-400">{formatCurrency(court.estimatedRevenue)}</span>
+                        <span className="text-fg-muted">{court.rentalCount} mensalista{court.rentalCount !== 1 ? 's' : ''}</span>
+                        <span className="font-semibold text-primary-soft-fg">{formatCurrency(court.estimatedRevenue)}</span>
                       </div>
                     </div>
                   ))}
@@ -423,13 +526,13 @@ function RentalReportTab() {
 
             {/* Weekday activity chart */}
             <Card>
-              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-4">Atividade por Dia da Semana</h2>
+              <h2 className="text-base font-semibold text-fg mb-4">Atividade por Dia da Semana</h2>
               {weekdayData.length === 0 ? (
-                <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-8">Sem dados</p>
+                <p className="text-sm text-fg-muted text-center py-8">Sem dados</p>
               ) : (
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={weekdayData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgb(var(--border))" />
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                     <Tooltip />
