@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Plus, Search, Users, ArrowUp, ArrowDown, RotateCcw, Download } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -89,7 +90,8 @@ type FormData = z.infer<typeof schema>
 export default function ClientsPage() {
   const [clients, setClients] = useState<Client[]>([])
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
+  const [searchParams] = useSearchParams()
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [formOpen, setFormOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [selected, setSelected] = useState<Client | null>(null)
@@ -107,6 +109,10 @@ export default function ClientsPage() {
   const filtersActive = sortField !== DEFAULT_SORT_FIELD || sortDir !== DEFAULT_SORT_DIR
 
   const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({ resolver: zodResolver(schema) })
+
+  // Busca global do Header navega para /clients?q=… (inclusive já estando nesta tela).
+  const urlQuery = searchParams.get('q')
+  useEffect(() => { if (urlQuery !== null) setSearch(urlQuery) }, [urlQuery])
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)

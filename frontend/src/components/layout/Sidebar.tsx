@@ -26,6 +26,7 @@ import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
 import { useUIStore } from '../../store/ui.store'
 import { MTLogo } from '../ui/MTLogo'
+import { ArenaSwitcher } from './ArenaSwitcher'
 import * as authApi from '../../api/auth.api'
 import toast from 'react-hot-toast'
 
@@ -139,6 +140,8 @@ export function Sidebar() {
           </button>
           {sidebarOpen && <MTLogo size="lg" />}
         </div>
+
+        <ArenaSwitcher collapsed={!sidebarOpen} />
 
         <nav
           ref={navRef}
