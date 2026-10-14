@@ -64,7 +64,7 @@ export default function TournamentTVPage() {
 
   // Auto-refresh every 30 seconds
   useEffect(() => {
-    const id = setInterval(load, 30_000)
+    const id = setInterval(load, 10_000)
     return () => clearInterval(id)
   }, [load])
 
@@ -107,7 +107,7 @@ export default function TournamentTVPage() {
   const secondsSinceRefresh = Math.floor((now.getTime() - lastRefresh.getTime()) / 1000)
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+    <div className="mk-app min-h-screen bg-gray-950 text-white flex flex-col">
       {/* Top bar */}
       <div className="bg-gray-900 border-b border-gray-800 px-8 py-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">

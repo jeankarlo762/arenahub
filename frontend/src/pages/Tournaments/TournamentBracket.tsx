@@ -120,7 +120,7 @@ export default function TournamentBracketPage() {
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
-    const timer = setInterval(load, 30_000)
+    const timer = setInterval(load, 10_000)
     return () => clearInterval(timer)
   }, [load])
 
@@ -170,7 +170,7 @@ export default function TournamentBracketPage() {
   const secondsSinceRefresh = Math.floor((now.getTime() - lastRefresh.getTime()) / 1000)
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col relative overflow-hidden">
+    <div className="mk-app min-h-screen bg-[#0A0A0A] text-white flex flex-col relative overflow-hidden">
       <Toaster position="top-right" />
 
       {/* Brilho ambiente (atmosfera de transmissão) */}
@@ -193,7 +193,7 @@ export default function TournamentBracketPage() {
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight uppercase text-white truncate leading-none">{tournament.name}</h1>
+            <h1 className="text-xl sm:text-2xl font-black italic tracking-tight uppercase text-white truncate leading-none">{tournament.name}</h1>
             <div className="flex items-center gap-2 flex-wrap mt-1">
               <span className="text-gray-300 text-sm font-medium">{tournament.sport}</span>
               <span className="text-gray-600">·</span>
@@ -238,7 +238,7 @@ export default function TournamentBracketPage() {
           <Crown size={26} className="text-amber-300 drop-shadow-[0_0_10px_rgba(245,197,24,.6)]" />
           <div className="text-center">
             <p className="text-[10px] text-amber-400/80 uppercase tracking-[0.25em] font-bold">Campeão</p>
-            <p className="text-2xl font-black text-amber-200 uppercase tracking-tight leading-none">{tournament.champion}</p>
+            <p className="text-2xl font-black italic text-amber-200 uppercase tracking-tight leading-none">{tournament.champion}</p>
           </div>
           <Crown size={26} className="text-amber-300 drop-shadow-[0_0_10px_rgba(245,197,24,.6)]" />
         </div>
@@ -282,7 +282,7 @@ export default function TournamentBracketPage() {
                   }}
                 >
                   {tournament.champion
-                    ? <p className="font-black text-amber-200 text-base uppercase tracking-tight">{tournament.champion}</p>
+                    ? <p className="font-black italic text-amber-200 text-base uppercase tracking-tight">{tournament.champion}</p>
                     : <p className="text-gray-600 text-xs italic">A definir</p>
                   }
                 </div>
@@ -301,7 +301,7 @@ export default function TournamentBracketPage() {
         </span>
         <span className="hidden sm:flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse inline-block" />
-          Ao vivo · atualiza a cada 30s
+          Ao vivo · atualiza a cada 10s
         </span>
       </div>
     </div>
