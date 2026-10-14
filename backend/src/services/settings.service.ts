@@ -30,18 +30,35 @@ export const DEFAULT_WHATSAPP_OWNER_TEMPLATE =
   `⏰ *Horário:* {horario}\n` +
   `💰 *Total:* R$ {total}`
 
+// Normaliza quebras de linha para o WhatsApp: converte \r\n/\r e "\n" literal
+// (texto colado com a barra escapada) em quebra real, remove espaços no fim
+// das linhas e limita a no máximo 1 linha em branco seguida.
+export function normalizeWhatsAppText(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 // Substitui as variáveis {nome}/{arena}/{quadra}/{data}/{horario}/{total} no template.
 export function fillWhatsAppTemplate(
   template: string,
   vars: { nome: string; arena: string; quadra: string; data: string; horario: string; total: string },
 ): string {
-  return template
-    .replace(/\{nome\}/g, vars.nome)
-    .replace(/\{arena\}/g, vars.arena)
-    .replace(/\{quadra\}/g, vars.quadra)
-    .replace(/\{data\}/g, vars.data)
-    .replace(/\{horario\}/g, vars.horario)
-    .replace(/\{total\}/g, vars.total)
+  // Função como replacement evita que "$&", "$1" etc. nos valores sejam interpretados;
+  // trim evita espaços dentro do negrito (*nome *), que o WhatsApp não renderiza.
+  const v = (s: string) => () => s.trim()
+  return normalizeWhatsAppText(
+    template
+      .replace(/\{nome\}/g, v(vars.nome))
+      .replace(/\{arena\}/g, v(vars.arena))
+      .replace(/\{quadra\}/g, v(vars.quadra))
+      .replace(/\{data\}/g, v(vars.data))
+      .replace(/\{horario\}/g, v(vars.horario))
+      .replace(/\{total\}/g, v(vars.total)),
+  )
 }
 
 // Dinheiro não entra aqui: pagamento em espécie não tem taxa de processamento

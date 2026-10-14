@@ -64,7 +64,7 @@ async function runReminderCheck(): Promise<void> {
       // Link da página onde o cliente confirma ou avisa que não vai comparecer.
       const link = `${env.FRONTEND_URL.replace(/\/$/, '')}/confirmar/${b.id}`
       message = message.includes('{link}')
-        ? message.replace(/\{link\}/g, link)
+        ? message.replace(/\{link\}/g, () => link)
         : `${message}\n\nConfirme sua presença: ${link}`
 
       // Booking sem tenantId válido (não deveria acontecer, mas é nullable no

@@ -56,7 +56,7 @@ export async function whatsappRoutes(app: FastifyInstance) {
 
   app.put('/config', { preHandler: requireAdmin }, async (request, reply) => {
     const body = whatsAppConfigSchema.parse(request.body)
-    const clean = (v?: string) => (typeof v === 'string' ? v.trim() : undefined)
+    const clean = (v?: string) => (typeof v === 'string' ? settings.normalizeWhatsAppText(v) : undefined)
     return reply.send(
       await settings.setWhatsAppConfig({
         confirmation: clean(body.confirmation),
