@@ -129,25 +129,25 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
       <div className="flex flex-col gap-6">
         {/* Price & interval */}
         <div>
-          <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Preço e intervalo</p>
+          <p className="text-sm font-semibold text-fg mb-3">Preço e intervalo</p>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Valor por slot (R$)</label>
+              <label className="block text-xs font-medium text-fg-muted mb-1">Valor por slot (R$)</label>
               <div className="flex items-center gap-1.5">
-                <span className="text-sm text-gray-400 dark:text-gray-500">R$</span>
+                <span className="text-sm text-fg-muted">R$</span>
                 <input
                   type="number"
                   min={0}
                   step={0.01}
                   value={pricePerSlot}
                   onChange={(e) => setPricePerSlot(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none bg-white dark:bg-gray-800 dark:text-gray-100"
+                  className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
                 />
               </div>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">{formatCurrency(Number(pricePerSlot) || 0)} / slot</p>
+              <p className="text-xs text-fg-muted mt-1">{formatCurrency(Number(pricePerSlot) || 0)} / slot</p>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Duração do slot</label>
+              <label className="block text-xs font-medium text-fg-muted mb-1">Duração do slot</label>
               <div className="flex items-center gap-1.5">
                 <input
                   type="number"
@@ -155,14 +155,14 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                   step={15}
                   value={slotMinutes}
                   onChange={(e) => setSlotMinutes(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none bg-white dark:bg-gray-800 dark:text-gray-100"
+                  className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
                 />
-                <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">min</span>
+                <span className="text-sm text-fg-muted whitespace-nowrap">min</span>
               </div>
             </div>
           </div>
           <div className="mt-4">
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Intervalo entre horários mostrados</label>
+            <label className="block text-xs font-medium text-fg-muted mb-1">Intervalo entre horários mostrados</label>
             <div className="flex items-center gap-1.5 max-w-[calc(50%-0.5rem)]">
               <input
                 type="number"
@@ -171,11 +171,11 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                 value={slotInterval}
                 onChange={(e) => setSlotInterval(e.target.value)}
                 placeholder="Igual à duração"
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none bg-white dark:bg-gray-800 dark:text-gray-100"
+                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
               />
-              <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">min</span>
+              <span className="text-sm text-fg-muted whitespace-nowrap">min</span>
             </div>
-            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+            <p className="text-xs text-fg-muted mt-1">
               Ex.: duração 60min + intervalo 30min mostra horários de 30 em 30 (09:00, 09:30...), cada um ocupando 1h.
             </p>
           </div>
@@ -183,14 +183,14 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
 
         {/* Turnos que esta quadra atende */}
         <div>
-          <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1 flex items-center gap-1.5">
+          <p className="text-sm font-semibold text-fg mb-1 flex items-center gap-1.5">
             <Clock3 size={15} /> Turnos desta quadra
           </p>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">
+          <p className="text-xs text-fg-muted mb-3">
             A quadra só abre nos turnos marcados abaixo — horário, preço e promoção de cada um são configurados em Configurações → Horários.
           </p>
           {shiftsLoading ? (
-            <p className="text-xs text-gray-400 dark:text-gray-500">Carregando turnos…</p>
+            <p className="text-xs text-fg-muted">Carregando turnos…</p>
           ) : (
             <div className="flex flex-col gap-2">
               {shifts.map((shift) => (
@@ -198,10 +198,10 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                   key={shift.key}
                   className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${
                     !shift.active
-                      ? 'opacity-50 cursor-not-allowed border-gray-200 dark:border-gray-700'
+                      ? 'opacity-50 cursor-not-allowed border-border'
                       : enabledShiftKeys.includes(shift.key)
-                        ? 'border-orange-400 bg-orange-50 dark:bg-orange-900/10'
-                        : 'border-gray-200 dark:border-gray-700'
+                        ? 'border-primary-500 bg-primary-soft'
+                        : 'border-border'
                   }`}
                 >
                   <input
@@ -212,8 +212,8 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                     className="w-4 h-4 rounded accent-orange-500"
                   />
                   <div className="flex-1 min-w-0">
-                    <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{shift.name}</span>
-                    <span className="text-xs text-gray-400 dark:text-gray-500 ml-2">
+                    <span className="text-sm font-medium text-fg">{shift.name}</span>
+                    <span className="text-xs text-fg-muted ml-2">
                       {shift.startTime} – {shift.endTime}{!shift.active ? ' · desativado' : ''}
                     </span>
                   </div>
@@ -225,10 +225,10 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
 
         {/* Dias da semana em que esta quadra funciona */}
         <div>
-          <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1 flex items-center gap-1.5">
+          <p className="text-sm font-semibold text-fg mb-1 flex items-center gap-1.5">
             <CalendarDays size={15} /> Dias da semana
           </p>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">
+          <p className="text-xs text-fg-muted mb-3">
             A quadra só abre nos dias marcados abaixo.
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -240,7 +240,7 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                   enabledWeekdays.includes(day)
                     ? 'bg-orange-500 border-orange-500 text-white'
-                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-orange-300'
+                    : 'bg-surface border-border text-fg-muted hover:border-primary-500/40'
                 }`}
               >
                 {label}

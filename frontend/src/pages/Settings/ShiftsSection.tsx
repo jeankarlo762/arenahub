@@ -67,8 +67,8 @@ function validateDraft(d: Draft, label: string): string | null {
 }
 
 const inputClass =
-  'w-full rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-800 outline-none'
-const labelClass = 'text-xs font-medium text-gray-600 dark:text-gray-400 block mb-1'
+  'w-full rounded-lg border border-border px-3 py-2 text-sm text-fg bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none'
+const labelClass = 'text-xs font-medium text-fg-muted block mb-1'
 
 /**
  * Turnos do dia — configuração de horário da arena: cada turno define uma
@@ -183,18 +183,18 @@ export function ShiftsSection() {
   }
 
   if (loading) {
-    return <div className="flex justify-center py-10"><Spinner size="lg" className="text-orange-500" /></div>
+    return <div className="flex justify-center py-10"><Spinner size="lg" className="text-link" /></div>
   }
 
   return (
-    <div className="max-w-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden">
-      <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-100 dark:border-gray-800">
+    <div className="max-w-2xl bg-surface border border-border rounded-xl shadow-card overflow-hidden">
+      <div className="flex items-center gap-3 px-6 py-4 border-b border-border">
         <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center">
           <Sun size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Turnos</p>
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-base font-bold italic text-fg">Turnos</p>
+          <p className="text-xs text-fg-muted">
             Define quando a arena funciona e o preço de cada turno. A promoção só vale ao reservar exatamente {SHIFT_PROMO_SLOT_COUNT} horários dentro dele. Crie, edite ou exclua turnos livremente.
           </p>
         </div>
@@ -209,7 +209,7 @@ export function ShiftsSection() {
             <div
               key={shift.key}
               className={`rounded-xl border p-4 flex flex-col gap-3 transition-colors ${
-                d.active ? 'border-gray-200 dark:border-gray-700' : 'border-gray-100 dark:border-gray-800 opacity-60'
+                d.active ? 'border-border' : 'border-border opacity-60'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -219,7 +219,7 @@ export function ShiftsSection() {
                   value={d.name}
                   onChange={(e) => setField(shift.key, 'name', e.target.value)}
                   placeholder="Nome do turno"
-                  className="text-sm font-semibold text-gray-800 dark:text-gray-100 bg-transparent border-b border-transparent hover:border-gray-300 dark:hover:border-gray-600 focus:border-orange-400 outline-none px-0.5 py-0.5 flex-1 min-w-0"
+                  className="text-sm font-semibold text-fg bg-transparent border-b border-transparent hover:border-fg-muted focus:border-primary-500 outline-none px-0.5 py-0.5 flex-1 min-w-0"
                 />
                 <div className="flex items-center gap-3 shrink-0">
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -229,12 +229,12 @@ export function ShiftsSection() {
                       onChange={(e) => setField(shift.key, 'active', e.target.checked)}
                       className="w-4 h-4 rounded accent-orange-500"
                     />
-                    <span className="text-xs text-gray-500 dark:text-gray-400">Ativo</span>
+                    <span className="text-xs text-fg-muted">Ativo</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(shift)}
-                    className="text-gray-400 hover:text-red-500 dark:text-gray-500 dark:hover:text-red-400 transition-colors"
+                    className="text-fg-muted hover:text-tone-red-fg transition-colors"
                     title="Excluir turno"
                   >
                     <Trash2 size={16} />
@@ -289,8 +289,8 @@ export function ShiftsSection() {
                     onChange={(e) => setField(shift.key, 'premium', e.target.checked)}
                     className="w-4 h-4 rounded accent-amber-500"
                   />
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1">
-                    <Flame size={14} className="text-amber-500" /> Horário mais desejado
+                  <span className="text-sm font-medium text-fg-muted flex items-center gap-1">
+                    <Flame size={14} className="text-tone-amber-fg" /> Horário mais desejado
                   </span>
                 </label>
                 <Button size="sm" onClick={() => saveShift(shift)} loading={savingKey === shift.key} disabled={!dirty || savingKey === shift.key}>
@@ -302,7 +302,7 @@ export function ShiftsSection() {
         })}
 
         {creating ? (
-          <div className="rounded-xl border-2 border-dashed border-orange-300 dark:border-orange-700 p-4 flex flex-col gap-3">
+          <div className="rounded-xl border-2 border-dashed border-primary-500/40 p-4 flex flex-col gap-3">
             <input
               type="text"
               maxLength={40}
@@ -335,7 +335,7 @@ export function ShiftsSection() {
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-700 py-3 text-sm font-medium text-gray-500 dark:text-gray-400 hover:border-orange-300 hover:text-orange-600 dark:hover:border-orange-700 dark:hover:text-orange-400 transition-colors"
+            className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border py-3 text-sm font-medium text-fg-muted hover:border-primary-500/40 hover:text-link transition-colors"
           >
             <Plus size={16} /> Novo turno
           </button>

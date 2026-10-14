@@ -1,13 +1,16 @@
-﻿import { useState, useEffect, useCallback } from 'react'
-import { Plus, Search, History, Trash2 } from 'lucide-react'
+﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Plus, Search, History, Trash2, Minus, CheckCircle, Receipt, ExternalLink, Package } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Button } from '../../components/ui/Button'
+import { Badge } from '../../components/ui/Badge'
 import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
-import type { BarOrder } from '../../types/bar'
+import type { BarOrder, BarProduct } from '../../types/bar'
 import * as barApi from '../../api/bar.api'
 import { formatCurrency } from '../../utils/format'
 import { formatDate } from '../../utils/date'
+import { errMsg } from '../../utils/apiError'
+import { cn } from '../../utils/cn'
 import toast from 'react-hot-toast'
 import { METHOD_LABELS } from '../../constants/shared'
 
@@ -16,10 +19,12 @@ import { OrderForm } from '../Bar/OrderForm'
 
 const MIN_CELLS = 20
 const MAX_CELLS = 300
+const PAYMENT_METHODS = ['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER']
 
 export default function ComandasPage() {
   const [openOrders, setOpenOrders] = useState<BarOrder[]>([])
   const [closedOrders, setClosedOrders] = useState<BarOrder[]>([])
+  const [products, setProducts] = useState<BarProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [formOpen, setFormOpen] = useState(false)
@@ -28,6 +33,15 @@ export default function ComandasPage() {
   const [detailOpen, setDetailOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [clearing, setClearing] = useState(false)
+
+  // Caixa
+  const [ticket, setTicket] = useState<BarOrder | null>(null)
+  const [category, setCategory] = useState('Todos')
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [payMethod, setPayMethod] = useState('CASH')
+  const [paying, setPaying] = useState(false)
+  const [showNumbers, setShowNumbers] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -44,6 +58,27 @@ export default function ComandasPage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    barApi.listProducts(true).then(setProducts).catch(() => toast.error('Erro ao carregar produtos'))
+  }, [])
+
+  // Recarrega o ticket sempre que a comanda selecionada muda
+  useEffect(() => {
+    if (!selectedOrderId) { setTicket(null); return }
+    let cancelled = false
+    barApi.getOrder(selectedOrderId)
+      .then((o) => { if (!cancelled) setTicket(o) })
+      .catch((err) => { if (!cancelled) toast.error(errMsg(err) ?? 'Erro ao carregar comanda') })
+    return () => { cancelled = true }
+  }, [selectedOrderId])
+
+  // Sincroniza o ticket com a lista (total/itens) após alterações
+  async function refreshList() {
+    try {
+      const open = await barApi.listOrders('OPEN')
+      setOpenOrders(open)
+    } catch { /* ignore */ }
+  }
 
   function openDetail(orderId: string) {
     setSelectedOrderId(orderId)
@@ -73,76 +108,129 @@ export default function ComandasPage() {
         toast.success('Comandas removidas')
       }
       setConfirmClear(false)
+      setSelectedOrderId(null)
     } finally {
       setClearing(false)
       load()
     }
   }
 
+  // ── Ações do ticket ──
+  const ticketOpen = ticket?.status === 'OPEN'
+  const ticketPaid = Number((ticket as unknown as { paidAmount?: number } | null)?.paidAmount ?? 0)
+  const ticketTotal = Number(ticket?.total ?? 0)
+  const ticketRemaining = ticketPaid > 0 ? ticketTotal - ticketPaid : ticketTotal
+
+  async function addProduct(product: BarProduct, qty = 1) {
+    if (!ticket || !ticketOpen) { toast.error('Selecione uma comanda aberta'); return }
+    setBusyKey(`p:${product.id}`)
+    try {
+      const updated = await barApi.addItem(ticket.id, { productId: product.id, quantity: qty })
+      setTicket(updated)
+      refreshList()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao adicionar item')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function removeItem(itemId: string) {
+    if (!ticket) return
+    setBusyKey(`i:${itemId}`)
+    try {
+      const updated = await barApi.removeItem(ticket.id, itemId)
+      setTicket(updated)
+      refreshList()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao remover item')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  // A API só remove o item inteiro: para decrementar, remove e re-adiciona com qty-1.
+  async function decrementItem(itemId: string, productId: string, quantity: number) {
+    if (!ticket) return
+    if (quantity <= 1) return removeItem(itemId)
+    setBusyKey(`i:${itemId}`)
+    try {
+      await barApi.removeItem(ticket.id, itemId)
+      const updated = await barApi.addItem(ticket.id, { productId, quantity: quantity - 1 })
+      setTicket(updated)
+      refreshList()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar item')
+      barApi.getOrder(ticket.id).then(setTicket).catch(() => {})
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function closeAndReceive() {
+    if (!ticket) return
+    setPaying(true)
+    try {
+      await barApi.updateOrderStatus(ticket.id, 'CLOSED', payMethod)
+      toast.success('Comanda marcada como paga')
+      setSelectedOrderId(null)
+      setPayMethod('CASH')
+      load()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao atualizar comanda')
+    } finally {
+      setPaying(false)
+    }
+  }
+
+  // ── Derivados ──
   const ordersByNumber = new Map<number, BarOrder>()
   for (const o of openOrders) ordersByNumber.set(o.number, o)
 
   const highestNumber = openOrders.reduce((max, o) => Math.max(max, o.number), 0)
   const cellCount = Math.min(MAX_CELLS, Math.max(MIN_CELLS, highestNumber))
-  const cells = Array.from({ length: cellCount }, (_, i) => i + 1)
+  const freeNumbers = Array.from({ length: cellCount }, (_, i) => i + 1).filter((n) => !ordersByNumber.has(n))
 
-  const searchNum = search.trim()
-  const filteredClosed = searchNum
-    ? closedOrders.filter((o) => o.customerName.toLowerCase().includes(searchNum.toLowerCase()) || String(o.number).includes(searchNum))
-    : closedOrders
-
+  const searchNum = search.trim().toLowerCase()
   function matchesSearch(o: BarOrder): boolean {
     if (!searchNum) return true
-    return o.customerName.toLowerCase().includes(searchNum.toLowerCase()) || String(o.number).includes(searchNum)
+    return o.customerName.toLowerCase().includes(searchNum) || String(o.number).includes(searchNum)
   }
+  const filteredOpen = openOrders.filter(matchesSearch)
+  const filteredClosed = closedOrders.filter(matchesSearch)
 
-  // Comandas em aberto que batem com a busca (usadas no modo de pesquisa)
-  const filteredOpen = searchNum ? openOrders.filter(matchesSearch) : []
+  const categories = useMemo(() => {
+    const set = new Set<string>()
+    for (const p of products) set.add(p.category || 'Sem categoria')
+    return ['Todos', ...Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'))]
+  }, [products])
+  const visibleProducts = products.filter((p) => category === 'Todos' || (p.category || 'Sem categoria') === category)
 
-  function OrderCard({ order }: { order: BarOrder }) {
-    return (
-      <button
-        key={order.id}
-        onClick={() => openDetail(order.id)}
-        className="relative rounded-lg p-2.5 text-left text-white bg-red-500 hover:bg-red-600 transition-all min-h-[78px] flex flex-col justify-between shadow-sm"
-      >
-        <div className="flex items-start justify-between gap-1">
-          <span className="font-bold text-lg leading-none">{order.number}</span>
-          <span className="text-[10px] bg-white/20 rounded-full px-1.5 py-0.5 leading-none">
-            {order.items.length} {order.items.length === 1 ? 'item' : 'itens'}
-          </span>
-        </div>
-        <div>
-          <p className="text-[11px] font-medium truncate">{order.customerName}</p>
-          <p className="text-xs font-bold">{formatCurrency(Number(order.total))}</p>
-        </div>
-      </button>
-    )
-  }
+  const qtyByProduct = new Map<string, number>()
+  for (const it of ticket?.items ?? []) qtyByProduct.set(it.productId, (qtyByProduct.get(it.productId) ?? 0) + it.quantity)
 
   return (
     <Layout title="Comandas">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         {/* Toolbar */}
         <div className="flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-36">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
             <input
               type="text"
               placeholder="Buscar por nome ou número..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+              className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none"
             />
           </div>
-
           {openOrders.length > 0 && (
             <Button variant="secondary" onClick={() => setConfirmClear(true)}>
               <Trash2 size={16} /> Remover todas
             </Button>
           )}
           <Button onClick={() => openNewWithNumber(undefined)}>
-            <Plus size={16} /> Nova Comanda
+            <Plus size={16} /> Nova comanda
           </Button>
         </div>
 
@@ -150,86 +238,269 @@ export default function ComandasPage() {
           <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
         ) : (
           <>
-            {/* Legend — só na grade completa */}
-            {!searchNum && (
-              <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400 flex-wrap">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-green-500 inline-block" /> Disponível
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-red-500 inline-block" /> Em consumo
-                </span>
-              </div>
-            )}
-
-            {/* ── Modo busca: só as comandas em aberto que batem ── */}
-            {searchNum ? (
-              filteredOpen.length === 0 ? (
-                <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-6">
-                  Nenhuma comanda em aberto para "{search}"
-                </p>
-              ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5">
-                  {filteredOpen.map((order) => <OrderCard key={order.id} order={order} />)}
+            <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_340px] gap-4 items-start">
+              {/* ── Coluna 1: comandas abertas ── */}
+              <section className="bg-surface border border-border rounded-xl shadow-card flex flex-col lg:max-h-[calc(100vh-190px)]">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+                  <h2 className="text-base font-bold italic text-fg">Abertas</h2>
+                  <Badge label={String(openOrders.length)} variant="orange" />
                 </div>
-              )
-            ) : (
-              /* ── Grade completa de comandas (estilo SAIPOS) ── */
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5">
-                {cells.map((num) => {
-                  const order = ordersByNumber.get(num)
-                  if (order) return <OrderCard key={num} order={order} />
-                  return (
-                    <button
-                      key={num}
-                      onClick={() => openNewWithNumber(num)}
-                      title={`Abrir comanda ${num}`}
-                      className="rounded-lg p-2.5 text-white bg-green-500 hover:bg-green-600 transition-all min-h-[78px] flex items-center justify-center shadow-sm"
-                    >
-                      <span className="font-bold text-2xl">{num}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
+                <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1.5 min-h-[120px]">
+                  {filteredOpen.length === 0 ? (
+                    <p className="text-sm text-fg-muted text-center py-8">
+                      {searchNum ? `Nenhuma comanda em aberto para "${search}"` : 'Nenhuma comanda aberta'}
+                    </p>
+                  ) : (
+                    filteredOpen.map((o) => (
+                      <button
+                        key={o.id}
+                        onClick={() => setSelectedOrderId(o.id)}
+                        className={cn(
+                          'w-full text-left rounded-[10px] px-3 py-2.5 border transition-colors flex items-center gap-3',
+                          selectedOrderId === o.id
+                            ? 'border-orange-500 bg-primary-soft'
+                            : 'border-transparent bg-surface-hover hover:border-border',
+                        )}
+                      >
+                        <span className="w-9 h-9 rounded-lg bg-surface border border-border flex items-center justify-center text-sm font-extrabold italic text-fg shrink-0">
+                          {o.number}
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm font-semibold text-fg truncate">{o.customerName}</span>
+                          <span className="block text-xs text-fg-muted">
+                            {o.items.length} {o.items.length === 1 ? 'item' : 'itens'}
+                          </span>
+                        </span>
+                        <span className="text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(o.total))}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+                <div className="border-t border-border p-2">
+                  <button
+                    onClick={() => setShowNumbers((v) => !v)}
+                    className="w-full text-xs font-semibold italic text-fg-muted hover:text-fg py-1.5 transition-colors"
+                  >
+                    {showNumbers ? 'Ocultar números livres' : `Abrir por número (${freeNumbers.length} livres)`}
+                  </button>
+                  {showNumbers && (
+                    <div className="grid grid-cols-5 gap-1.5 max-h-40 overflow-y-auto pt-1.5">
+                      {freeNumbers.map((n) => (
+                        <button
+                          key={n}
+                          onClick={() => openNewWithNumber(n)}
+                          title={`Abrir comanda ${n}`}
+                          className="h-8 rounded-lg bg-tone-green-bg text-tone-green-fg text-xs font-bold italic hover:brightness-95 transition-colors"
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* ── Coluna 2: produtos ── */}
+              <section className="bg-surface border border-border rounded-xl shadow-card flex flex-col lg:max-h-[calc(100vh-190px)]">
+                <div className="px-4 py-3 border-b border-border flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-bold italic text-fg">Produtos</h2>
+                    {!ticket && <span className="text-xs text-fg-muted">Selecione uma comanda para lançar itens</span>}
+                  </div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {categories.map((c) => (
+                      <button
+                        key={c}
+                        onClick={() => setCategory(c)}
+                        className={cn(
+                          'px-3 h-8 rounded-full text-xs font-semibold italic transition-colors',
+                          category === c
+                            ? 'bg-fg text-background'
+                            : 'bg-surface-hover text-fg-muted hover:text-fg',
+                        )}
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto p-3 min-h-[160px]">
+                  {visibleProducts.length === 0 ? (
+                    <div className="text-center py-12 text-fg-muted">
+                      <Package size={40} className="mx-auto mb-2 opacity-40" />
+                      <p className="text-sm">Nenhum produto</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5">
+                      {visibleProducts.map((p) => {
+                        const qty = qtyByProduct.get(p.id) ?? 0
+                        const soldOut = p.stockQuantity === 0
+                        return (
+                          <button
+                            key={p.id}
+                            onClick={() => addProduct(p)}
+                            disabled={!ticketOpen || soldOut || busyKey === `p:${p.id}`}
+                            className="relative text-left rounded-[10px] border border-border bg-surface hover:bg-surface-hover transition-colors p-3 flex flex-col gap-1 min-h-[84px] disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {qty > 0 && (
+                              <span className="absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full bg-orange-500 text-white text-xs font-bold italic flex items-center justify-center">
+                                {qty}
+                              </span>
+                            )}
+                            <span className="text-sm font-semibold text-fg line-clamp-2">{p.name}</span>
+                            <span className="mt-auto text-sm font-extrabold italic text-fg">{formatCurrency(p.price)}</span>
+                            {soldOut && <span className="text-[11px] font-semibold italic text-tone-red-fg">Esgotado</span>}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* ── Coluna 3: ticket ── */}
+              <section className="bg-surface border border-border rounded-xl shadow-card flex flex-col lg:max-h-[calc(100vh-190px)]">
+                {!ticket ? (
+                  <div className="flex flex-col items-center justify-center text-center py-16 px-6 text-fg-muted">
+                    <Receipt size={40} className="mb-3 opacity-40" />
+                    <p className="text-sm">Escolha uma comanda aberta para ver o ticket</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-border">
+                      <div className="min-w-0">
+                        <h2 className="text-base font-bold italic text-fg">Comanda #{ticket.number}</h2>
+                        <p className="text-sm text-fg-muted truncate">{ticket.customerName}</p>
+                      </div>
+                      <button
+                        onClick={() => openDetail(ticket.id)}
+                        title="Detalhes / cancelar / excluir"
+                        className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold italic text-link hover:underline"
+                      >
+                        Detalhes <ExternalLink size={12} />
+                      </button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto px-4 py-2 min-h-[120px]">
+                      {ticket.items.length === 0 ? (
+                        <p className="text-sm text-fg-muted text-center py-8">Nenhum item lançado</p>
+                      ) : (
+                        <ul className="divide-y divide-divider">
+                          {ticket.items.map((it) => (
+                            <li key={it.id} className="py-2.5 flex items-center gap-2">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium text-fg truncate">{it.product.name}</p>
+                                <p className="text-xs text-fg-muted">{formatCurrency(Number(it.unitPrice))} un.</p>
+                              </div>
+                              {ticketOpen && (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    onClick={() => decrementItem(it.id, it.productId, it.quantity)}
+                                    disabled={busyKey === `i:${it.id}`}
+                                    className="w-7 h-7 rounded-lg border border-border text-fg-muted hover:bg-surface-hover flex items-center justify-center transition-colors disabled:opacity-50"
+                                    aria-label="Diminuir"
+                                  >
+                                    {it.quantity <= 1 ? <Trash2 size={13} /> : <Minus size={13} />}
+                                  </button>
+                                  <span className="w-6 text-center text-sm font-bold italic text-fg">{it.quantity}</span>
+                                  <button
+                                    onClick={() => addProduct(it.product)}
+                                    disabled={busyKey === `p:${it.productId}` || busyKey === `i:${it.id}`}
+                                    className="w-7 h-7 rounded-lg border border-border text-fg-muted hover:bg-surface-hover flex items-center justify-center transition-colors disabled:opacity-50"
+                                    aria-label="Aumentar"
+                                  >
+                                    <Plus size={13} />
+                                  </button>
+                                </div>
+                              )}
+                              <span className="w-20 text-right text-sm font-bold italic text-fg shrink-0">
+                                {formatCurrency(Number(it.subtotal))}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="border-t border-border p-4 flex flex-col gap-3">
+                      <div className="flex items-end justify-between">
+                        <span className="text-sm text-fg-muted">Total</span>
+                        <span className="text-[26px] leading-none font-extrabold italic tracking-[-.02em] text-fg">
+                          {formatCurrency(ticketTotal)}
+                        </span>
+                      </div>
+                      {ticketPaid > 0 && (
+                        <div className="text-xs text-fg-muted flex justify-between">
+                          <span>Já pago: {formatCurrency(ticketPaid)}</span>
+                          <span className="font-semibold italic text-tone-amber-fg">Restante: {formatCurrency(ticketRemaining)}</span>
+                        </div>
+                      )}
+                      {ticketOpen && (
+                        <>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {PAYMENT_METHODS.map((m) => (
+                              <button
+                                key={m}
+                                onClick={() => setPayMethod(m)}
+                                className={cn(
+                                  'h-9 rounded-lg text-xs font-semibold italic transition-colors',
+                                  payMethod === m ? 'bg-fg text-background' : 'bg-surface-hover text-fg-muted hover:text-fg',
+                                )}
+                              >
+                                {METHOD_LABELS[m] ?? m}
+                              </button>
+                            ))}
+                          </div>
+                          <Button size="lg" onClick={closeAndReceive} loading={paying} disabled={ticket.items.length === 0}>
+                            <CheckCircle size={16} /> Fechar e receber {formatCurrency(ticketRemaining)}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            </div>
 
             {/* ── Histórico (CLOSED) ── */}
             <div>
-              <div className="flex items-center gap-2 mb-3">
-                <History size={16} className="text-gray-400 dark:text-gray-500" />
-                <h2 className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Histórico de pagamentos</h2>
-                {filteredClosed.length > 0 && (
-                  <span className="bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 text-xs font-bold px-2 py-0.5 rounded-full">
-                    {filteredClosed.length}
-                  </span>
-                )}
-              </div>
+              <button
+                onClick={() => setShowHistory((v) => !v)}
+                className="flex items-center gap-2 mb-3 text-fg"
+              >
+                <History size={16} className="text-fg-muted" />
+                <h2 className="text-base font-bold italic">Histórico de pagamentos</h2>
+                {filteredClosed.length > 0 && <Badge label={String(filteredClosed.length)} variant="gray" />}
+                <span className="text-xs italic font-semibold text-fg-muted">{showHistory ? 'ocultar' : 'mostrar'}</span>
+              </button>
 
-              {filteredClosed.length === 0 ? (
-                <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-6">Nenhuma comanda paga ainda</p>
-              ) : (
-                <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 overflow-hidden">
-                  {filteredClosed.map((order) => (
-                    <button
-                      key={order.id}
-                      onClick={() => openDetail(order.id)}
-                      className="w-full flex items-center gap-4 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-left"
-                    >
-                      <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center shrink-0">
-                        <p className="text-xs font-bold text-gray-600 dark:text-gray-400">#{order.number}</p>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{order.customerName}</p>
-                        <p className="text-xs text-gray-400 dark:text-gray-500">
-                          {order.items.length} {order.items.length === 1 ? 'item' : 'itens'}
-                          {order.paymentMethod && ` · ${METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}`}
-                          {' · '}{formatDate(order.createdAt)}
-                        </p>
-                      </div>
-                      <p className="text-sm font-bold text-gray-700 dark:text-gray-300 shrink-0">{formatCurrency(Number(order.total))}</p>
-                    </button>
-                  ))}
-                </div>
+              {showHistory && (
+                filteredClosed.length === 0 ? (
+                  <p className="text-sm text-fg-muted text-center py-6">Nenhuma comanda paga ainda</p>
+                ) : (
+                  <div className="bg-surface rounded-xl border border-border shadow-card divide-y divide-divider overflow-hidden">
+                    {filteredClosed.map((order) => (
+                      <button
+                        key={order.id}
+                        onClick={() => openDetail(order.id)}
+                        className="w-full flex items-center gap-4 px-4 py-3 hover:bg-surface-hover transition-colors text-left"
+                      >
+                        <div className="w-10 h-10 rounded-full bg-surface-hover flex items-center justify-center shrink-0">
+                          <p className="text-xs font-bold italic text-fg-muted">#{order.number}</p>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-fg truncate">{order.customerName}</p>
+                          <p className="text-xs text-fg-muted">
+                            {order.items.length} {order.items.length === 1 ? 'item' : 'itens'}
+                            {order.paymentMethod && ` · ${METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}`}
+                            {' · '}{formatDate(order.createdAt)}
+                          </p>
+                        </div>
+                        <p className="text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(order.total))}</p>
+                      </button>
+                    ))}
+                  </div>
+                )
               )}
             </div>
           </>
@@ -243,7 +514,7 @@ export default function ComandasPage() {
         onSuccess={(order) => {
           setFormOpen(false)
           load()
-          openDetail(order.id)
+          setSelectedOrderId(order.id)
         }}
       />
 
@@ -252,7 +523,10 @@ export default function ComandasPage() {
           open={detailOpen}
           onClose={() => setDetailOpen(false)}
           orderId={selectedOrderId}
-          onRefresh={load}
+          onRefresh={() => {
+            load()
+            if (selectedOrderId) barApi.getOrder(selectedOrderId).then(setTicket).catch(() => setSelectedOrderId(null))
+          }}
         />
       )}
 

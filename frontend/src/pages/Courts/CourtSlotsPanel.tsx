@@ -142,29 +142,29 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
   const selectedTotal = chosenSlots.reduce((sum, s) => sum + effectivePriceOf(s, chosenSlots), 0)
 
   const quickBadge = () => {
-    if (quickLoading) return <Spinner size="sm" className="text-gray-400 dark:text-gray-500" />
+    if (quickLoading) return <Spinner size="sm" className="text-fg-muted" />
     if (quickAvailable === null || quickTotal === null) return null
-    if (quickTotal === 0) return <span className="text-xs text-gray-400 dark:text-gray-500">Fechada hoje</span>
+    if (quickTotal === 0) return <span className="text-xs text-fg-muted">Fechada hoje</span>
     if (quickAvailable === 0)
-      return <span className="text-xs font-semibold text-red-500 dark:text-red-400">Lotada hoje</span>
+      return <span className="text-xs font-semibold text-tone-red-fg">Lotada hoje</span>
     return (
-      <span className="text-xs font-semibold text-green-600 dark:text-green-400">
+      <span className="text-xs font-semibold text-tone-green-fg">
         {quickAvailable}/{quickTotal} livres hoje
       </span>
     )
   }
 
   return (
-    <div className="border-t border-gray-100 dark:border-gray-800 pt-3">
+    <div className="border-t border-border pt-3">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 transition-colors"
+        className="w-full flex items-center justify-between text-sm text-fg-muted hover:text-fg transition-colors"
       >
         <span className="font-medium">Horários disponíveis</span>
         <div className="flex items-center gap-2">
           {!open && quickBadge()}
           {open && !loading && !closed && total > 0 && (
-            <span className={`text-xs font-semibold ${available > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
+            <span className={`text-xs font-semibold ${available > 0 ? 'text-tone-green-fg' : 'text-tone-red-fg'}`}>
               {available}/{total} livres
             </span>
           )}
@@ -183,11 +183,11 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
             />
           </div>
 
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-xs text-fg-muted">
             {court.slotMinutes} min por slot · {formatCurrency(Number(court.pricePerSlot))} / slot
           </p>
           {court.slotInterval != null && court.slotInterval < court.slotMinutes && (
-            <p className="text-[11px] text-gray-400 dark:text-gray-500 -mt-2">
+            <p className="text-[11px] text-fg-muted -mt-2">
               Cada horário reserva {formatDuration(court.slotMinutes)} de uso.
             </p>
           )}
@@ -197,11 +197,11 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
               <Spinner size="sm" className="text-orange-500" />
             </div>
           ) : closed ? (
-            <p className="text-xs text-center text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+            <p className="text-xs text-center text-fg-muted py-3 bg-surface-hover rounded-lg">
               Quadra fechada neste dia
             </p>
           ) : visibleSlots.length === 0 ? (
-            <p className="text-xs text-center text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+            <p className="text-xs text-center text-fg-muted py-3 bg-surface-hover rounded-lg">
               Nenhum horário configurado
             </p>
           ) : (
@@ -209,7 +209,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
               {groupSlotsByShift(visibleSlots).map((group) => (
                 <div key={group.key} className="flex flex-col gap-1.5">
                   {group.key !== 'OUTROS' || visibleSlots.some((s) => s.shiftKey) ? (
-                    <p className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">{group.label}</p>
+                    <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-wide">{group.label}</p>
                   ) : null}
                   {/* auto-fill: acompanha a largura do card (1, 2 ou 3 quadras por linha) */}
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-1.5">
@@ -245,35 +245,35 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                             isSelected
                               ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
                               : coveredBySelection
-                                ? 'bg-orange-50/60 dark:bg-orange-900/10 text-orange-400 dark:text-orange-500/70 border border-orange-200 dark:border-orange-800/60 cursor-not-allowed opacity-70'
+                                ? 'bg-primary-soft/60 text-orange-500 border border-primary-500/40 cursor-not-allowed opacity-70'
                                 : slot.available
                                   ? slot.premium
-                                    ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-600 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                                    ? 'bg-tone-amber-bg text-tone-amber-fg border-2 border-tone-amber-solid cursor-pointer hover:brightness-95'
                                     : slot.promo
-                                      ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-2 border-green-400 dark:border-green-600 cursor-pointer hover:bg-green-100 dark:hover:bg-green-900/40'
-                                      : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700 cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-700'
+                                      ? 'bg-tone-green-bg text-tone-green-fg border-2 border-tone-green-solid cursor-pointer hover:bg-tone-green-bg'
+                                      : 'bg-tone-green-bg text-tone-green-fg border border-border cursor-pointer hover:bg-primary-soft hover:border-primary-500/60 hover:text-primary-soft-fg'
                                   : isRented
-                                    ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 cursor-default'
-                                    : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 line-through'
+                                    ? 'bg-tone-sky-bg text-tone-sky-fg border border-border cursor-default'
+                                    : 'bg-tone-red-bg text-tone-red-fg border border-border cursor-pointer hover:bg-tone-red-bg line-through'
                           }`}
                         >
                           <span className="flex items-center justify-center gap-1 text-[11px] whitespace-nowrap">
-                            {slot.premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
-                            {(slot.promo || showsShiftPromo) && <Tag size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-green-600 dark:text-green-400'}`} />}
+                            {slot.premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-tone-amber-fg'}`} />}
+                            {(slot.promo || showsShiftPromo) && <Tag size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-tone-green-fg'}`} />}
                             {slot.startTime}
                           </span>
                           {coveringSlot ? (
-                            <span className="block text-[9px] leading-tight text-orange-500 dark:text-orange-400/80 whitespace-nowrap">
+                            <span className="block text-[9px] leading-tight text-orange-500 whitespace-nowrap">
                               {coveringSlot.startTime}-{coveringSlot.endTime} sel.
                             </span>
                           ) : slot.available && displayPrice > 0 && (
                             <span className="block text-[10px] leading-tight">
                               {(slot.promo || showsShiftPromo) && (
-                                <span className={`line-through mr-1 ${isSelected ? 'text-white/70' : 'text-gray-400'}`}>
+                                <span className={`line-through mr-1 ${isSelected ? 'text-white/70' : 'text-fg-muted'}`}>
                                   {formatCurrency(Number(slot.basePrice))}
                                 </span>
                               )}
-                              <span className={(slot.promo || showsShiftPromo) && !isSelected ? 'font-semibold text-green-600 dark:text-green-400' : ''}>
+                              <span className={(slot.promo || showsShiftPromo) && !isSelected ? 'font-semibold text-tone-green-fg' : ''}>
                                 {formatCurrency(displayPrice)}
                               </span>
                             </span>
@@ -290,9 +290,9 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
           {selectionCount > 0 && (
             <div className="flex flex-col gap-2">
               {selectedTotal > 0 && (
-                <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-center text-fg-muted">
                   Total selecionado:{' '}
-                  <span className="font-semibold text-gray-700 dark:text-gray-200">{formatCurrency(selectedTotal)}</span>
+                  <span className="font-semibold text-fg">{formatCurrency(selectedTotal)}</span>
                 </p>
               )}
               <div className="flex items-center gap-2">
@@ -306,7 +306,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
             </div>
           )}
 
-          <p className="text-[11px] text-gray-400 dark:text-gray-500 text-center">
+          <p className="text-[11px] text-fg-muted text-center">
             {visibleSlots.some((s) => s.available) ? 'Verde: disponível · ' : ''}
             {visibleSlots.some((s) => !s.available && !s.rental && s.booking) ? 'Vermelho: agendado · ' : ''}
             {visibleSlots.some((s) => !s.available && !!s.rental) ? 'Azul: alugado · ' : ''}
@@ -320,15 +320,15 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
         <div
           ref={popupRef}
           style={popupStyle}
-          className="w-60 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xl p-4 flex flex-col gap-3"
+          className="w-60 bg-surface rounded-xl border border-border shadow-xl p-4 flex flex-col gap-3"
         >
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <p className="text-xs font-semibold text-fg-muted uppercase tracking-wider">
               {popup.slot.startTime} – {popup.slot.endTime}
             </p>
             <button
               onClick={() => setPopup(null)}
-              className="p-0.5 text-gray-300 dark:text-gray-600 hover:text-gray-500 dark:hover:text-gray-400 transition-colors"
+              className="p-0.5 text-fg-muted hover:text-fg-muted transition-colors"
             >
               <X size={14} />
             </button>
@@ -336,15 +336,15 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full bg-orange-100 dark:bg-orange-900/20 flex items-center justify-center shrink-0">
+              <div className="w-7 h-7 rounded-full bg-primary-soft flex items-center justify-center shrink-0">
                 <User size={13} className="text-orange-500" />
               </div>
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{popup.booking.customerName}</p>
+              <p className="text-sm font-semibold text-fg truncate">{popup.booking.customerName}</p>
             </div>
 
             <a
               href={`tel:${popup.booking.customerPhone}`}
-              className="flex items-center gap-2 text-sm text-orange-600 dark:text-orange-400 hover:text-orange-700 font-medium transition-colors"
+              className="flex items-center gap-2 text-sm text-primary-soft-fg hover:text-primary-soft-fg font-medium transition-colors"
               onClick={(e) => e.stopPropagation()}
             >
               <Phone size={13} />

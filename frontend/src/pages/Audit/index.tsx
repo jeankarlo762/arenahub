@@ -20,12 +20,12 @@ const ACTION_LABELS: Record<string, string> = {
 }
 
 const ACTION_STYLES: Record<string, string> = {
-  CREATE: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400',
-  UPDATE: 'bg-blue-100 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400',
-  UPSERT: 'bg-blue-100 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400',
-  DELETE: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400',
-  DELETE_MANY: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400',
-  UPDATE_MANY: 'bg-blue-100 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400',
+  CREATE: 'bg-tone-green-bg text-tone-green-fg',
+  UPDATE: 'bg-tone-sky-bg text-tone-sky-fg',
+  UPSERT: 'bg-tone-sky-bg text-tone-sky-fg',
+  DELETE: 'bg-tone-red-bg text-tone-red-fg',
+  DELETE_MANY: 'bg-tone-red-bg text-tone-red-fg',
+  UPDATE_MANY: 'bg-tone-sky-bg text-tone-sky-fg',
 }
 
 const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'UPDATE_MANY', 'DELETE_MANY', 'UPSERT']
@@ -33,9 +33,29 @@ const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'UPDATE_MANY', 'DELETE_MANY', 'UP
 function entityLabel(e: string) { return ENTITY_LABELS[e] ?? e }
 function actionLabel(a: string) { return ACTION_LABELS[a] ?? a }
 
-function fmtDateTime(iso: string) {
-  const d = new Date(iso)
-  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+}
+
+function dayLabel(d: Date) {
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const diff = Math.round((startOf(new Date()) - startOf(d)) / 86400000)
+  const full = d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })
+  if (diff === 0) return `Hoje · ${full}`
+  if (diff === 1) return `Ontem · ${full}`
+  return full
+}
+
+function groupByDay(logs: AuditLog[]) {
+  const groups: { key: string; label: string; items: AuditLog[] }[] = []
+  for (const log of logs) {
+    const d = new Date(log.createdAt)
+    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+    const last = groups[groups.length - 1]
+    if (last && last.key === key) last.items.push(log)
+    else groups.push({ key, label: dayLabel(d), items: [log] })
+  }
+  return groups
 }
 
 export default function AuditPage() {
@@ -81,55 +101,68 @@ export default function AuditPage() {
     <Layout title="Auditoria">
       <div className="flex flex-col gap-5">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-primary-soft text-primary-soft-fg flex items-center justify-center">
             <ScrollText size={20} />
           </div>
           <div>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Registro completo de todas as ações realizadas no sistema</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500">{total} registro(s)</p>
+            <p className="text-sm text-fg-muted">Registro completo de todas as ações realizadas no sistema</p>
+            <p className="text-xs text-fg-muted">{total} registro(s)</p>
           </div>
         </div>
 
+        {/* Filtro por tipo */}
+        <div className="flex flex-wrap gap-2">
+          {[{ v: '', l: 'Todos' }, ...ACTIONS.map((a) => ({ v: a, l: actionLabel(a) }))].map((c) => (
+            <button
+              key={c.v}
+              onClick={() => setAction(c.v)}
+              className={`px-3 py-1.5 rounded-full text-sm font-semibold italic transition-colors ${
+                action === c.v
+                  ? 'bg-fg text-background'
+                  : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
+              }`}
+            >
+              {c.l}
+            </button>
+          ))}
+        </div>
+
         {/* Filters */}
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex flex-col gap-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="bg-surface rounded-xl border border-border p-4 flex flex-col gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="relative lg:col-span-1 md:col-span-2">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Responsável ou descrição..."
-                className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-border bg-surface text-fg focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
               />
             </div>
-            <select value={entity} onChange={(e) => setEntity(e.target.value)} className="text-sm rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none">
+            <select value={entity} onChange={(e) => setEntity(e.target.value)} className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none">
               <option value="">Toda área</option>
               {entities.map((e) => <option key={e} value={e}>{entityLabel(e)}</option>)}
-            </select>
-            <select value={action} onChange={(e) => setAction(e.target.value)} className="text-sm rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none">
-              <option value="">Toda ação</option>
-              {ACTIONS.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}
             </select>
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               aria-label="Data início"
-              className="text-sm rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+              className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
             />
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               aria-label="Data fim"
-              className="text-sm rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+              className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
             />
           </div>
           {(search || entity || action || startDate || endDate) && (
             <div className="flex justify-end">
               <button
                 onClick={() => { setSearch(''); setEntity(''); setAction(''); setStartDate(''); setEndDate('') }}
-                className="text-xs text-orange-500 hover:text-orange-700 transition-colors"
+                className="text-xs text-link hover:underline transition-colors"
               >
                 Limpar filtros
               </button>
@@ -137,84 +170,76 @@ export default function AuditPage() {
           )}
         </div>
 
-        {/* Table */}
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        {/* Linha do tempo agrupada por dia */}
+        <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
           {loading ? (
             <div className="flex items-center justify-center py-16 gap-3">
               <Spinner size="md" />
-              <span className="text-sm text-gray-400 dark:text-gray-500">Carregando auditoria...</span>
+              <span className="text-sm text-fg-muted">Carregando auditoria...</span>
             </div>
           ) : logs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-400 dark:text-gray-500">
+            <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted">
               <ScrollText size={40} className="opacity-30" />
               <p className="text-sm">Nenhum registro encontrado</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
-                    <th className="text-left px-4 sm:px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide whitespace-nowrap">Data / Hora</th>
-                    <th className="text-left px-4 sm:px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide whitespace-nowrap">Responsável</th>
-                    <th className="text-left px-4 sm:px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide whitespace-nowrap">Ação</th>
-                    <th className="hidden sm:table-cell text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide whitespace-nowrap">Onde</th>
-                    <th className="hidden md:table-cell text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide whitespace-nowrap">O que foi feito</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {logs.map((log) => (
-                    <tr key={log.id} className="border-b border-gray-50 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors align-top">
-                      <td className="px-4 sm:px-5 py-3 text-xs sm:text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">{fmtDateTime(log.createdAt)}</td>
-                      <td className="px-4 sm:px-5 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center shrink-0">
-                            {log.userRole === 'ADMIN' || log.userRole === 'SUPERADMIN'
-                              ? <Shield size={13} className="text-blue-600" />
-                              : <UserIcon size={13} className="text-gray-500 dark:text-gray-400" />}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{log.userName ?? 'Sistema'}</p>
-                            {log.userEmail && <p className="text-xs text-gray-400 dark:text-gray-500 truncate hidden sm:block">{log.userEmail}</p>}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 sm:px-5 py-3">
-                        <span className={`inline-flex px-2 sm:px-2.5 py-1 rounded-full text-xs font-medium ${ACTION_STYLES[log.action] ?? 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400'}`}>
-                          {actionLabel(log.action)}
-                        </span>
-                        <p className="sm:hidden text-xs text-gray-500 dark:text-gray-400 mt-0.5">{entityLabel(log.entity)}</p>
-                      </td>
-                      <td className="hidden sm:table-cell px-5 py-3">
-                        <span className="text-sm text-gray-700 dark:text-gray-300">{entityLabel(log.entity)}</span>
-                        {log.entityId && <p className="text-[11px] text-gray-300 dark:text-gray-600 font-mono truncate max-w-[140px]">{log.entityId}</p>}
-                      </td>
-                      <td className="hidden md:table-cell px-5 py-3 text-sm text-gray-600 dark:text-gray-400">{log.summary ?? '—'}</td>
-                    </tr>
+            groupByDay(logs).map((group) => (
+              <section key={group.key}>
+                <h3 className="px-5 py-2 bg-surface-hover border-b border-border text-[11px] font-semibold italic uppercase tracking-[.05em] text-fg-muted">
+                  {group.label}
+                </h3>
+                <ul>
+                  {group.items.map((log) => (
+                    <li key={log.id} className="flex items-start gap-3 px-5 py-3 border-b border-divider last:border-0 hover:bg-surface-hover transition-colors">
+                      <span className="w-12 shrink-0 pt-1 text-xs font-semibold italic text-fg-muted tabular-nums">{fmtTime(log.createdAt)}</span>
+                      <div className="w-8 h-8 rounded-full bg-surface-hover border border-border flex items-center justify-center shrink-0 text-fg-muted">
+                        {log.userRole === 'ADMIN' || log.userRole === 'SUPERADMIN'
+                          ? <Shield size={14} className="text-link" />
+                          : <UserIcon size={14} />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-fg">
+                          <span className="font-semibold">{log.userName ?? 'Sistema'}</span>
+                          <span className="text-fg-muted"> · {actionLabel(log.action).toLowerCase()}</span>
+                        </p>
+                        <p className="text-sm text-fg-muted">
+                          {entityLabel(log.entity)}
+                          {log.summary ? ` · ${log.summary}` : ''}
+                        </p>
+                        {log.entityId && (
+                          <p className="text-[11px] font-mono text-fg-muted truncate max-w-[220px]" title={log.entityId}>{log.entityId}</p>
+                        )}
+                        {log.userEmail && <p className="text-[11px] text-fg-muted truncate hidden sm:block">{log.userEmail}</p>}
+                      </div>
+                      <span className={`shrink-0 inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold italic ${ACTION_STYLES[log.action] ?? 'bg-surface-hover text-fg-muted'}`}>
+                        {actionLabel(log.action)}
+                      </span>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </ul>
+              </section>
+            ))
           )}
         </div>
 
         {/* Pagination */}
         {!loading && totalPages > 1 && (
           <div className="flex items-center justify-between">
-            <p className="text-xs text-gray-400 dark:text-gray-500">
+            <p className="text-xs text-fg-muted">
               {Math.min((page - 1) * pageSize + 1, total)}–{Math.min(page * pageSize, total)} de {total} registros
             </p>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-border text-fg-muted hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <ChevronLeft size={14} /> Anterior
               </button>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-border text-fg-muted hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Próxima <ChevronRight size={14} />
               </button>

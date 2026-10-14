@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Layout } from '../../components/layout/Layout'
-import { LifeBuoy, ChevronDown, Plus, Download, Paperclip, X, MessageSquare, Clock, CheckCircle2, XCircle, AlertCircle, Loader2, Send } from 'lucide-react'
+import { Button } from '../../components/ui/Button'
+import { LifeBuoy, Plus, Download, Paperclip, X, MessageSquare, Clock, CheckCircle2, XCircle, AlertCircle, Loader2, Send } from 'lucide-react'
 import { listMyTickets, createSupportTicket, listTicketMessages, sendTicketMessage, getMyTicket } from '../../api/support.api'
 import type { SupportTicket, TicketMessage } from '../../api/support.api'
 import { useAttachmentPicker } from '../../hooks/useAttachmentPicker'
@@ -31,10 +32,10 @@ function MessageAttachment({ base64, name }: { base64: string; name: string }) {
 }
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; icon: typeof Clock; label: string }> = {
-  OPEN:        { bg: 'bg-blue-100 dark:bg-blue-900/30',   text: 'text-blue-700 dark:text-blue-400',   icon: Clock,         label: 'Aberto' },
-  IN_PROGRESS: { bg: 'bg-orange-100 dark:bg-orange-900/30', text: 'text-orange-700 dark:text-orange-400', icon: AlertCircle,   label: 'Em Andamento' },
-  RESOLVED:    { bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-700 dark:text-green-400', icon: CheckCircle2, label: 'Resolvido' },
-  CLOSED:      { bg: 'bg-gray-100 dark:bg-gray-700',      text: 'text-gray-600 dark:text-gray-400',   icon: XCircle,       label: 'Fechado' },
+  OPEN:        { bg: 'bg-tone-blue-bg',   text: 'text-tone-blue-fg',   icon: Clock,         label: 'Aberto' },
+  IN_PROGRESS: { bg: 'bg-primary-soft', text: 'text-link', icon: AlertCircle,   label: 'Em Andamento' },
+  RESOLVED:    { bg: 'bg-tone-green-bg', text: 'text-tone-green-fg', icon: CheckCircle2, label: 'Resolvido' },
+  CLOSED:      { bg: 'bg-surface-hover',      text: 'text-fg-muted',   icon: XCircle,       label: 'Fechado' },
 }
 
 function formatDate(iso: string) {
@@ -43,8 +44,8 @@ function formatDate(iso: string) {
     ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
-function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: () => void }) {
-  const [expanded, setExpanded] = useState(false)
+function TicketThread({ ticket, onChanged }: { ticket: SupportTicket; onChanged: () => void }) {
+  const expanded = true
   const [messages, setMessages] = useState<TicketMessage[] | null>(null)
   const [loadingMessages, setLoadingMessages] = useState(false)
   const [attachmentBase64, setAttachmentBase64] = useState<string | null>(ticket.attachmentBase64 ?? null)
@@ -93,55 +94,44 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
   }
 
   return (
-    <div className={`bg-white dark:bg-gray-900 border rounded-xl overflow-hidden transition-all ${
-      hasReply ? 'border-green-200 dark:border-green-800' : 'border-gray-200 dark:border-gray-700'
-    }`}>
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-start gap-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-left"
-      >
+    <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden flex flex-col">
+      <div className="flex items-start gap-3 p-4 border-b border-border">
         <div className={`mt-0.5 p-1.5 rounded-lg shrink-0 ${s.bg}`}>
           <StatusIcon size={14} className={s.text} />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
+          <p className="text-base font-bold italic text-fg">{ticket.title}</p>
+          <div className="flex items-center gap-2 flex-wrap mt-1">
+            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold italic ${s.bg} ${s.text}`}>
               {s.label}
             </span>
             {hasReply && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold italic bg-tone-green-bg text-tone-green-fg">
                 <MessageSquare size={10} /> Respondido
               </span>
             )}
-            {ticket.attachmentName && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
-                <Download size={10} /> anexo
-              </span>
-            )}
+            <span className="text-xs text-fg-muted">Aberto em {formatDate(ticket.createdAt)}</span>
           </div>
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 mt-1 truncate">{ticket.title}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Aberto em {formatDate(ticket.createdAt)}</p>
         </div>
-        <ChevronDown size={16} className={`text-gray-400 dark:text-gray-500 shrink-0 mt-1 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-      </button>
+      </div>
 
       {expanded && (
-        <div className="border-t border-gray-100 dark:border-gray-800 p-4 space-y-4">
+        <div className="p-4 space-y-4">
           {/* Minha descrição */}
           <div>
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Sua mensagem</p>
-            <p className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap bg-gray-50 dark:bg-gray-800 rounded-lg p-3 leading-relaxed">
+            <p className="text-xs font-semibold text-fg-muted uppercase tracking-wider italic mb-2">Sua mensagem</p>
+            <p className="text-sm text-fg whitespace-pre-wrap bg-surface-hover rounded-lg p-3 leading-relaxed">
               {ticket.description}
             </p>
           </div>
 
           {ticket.attachmentName && (
             <div>
-              <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Anexo</p>
+              <p className="text-xs font-semibold text-fg-muted uppercase tracking-wider italic mb-2">Anexo</p>
               <button
                 onClick={() => attachmentBase64 && downloadAttachment(attachmentBase64, ticket.attachmentName!)}
                 disabled={!attachmentBase64}
-                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-link bg-primary-soft border border-primary-500/30 rounded-lg hover:bg-primary-soft transition-colors disabled:opacity-50"
               >
                 {attachmentBase64 ? <Download size={14} /> : <Loader2 size={14} className="animate-spin" />}
                 {ticket.attachmentName}
@@ -151,10 +141,10 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
 
           {/* Conversa */}
           <div>
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Conversa</p>
+            <p className="text-xs font-semibold text-fg-muted uppercase tracking-wider italic mb-2">Conversa</p>
             {loadingMessages ? (
               <div className="flex justify-center py-4">
-                <Loader2 size={18} className="animate-spin text-gray-300 dark:text-gray-600" />
+                <Loader2 size={18} className="animate-spin text-fg-muted" />
               </div>
             ) : (
               <div className="flex flex-col gap-2">
@@ -162,14 +152,14 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
                   messages.map((m) => (
                     <div
                       key={m.id}
-                      className={`max-w-[85%] rounded-xl px-3 py-2 ${
+                      className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 ${
                         m.authorType === 'TENANT'
-                          ? 'self-end bg-orange-500 text-white'
-                          : 'self-start bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 text-green-900 dark:text-green-200'
+                          ? 'self-end bg-fg text-background'
+                          : 'self-start bg-surface-hover text-fg'
                       }`}
                     >
                       {m.authorType === 'SUPPORT' && (
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-green-700 dark:text-green-400 mb-0.5">
+                        <p className="text-[10px] font-semibold italic uppercase tracking-wide text-fg-muted mb-0.5">
                           {m.authorName ?? 'Equipe ArenaHub'}
                         </p>
                       )}
@@ -177,13 +167,13 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
                       {m.attachmentBase64 && m.attachmentName && (
                         <MessageAttachment base64={m.attachmentBase64} name={m.attachmentName} />
                       )}
-                      <p className={`text-[10px] mt-1 ${m.authorType === 'TENANT' ? 'text-orange-100' : 'text-green-600/70 dark:text-green-500/70'}`}>
+                      <p className={`text-[10px] mt-1 ${m.authorType === 'TENANT' ? 'opacity-70' : 'text-fg-muted'}`}>
                         {formatDate(m.createdAt)}
                       </p>
                     </div>
                   ))
                 ) : (
-                  <div className="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2.5">
+                  <div className="flex items-center gap-2 text-xs text-fg-muted bg-surface-hover rounded-lg px-3 py-2.5">
                     <Clock size={13} />
                     Aguardando resposta da equipe de suporte…
                   </div>
@@ -195,16 +185,16 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
           {/* Composer */}
           <div className="flex flex-col gap-2">
             {attachment && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg self-start max-w-full">
-                <Paperclip size={13} className="text-orange-500 shrink-0" />
-                <span className="text-xs text-orange-700 dark:text-orange-300 truncate">{attachment.name}</span>
-                <button type="button" onClick={clearAttachment} className="text-orange-400 hover:text-orange-600 shrink-0">
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-primary-soft border border-primary-500/30 rounded-lg self-start max-w-full">
+                <Paperclip size={13} className="text-link shrink-0" />
+                <span className="text-xs text-link truncate">{attachment.name}</span>
+                <button type="button" onClick={clearAttachment} className="text-link hover:text-link shrink-0">
                   <X size={13} />
                 </button>
               </div>
             )}
             <div className="flex items-end gap-2">
-              <label className="shrink-0 p-2.5 text-gray-400 dark:text-gray-500 hover:text-orange-500 border border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer transition-colors">
+              <label className="shrink-0 p-2.5 text-fg-muted hover:text-link border border-border rounded-lg cursor-pointer transition-colors">
                 <Paperclip size={16} />
                 <input type="file" accept={ATTACHMENT_ACCEPT} onChange={handleFileChange} className="hidden" />
               </label>
@@ -215,12 +205,12 @@ function TicketCard({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
                 rows={2}
                 maxLength={5000}
                 placeholder="Escreva uma mensagem…"
-                className="flex-1 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-400 dark:focus:ring-orange-600 resize-none"
+                className="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
               />
               <button
                 onClick={handleSend}
                 disabled={sending || (!newMessage.trim() && !attachment)}
-                className="shrink-0 p-2.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-lg transition-colors"
+                className="shrink-0 p-2.5 bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white rounded-lg transition-colors"
               >
                 {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               </button>
@@ -256,46 +246,46 @@ function NewTicketModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-gray-700">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800">
+      <div className="absolute inset-0 bg-overlay/50" onClick={onClose} />
+      <div className="relative bg-surface rounded-2xl shadow-card w-full max-w-lg border border-border">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <LifeBuoy size={18} className="text-orange-500" />
-            <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Novo Ticket</h3>
+            <LifeBuoy size={18} className="text-link" />
+            <h3 className="text-base font-bold italic text-fg">Novo Ticket</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-lg leading-none">×</button>
+          <button onClick={onClose} className="p-1.5 rounded-lg text-fg-muted hover:bg-surface-hover transition-colors text-lg leading-none">×</button>
         </div>
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Título <span className="text-red-500">*</span></label>
+            <label className="block text-sm font-medium text-fg-muted mb-1.5">Título <span className="text-tone-red-fg">*</span></label>
             <input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="Descreva o problema brevemente" maxLength={200} required
-              className="w-full px-3 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-400 dark:focus:ring-orange-600" />
+              className="w-full px-3 py-2.5 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Descrição <span className="text-red-500">*</span></label>
+            <label className="block text-sm font-medium text-fg-muted mb-1.5">Descrição <span className="text-tone-red-fg">*</span></label>
             <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Detalhe o que aconteceu, passos para reproduzir, etc." rows={5} maxLength={5000} required
-              className="w-full px-3 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-400 dark:focus:ring-orange-600 resize-none" />
-            <p className="text-xs text-right text-gray-400 dark:text-gray-500 mt-1">{description.length}/5000</p>
+              className="w-full px-3 py-2.5 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none" />
+            <p className="text-xs text-right text-fg-muted mt-1">{description.length}/5000</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Anexo <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional, máx. 2 MB)</span></label>
+            <label className="block text-sm font-medium text-fg-muted mb-1.5">Anexo <span className="text-fg-muted font-normal">(opcional, máx. 2 MB)</span></label>
             {attachment ? (
-              <div className="flex items-center gap-2 px-3 py-2.5 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700 rounded-lg">
-                <Paperclip size={14} className="text-orange-500 shrink-0" />
-                <span className="text-sm text-orange-700 dark:text-orange-300 truncate flex-1">{attachment.name}</span>
-                <button type="button" onClick={clearAttachment} className="text-orange-400 hover:text-orange-600 text-xs">×</button>
+              <div className="flex items-center gap-2 px-3 py-2.5 bg-primary-soft border border-primary-500/30 rounded-lg">
+                <Paperclip size={14} className="text-link shrink-0" />
+                <span className="text-sm text-link truncate flex-1">{attachment.name}</span>
+                <button type="button" onClick={clearAttachment} className="text-link hover:text-link text-xs">×</button>
               </div>
             ) : (
-              <label className="flex items-center gap-2 w-full px-3 py-2.5 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-500 dark:text-gray-400 hover:border-orange-400 hover:text-orange-500 transition-colors cursor-pointer">
+              <label className="flex items-center gap-2 w-full px-3 py-2.5 border border-dashed border-border rounded-lg text-sm text-fg-muted hover:border-primary-500 hover:text-link transition-colors cursor-pointer">
                 <Paperclip size={15} /> Clique para anexar
                 <input type="file" accept={ATTACHMENT_ACCEPT} onChange={handleFileChange} className="hidden" />
               </label>
             )}
           </div>
           <div className="flex gap-3 pt-1">
-            <button type="button" onClick={onClose} className="flex-1 py-2.5 border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">Cancelar</button>
+            <button type="button" onClick={onClose} className="flex-1 py-2.5 border border-border text-sm font-semibold italic text-fg-muted rounded-lg hover:bg-surface-hover transition-colors">Cancelar</button>
             <button type="submit" disabled={loading || !title.trim() || !description.trim()}
-              className="flex-1 py-2.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2">
+              className="flex-1 py-2.5 bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white text-sm font-semibold italic rounded-lg transition-colors flex items-center justify-center gap-2">
               {loading ? <><Loader2 size={15} className="animate-spin" /> Enviando…</> : 'Enviar Ticket'}
             </button>
           </div>
@@ -327,69 +317,79 @@ export default function SuportePage() {
   const openCount = tickets.filter(t => t.status === 'OPEN' || t.status === 'IN_PROGRESS').length
   const resolvedCount = tickets.filter(t => t.status === 'RESOLVED' || t.status === 'CLOSED').length
 
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selected = tickets.find((t) => t.id === selectedId) ?? null
+
   return (
     <Layout title="Suporte" breadcrumb="Ajuda">
-      <div className="p-6 max-w-3xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-xl">
-              <LifeBuoy size={22} className="text-orange-600 dark:text-orange-400" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Suporte</h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Seus chamados com a equipe ArenaHub</p>
-            </div>
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-4 text-sm text-fg-muted">
+            <span><strong className="text-fg italic text-lg tracking-tight">{tickets.length}</strong> total</span>
+            <span><strong className="text-link italic text-lg tracking-tight">{openCount}</strong> em aberto</span>
+            <span><strong className="text-tone-green-fg italic text-lg tracking-tight">{resolvedCount}</strong> resolvidos</span>
           </div>
-          <button
-            onClick={() => setShowNew(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium rounded-xl transition-colors"
-          >
+          <Button onClick={() => setShowNew(true)}>
             <Plus size={16} />
             Novo Ticket
-          </button>
+          </Button>
         </div>
 
-        {/* Stats */}
-        {tickets.length > 0 && (
-          <div className="grid grid-cols-3 gap-3">
-            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-3 text-center">
-              <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{tickets.length}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Total</p>
+        {loading ? (
+          <div className="space-y-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-20 rounded-xl bg-surface-hover animate-pulse" />
+            ))}
+          </div>
+        ) : tickets.length === 0 ? (
+          <div className="py-20 text-center bg-surface border border-border rounded-xl shadow-card">
+            <LifeBuoy size={44} className="mx-auto text-fg-muted mb-4" />
+            <p className="text-fg font-bold italic">Nenhum ticket aberto ainda</p>
+            <p className="text-sm text-fg-muted mt-1 mb-5">Encontrou algum problema? Abra um chamado.</p>
+            <Button onClick={() => setShowNew(true)}>
+              <Plus size={15} /> Abrir Ticket
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] gap-5 items-start">
+            <div className={`${selected ? 'hidden lg:flex' : 'flex'} flex-col gap-2`}>
+              {tickets.map((t) => {
+                const st = STATUS_STYLES[t.status] ?? STATUS_STYLES.OPEN
+                const active = t.id === selectedId
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setSelectedId(t.id)}
+                    className={`w-full text-left p-3.5 rounded-xl border transition-colors ${
+                      active ? 'bg-surface border-primary-500 shadow-card' : 'bg-surface border-border hover:bg-surface-hover'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold italic ${st.bg} ${st.text}`}>{st.label}</span>
+                      {((t._count?.messages ?? 0) > 0 || !!t.replyText) && <MessageSquare size={12} className="text-tone-green-fg" />}
+                      {t.attachmentName && <Paperclip size={12} className="text-fg-muted" />}
+                    </div>
+                    <p className="text-sm font-bold italic text-fg truncate">{t.title}</p>
+                    <p className="text-xs text-fg-muted mt-0.5">{formatDate(t.createdAt)}</p>
+                  </button>
+                )
+              })}
             </div>
-            <div className="bg-white dark:bg-gray-900 border border-orange-200 dark:border-orange-800 rounded-xl p-3 text-center">
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{openCount}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Em aberto</p>
-            </div>
-            <div className="bg-white dark:bg-gray-900 border border-green-200 dark:border-green-800 rounded-xl p-3 text-center">
-              <p className="text-2xl font-bold text-green-600 dark:text-green-400">{resolvedCount}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Resolvidos</p>
+
+            <div className={`${selected ? 'block' : 'hidden lg:block'} min-w-0`}>
+              {selected ? (
+                <>
+                  <button onClick={() => setSelectedId(null)} className="lg:hidden mb-3 text-sm font-semibold italic text-link">← Voltar aos chamados</button>
+                  <TicketThread key={selected.id} ticket={selected} onChanged={() => load({ silent: true })} />
+                </>
+              ) : (
+                <div className="py-20 text-center bg-surface border border-border rounded-xl shadow-card text-sm text-fg-muted">
+                  Selecione um chamado para ver a conversa.
+                </div>
+              )}
             </div>
           </div>
         )}
-
-        {/* Tickets list */}
-        <div className="space-y-3">
-          {loading ? (
-            Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-20 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
-            ))
-          ) : tickets.length === 0 ? (
-            <div className="py-20 text-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl">
-              <LifeBuoy size={44} className="mx-auto text-gray-200 dark:text-gray-700 mb-4" />
-              <p className="text-gray-600 dark:text-gray-300 font-medium">Nenhum ticket aberto ainda</p>
-              <p className="text-sm text-gray-400 dark:text-gray-500 mt-1 mb-5">Encontrou algum problema? Abra um chamado.</p>
-              <button
-                onClick={() => setShowNew(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium rounded-xl transition-colors"
-              >
-                <Plus size={15} /> Abrir Ticket
-              </button>
-            </div>
-          ) : (
-            tickets.map(t => <TicketCard key={t.id} ticket={t} onChanged={() => load({ silent: true })} />)
-          )}
-        </div>
       </div>
 
       {showNew && (

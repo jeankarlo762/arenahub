@@ -8,6 +8,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { CouponForm } from './CouponForm'
+import { Toggle } from './Toggle'
 import * as marketingApi from '../../api/marketing.api'
 import type { Coupon } from '../../types/marketing'
 import { formatCurrency } from '../../utils/format'
@@ -78,12 +79,12 @@ export function CouponsTab() {
       header: 'Cupom',
       cell: (c: Coupon) => (
         <div className="flex items-center gap-2">
-          <span className="font-mono font-bold tracking-wide text-gray-900 dark:text-gray-100">{c.code}</span>
+          <span className="font-mono font-bold tracking-wide text-fg">{c.code}</span>
           <button
             type="button"
             onClick={() => copyCode(c.code)}
             title="Copiar código"
-            className="text-gray-400 hover:text-orange-500 transition-colors"
+            className="text-fg-muted hover:text-link transition-colors"
           >
             <Copy size={13} />
           </button>
@@ -95,9 +96,9 @@ export function CouponsTab() {
       header: 'Desconto',
       cell: (c: Coupon) => (
         <div className="flex flex-col">
-          <span className="font-semibold text-green-600 dark:text-green-400">{Number(c.discountPercent)}%</span>
+          <span className="font-extrabold italic text-tone-green-fg">{Number(c.discountPercent)}%</span>
           {c.maxDiscount != null && (
-            <span className="text-[11px] text-gray-400">até {formatCurrency(Number(c.maxDiscount))}</span>
+            <span className="text-[11px] text-fg-muted">até {formatCurrency(Number(c.maxDiscount))}</span>
           )}
         </div>
       ),
@@ -106,9 +107,17 @@ export function CouponsTab() {
       key: 'rules',
       header: 'Regras',
       cell: (c: Coupon) => (
-        <div className="flex flex-col text-xs text-gray-500 dark:text-gray-400">
+        <div className="flex flex-col text-xs text-fg-muted">
           <span>{c.minAmount != null ? `Mínimo ${formatCurrency(Number(c.minAmount))}` : 'Sem valor mínimo'}</span>
           <span>{c.maxUses != null ? `${c.usedCount}/${c.maxUses} usos` : `${c.usedCount} usos (ilimitado)`}</span>
+          {c.maxUses != null && c.maxUses > 0 && (
+            <div className="mt-1 h-1.5 w-28 rounded-full bg-surface-hover overflow-hidden">
+              <div
+                className="h-full rounded-full bg-primary-500"
+                style={{ width: `${Math.min(100, (c.usedCount / c.maxUses) * 100)}%` }}
+              />
+            </div>
+          )}
         </div>
       ),
     },
@@ -116,7 +125,7 @@ export function CouponsTab() {
       key: 'expires',
       header: 'Expira em',
       cell: (c: Coupon) => (
-        <span className={`text-sm ${c.expired ? 'text-red-500' : 'text-gray-600 dark:text-gray-300'}`}>
+        <span className={`text-sm ${c.expired ? 'text-tone-red-fg' : 'text-fg-muted'}`}>
           {c.expiresAt ? formatDate(c.expiresAt) : 'Sem expiração'}
         </span>
       ),
@@ -134,9 +143,7 @@ export function CouponsTab() {
           <Button variant="ghost" size="sm" onClick={() => { setEditTarget(c); setFormOpen(true) }}>
             <Pencil size={14} /> Editar
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => toggleActive(c)}>
-            {c.active ? 'Desativar' : 'Ativar'}
-          </Button>
+          <Toggle checked={c.active} onChange={() => toggleActive(c)} label={c.active ? 'Desativar cupom' : 'Ativar cupom'} />
           <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(c)}>
             <Trash2 size={14} />
           </Button>
@@ -148,7 +155,7 @@ export function CouponsTab() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-fg-muted">
           O cliente digita o cupom no link público de agendamento e o desconto entra no total.
         </p>
         <Button size="sm" onClick={() => { setEditTarget(undefined); setFormOpen(true) }}>

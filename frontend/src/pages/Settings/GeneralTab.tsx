@@ -62,7 +62,7 @@ export function GeneralTab() {
   }
 
   if (loading) {
-    return <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+    return <div className="flex justify-center py-16"><Spinner size="lg" className="text-link" /></div>
   }
 
   return (
@@ -72,22 +72,22 @@ export function GeneralTab() {
           <Sliders size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Configurações gerais</p>
-          <p className="text-xs text-gray-400 dark:text-gray-500">Ligue ou desligue funções específicas dentro de cada módulo</p>
+          <p className="text-base font-bold italic text-fg">Configurações gerais</p>
+          <p className="text-xs text-fg-muted">Ligue ou desligue funções específicas dentro de cada módulo</p>
         </div>
       </div>
 
       {FEATURE_FLAG_GROUPS.map((group) => (
-        <div key={group.module} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800">
-            <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{group.module}</p>
+        <div key={group.module} className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
+          <div className="px-5 py-3 border-b border-border">
+            <p className="text-base font-bold italic text-fg-muted">{group.module}</p>
           </div>
-          <div className="px-5 py-2 flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
+          <div className="px-5 py-2 flex flex-col divide-y divide-border">
             {group.flags.map((flag) => (
               <div key={flag.key} className="flex items-center justify-between gap-4 py-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{flag.label}</p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500">{flag.description}</p>
+                  <p className="text-sm font-medium text-fg">{flag.label}</p>
+                  <p className="text-xs text-fg-muted">{flag.description}</p>
                 </div>
                 <button
                   type="button"
@@ -96,11 +96,11 @@ export function GeneralTab() {
                   disabled={savingKey === flag.key}
                   onClick={() => toggle(flag.key)}
                   className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${
-                    flags[flag.key] ? 'bg-orange-500' : 'bg-gray-300 dark:bg-gray-600'
+                    flags[flag.key] ? 'bg-orange-500' : 'bg-border'
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-surface rounded-full shadow transition-transform ${
                       flags[flag.key] ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
@@ -114,15 +114,15 @@ export function GeneralTab() {
       <WeatherCityCard />
 
       {/* Zona de perigo */}
-      <div className="border border-red-200 dark:border-red-900/50 rounded-2xl overflow-hidden">
-        <div className="px-5 py-3 bg-red-50 dark:bg-red-900/10 border-b border-red-200 dark:border-red-900/50 flex items-center gap-2">
-          <AlertTriangle size={15} className="text-red-500" />
-          <p className="text-sm font-semibold text-red-700 dark:text-red-400">Zona de perigo</p>
+      <div className="border border-tone-red-fg/30 rounded-xl shadow-card overflow-hidden">
+        <div className="px-5 py-3 bg-tone-red-bg border-b border-tone-red-fg/30 flex items-center gap-2">
+          <AlertTriangle size={15} className="text-tone-red-fg" />
+          <p className="text-base font-bold italic text-tone-red-fg">Zona de perigo</p>
         </div>
         <div className="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-gray-800 dark:text-gray-100">Resetar sistema</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500">
+            <p className="text-sm font-medium text-fg">Resetar sistema</p>
+            <p className="text-xs text-fg-muted">
               Apaga todas as informações desta arena e deixa o sistema como novo. Não pode ser desfeito.
             </p>
           </div>
@@ -147,14 +147,14 @@ export function GeneralTab() {
         }
       >
         <div className="flex flex-col gap-4">
-          <div className="flex gap-3 rounded-xl bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/50 p-3">
-            <AlertTriangle size={18} className="text-red-500 shrink-0 mt-0.5" />
-            <p className="text-sm text-red-700 dark:text-red-400 font-medium">
+          <div className="flex gap-3 rounded-xl bg-tone-red-bg border border-tone-red-fg/30 p-3">
+            <AlertTriangle size={18} className="text-tone-red-fg shrink-0 mt-0.5" />
+            <p className="text-sm text-tone-red-fg font-medium">
               Você tem certeza que deseja resetar o sistema? Isso vai apagar TODAS as informações desta arena e não pode ser desfeito.
             </p>
           </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400 flex flex-col gap-1.5">
-            <p className="font-medium text-gray-800 dark:text-gray-200">Será apagado:</p>
+          <div className="text-sm text-fg-muted flex flex-col gap-1.5">
+            <p className="font-medium text-fg">Será apagado:</p>
             <ul className="list-disc pl-5 flex flex-col gap-0.5">
               <li>Agendamentos e pagamentos</li>
               <li>Mensalistas e mensalidades</li>

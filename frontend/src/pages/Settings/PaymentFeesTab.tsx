@@ -63,12 +63,12 @@ export function PaymentFeesTab() {
     setDirty((prev) => ({ ...prev, [method]: true }))
   }
 
-  if (loading) return <div className="flex justify-center py-12"><Spinner size="lg" className="text-orange-500" /></div>
+  if (loading) return <div className="flex justify-center py-12"><Spinner size="lg" className="text-link" /></div>
 
   return (
     <div className="flex flex-col gap-4 max-w-lg">
       {hasDirty && (
-        <div className="flex items-center justify-between gap-3 px-3 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl text-sm text-amber-700 dark:text-amber-400">
+        <div className="flex items-center justify-between gap-3 px-3 py-2 bg-tone-amber-bg border border-tone-amber-fg/30 rounded-xl text-sm text-tone-amber-fg">
           <div className="flex items-center gap-2">
             <AlertTriangle size={15} className="shrink-0" />
             Você tem alterações não salvas.
@@ -79,20 +79,20 @@ export function PaymentFeesTab() {
         </div>
       )}
 
-      <p className="text-sm text-gray-500 dark:text-gray-400">Configure a taxa (%) cobrada em cada forma de pagamento. Esse percentual é aplicado nas análises financeiras.</p>
+      <p className="text-sm text-fg-muted">Configure a taxa (%) cobrada em cada forma de pagamento. Esse percentual é aplicado nas análises financeiras.</p>
 
       {fees.map((fee) => {
         const isDirty = dirty[fee.method]
         return (
           <div
             key={fee.method}
-            className={`bg-white dark:bg-gray-900 rounded-xl border p-4 flex items-center gap-4 transition-colors ${isDirty ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20' : 'border-gray-200 dark:border-gray-700'}`}
+            className={`bg-surface rounded-xl border p-4 flex items-center gap-4 transition-colors ${isDirty ? 'border-tone-amber-fg/40 bg-tone-amber-bg' : 'border-border'}`}
           >
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{METHOD_LABELS[fee.method] ?? fee.method}</p>
-              <p className="text-xs text-gray-400 dark:text-gray-500">
+              <p className="text-sm font-semibold text-fg">{METHOD_LABELS[fee.method] ?? fee.method}</p>
+              <p className="text-xs text-fg-muted">
                 {isDirty ? (
-                  <span className="text-amber-600 dark:text-amber-400 font-medium">Não salvo</span>
+                  <span className="text-tone-amber-fg font-medium">Não salvo</span>
                 ) : (
                   `Taxa atual: ${fee.feePercent}%`
                 )}
@@ -107,13 +107,13 @@ export function PaymentFeesTab() {
                   step="0.1"
                   value={values[fee.method] ?? '0'}
                   onChange={(e) => handleChange(fee.method, e.target.value)}
-                  className={`w-24 pr-6 py-2 pl-3 text-sm rounded-lg border focus:ring-1 outline-none text-right transition-colors text-gray-900 dark:text-gray-100 ${
+                  className={`w-24 pr-6 py-2 pl-3 text-sm rounded-lg border focus:ring-1 outline-none text-right transition-colors text-fg ${
                     isDirty
-                      ? 'border-amber-400 dark:border-amber-600 focus:border-amber-500 focus:ring-amber-200 dark:focus:ring-amber-800 bg-white dark:bg-gray-800'
-                      : 'border-gray-300 dark:border-gray-600 focus:border-orange-400 focus:ring-orange-200 dark:focus:ring-orange-800 bg-white dark:bg-gray-800'
+                      ? 'border-tone-amber-fg/50 focus:border-tone-amber-solid focus:ring-tone-amber-solid/30 bg-surface'
+                      : 'border-border focus:border-primary-500 focus:ring-primary-500/30 bg-surface'
                   }`}
                 />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-gray-400 dark:text-gray-500 pointer-events-none">%</span>
+                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-fg-muted pointer-events-none">%</span>
               </div>
               <Button
                 size="sm"

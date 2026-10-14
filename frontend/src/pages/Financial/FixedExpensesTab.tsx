@@ -165,25 +165,25 @@ export default function FixedExpensesTab() {
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Total mensal (ativas)</p>
-          <p className="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-400">{formatCurrency(monthlyTotal)}</p>
+          <p className="text-xs text-fg-muted mb-1">Total mensal (ativas)</p>
+          <p className="text-xl sm:text-2xl font-extrabold italic tracking-tight text-tone-red-fg">{formatCurrency(monthlyTotal)}</p>
         </Card>
         <Card>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Projeção em 12 meses</p>
-          <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{formatCurrency(monthlyTotal * 12)}</p>
+          <p className="text-xs text-fg-muted mb-1">Projeção em 12 meses</p>
+          <p className="text-xl sm:text-2xl font-extrabold italic tracking-tight text-fg">{formatCurrency(monthlyTotal * 12)}</p>
         </Card>
         <Card>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Despesas ativas</p>
-          <p className="text-xl sm:text-2xl font-bold text-orange-700 dark:text-orange-400">
+          <p className="text-xs text-fg-muted mb-1">Despesas ativas</p>
+          <p className="text-xl sm:text-2xl font-extrabold italic tracking-tight text-link">
             {activeCount}
-            <span className="text-sm font-normal text-gray-500 dark:text-gray-400"> de {expenses.length}</span>
+            <span className="text-sm font-normal text-fg-muted"> de {expenses.length}</span>
           </p>
         </Card>
       </div>
 
       <Card>
         <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Despesas fixas</h2>
+          <h2 className="text-base font-bold italic text-fg">Despesas fixas</h2>
           <Button onClick={openCreate}><Plus size={16} /> Nova despesa</Button>
         </div>
 
@@ -198,37 +198,37 @@ export default function FixedExpensesTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-                  <th className="py-2 pr-4 font-medium">Despesa</th>
-                  <th className="py-2 pr-4 font-medium">Categoria</th>
-                  <th className="py-2 pr-4 font-medium">Vencimento</th>
-                  <th className="py-2 pr-4 font-medium text-right">Valor mensal</th>
-                  <th className="py-2 pr-4 font-medium">Status</th>
-                  <th className="py-2 font-medium text-right">Ações</th>
+                <tr className="text-left text-[11px] italic uppercase tracking-[.05em] text-fg-muted border-b border-border">
+                  <th className="py-2 pr-4 font-semibold">Despesa</th>
+                  <th className="py-2 pr-4 font-semibold">Categoria</th>
+                  <th className="py-2 pr-4 font-semibold">Vencimento</th>
+                  <th className="py-2 pr-4 font-semibold text-right">Valor mensal</th>
+                  <th className="py-2 pr-4 font-semibold">Status</th>
+                  <th className="py-2 font-semibold text-right">Ações</th>
                 </tr>
               </thead>
               <tbody>
                 {expenses.map((e) => (
-                  <tr key={e.id} className={`border-b border-gray-100 dark:border-gray-800 last:border-0 ${e.active ? '' : 'opacity-60'}`}>
+                  <tr key={e.id} className={`border-b border-divider last:border-0 ${e.active ? '' : 'opacity-60'}`}>
                     <td className="py-3 pr-4">
-                      <p className="font-medium text-gray-900 dark:text-gray-100">{e.name}</p>
-                      {e.notes && <p className="text-xs text-gray-500 dark:text-gray-400 max-w-xs truncate" title={e.notes}>{e.notes}</p>}
+                      <p className="font-medium text-fg">{e.name}</p>
+                      {e.notes && <p className="text-xs text-fg-muted max-w-xs truncate" title={e.notes}>{e.notes}</p>}
                     </td>
-                    <td className="py-3 pr-4 text-gray-600 dark:text-gray-300">{CATEGORY_LABELS[e.category] ?? e.category}</td>
-                    <td className="py-3 pr-4 text-gray-600 dark:text-gray-300 whitespace-nowrap">Todo dia {e.dueDay}</td>
-                    <td className="py-3 pr-4 text-right font-semibold text-gray-900 dark:text-gray-100 whitespace-nowrap">{formatCurrency(e.amount)}</td>
+                    <td className="py-3 pr-4 text-fg-muted">{CATEGORY_LABELS[e.category] ?? e.category}</td>
+                    <td className="py-3 pr-4 text-fg-muted whitespace-nowrap">Todo dia {e.dueDay}</td>
+                    <td className="py-3 pr-4 text-right font-semibold text-fg whitespace-nowrap">{formatCurrency(e.amount)}</td>
                     <td className="py-3 pr-4"><Badge label={e.active ? 'Ativa' : 'Pausada'} status={e.active ? 'active' : 'inactive'} /></td>
                     <td className="py-3 text-right whitespace-nowrap">
                       <button
                         onClick={() => openEdit(e)}
-                        className="p-1.5 rounded-lg text-gray-500 hover:text-orange-600 hover:bg-gray-100 dark:hover:bg-gray-700"
+                        className="p-1.5 rounded-lg text-fg-muted hover:text-link hover:bg-surface-hover"
                         aria-label={`Editar ${e.name}`}
                       >
                         <Pencil size={16} />
                       </button>
                       <button
                         onClick={() => setDeleting(e)}
-                        className="p-1.5 rounded-lg text-gray-500 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-gray-700"
+                        className="p-1.5 rounded-lg text-fg-muted hover:text-tone-red-fg hover:bg-surface-hover"
                         aria-label={`Excluir ${e.name}`}
                       >
                         <Trash2 size={16} />
@@ -287,26 +287,26 @@ export default function FixedExpensesTab() {
               error={errors.dueDay}
             />
           </div>
-          <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p className="-mt-2 text-xs text-fg-muted">
             Em meses mais curtos, o dia 29, 30 ou 31 vale o último dia do mês.
           </p>
           <div className="flex flex-col gap-1">
-            <label htmlFor="fixed-expense-notes" className="text-sm font-medium text-gray-700 dark:text-gray-300">Observações</label>
+            <label htmlFor="fixed-expense-notes" className="text-sm font-medium text-fg">Observações</label>
             <textarea
               id="fixed-expense-notes"
               rows={2}
               maxLength={500}
               value={form.notes}
               onChange={(e) => set('notes', e.target.value)}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
             />
           </div>
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+          <label className="flex items-center gap-2 text-sm text-fg cursor-pointer">
             <input
               type="checkbox"
               checked={form.active}
               onChange={(e) => set('active', e.target.checked)}
-              className="rounded border-gray-300 text-orange-500 focus:ring-orange-400"
+              className="rounded border-border text-orange-500 focus:ring-orange-400"
             />
             Despesa ativa (entra no total mensal)
           </label>

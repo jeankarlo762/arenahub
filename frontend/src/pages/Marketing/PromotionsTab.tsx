@@ -7,6 +7,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { PromotionForm } from './PromotionForm'
+import { Toggle } from './Toggle'
 import * as marketingApi from '../../api/marketing.api'
 import {
   PROMOTION_SCOPE_LABELS,
@@ -93,7 +94,7 @@ export function PromotionsTab() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-fg-muted">
           Promoções de dia fixo (toda sexta, por exemplo) ou por período, valendo em itens do bar, quadras ou horários.
         </p>
         <Button size="sm" onClick={() => { setEditTarget(undefined); setFormOpen(true) }}>
@@ -114,26 +115,26 @@ export function PromotionsTab() {
           {promotions.map((p) => (
             <div
               key={p.id}
-              className={`rounded-xl border p-4 flex flex-col gap-3 bg-white dark:bg-gray-900 ${
-                p.active ? 'border-gray-200 dark:border-gray-700' : 'border-gray-200 dark:border-gray-800 opacity-70'
+              className={`rounded-xl border p-4 flex flex-col gap-3 bg-surface shadow-card ${
+                p.active ? 'border-border' : 'border-border opacity-70'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-semibold text-gray-900 dark:text-gray-100 truncate">{p.name}</h3>
+                    <h3 className="font-bold italic text-fg truncate">{p.name}</h3>
                     {activeToday.has(p.id) && p.active && (
-                      <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
+                      <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-tone-green-bg text-tone-green-fg">
                         Vale hoje
                       </span>
                     )}
                   </div>
-                  <p className="text-sm text-orange-600 dark:text-orange-400 font-medium">{benefitLabel(p)}</p>
+                  <p className="text-sm text-link font-medium">{benefitLabel(p)}</p>
                 </div>
                 <Badge label={p.active ? 'Ativa' : 'Inativa'} status={p.active ? 'active' : 'inactive'} />
               </div>
 
-              <div className="flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
+              <div className="flex flex-col gap-1 text-xs text-fg-muted">
                 <span className="flex items-center gap-1.5">
                   {p.recurring ? <Repeat size={12} /> : <CalendarDays size={12} />}
                   {scheduleLabel(p)}
@@ -149,7 +150,7 @@ export function PromotionsTab() {
                   {p.items.map((item, i) => (
                     <span
                       key={item.id ?? i}
-                      className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300"
+                      className="text-[11px] px-2 py-0.5 rounded-full bg-surface-hover text-fg-muted"
                     >
                       {item.barProduct?.name ?? item.court?.name ?? 'Item'}
                       {p.type === 'BUNDLE' && item.quantity > 1 ? ` ×${item.quantity}` : ''}
@@ -159,15 +160,13 @@ export function PromotionsTab() {
                 </div>
               )}
 
-              {p.description && <p className="text-xs text-gray-400 dark:text-gray-500">{p.description}</p>}
+              {p.description && <p className="text-xs text-fg-muted">{p.description}</p>}
 
-              <div className="flex items-center gap-1 justify-end border-t border-gray-100 dark:border-gray-800 pt-2">
+              <div className="flex items-center gap-1 justify-end border-t border-border pt-2">
                 <Button variant="ghost" size="sm" onClick={() => { setEditTarget(p); setFormOpen(true) }}>
                   <Pencil size={14} /> Editar
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => toggleActive(p)}>
-                  {p.active ? 'Desativar' : 'Ativar'}
-                </Button>
+                <Toggle checked={p.active} onChange={() => toggleActive(p)} label={p.active ? 'Desativar promoção' : 'Ativar promoção'} />
                 <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(p)}>
                   <Trash2 size={14} />
                 </Button>

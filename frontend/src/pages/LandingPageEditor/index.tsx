@@ -155,7 +155,7 @@ export default function LandingPageEditorPage() {
   if (loading || !page || !form) {
     return (
       <Layout title="Landing Page">
-        <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-16"><Spinner size="lg" className="text-link" /></div>
       </Layout>
     )
   }
@@ -192,34 +192,55 @@ export default function LandingPageEditorPage() {
   }
 
   return (
-    <Layout title="Landing Page">
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    <Layout title="Site da arena">
+      <div className="flex flex-wrap items-center gap-3 mb-5">
+        <div className="inline-flex rounded-lg border border-border p-0.5 bg-surface-hover" role="tablist">
+          {([['EDITOR', 'Editor'], ['IMPORTED', 'Site importado']] as const).map(([value, label]) => (
+            <span
+              key={value}
+              role="tab"
+              aria-selected={(page.mode ?? 'EDITOR') === value}
+              className={`px-3 py-1.5 text-xs font-semibold italic rounded-md ${
+                (page.mode ?? 'EDITOR') === value ? 'bg-fg text-background' : 'text-fg-muted'
+              }`}
+            >
+              {label}
+            </span>
+          ))}
+        </div>
+        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold italic ${page.published ? 'bg-tone-green-bg text-tone-green-fg' : 'bg-tone-gray-bg text-tone-gray-fg'}`}>
+          <span className={`w-1.5 h-1.5 rounded-full ${page.published ? 'bg-tone-green-solid' : 'bg-tone-gray-solid'}`} />
+          {page.published ? 'Publicado' : 'Rascunho'}
+        </span>
+        <p className="text-xs text-fg-muted">A prévia ao vivo ao lado atualiza enquanto você edita.</p>
+      </div>
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         {/* Formulário */}
         <div className="flex flex-col gap-6">
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+          <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 bg-primary-500 rounded-lg flex items-center justify-center shrink-0">
                 <Globe size={18} className="text-white" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Endereço público</p>
-                <p className="text-xs text-gray-400 dark:text-gray-500 truncate">
+                <p className="text-base font-bold italic text-fg">Endereço público</p>
+                <p className="text-xs text-fg-muted truncate">
                   {publicUrl ? publicUrl : 'Defina um endereço e publique para gerar o link'}
                 </p>
               </div>
               {publicUrl && page.published && (
-                <a href={publicUrl} target="_blank" rel="noreferrer" className="ml-auto text-gray-400 hover:text-orange-500 shrink-0">
+                <a href={publicUrl} target="_blank" rel="noreferrer" className="ml-auto text-fg-muted hover:text-link shrink-0">
                   <ExternalLink size={16} />
                 </a>
               )}
             </div>
 
             {page.published && stats && (
-              <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 rounded-xl px-3 py-2">
-                <BarChart3 size={14} className="text-gray-400 dark:text-gray-500 shrink-0" />
+              <div className="flex items-center gap-2 text-xs text-fg-muted bg-surface-hover rounded-xl px-3 py-2">
+                <BarChart3 size={14} className="text-fg-muted shrink-0" />
                 <span>
-                  <strong className="text-gray-700 dark:text-gray-200">{stats.views}</strong> {stats.views === 1 ? 'visita' : 'visitas'} e{' '}
-                  <strong className="text-gray-700 dark:text-gray-200">{stats.ctaClicks}</strong> {stats.ctaClicks === 1 ? 'clique' : 'cliques'} no botão de reservar
+                  <strong className="text-fg-muted">{stats.views}</strong> {stats.views === 1 ? 'visita' : 'visitas'} e{' '}
+                  <strong className="text-fg-muted">{stats.ctaClicks}</strong> {stats.ctaClicks === 1 ? 'clique' : 'cliques'} no botão de reservar
                   nos últimos {stats.days} dias
                 </span>
               </div>
@@ -233,12 +254,12 @@ export default function LandingPageEditorPage() {
               error={fieldErrors.landingSlug}
             />
 
-            <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800">
+            <div className="flex items-center justify-between pt-2 border-t border-border">
               <div>
-                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                <p className="text-sm font-medium text-fg-muted">
                   {page.published ? 'Publicada' : 'Não publicada'}
                 </p>
-                <p className="text-xs text-gray-400 dark:text-gray-500">
+                <p className="text-xs text-fg-muted">
                   {page.published ? 'Visível no endereço público acima' : 'Só você vê o preview'}
                 </p>
               </div>
@@ -250,8 +271,8 @@ export default function LandingPageEditorPage() {
 
           <ImportedSiteCard page={page} onChanged={load} />
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
-            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Hero</p>
+          <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
+            <p className="text-base font-bold italic text-fg">Hero</p>
             <Input label="Título" value={form.heroTitle ?? ''} onChange={(e) => update('heroTitle', e.target.value)} placeholder={page.tenantName} />
             <Input label="Subtítulo" value={form.heroSubtitle ?? ''} onChange={(e) => update('heroSubtitle', e.target.value)} />
             <div className="flex items-end gap-3">
@@ -260,49 +281,49 @@ export default function LandingPageEditorPage() {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
-            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Sobre</p>
+          <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
+            <p className="text-base font-bold italic text-fg">Sobre</p>
             <Textarea rows={5} value={form.aboutText ?? ''} onChange={(e) => update('aboutText', e.target.value)} placeholder="Conte a história da arena, diferenciais, estrutura..." />
           </div>
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
-            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Diferenciais</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">Cards de destaque exibidos logo após a seção "Sobre" (ex: quadra coberta, estacionamento).</p>
+          <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
+            <p className="text-base font-bold italic text-fg">Diferenciais</p>
+            <p className="text-xs text-fg-muted -mt-2">Cards de destaque exibidos logo após a seção "Sobre" (ex: quadra coberta, estacionamento).</p>
             <DifferentialsField
               items={form.differentials ?? []}
               onChange={(items: LandingDifferential[]) => update('differentials', items)}
             />
           </div>
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
-            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Imagens</p>
+          <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
+            <p className="text-base font-bold italic text-fg">Imagens</p>
             <LandingImagesField assets={page.assets} onChange={load} />
           </div>
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+          <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={!!form.showCourtsHighlight}
                 onChange={(e) => update('showCourtsHighlight', e.target.checked)}
-                className="w-4 h-4 rounded accent-orange-500"
+                className="w-4 h-4 rounded accent-primary-500"
               />
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Mostrar quadras em destaque</span>
+              <span className="text-sm font-medium text-fg-muted">Mostrar quadras em destaque</span>
             </label>
-            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">Puxa automaticamente as quadras ativas cadastradas em Quadras (com preço) — sem precisar duplicar nada aqui.</p>
+            <p className="text-xs text-fg-muted -mt-2">Puxa automaticamente as quadras ativas cadastradas em Quadras (com preço) — sem precisar duplicar nada aqui.</p>
           </div>
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
-            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Depoimentos</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">Prova social exibida após as quadras em destaque.</p>
+          <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
+            <p className="text-base font-bold italic text-fg">Depoimentos</p>
+            <p className="text-xs text-fg-muted -mt-2">Prova social exibida após as quadras em destaque.</p>
             <TestimonialsField
               items={form.testimonials ?? []}
               onChange={(items: LandingTestimonial[]) => update('testimonials', items)}
             />
           </div>
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
-            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Contato</p>
+          <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
+            <p className="text-base font-bold italic text-fg">Contato</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input label="Endereço" value={form.address ?? ''} onChange={(e) => update('address', e.target.value)} />
               <Input label="Telefone" value={form.contactPhone ?? ''} onChange={(e) => update('contactPhone', e.target.value)} />
@@ -312,12 +333,12 @@ export default function LandingPageEditorPage() {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-3">
+          <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <Clock size={16} className="text-gray-400 dark:text-gray-500" />
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Horários (Turnos)</p>
+              <Clock size={16} className="text-fg-muted" />
+              <p className="text-base font-bold italic text-fg">Horários (Turnos)</p>
             </div>
-            <p className="text-xs text-gray-400 dark:text-gray-500 -mt-1">
+            <p className="text-xs text-fg-muted -mt-1">
               A arena fica aberta todos os dias, dentro dos turnos ativos abaixo. Exibido na seção
               Contato da página pública. Editado em um só lugar (evita ficar desatualizado) —
               clique abaixo pra ajustar.
@@ -326,21 +347,21 @@ export default function LandingPageEditorPage() {
               {shifts.filter((s) => s.active).map((s) => (
                 <span
                   key={s.key}
-                  className="text-xs px-2.5 py-1 rounded-full border bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
+                  className="text-xs px-2.5 py-1 rounded-full border bg-surface-hover border-border text-fg-muted"
                 >
                   {SHIFT_NAMES[s.key]}: {s.startTime}–{s.endTime}
                 </span>
               ))}
               {shifts.every((s) => !s.active) && (
-                <span className="text-xs text-gray-400 dark:text-gray-500">Nenhum turno ativo — arena fechada.</span>
+                <span className="text-xs text-fg-muted">Nenhum turno ativo — arena fechada.</span>
               )}
             </div>
-            <a href="/settings?tab=schedules" className="text-sm font-medium text-orange-600 hover:text-orange-700 self-start">
+            <a href="/settings?tab=schedules" className="text-sm font-medium text-link hover:text-link self-start">
               Editar em Configurações →
             </a>
           </div>
 
-          <div className="flex items-center justify-between gap-3 sticky bottom-0 bg-gray-50 dark:bg-gray-950 py-3">
+          <div className="flex items-center justify-between gap-3 sticky bottom-0 bg-background py-3">
             <Button variant="secondary" onClick={handleExport} loading={exporting}>
               <Download size={15} /> Exportar projeto
             </Button>
@@ -352,25 +373,25 @@ export default function LandingPageEditorPage() {
         </div>
 
         {/* Preview */}
-        <div className="hidden xl:flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wide">
+        <div className="hidden xl:flex flex-col gap-2 xl:sticky xl:top-20 self-start">
+          <div className="flex items-center gap-2 text-[11px] font-semibold italic text-fg-muted uppercase tracking-wider">
             <Eye size={13} /> Pré-visualização{showingImported ? ' — site importado' : ''}
           </div>
           {showingImported ? (
-            <div className="border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden bg-white">
+            <div className="border border-border rounded-2xl overflow-hidden bg-surface">
               {sitePreviewSrc ? (
                 <iframe
                   title="Pré-visualização do site importado"
                   src={sitePreviewSrc}
                   sandbox={landingPageApi.LANDING_SITE_IFRAME_SANDBOX}
-                  className="w-full h-[calc(100vh-140px)] border-0 bg-white"
+                  className="w-full h-[calc(100vh-140px)] border-0 bg-surface"
                 />
               ) : (
-                <div className="flex justify-center py-16"><Spinner size="md" className="text-orange-500" /></div>
+                <div className="flex justify-center py-16"><Spinner size="md" className="text-link" /></div>
               )}
             </div>
           ) : (
-            <div className="border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden max-h-[calc(100vh-140px)] overflow-y-auto">
+            <div className="border border-border rounded-2xl overflow-hidden max-h-[calc(100vh-140px)] overflow-y-auto">
               <LandingPageView content={previewContent} />
             </div>
           )}

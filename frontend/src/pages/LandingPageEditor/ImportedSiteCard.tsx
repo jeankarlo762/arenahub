@@ -104,14 +104,14 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
   }
 
   return (
-    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 flex flex-col gap-4">
+    <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 bg-primary-500 rounded-lg flex items-center justify-center shrink-0">
           <FileArchive size={18} className="text-white" />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Importar site pronto</p>
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-base font-bold italic text-fg">Importar site pronto</p>
+          <p className="text-xs text-fg-muted">
             Use um site feito em outra ferramenta no lugar da página montada aqui no editor.
           </p>
         </div>
@@ -121,8 +121,8 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
 
       {site ? (
         <>
-          <div className="rounded-xl bg-gray-50 dark:bg-gray-800 px-3 py-2.5 text-xs text-gray-600 dark:text-gray-300 flex flex-col gap-0.5">
-            <span className="font-medium text-gray-800 dark:text-gray-100 break-all">{site.name ?? site.entry}</span>
+          <div className="rounded-xl bg-surface-hover px-3 py-2.5 text-xs text-fg-muted flex flex-col gap-0.5">
+            <span className="font-medium text-fg break-all">{site.name ?? site.entry}</span>
             <span>
               {site.fileCount} arquivo(s) · {formatSize(site.totalBytes)}
               {site.importedAt ? ` · importado em ${new Date(site.importedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
@@ -130,8 +130,8 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
           </div>
 
           <div>
-            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">O endereço público exibe</p>
-            <div className="inline-flex rounded-lg border border-gray-200 dark:border-gray-700 p-0.5 bg-gray-50 dark:bg-gray-800">
+            <p className="text-xs font-medium text-fg-muted mb-1.5">O endereço público exibe</p>
+            <div className="inline-flex rounded-lg border border-border p-0.5 bg-surface-hover">
               {MODE_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
@@ -139,10 +139,10 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
                   disabled={switching}
                   onClick={() => handleMode(opt.value)}
                   className={cn(
-                    'px-3 py-1.5 text-xs font-medium rounded-md transition-colors disabled:opacity-60',
+                    'px-3 py-1.5 text-xs font-semibold italic rounded-md transition-colors disabled:opacity-60',
                     page.mode === opt.value
-                      ? 'bg-orange-500 text-white shadow-sm'
-                      : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                      ? 'bg-fg text-background shadow-sm'
+                      : 'text-fg-muted hover:bg-surface-hover',
                   )}
                 >
                   {opt.label}
@@ -150,12 +150,12 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
               ))}
             </div>
             {page.mode === 'IMPORTED' ? (
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
+              <p className="text-xs text-fg-muted mt-2">
                 O conteúdo do editor abaixo continua salvo, mas não aparece na página. Título, subtítulo e imagem de capa dele
                 ainda são usados na prévia do link (WhatsApp, Instagram).
               </p>
             ) : (
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">O site importado está guardado, mas não aparece na página.</p>
+              <p className="text-xs text-fg-muted mt-2">O site importado está guardado, mas não aparece na página.</p>
             )}
           </div>
 
@@ -166,7 +166,7 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
             <Button variant="secondary" size="sm" onClick={() => inputRef.current?.click()} loading={uploading}>
               <RefreshCw size={14} /> Substituir
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setConfirmRemove(true)} className="text-red-600 dark:text-red-400">
+            <Button variant="ghost" size="sm" onClick={() => setConfirmRemove(true)} className="text-tone-red-fg">
               <Trash2 size={14} /> Remover
             </Button>
           </div>
@@ -178,7 +178,7 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
       )}
 
       {lastImport && lastImport.ignoredCount > 0 && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-900/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+        <div className="rounded-xl border border-tone-amber-fg/30 bg-tone-amber-bg px-3 py-2.5 text-xs text-tone-amber-fg">
           <p className="flex items-center gap-1.5 font-medium">
             <AlertTriangle size={13} /> {lastImport.ignoredCount} arquivo(s) não foram importados
           </p>
@@ -189,9 +189,9 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
         </div>
       )}
 
-      <div className="text-xs text-gray-400 dark:text-gray-500 flex flex-col gap-1.5">
+      <div className="text-xs text-fg-muted flex flex-col gap-1.5">
         <p>
-          <strong className="text-gray-500 dark:text-gray-400">Como enviar:</strong> um .zip com o <code>index.html</code> na raiz (ou dentro de uma única pasta),
+          <strong className="text-fg-muted">Como enviar:</strong> um .zip com o <code>index.html</code> na raiz (ou dentro de uma única pasta),
           com CSS, JavaScript, imagens e fontes; ou só um .html. Até 10 MB no ZIP, 25 MB descompactado e 300 arquivos.
         </p>
         <p>
@@ -201,7 +201,7 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
         {bookingUrl && (
           <div className="flex items-center gap-2 pt-1">
             <span className="shrink-0">Link de agendamento para o botão do seu site:</span>
-            <button type="button" onClick={copyBookingUrl} className="inline-flex items-center gap-1 text-orange-600 hover:text-orange-700 font-medium break-all text-left">
+            <button type="button" onClick={copyBookingUrl} className="inline-flex items-center gap-1 text-link hover:text-link font-medium break-all text-left">
               <Copy size={12} className="shrink-0" /> {bookingUrl}
             </button>
           </div>

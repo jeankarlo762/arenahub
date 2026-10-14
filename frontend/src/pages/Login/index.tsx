@@ -154,139 +154,99 @@ export default function LoginPage() {
     'reset-password': { title: 'Criar nova senha', subtitle: `Enviamos um código por SMS para ${formatPhone(resetPhone)}` },
   }
 
+  const inputCls = (hasErr: boolean, pr = 'pr-4') =>
+    `w-full h-11 pl-10 ${pr} rounded-lg border text-sm not-italic bg-surface text-fg placeholder:text-fg-muted transition-colors outline-none focus:ring-1 ${
+      hasErr
+        ? 'border-tone-red-solid focus:border-tone-red-solid focus:ring-tone-red-solid'
+        : 'border-border focus:border-orange-500 focus:ring-orange-400'
+    }`
+  const labelCls = 'text-xs font-semibold italic text-fg-muted'
+  const iconCls = 'absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted'
+  const eyeCls = 'absolute right-3.5 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg transition-colors'
+  const errCls = 'text-xs text-tone-red-fg'
+  const submitCls =
+    'mt-1 w-full h-[46px] flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 dark:hover:bg-[#D11A1A] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold italic rounded-lg transition-colors text-[15px]'
+  const backCls = 'flex items-center justify-center gap-1.5 text-xs font-semibold italic text-fg-muted hover:text-fg transition-colors'
+
   return (
     <div className="min-h-screen flex">
-      {/* Left panel */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-orange-500 to-orange-700 flex-col items-center justify-center p-12 relative overflow-hidden">
-        {/* Background circles */}
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-white/10 rounded-full" />
-        <div className="absolute -bottom-32 -left-16 w-80 h-80 bg-white/10 rounded-full" />
-        <div className="absolute top-1/2 right-8 w-48 h-48 bg-white/5 rounded-full" />
-
-        <div className="relative z-10 flex flex-col items-center text-center space-y-8">
-          {/* Logo centralizada e grande */}
-          <div className="flex flex-col items-center gap-4">
-            <div className="w-28 h-28 bg-white/20 rounded-3xl flex items-center justify-center shadow-2xl">
-              <span
-                className="font-black italic text-6xl text-white leading-none select-none"
-                style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif' }}
-              >
-                MK
-              </span>
-            </div>
-            <div>
-              <p className="text-white font-bold text-3xl tracking-tight">ArenaHub</p>
-              <p className="text-white/70 text-sm mt-1">MK Sistemas</p>
-            </div>
+      {/* Painel esquerdo: foto + gradiente (só desktop) */}
+      <div className="hidden lg:flex flex-[1.1] relative overflow-hidden bg-rail items-end">
+        <img src="/sport/beach-tennis.jpg" alt="" className="absolute inset-0 w-full h-full object-cover opacity-55" />
+        <div className="absolute inset-0 bg-gradient-to-t from-rail/90 via-rail/20 to-rail/10" />
+        <div className="relative p-12 text-white flex flex-col gap-4 max-w-[560px]">
+          <div className="self-start bg-white rounded-[9px] px-[9px] py-1.5 flex">
+            <span className="font-black italic text-2xl text-orange-500 tracking-[-0.05em] leading-none select-none">MK</span>
           </div>
-
-          <div className="w-16 h-px bg-white/30" />
-
-          <div className="space-y-3">
-            <h1 className="text-2xl font-semibold text-white leading-snug">
-              Gestão de quadras<br />esportivas simplificada
-            </h1>
-            <p className="text-white/70 text-sm leading-relaxed max-w-xs">
-              Agendamentos, torneios e controle financeiro em um só lugar.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-2.5">
-            {['Agendamentos em tempo real', 'Controle financeiro completo', 'Gestão de torneios'].map((item) => (
-              <div key={item} className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                  <svg viewBox="0 0 24 24" fill="none" className="w-3 h-3" stroke="white" strokeWidth={3}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
-                <span className="text-white/80 text-sm">{item}</span>
-              </div>
-            ))}
-          </div>
+          <h2 className="font-black italic text-[46px] leading-[1.05] tracking-[-0.02em] text-balance">
+            Sua arena no ritmo do jogo.
+          </h2>
+          <p className="text-base leading-normal text-white/85">
+            Agenda, comandas, mensalistas e financeiro num lugar só.
+          </p>
         </div>
       </div>
 
-      {/* Right panel */}
-      <div className="flex-1 flex flex-col items-center justify-center p-8 bg-gray-50">
-        <div className="w-full max-w-sm">
-          {/* Mobile logo */}
-          <div className="flex items-center gap-2 mb-10 lg:hidden">
-            <div className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center">
-              <span className="font-black italic text-sm text-white leading-none" style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif' }}>MK</span>
+      {/* Painel direito: formulário */}
+      <div className="flex-1 flex items-center justify-center px-5 py-8 bg-background">
+        <div className="w-full max-w-[380px] flex flex-col gap-[22px]">
+          <div className="flex items-center gap-2.5">
+            <div className="bg-white border border-border rounded-lg px-[7px] py-[5px] flex">
+              <span className="font-black italic text-lg text-orange-500 tracking-[-0.05em] leading-none select-none">MK</span>
             </div>
-            <span className="font-bold text-gray-900 text-lg">ArenaHub</span>
+            <span className="italic font-extrabold text-[17px] text-fg">ArenaHub</span>
           </div>
 
-          <div className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-1">{headerText[step].title}</h2>
-            <p className="text-gray-500 text-sm">{headerText[step].subtitle}</p>
+          <div>
+            <h1 className="italic font-extrabold text-[28px] text-fg">{headerText[step].title}</h1>
+            <p className="mt-1.5 text-sm text-fg-muted">{headerText[step].subtitle}</p>
           </div>
 
           {step === 'login' && (
             <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
-              {/* Email field */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-gray-700">Email</label>
+                <label className={labelCls}>E-mail</label>
                 <div className="relative">
-                  <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Mail size={16} className={iconCls} />
                   <input
                     type="email"
                     placeholder="seu@email.com"
                     autoComplete="email"
-                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm bg-white transition-all outline-none
-                      ${errors.email
-                        ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-                        : 'border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-100'
-                      }`}
+                    className={inputCls(!!errors.email)}
                     {...register('email')}
                   />
                 </div>
-                {errors.email && <p className="text-xs text-red-500">{errors.email.message}</p>}
+                {errors.email && <p className={errCls}>{errors.email.message}</p>}
               </div>
 
-              {/* Password field */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-gray-700">Senha</label>
+                <div className="flex items-center justify-between">
+                  <label className={labelCls}>Senha</label>
+                  <button
+                    type="button"
+                    onClick={() => setStep('request-code')}
+                    className="text-xs font-semibold italic text-link hover:underline transition-colors"
+                  >
+                    Esqueci a senha
+                  </button>
+                </div>
                 <div className="relative">
-                  <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Lock size={16} className={iconCls} />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     placeholder="••••••••"
                     autoComplete="current-password"
-                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-sm bg-white transition-all outline-none
-                      ${errors.password
-                        ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-                        : 'border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-100'
-                      }`}
+                    className={inputCls(!!errors.password, 'pr-10')}
                     {...register('password')}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                    tabIndex={-1}
-                  >
+                  <button type="button" onClick={() => setShowPassword((v) => !v)} className={eyeCls} tabIndex={-1}>
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
-                {errors.password && <p className="text-xs text-red-500">{errors.password.message}</p>}
+                {errors.password && <p className={errCls}>{errors.password.message}</p>}
               </div>
 
-              <div className="flex justify-end -mt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep('request-code')}
-                  className="text-xs font-medium text-orange-600 hover:text-orange-700 transition-colors"
-                >
-                  Esqueci minha senha
-                </button>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="mt-1 w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
-              >
+              <button type="submit" disabled={loading} className={submitCls}>
                 {loading ? (
                   <Spinner size="sm" />
                 ) : (
@@ -301,11 +261,10 @@ export default function LoginPage() {
 
           {step === 'request-code' && (
             <form onSubmit={requestForm.handleSubmit(onSubmitRequest)} className="flex flex-col gap-5">
-              {/* Phone field */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-gray-700">Telefone</label>
+                <label className={labelCls}>Telefone</label>
                 <div className="relative">
-                  <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Phone size={16} className={iconCls} />
                   <Controller
                     control={requestForm.control}
                     name="phone"
@@ -316,33 +275,21 @@ export default function LoginPage() {
                         autoComplete="tel"
                         value={field.value}
                         onChange={(e) => field.onChange(formatPhone(e.target.value))}
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm bg-white transition-all outline-none
-                          ${requestForm.formState.errors.phone
-                            ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-                            : 'border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-100'
-                          }`}
+                        className={inputCls(!!requestForm.formState.errors.phone)}
                       />
                     )}
                   />
                 </div>
                 {requestForm.formState.errors.phone && (
-                  <p className="text-xs text-red-500">{requestForm.formState.errors.phone.message}</p>
+                  <p className={errCls}>{requestForm.formState.errors.phone.message}</p>
                 )}
               </div>
 
-              <button
-                type="submit"
-                disabled={requestForm.formState.isSubmitting}
-                className="mt-1 w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
-              >
+              <button type="submit" disabled={requestForm.formState.isSubmitting} className={submitCls}>
                 {requestForm.formState.isSubmitting ? <Spinner size="sm" /> : <>Enviar código</>}
               </button>
 
-              <button
-                type="button"
-                onClick={goToLogin}
-                className="flex items-center justify-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors"
-              >
+              <button type="button" onClick={goToLogin} className={backCls}>
                 <ArrowLeft size={14} />
                 Voltar para o login
               </button>
@@ -351,11 +298,10 @@ export default function LoginPage() {
 
           {step === 'reset-password' && (
             <form onSubmit={resetForm.handleSubmit(onSubmitReset)} className="flex flex-col gap-5">
-              {/* Code field */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-gray-700">Código recebido por SMS</label>
+                <label className={labelCls}>Código recebido por SMS</label>
                 <div className="relative">
-                  <KeyRound size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <KeyRound size={16} className={iconCls} />
                   <Controller
                     control={resetForm.control}
                     name="code"
@@ -367,115 +313,82 @@ export default function LoginPage() {
                         maxLength={6}
                         value={field.value}
                         onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm bg-white transition-all outline-none tracking-[0.3em]
-                          ${resetForm.formState.errors.code
-                            ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-                            : 'border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-100'
-                          }`}
+                        className={`${inputCls(!!resetForm.formState.errors.code)} tracking-[0.3em]`}
                       />
                     )}
                   />
                 </div>
                 {resetForm.formState.errors.code && (
-                  <p className="text-xs text-red-500">{resetForm.formState.errors.code.message}</p>
+                  <p className={errCls}>{resetForm.formState.errors.code.message}</p>
                 )}
                 <button
                   type="button"
                   onClick={handleResend}
                   disabled={resending}
-                  className="self-start text-xs font-medium text-orange-600 hover:text-orange-700 disabled:opacity-60 transition-colors"
+                  className="self-start text-xs font-semibold italic text-link hover:underline disabled:opacity-60 transition-colors"
                 >
                   {resending ? 'Reenviando...' : 'Reenviar código'}
                 </button>
               </div>
 
-              {/* New password field */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-gray-700">Nova senha</label>
+                <label className={labelCls}>Nova senha</label>
                 <div className="relative">
-                  <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Lock size={16} className={iconCls} />
                   <input
                     type={showNewPassword ? 'text' : 'password'}
                     placeholder="••••••••"
                     autoComplete="new-password"
-                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-sm bg-white transition-all outline-none
-                      ${resetForm.formState.errors.password
-                        ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-                        : 'border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-100'
-                      }`}
+                    className={inputCls(!!resetForm.formState.errors.password, 'pr-10')}
                     {...resetForm.register('password')}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword((v) => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                    tabIndex={-1}
-                  >
+                  <button type="button" onClick={() => setShowNewPassword((v) => !v)} className={eyeCls} tabIndex={-1}>
                     {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
                 {resetForm.formState.errors.password && (
-                  <p className="text-xs text-red-500">{resetForm.formState.errors.password.message}</p>
+                  <p className={errCls}>{resetForm.formState.errors.password.message}</p>
                 )}
               </div>
 
-              {/* Confirm password field */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-gray-700">Confirmar nova senha</label>
+                <label className={labelCls}>Confirmar nova senha</label>
                 <div className="relative">
-                  <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Lock size={16} className={iconCls} />
                   <input
                     type={showConfirmPassword ? 'text' : 'password'}
                     placeholder="••••••••"
                     autoComplete="new-password"
-                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-sm bg-white transition-all outline-none
-                      ${resetForm.formState.errors.confirmPassword
-                        ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-                        : 'border-gray-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-100'
-                      }`}
+                    className={inputCls(!!resetForm.formState.errors.confirmPassword, 'pr-10')}
                     {...resetForm.register('confirmPassword')}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword((v) => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                    tabIndex={-1}
-                  >
+                  <button type="button" onClick={() => setShowConfirmPassword((v) => !v)} className={eyeCls} tabIndex={-1}>
                     {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
                 {resetForm.formState.errors.confirmPassword && (
-                  <p className="text-xs text-red-500">{resetForm.formState.errors.confirmPassword.message}</p>
+                  <p className={errCls}>{resetForm.formState.errors.confirmPassword.message}</p>
                 )}
               </div>
 
-              <button
-                type="submit"
-                disabled={resetForm.formState.isSubmitting}
-                className="mt-1 w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
-              >
+              <button type="submit" disabled={resetForm.formState.isSubmitting} className={submitCls}>
                 {resetForm.formState.isSubmitting ? <Spinner size="sm" /> : <>Redefinir senha</>}
               </button>
 
-              <button
-                type="button"
-                onClick={() => setStep('request-code')}
-                className="flex items-center justify-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors"
-              >
+              <button type="button" onClick={() => setStep('request-code')} className={backCls}>
                 <ArrowLeft size={14} />
                 Usar outro telefone
               </button>
             </form>
           )}
 
-          <p className="mt-6 text-center text-xs text-gray-400">
-            ArenaHub — MK Sistemas
-          </p>
-          <p className="mt-2 text-center text-xs text-gray-300 space-x-2">
-            <Link to="/privacidade" target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 underline transition-colors">Política de Privacidade</Link>
-            <span>·</span>
-            <Link to="/termos" target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 underline transition-colors">Termos de Uso</Link>
-          </p>
+          <div className="border-t border-border pt-[18px] text-xs text-fg-muted flex flex-col gap-2.5">
+            <span>ArenaHub — MK Sistemas</span>
+            <span className="flex gap-3">
+              <Link to="/privacidade" target="_blank" rel="noopener noreferrer" className="hover:text-fg underline transition-colors">Privacidade</Link>
+              <Link to="/termos" target="_blank" rel="noopener noreferrer" className="hover:text-fg underline transition-colors">Termos de Uso</Link>
+            </span>
+          </div>
         </div>
       </div>
     </div>

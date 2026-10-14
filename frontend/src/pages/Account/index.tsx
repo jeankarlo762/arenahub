@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { User as UserIcon, Mail, Phone, ShieldCheck, Loader2 } from 'lucide-react'
+import { User as UserIcon, Mail, Phone, ShieldCheck, Loader2, Sun, Moon } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
 import { Input } from '../../components/ui/Input'
@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
 import { formatPhone } from '../../utils/format'
 import { useAuthStore } from '../../store/auth.store'
+import { useUIStore } from '../../store/ui.store'
 import * as authApi from '../../api/auth.api'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -17,6 +18,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export default function AccountPage() {
   const setUser = useAuthStore((s) => s.setUser)
+  const { darkMode, toggleDarkMode } = useUIStore()
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -62,27 +64,26 @@ export default function AccountPage() {
   return (
     <Layout title="Minha Conta">
       {loading ? (
-        <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-16"><Spinner size="lg" className="text-link" /></div>
       ) : (
-        <div className="max-w-xl">
-          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center gap-4 px-6 py-5 border-b border-gray-100 dark:border-gray-800">
-              <div className="w-12 h-12 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center shrink-0">
-                <span className="text-lg font-bold text-orange-600 dark:text-orange-400">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5 max-w-5xl items-start">
+          <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+            <div className="flex items-center gap-4 px-6 py-5 border-b border-border">
+              <div className="w-12 h-12 rounded-full bg-primary-soft flex items-center justify-center shrink-0">
+                <span className="text-lg font-extrabold italic text-primary-soft-fg">
                   {(firstName[0] ?? '') + (lastName[0] ?? '')}
                 </span>
               </div>
               <div className="min-w-0">
-                <p className="text-base font-semibold text-gray-900 dark:text-gray-100 truncate">
+                <p className="text-base font-bold italic text-fg truncate">
                   {firstName} {lastName}
                 </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{email}</p>
+                <p className="text-sm text-fg-muted truncate">{email}</p>
               </div>
             </div>
 
-            {/* Form */}
             <div className="px-6 py-5 flex flex-col gap-4">
+              <h2 className="text-base font-bold italic text-fg">Dados pessoais</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
                   label="Nome *"
@@ -115,19 +116,42 @@ export default function AccountPage() {
                 disabled
               />
 
-              <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Permissão</label>
-                <div className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-3 py-2">
-                  <ShieldCheck size={15} className="text-orange-500" />
-                  <span className="text-sm text-gray-700 dark:text-gray-300">{ROLE_LABELS[role] ?? role}</span>
-                </div>
-              </div>
-
               <div className="flex justify-end pt-1">
                 <Button onClick={handleSave} disabled={saving}>
                   {saving ? <Loader2 size={15} className="animate-spin" /> : null}
                   Salvar alterações
                 </Button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-5">
+            <div className="bg-surface rounded-xl border border-border shadow-card p-5 flex flex-col gap-3">
+              <h2 className="text-base font-bold italic text-fg">Papel</h2>
+              <div className="flex items-center gap-2 rounded-[10px] border border-border bg-surface-hover px-3 py-2.5">
+                <ShieldCheck size={15} className="text-link" />
+                <span className="text-sm text-fg">{ROLE_LABELS[role] ?? role}</span>
+              </div>
+            </div>
+
+            <div className="bg-surface rounded-xl border border-border shadow-card p-5 flex flex-col gap-3">
+              <h2 className="text-base font-bold italic text-fg">Aparência</h2>
+              <div className="inline-flex rounded-lg border border-border p-0.5 bg-surface-hover self-start">
+                {([['light', 'Claro', Sun], ['dark', 'Escuro', Moon]] as const).map(([value, label, Icon]) => {
+                  const active = (value === 'dark') === darkMode
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => { if (!active) toggleDarkMode() }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold italic rounded-md transition-colors ${
+                        active ? 'bg-fg text-background' : 'text-fg-muted hover:text-fg'
+                      }`}
+                    >
+                      <Icon size={13} /> {label}
+                    </button>
+                  )
+                })}
               </div>
             </div>
           </div>

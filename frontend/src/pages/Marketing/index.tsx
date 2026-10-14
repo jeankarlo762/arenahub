@@ -26,15 +26,15 @@ export default function MarketingPage() {
   return (
     <Layout title="Marketing">
       <div className="flex flex-col gap-6">
-        <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex gap-1 border-b border-border">
           {TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${
                 activeTab === t.key
-                  ? 'border-orange-500 text-orange-600'
-                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                  ? 'border-orange-500 text-link'
+                  : 'border-transparent text-fg-muted hover:text-fg'
               }`}
             >
               <t.icon size={14} /> {t.label}

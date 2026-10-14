@@ -108,10 +108,10 @@ export function ProductPhotoField({ productId, photo, pending, onPendingChange, 
 
   return (
     <div className="flex flex-col gap-2">
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Foto do produto</label>
-      <p className="text-xs text-gray-400 dark:text-gray-500">Redimensionada automaticamente para até 500x500.</p>
+      <label className="block text-sm font-medium text-fg">Foto do produto</label>
+      <p className="text-xs text-fg-muted">Redimensionada automaticamente para até 500x500.</p>
 
-      <div className="relative w-28 h-28 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex items-center justify-center">
+      <div className="relative w-28 h-28 rounded-lg overflow-hidden border border-border bg-surface-hover flex items-center justify-center">
         {previewUrl ? (
           <>
             <img src={previewUrl} alt="Foto do produto" className="w-full h-full object-cover" />
@@ -135,7 +135,7 @@ export function ProductPhotoField({ productId, photo, pending, onPendingChange, 
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={busy}
-            className="w-full h-full flex flex-col items-center justify-center gap-1 text-gray-400 dark:text-gray-500 hover:text-orange-500 transition-colors disabled:opacity-50"
+            className="w-full h-full flex flex-col items-center justify-center gap-1 text-fg-muted hover:text-orange-500 transition-colors disabled:opacity-50"
           >
             {busy ? <Spinner size="sm" /> : <><ImagePlus size={20} /><span className="text-[11px]">Adicionar</span></>}
           </button>
