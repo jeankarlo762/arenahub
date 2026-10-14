@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Layout } from '../../components/layout/Layout'
 import { Card } from '../../components/ui/Card'
+import { AnimatedNumber } from '../../components/ui/AnimatedNumber'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { Badge } from '../../components/ui/Badge'
 import {
   CalendarDays, CalendarPlus, MapPin, Trophy, AlertTriangle, ReceiptText,
@@ -74,9 +76,12 @@ function MoMBadge({ current, previous }: { current: number; previous: number }) 
 
 function RefreshBar({ loading, lastUpdated }: { loading: boolean; lastUpdated: Date | null }) {
   return (
-    <div className="flex items-center justify-end gap-2 text-xs text-gray-400 dark:text-gray-500">
+    <div className="flex items-center justify-end gap-2 text-xs text-fg-muted">
       {lastUpdated && !loading && (
-        <span>Atualizado às {lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+        <span className="flex items-center gap-2" title="Os números se atualizam sozinhos a cada minuto">
+          <span className="live-dot" aria-hidden />
+          Ao vivo · atualizado às {lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+        </span>
       )}
     </div>
   )
@@ -112,8 +117,8 @@ function OperatorDashboard() {
   const [loading, setLoading] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
-  const load = useCallback(() => {
-    setLoading(true)
+  const load = useCallback((silent = false) => {
+    if (!silent) setLoading(true)
     Promise.all([
       bookingsApi.listBookings({ date: today }),
       courtsApi.listCourts({ active: true }),
@@ -127,11 +132,13 @@ function OperatorDashboard() {
         )
         setLastUpdated(new Date())
       })
-      .catch(() => toast.error('Erro ao carregar dados do dashboard'))
+      .catch(() => { if (!silent) toast.error('Erro ao carregar dados do dashboard') })
       .finally(() => setLoading(false))
   }, [today])
 
   useEffect(() => { load() }, [load])
+  // Atualiza sozinho a cada minuto e ao voltar pra aba, sem piscar a tela.
+  useLiveRefresh(() => load(true), { interval: 60_000 })
 
   const metrics = [
     { label: 'Agendamentos Hoje', value: todayBookings.length, icon: CalendarDays, color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20' },
@@ -147,14 +154,14 @@ function OperatorDashboard() {
         {loading
           ? [0, 1, 2].map((i) => <SkeletonCard key={i} />)
           : metrics.map((m) => (
-            <Card key={m.label}>
+            <Card key={m.label} className="card-hover">
               <div className="flex items-center gap-3 sm:gap-4">
                 <div className={`${m.bg} ${m.color} rounded-xl p-2 sm:p-3 shrink-0`}>
                   <m.icon size={20} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">{m.label}</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{m.value}</p>
+                  <p className="text-xs font-medium leading-tight text-fg-muted sm:text-sm">{m.label}</p>
+                  <p className="text-2xl font-black italic tabular-nums tracking-tight text-fg sm:text-3xl"><AnimatedNumber value={m.value} /></p>
                 </div>
               </div>
             </Card>
@@ -227,8 +234,8 @@ function AdminDashboard() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [overduePayments, setOverduePayments] = useState<OverduePayment[]>([])
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const [
         bookingsRes, finRes, dailyRes, courtsRes, tournamentsRes,
@@ -270,13 +277,15 @@ function AdminDashboard() {
       setNewBookingsToday(get(newTodayRes, []).filter((b) => b.status !== 'CANCELLED' && b.source !== 'RENTAL'))
       setLastUpdated(new Date())
     } catch {
-      toast.error('Erro ao carregar dados do dashboard')
+      if (!silent) toast.error('Erro ao carregar dados do dashboard')
     } finally {
       setLoading(false)
     }
   }, [today, tomorrow, monthStart, prevMonthStart, prevMonthEnd, pendingPaymentsSince])
 
   useEffect(() => { load() }, [load])
+  // Atualiza sozinho a cada minuto e ao voltar pra aba, sem piscar a tela.
+  useLiveRefresh(() => load(true), { interval: 60_000 })
 
   const chartColor = '#B80000'
   const chartGrid  = darkMode ? '#374151' : '#f0f0f0'
@@ -353,26 +362,26 @@ function AdminDashboard() {
           [0, 1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)
         ) : (
           <>
-            <Card>
-              <div className="flex items-center gap-3 sm:gap-4">
+            <Card className="card-hover">
+              <div className="flex flex-col items-start gap-3">
                 <div className="bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 rounded-xl p-2 sm:p-3 shrink-0">
                   <CalendarDays size={20} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Agendamentos Hoje</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{todayBookings.length}</p>
+                  <p className="text-xs font-medium leading-tight text-fg-muted sm:text-sm">Agendamentos Hoje</p>
+                  <p className="text-2xl font-black italic tabular-nums tracking-tight text-fg sm:text-3xl"><AnimatedNumber value={todayBookings.length} /></p>
                 </div>
               </div>
             </Card>
 
-            <Card>
-              <button type="button" onClick={() => navigate('/bookings')} className="flex items-center gap-3 sm:gap-4 w-full text-left">
+            <Card className="card-hover">
+              <button type="button" onClick={() => navigate('/bookings')} className="flex w-full flex-col items-start gap-3 text-left not-italic">
                 <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-xl p-2 sm:p-3 shrink-0">
                   <CalendarPlus size={20} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-tight">Novos agendamentos hoje</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{newBookingsToday.length}</p>
+                  <p className="text-xs font-medium leading-tight text-fg-muted sm:text-sm">Novos agendamentos hoje</p>
+                  <p className="text-2xl font-black italic tabular-nums tracking-tight text-fg sm:text-3xl"><AnimatedNumber value={newBookingsToday.length} /></p>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
                     {newBookingsToday.filter((b) => b.source === 'PUBLIC').length} online · {newBookingsToday.filter((b) => b.source !== 'PUBLIC').length} manual
                   </p>
@@ -380,14 +389,14 @@ function AdminDashboard() {
               </button>
             </Card>
 
-            <Card>
-              <div className="flex items-center gap-3 sm:gap-4">
+            <Card className="card-hover">
+              <div className="flex flex-col items-start gap-3">
                 <div className="bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 rounded-xl p-2 sm:p-3 shrink-0">
                   <DollarSign size={20} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Receita do Mês</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{formatCurrency(summary?.received ?? 0)}</p>
+                  <p className="text-xs font-medium leading-tight text-fg-muted sm:text-sm">Receita do Mês</p>
+                  <p className="text-2xl font-black italic tabular-nums tracking-tight text-fg sm:text-3xl"><AnimatedNumber value={summary?.received ?? 0} format={formatCurrency} /></p>
                   {summary && prevSummary && (
                     <MoMBadge current={summary.received} previous={prevSummary.received} />
                   )}
@@ -395,26 +404,26 @@ function AdminDashboard() {
               </div>
             </Card>
 
-            <Card>
-              <div className="flex items-center gap-3 sm:gap-4">
+            <Card className="card-hover">
+              <div className="flex flex-col items-start gap-3">
                 <div className="bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 rounded-xl p-2 sm:p-3 shrink-0">
                   <MapPin size={20} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Quadras Ativas</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{activeCourts}</p>
+                  <p className="text-xs font-medium leading-tight text-fg-muted sm:text-sm">Quadras Ativas</p>
+                  <p className="text-2xl font-black italic tabular-nums tracking-tight text-fg sm:text-3xl"><AnimatedNumber value={activeCourts} /></p>
                 </div>
               </div>
             </Card>
 
-            <Card>
-              <div className="flex items-center gap-3 sm:gap-4">
+            <Card className="card-hover">
+              <div className="flex flex-col items-start gap-3">
                 <div className="bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 rounded-xl p-2 sm:p-3 shrink-0">
                   <Trophy size={20} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">Torneios Ativos</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{upcomingTournaments}</p>
+                  <p className="text-xs font-medium leading-tight text-fg-muted sm:text-sm">Torneios Ativos</p>
+                  <p className="text-2xl font-black italic tabular-nums tracking-tight text-fg sm:text-3xl"><AnimatedNumber value={upcomingTournaments} /></p>
                 </div>
               </div>
             </Card>

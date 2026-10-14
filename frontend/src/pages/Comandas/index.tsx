@@ -13,6 +13,7 @@ import { METHOD_LABELS } from '../../constants/shared'
 
 import { OrderDetail } from '../Bar/OrderDetail'
 import { OrderForm } from '../Bar/OrderForm'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 
 const MIN_CELLS = 20
 const MAX_CELLS = 300
@@ -29,8 +30,8 @@ export default function ComandasPage() {
   const [confirmClear, setConfirmClear] = useState(false)
   const [clearing, setClearing] = useState(false)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const [open, closed] = await Promise.all([
         barApi.listOrders('OPEN'),
@@ -38,12 +39,16 @@ export default function ComandasPage() {
       ])
       setOpenOrders(open)
       setClosedOrders(closed)
+    } catch {
+      /* mantém as comandas que já estão na tela */
     } finally {
       setLoading(false)
     }
   }, [])
 
   useEffect(() => { load() }, [load])
+  // Comandas abertas/fechadas no bar ou em outro caixa aparecem sozinhas.
+  useLiveRefresh(() => load(true), { interval: 20_000, enabled: !formOpen })
 
   function openDetail(orderId: string) {
     setSelectedOrderId(orderId)
