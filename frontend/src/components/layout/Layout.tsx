@@ -1,6 +1,7 @@
 import { ReactNode } from 'react'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
+import { MobileTabBar } from './MobileTabBar'
 import { useUIStore } from '../../store/ui.store'
 import { cn } from '../../utils/cn'
 
@@ -23,7 +24,8 @@ export function Layout({ children, title, breadcrumb }: LayoutProps) {
         )}
       >
         <Header title={title} breadcrumb={breadcrumb} />
-        <main className="flex-1 overflow-y-auto px-3.5 py-4 sm:px-7 sm:py-6">{children}</main>
+        <main className="flex-1 overflow-y-auto px-3.5 pt-4 pb-24 sm:px-7 sm:py-6 lg:pb-6">{children}</main>
+        <MobileTabBar />
       </div>
     </div>
   )

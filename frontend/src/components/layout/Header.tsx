@@ -5,6 +5,7 @@ import { SupportTicketButton } from '../ui/SupportTicketButton'
 import { TemporaryAccessBadge } from './TemporaryAccessBadge'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { HeaderClock } from './HeaderClock'
+import { NewMenu } from './NewMenu'
 
 interface HeaderProps {
   title: string
@@ -38,6 +39,7 @@ export function Header({ title, breadcrumb }: HeaderProps) {
           <SupportTicketButton />
           <NotificationBell />
         </div>
+        <NewMenu />
       </div>
     </header>
   )
