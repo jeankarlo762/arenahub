@@ -3,10 +3,9 @@ import { ChevronsUpDown, Check } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuthStore } from '../../store/auth.store'
 import { useUnitStore } from '../../store/unit.store'
-import { courtPhotoUrl } from '../../api/courts.api'
 import * as arenaApi from '../../api/arena.api'
 
-// Seletor de arena da barra lateral (Redesign A): foto, nome e cidade da arena do
+// Seletor de arena da barra lateral (Redesign A): logo, nome e cidade da arena do
 // usuário. Se a arena tem mais de uma unidade ativa, abre uma lista para escolher
 // a unidade (ou "Todas") — a escolha vai no header x-unit-id de toda requisição.
 export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
@@ -15,12 +14,15 @@ export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
   const [arena, setArena] = useState<arenaApi.ArenaInfo | null>(null)
   const [units, setUnits] = useState<arenaApi.ArenaUnit[]>([])
   const [open, setOpen] = useState(false)
-  const [photoFailed, setPhotoFailed] = useState(false)
+  const [logoFailed, setLogoFailed] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!role || role === 'SUPERADMIN') return
-    arenaApi.getArena().then(setArena).catch(() => {})
+    const loadArena = () => arenaApi.getArena().then((a) => { setArena(a); setLogoFailed(false) }).catch(() => {})
+    loadArena()
+    // Trocar/remover a logo em Configurações > Geral atualiza o cartão sem recarregar a página.
+    window.addEventListener(arenaApi.ARENA_UPDATED_EVENT, loadArena)
     arenaApi.listUnits()
       .then((list) => {
         const active = list.filter((u) => u.active)
@@ -29,6 +31,7 @@ export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
         if (unitId && !active.some((u) => u.id === unitId)) setUnitId(null)
       })
       .catch(() => {})
+    return () => window.removeEventListener(arenaApi.ARENA_UPDATED_EVENT, loadArena)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role])
 
@@ -54,12 +57,12 @@ export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
     window.location.reload()
   }
 
-  const photo = arena.photoId && !photoFailed ? (
+  const photo = arena.logoId && !logoFailed ? (
     <img
-      src={courtPhotoUrl(arena.photoId)}
+      src={arenaApi.arenaLogoUrl(arena.logoId)}
       alt=""
-      onError={() => setPhotoFailed(true)}
-      className="w-8 h-8 rounded-lg object-cover shrink-0"
+      onError={() => setLogoFailed(true)}
+      className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 shrink-0"
     />
   ) : (
     <div className="w-8 h-8 rounded-lg bg-primary-500/20 flex items-center justify-center shrink-0 text-xs font-bold text-white">

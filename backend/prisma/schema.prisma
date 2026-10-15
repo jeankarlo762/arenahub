@@ -47,8 +47,22 @@ model Tenant {
   weatherLon    Float?
   users         User[]
   pipelineLead  PipelineLead?
+  logo          TenantLogo?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+// Logo da arena (Configurações > Geral), mostrada no seletor da barra lateral. Uma por arena; os bytes ficam
+// no banco (sem disco persistente no deploy). Tabela à parte para o Tenant, lido em quase toda requisição,
+// não carregar a imagem junto.
+model TenantLogo {
+  id        String   @id @default(cuid())
+  tenantId  String   @unique
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  mimeType  String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
 }
 
 // Unidade (filial) de um tenant que tem mais de um local físico. Opcional —

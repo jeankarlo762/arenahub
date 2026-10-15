@@ -25,6 +25,7 @@ import {
 } from '../services/marketing.service'
 import * as briefingService from '../services/briefing.service'
 import * as landingPageService from '../services/landing-page.service'
+import * as arenaLogoService from '../services/arena-logo.service'
 import { landingSiteFilesRoutes } from './landing-site-files.routes'
 import * as pipelineService from '../services/pipeline.service'
 import { createLeadSchema } from '../schemas/pipeline.schema'
@@ -411,6 +412,20 @@ export async function publicRoutes(app: FastifyInstance) {
       // pública e feita pra ser embutida em qualquer origem.
       .header('Cross-Origin-Resource-Policy', 'cross-origin')
       .send(photo.data)
+  })
+
+  // GET /api/public/arena-logos/:id — bytes da logo da arena (seletor da barra lateral). Pública pelo mesmo
+  // motivo de /court-photos/:id; cada envio gera um id novo, então o cache longo é seguro.
+  app.get('/arena-logos/:id', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const logo = await arenaLogoService.getLogoRaw(id)
+    if (!logo) return reply.status(404).send({ message: 'Logo não encontrada' })
+
+    return reply
+      .header('Content-Type', logo.mimeType)
+      .header('Cache-Control', 'public, max-age=31536000, immutable')
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .send(logo.data)
   })
 
   // GET /api/public/bar-product-photos/:id — bytes da foto do produto do bar.

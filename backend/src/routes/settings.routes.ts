@@ -3,24 +3,33 @@ import * as settingsController from '../controllers/settings.controller'
 import * as weatherController from '../controllers/weather.controller'
 import { authenticate, requireAdmin } from '../middlewares/auth'
 import { prisma } from '../config/database'
+import * as arenaLogoService from '../services/arena-logo.service'
+import { setArenaLogoSchema } from '../schemas/arena-logo.schema'
 
 const admin = { preHandler: requireAdmin }
 
 export async function settingsRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
 
-  // Identificação da arena no seletor da barra lateral: nome, cidade e a primeira foto de quadra.
+  // Identificação da arena no seletor da barra lateral: nome, cidade e a logo (Configurações > Geral).
   app.get('/arena', async (req: FastifyRequest, reply) => {
     if (!req.user.tenantId) return reply.send(null)
     const tenant = await prisma.tenant.findUnique({
       where: { id: req.user.tenantId },
       select: { name: true, weatherCity: true },
     })
-    const photo = await prisma.courtPhoto.findFirst({
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      select: { id: true },
-    })
-    return reply.send({ name: tenant?.name ?? null, city: tenant?.weatherCity ?? null, photoId: photo?.id ?? null })
+    const logoId = await arenaLogoService.getLogoId(req.user.tenantId)
+    return reply.send({ name: tenant?.name ?? null, city: tenant?.weatherCity ?? null, logoId })
+  })
+
+  // Logo da arena: envio em base64 (já redimensionado no navegador) e remoção. Só ADMIN.
+  app.put('/logo', admin, async (req: FastifyRequest, reply) => {
+    const { data } = setArenaLogoSchema.parse(req.body)
+    return reply.send(await arenaLogoService.setLogo(req.user.tenantId as string, data))
+  })
+  app.delete('/logo', admin, async (req: FastifyRequest, reply) => {
+    await arenaLogoService.removeLogo(req.user.tenantId as string)
+    return reply.status(204).send()
   })
 
   app.get('/booking-slug', settingsController.getBookingSlug)

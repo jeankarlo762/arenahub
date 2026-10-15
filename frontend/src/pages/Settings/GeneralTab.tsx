@@ -10,6 +10,7 @@ import { FEATURE_FLAG_GROUPS, DEFAULT_FEATURE_FLAGS, type FeatureFlagKey, type F
 import { invalidateFeatureFlagsCache } from '../../hooks/useFeatureFlags'
 import { errMsg } from '../../utils/apiError'
 import { WeatherCityCard } from './WeatherCityCard'
+import { ArenaLogoCard } from './ArenaLogoCard'
 
 export function GeneralTab() {
   const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS)
@@ -110,6 +111,8 @@ export function GeneralTab() {
           </div>
         </div>
       ))}
+
+      <ArenaLogoCard />
 
       <WeatherCityCard />
 
