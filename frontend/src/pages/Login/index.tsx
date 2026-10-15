@@ -405,11 +405,6 @@ export default function LoginPage() {
           )}
 
           <div className="flex flex-col gap-3 border-t border-border pt-4">
-            <p className="text-center text-xs leading-5 text-fg-muted">
-              Precisa de ajuda?{' '}
-              {/* TODO: ligar a uma rota pública de suporte — /suporte exige login (RequireAuth). */}
-              <a href="#" className="ml-2 font-bold text-link hover:underline">Fale com o suporte</a>
-            </p>
             <div className="flex flex-col items-center gap-2 text-xs leading-4 text-fg-muted">
               <span>MK ARENA · Uma solução Grupo MK</span>
               <span className="flex gap-4">
