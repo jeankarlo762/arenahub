@@ -4,7 +4,7 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { Mail, Lock, ArrowRight, ArrowLeft, Eye, EyeOff, Phone, KeyRound, CalendarDays, BarChart3, Receipt } from 'lucide-react'
+import { Mail, Lock, ArrowRight, ArrowLeft, Eye, EyeOff, Phone, KeyRound } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { Spinner } from '../../components/ui/Spinner'
 import * as authApi from '../../api/auth.api'
@@ -199,13 +199,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <ul className="relative flex items-center gap-8 text-base font-medium">
-          <li className="flex items-center gap-4"><CalendarDays size={28} strokeWidth={1.75} aria-hidden />Agenda</li>
-          <li aria-hidden className="w-px h-7 bg-gray-600" />
-          <li className="flex items-center gap-4"><BarChart3 size={28} strokeWidth={1.75} aria-hidden />Financeiro</li>
-          <li aria-hidden className="w-px h-7 bg-gray-600" />
-          <li className="flex items-center gap-4"><Receipt size={28} strokeWidth={1.75} aria-hidden />Comandas</li>
-        </ul>
+        <div aria-hidden />
       </aside>
 
       {/* Painel direito: formulário */}
