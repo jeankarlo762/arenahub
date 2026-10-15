@@ -1,18 +1,21 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Plus, Shuffle, Trash2, ArrowLeft, Crown, Network, Users } from 'lucide-react'
+import {
+  Plus, Shuffle, Trash2, ArrowLeft, ArrowRight, Crown, Network, Users, Check, CalendarDays, MapPin, Gift, Minus,
+} from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Button } from '../../components/ui/Button'
-import { Badge } from '../../components/ui/Badge'
-import { Card } from '../../components/ui/Card'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { TeamForm } from './TeamForm'
 import type { Tournament, TournamentStatus } from '../../types/tournament'
 import { parsePlayers } from '../../types/tournament'
 import * as tournamentsApi from '../../api/tournaments.api'
 import { formatDate } from '../../utils/date'
-import { TOURNAMENT_STATUS_LABELS } from '../../utils/format'
+import { cn } from '../../utils/cn'
+import {
+  MATCH_TYPE_LABELS, STATUS_STEPS, STATUS_STYLE, AVATAR_COLORS, initial, countdownLabel,
+} from './tournamentUi'
 
 interface TournamentDetailProps {
   tournament: Tournament
@@ -28,27 +31,25 @@ const STATUS_FLOW: Record<TournamentStatus, TournamentStatus | null> = {
 }
 
 const STATUS_LABELS: Record<TournamentStatus, string> = {
-  DRAFT: 'Abrir Inscrições',
-  OPEN: 'Iniciar Torneio',
-  IN_PROGRESS: 'Finalizar Torneio',
+  DRAFT: 'Abrir inscrições',
+  OPEN: 'Iniciar torneio',
+  IN_PROGRESS: 'Finalizar torneio',
   FINISHED: '',
   CANCELLED: '',
 }
 
-const MATCH_TYPE_LABELS: Record<string, string> = {
-  INDIVIDUAL: 'Individual',
-  DOUBLES: 'Duplas',
-  TEAM: 'Equipes',
-}
+/** Quantos cards de "vaga disponível" mostrar no máximo (o resto vira "+N vagas"). */
+const MAX_EMPTY_SLOTS = 3
 
 export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProps) {
   const navigate = useNavigate()
-  const [tab, setTab] = useState<'teams' | 'bracket'>('teams')
+  const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState<'teams' | 'bracket'>(searchParams.get('tab') === 'bracket' ? 'bracket' : 'teams')
   const [teamFormOpen, setTeamFormOpen] = useState(false)
   const [removeTeamId, setRemoveTeamId] = useState<string | null>(null)
   const [drawingBracket, setDrawingBracket] = useState(false)
   const [drawingPairs, setDrawingPairs] = useState(false)
-  const [playersPerTeam, setPlayersPerTeam] = useState('5')
+  const [playersPerTeam, setPlayersPerTeam] = useState(5)
   const [updatingStatus, setUpdatingStatus] = useState(false)
 
   const [confirmDrawAction, setConfirmDrawAction] = useState<null | 'bracket' | 'pairs' | 'teams'>(null)
@@ -59,6 +60,15 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
   const nextStatus = STATUS_FLOW[tournament.status]
   const canSetChampion = tournament.status === 'IN_PROGRESS' || tournament.status === 'FINISHED'
   const isEditable = tournament.status !== 'FINISHED' && tournament.status !== 'CANCELLED'
+  const st = STATUS_STYLE[tournament.status] ?? STATUS_STYLE.DRAFT
+  const currentStep = STATUS_STEPS.findIndex((s) => s.status === tournament.status)
+
+  const count = tournament.teams.length
+  const pct = tournament.maxTeams > 0 ? Math.min(100, Math.round((count / tournament.maxTeams) * 100)) : 0
+  const isFull = count >= tournament.maxTeams
+  const canAdd = isEditable && !isFull && !hasBracketDraw
+  const freeSlots = Math.max(0, tournament.maxTeams - count)
+  const shownEmpty = isEditable ? Math.min(freeSlots, MAX_EMPTY_SLOTS) : 0
 
   const participantLabel =
     matchType === 'INDIVIDUAL' ? 'Participantes'
@@ -66,9 +76,9 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
     : 'Equipes'
 
   const addLabel =
-    matchType === 'INDIVIDUAL' ? 'Adicionar Participante'
-    : matchType === 'DOUBLES' ? 'Adicionar Jogador'
-    : 'Adicionar Equipe'
+    matchType === 'INDIVIDUAL' ? 'Adicionar participante'
+    : matchType === 'DOUBLES' ? 'Adicionar jogador'
+    : 'Adicionar equipe'
 
   async function handleStatusChange() {
     if (!nextStatus) return
@@ -113,7 +123,7 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
   }
 
   async function handleDrawTeams() {
-    const n = parseInt(playersPerTeam, 10)
+    const n = playersPerTeam
     if (!n || n < 2) { toast.error('Mínimo 2 jogadores por equipe'); return }
     setDrawingPairs(true)
     try {
@@ -167,262 +177,355 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
 
   return (
     <Layout title={tournament.name} breadcrumb="Torneios">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 max-w-[1400px]">
 
-        {/* Action bar */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/tournaments')}>
-            <ArrowLeft size={16} /> Voltar
-          </Button>
-          <Badge label={TOURNAMENT_STATUS_LABELS[tournament.status]} status={tournament.status} />
-          {nextStatus && (
-            <Button size="sm" loading={updatingStatus} onClick={handleStatusChange}>
-              {STATUS_LABELS[tournament.status]}
-            </Button>
+        {/* ── Hero ── */}
+        <section className="relative overflow-hidden rounded-3xl bg-orange-500 text-white p-5 sm:p-7">
+          {tournament.imageUrl && (
+            <>
+              <img src={tournament.imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-orange-900/80" />
+            </>
           )}
-          <div className="ml-auto flex gap-2">
-            <Button variant="secondary" size="sm" onClick={openBracket}>
-              <Network size={15} /> Exibir Chaveamento
-            </Button>
-          </div>
-        </div>
+          {!tournament.imageUrl && (
+            <Crown size={220} strokeWidth={1} className="absolute -right-10 -bottom-16 text-white/10" aria-hidden="true" />
+          )}
 
-        {/* Tournament info card */}
-        <Card>
-          <div className="flex flex-col sm:flex-row gap-4">
-            {tournament.imageUrl && (
-              <div className="w-full sm:w-40 h-32 shrink-0 rounded-lg overflow-hidden bg-surface-hover border border-border">
-                <img src={tournament.imageUrl} alt={tournament.name} className="w-full h-full object-contain" />
-              </div>
-            )}
-            <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-              <div><p className="text-fg-muted text-xs">Esporte</p><p className="font-semibold text-fg">{tournament.sport}</p></div>
-              <div><p className="text-fg-muted text-xs">Formato</p><p className="font-semibold text-fg">{MATCH_TYPE_LABELS[matchType]}</p></div>
-              {tournament.court && (
-                <div>
-                  <p className="text-fg-muted text-xs">Arena</p>
-                  <p className="font-semibold text-fg">{tournament.court.name}</p>
-                  <p className="text-xs text-fg-muted">{tournament.court.type}</p>
+          <div className="relative flex flex-col gap-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-col gap-3 min-w-0">
+                <button
+                  onClick={() => navigate('/tournaments')}
+                  className="self-start h-8 px-3 rounded-full border border-white/40 bg-black/15 hover:bg-black/25 text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <ArrowLeft size={14} /> Torneios
+                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="text-2xl sm:text-4xl font-extrabold italic tracking-tight break-words">{tournament.name}</h1>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-xs font-bold text-gray-800">
+                    <span className={cn('w-2 h-2 rounded-full', st.dot)} />
+                    {st.label}
+                  </span>
                 </div>
-              )}
-              <div>
-                <p className="text-fg-muted text-xs">Período</p>
-                <p className="font-semibold text-fg">{formatDate(tournament.startDate)} – {formatDate(tournament.endDate)}</p>
+                <p className="text-sm sm:text-base font-medium text-white/90">
+                  {tournament.sport} · {MATCH_TYPE_LABELS[matchType]}
+                  {tournament.court ? ` · ${tournament.court.name}` : ''}
+                </p>
               </div>
-              <div>
-                <p className="text-fg-muted text-xs">{participantLabel}</p>
-                <p className="font-semibold text-fg">{tournament.teams.length} / {tournament.maxTeams}</p>
-              </div>
-              {tournament.prizeInfo && (
-                <div><p className="text-fg-muted text-xs">Premiação</p><p className="font-semibold text-fg">{tournament.prizeInfo}</p></div>
-              )}
-            </div>
-          </div>
-        </Card>
 
-        {/* Champion section — auto-defined from the bracket final */}
-        {canSetChampion && (
-          <Card>
-            <div className="flex items-center gap-3 flex-wrap">
-              <Crown size={18} className="text-tone-amber-fg shrink-0" />
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-fg">Campeão</p>
-                {tournament.champion ? (
-                  <p className="text-lg font-extrabold italic text-tone-amber-fg mt-0.5">{tournament.champion}</p>
-                ) : (
-                  <p className="text-sm text-fg-muted mt-0.5">Será definido automaticamente ao concluir o chaveamento</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={openBracket}
+                  className="h-11 px-4 rounded-xl border border-white/50 hover:bg-white/10 font-bold text-sm inline-flex items-center gap-2 transition-colors"
+                >
+                  <Network size={16} /> Exibir chaveamento
+                </button>
+                {nextStatus && (
+                  <button
+                    onClick={handleStatusChange}
+                    disabled={updatingStatus}
+                    className="h-11 px-5 rounded-xl bg-white text-orange-700 hover:bg-orange-50 font-extrabold text-sm inline-flex items-center gap-2 disabled:opacity-60 transition-colors"
+                  >
+                    {STATUS_LABELS[tournament.status]} <ArrowRight size={16} />
+                  </button>
                 )}
               </div>
             </div>
-          </Card>
+
+            {/* Stepper */}
+            {tournament.status === 'CANCELLED' ? (
+              <p className="text-sm font-semibold bg-black/20 rounded-xl px-4 py-2 self-start">Este torneio foi cancelado.</p>
+            ) : (
+              <ol aria-label="Etapas do torneio" className="grid grid-cols-4 gap-2 sm:gap-3">
+                {STATUS_STEPS.map((s, i) => {
+                  const done = i < currentStep
+                  const current = i === currentStep
+                  return (
+                    <li key={s.status} className="flex flex-col gap-2 min-w-0" aria-current={current ? 'step' : undefined}>
+                      <div className={cn('h-1 rounded-full', i <= currentStep ? 'bg-white' : 'bg-white/30')} />
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={cn(
+                          'w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0',
+                          done || current ? 'bg-white text-orange-700' : 'border-[1.5px] border-white/60 text-white',
+                        )}>
+                          {done ? <Check size={13} strokeWidth={3} /> : i + 1}
+                        </span>
+                        <span className={cn('text-xs sm:text-sm truncate', current ? 'font-extrabold' : 'font-medium text-white/85')}>
+                          {s.label}
+                        </span>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
+          </div>
+        </section>
+
+        {/* ── Info cards ── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <InfoCard icon={<CalendarDays size={16} />} label="Período">
+            <p className="font-extrabold text-fg">
+              {formatDate(tournament.startDate)} – {formatDate(tournament.endDate)}
+            </p>
+            <p className="text-xs text-fg-muted mt-1">{countdownLabel(tournament)}</p>
+          </InfoCard>
+
+          <InfoCard icon={<MapPin size={16} />} label="Arena">
+            <p className="font-extrabold text-fg truncate">{tournament.court?.name ?? 'Não definida'}</p>
+            {tournament.court?.type && <p className="text-xs text-fg-muted mt-1">{tournament.court.type}</p>}
+          </InfoCard>
+
+          <InfoCard icon={<Users size={16} />} label={participantLabel} aside={`${pct}%`}>
+            <p className="text-xl font-bold text-fg tabular-nums">{count} / {tournament.maxTeams}</p>
+            <div className="h-1.5 rounded-full bg-surface-hover overflow-hidden mt-2">
+              <div className={cn('h-full rounded-full', isFull ? 'bg-tone-green-solid' : 'bg-orange-500')} style={{ width: `${pct}%` }} />
+            </div>
+          </InfoCard>
+
+          <InfoCard icon={<Gift size={16} />} label="Premiação">
+            <p className="font-extrabold text-fg line-clamp-2">{tournament.prizeInfo || 'Não informada'}</p>
+          </InfoCard>
+        </div>
+
+        {/* ── Campeão ── */}
+        {canSetChampion && (
+          <div className={cn(
+            'rounded-2xl p-4 sm:p-5 flex items-center gap-4 border',
+            tournament.champion
+              ? 'bg-tone-amber-bg border-tone-amber-solid/30'
+              : 'bg-surface border-border',
+          )}>
+            <span className="w-12 h-12 rounded-xl bg-tone-amber-bg text-tone-amber-solid flex items-center justify-center shrink-0">
+              <Crown size={22} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-wider text-fg-muted">Campeão</p>
+              {tournament.champion ? (
+                <p className="text-lg sm:text-xl font-extrabold text-tone-amber-fg truncate">{tournament.champion}</p>
+              ) : (
+                <p className="text-sm text-fg-muted">Será definido automaticamente ao concluir o chaveamento</p>
+              )}
+            </div>
+          </div>
         )}
 
-        {/* Tabs */}
-        <div className="flex gap-2 border-b border-border pb-0">
-          {(['teams', 'bracket'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${
-                tab === t
-                  ? 'border-orange-500 text-fg'
-                  : 'border-transparent text-fg-muted hover:text-fg'
-              }`}
-            >
-              {t === 'teams' ? participantLabel : 'Chaveamento'}
-            </button>
-          ))}
+        {/* ── Tabs + ações ── */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div role="tablist" aria-label="Seções do torneio" className="inline-flex rounded-xl bg-surface-hover p-1 gap-1">
+            {(['teams', 'bracket'] as const).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={cn(
+                  'h-10 px-4 rounded-lg text-sm font-bold transition-colors inline-flex items-center gap-2',
+                  tab === t
+                    ? 'bg-surface text-fg shadow-card'
+                    : 'text-fg-muted hover:text-fg',
+                )}
+              >
+                {t === 'teams' ? (
+                  <>{participantLabel} <span className="text-xs opacity-70 tabular-nums">{count}</span></>
+                ) : 'Chaveamento'}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'teams' && isEditable && (
+            <div className="flex flex-wrap items-center gap-2">
+              {matchType === 'DOUBLES' && count >= 2 && (
+                <Button variant="secondary" loading={drawingPairs} onClick={() => requestDraw('pairs')} className="h-11 rounded-xl font-bold">
+                  <Shuffle size={15} /> Sortear duplas
+                </Button>
+              )}
+              {matchType === 'TEAM' && count >= 2 && (
+                <>
+                  <div className="h-11 flex items-center rounded-xl border border-border bg-surface overflow-hidden">
+                    <span className="text-xs text-fg-muted px-3 inline-flex items-center gap-1 whitespace-nowrap">
+                      <Users size={13} /> p/ equipe
+                    </span>
+                    <button
+                      aria-label="Diminuir jogadores por equipe"
+                      onClick={() => setPlayersPerTeam((n) => Math.max(2, n - 1))}
+                      className="w-9 h-full flex items-center justify-center text-fg hover:bg-surface-hover border-l border-border"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <span className="w-8 text-center text-sm font-bold text-fg tabular-nums">{playersPerTeam}</span>
+                    <button
+                      aria-label="Aumentar jogadores por equipe"
+                      onClick={() => setPlayersPerTeam((n) => Math.min(20, n + 1))}
+                      className="w-9 h-full flex items-center justify-center text-fg hover:bg-surface-hover"
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                  <Button variant="secondary" loading={drawingPairs} onClick={() => requestDraw('teams')} className="h-11 rounded-xl font-bold">
+                    <Shuffle size={15} /> Sortear equipes
+                  </Button>
+                </>
+              )}
+              <Button
+                onClick={() => setTeamFormOpen(true)}
+                disabled={!canAdd}
+                title={hasBracketDraw ? 'Refaça o sorteio após adicionar novos participantes' : undefined}
+                className="h-11 rounded-xl font-bold"
+              >
+                <Plus size={15} /> {addLabel}
+              </Button>
+            </div>
+          )}
+
+          {tab === 'bracket' && isEditable && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-fg-muted">
+                {hasBracketDraw ? 'Sorteio realizado — você pode refazer' : 'Sorteia quem enfrenta quem na 1ª rodada'}
+              </p>
+              <Button loading={drawingBracket} onClick={() => requestDraw('bracket')} className="h-11 rounded-xl font-bold">
+                <Shuffle size={15} />
+                {hasBracketDraw ? 'Refazer sorteio' : 'Sortear confrontos'}
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* ── Tab: Participantes/Duplas/Equipes ── */}
         {tab === 'teams' && (
-          <div className="flex flex-col gap-4">
-            {/* Header row */}
-            <div className="flex items-center gap-3 flex-wrap">
-              <p className="text-sm text-fg-muted flex-1">
-                {tournament.teams.length} {participantLabel.toLowerCase()} inscrito(s)
-              </p>
-
-              {/* Sortear Duplas / Equipes */}
-              {isEditable && matchType === 'DOUBLES' && tournament.teams.length >= 2 && (
-                <Button variant="secondary" size="sm" loading={drawingPairs} onClick={() => requestDraw('pairs')}>
-                  <Shuffle size={14} /> Sortear Duplas
-                </Button>
-              )}
-              {isEditable && matchType === 'TEAM' && tournament.teams.length >= 2 && (
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1 border border-border rounded-lg overflow-hidden">
-                    <span className="text-xs text-fg-muted px-2 whitespace-nowrap">
-                      <Users size={12} className="inline mr-1" />p/equipe
-                    </span>
-                    <input
-                      type="number"
-                      min={2}
-                      max={20}
-                      value={playersPerTeam}
-                      onChange={(e) => setPlayersPerTeam(e.target.value)}
-                      className="w-12 py-1.5 text-sm text-center bg-surface text-fg border-l border-border outline-none focus:border-primary-500"
-                    />
-                  </div>
-                  <Button variant="secondary" size="sm" loading={drawingPairs} onClick={() => requestDraw('teams')}>
-                    <Shuffle size={14} /> Sortear Equipes
-                  </Button>
-                </div>
-              )}
-
-              {isEditable && (
-                <Button
-                  size="sm"
-                  onClick={() => setTeamFormOpen(true)}
-                  disabled={tournament.teams.length >= tournament.maxTeams || hasBracketDraw}
-                  title={hasBracketDraw ? 'Refaça o sorteio após adicionar novos participantes' : undefined}
-                >
-                  <Plus size={14} /> {addLabel}
-                </Button>
-              )}
-            </div>
-
-            {tournament.teams.length === 0 ? (
-              <p className="text-sm text-fg-muted text-center py-10">
-                {matchType === 'INDIVIDUAL' ? 'Nenhum participante inscrito'
-                  : matchType === 'DOUBLES' ? 'Nenhum jogador inscrito — adicione jogadores individualmente para sortear duplas'
-                  : 'Nenhuma equipe inscrita'}
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {tournament.teams.map((team) => {
-                  const players = parsePlayers(team.players)
-                  const isChampion = tournament.champion === team.name
-                  return (
-                    <div key={team.id} className={`bg-surface border rounded-xl p-4 flex items-start justify-between gap-3 ${isChampion ? 'border-border bg-tone-amber-bg' : 'border-border'}`}>
+          count === 0 && !canAdd ? (
+            <p className="text-sm text-fg-muted text-center py-10">
+              {matchType === 'INDIVIDUAL' ? 'Nenhum participante inscrito'
+                : matchType === 'DOUBLES' ? 'Nenhum jogador inscrito'
+                : 'Nenhuma equipe inscrita'}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+              {tournament.teams.map((team, idx) => {
+                const players = parsePlayers(team.players)
+                const isChampion = tournament.champion === team.name
+                const photo = players[0]?.photo
+                return (
+                  <div
+                    key={team.id}
+                    className={cn(
+                      'rounded-2xl border p-4 flex flex-col gap-3 transition-shadow hover:shadow-md',
+                      isChampion
+                        ? 'bg-tone-amber-bg border-tone-amber-solid/40'
+                        : 'bg-surface border-border',
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      {photo ? (
+                        <img src={photo} alt={team.name} className="w-11 h-11 rounded-xl object-cover border border-border shrink-0" />
+                      ) : (
+                        <span className={cn(
+                          'w-11 h-11 rounded-xl flex items-center justify-center text-sm font-extrabold shrink-0 tabular-nums',
+                          team.groupNumber
+                            ? 'bg-primary-soft text-primary-soft-fg'
+                            : 'bg-tone-gray-bg text-tone-gray-fg',
+                        )}>
+                          {team.groupNumber ? `#${team.groupNumber}` : initial(team.name)}
+                        </span>
+                      )}
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                          {players[0]?.photo && (
-                            <img src={players[0].photo} alt={team.name} className="w-8 h-8 rounded-full object-cover border border-border shrink-0" />
-                          )}
-                          <p className="font-bold italic text-fg">{team.name}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-extrabold text-fg truncate">{team.name}</p>
                           {isChampion && (
-                            <span className="text-xs font-semibold italic bg-tone-amber-bg text-tone-amber-fg px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span className="text-[11px] font-bold bg-tone-amber-bg text-tone-amber-fg px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0">
                               <Crown size={10} /> Campeão
                             </span>
                           )}
                         </div>
-                        {matchType === 'TEAM' && players.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mb-1">
-                            {players.map((p, i) => (
-                              <div key={i} className="flex items-center gap-1">
-                                {p.photo
-                                  ? <img src={p.photo} alt={p.name} className="w-5 h-5 rounded-full object-cover border border-border" />
-                                  : <div className="w-5 h-5 rounded-full bg-surface-hover flex items-center justify-center text-[9px] font-bold text-fg-muted">{p.name.charAt(0).toUpperCase()}</div>
-                                }
-                                <span className="text-xs text-fg-muted">{p.name}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {matchType === 'DOUBLES' && players.length === 2 && (
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            {players.map((p, i) => (
-                              <div key={i} className="flex items-center gap-1">
-                                {p.photo
-                                  ? <img src={p.photo} alt={p.name} className="w-5 h-5 rounded-full object-cover border border-border" />
-                                  : <div className="w-5 h-5 rounded-full bg-surface-hover flex items-center justify-center text-[9px] font-bold text-fg-muted">{p.name.charAt(0).toUpperCase()}</div>
-                                }
-                                <span className="text-xs text-fg-muted">{p.name}</span>
-                                {i === 0 && <span className="text-fg-muted text-xs">/</span>}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {team.groupNumber && (
-                          <span className="text-xs font-semibold italic bg-primary-soft text-primary-soft-fg px-2 py-0.5 rounded-full mt-1 inline-block">
-                            Seed #{team.groupNumber}
-                          </span>
-                        )}
+                        <p className="text-xs text-fg-muted">
+                          {team.groupNumber ? `Seed #${team.groupNumber}` : `Inscrição ${idx + 1}`}
+                          {matchType !== 'INDIVIDUAL' && players.length > 0 ? ` · ${players.length} jogador${players.length > 1 ? 'es' : ''}` : ''}
+                        </p>
                       </div>
                       {isEditable && (
-                        <button onClick={() => setRemoveTeamId(team.id)} className="p-1.5 text-fg-muted hover:text-tone-red-fg transition-colors">
+                        <button
+                          onClick={() => setRemoveTeamId(team.id)}
+                          aria-label={`Remover ${team.name}`}
+                          className="w-9 h-9 rounded-lg flex items-center justify-center text-fg-muted bg-surface-hover hover:text-tone-red-fg hover:bg-tone-red-bg transition-colors shrink-0"
+                        >
                           <Trash2 size={15} />
                         </button>
                       )}
                     </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
+
+                    {matchType !== 'INDIVIDUAL' && players.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {players.map((p, i) => (
+                          <span key={i} className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-surface-hover text-xs font-semibold text-fg">
+                            {p.photo ? (
+                              <img src={p.photo} alt="" className="w-5 h-5 rounded-full object-cover" />
+                            ) : (
+                              <span className={cn('w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white', AVATAR_COLORS[(idx + i) % AVATAR_COLORS.length])}>
+                                {initial(p.name)}
+                              </span>
+                            )}
+                            {p.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+
+              {Array.from({ length: shownEmpty }).map((_, i) => (
+                <button
+                  key={`empty-${i}`}
+                  onClick={() => setTeamFormOpen(true)}
+                  disabled={!canAdd}
+                  title={hasBracketDraw ? 'Refaça o sorteio após adicionar novos participantes' : undefined}
+                  className="min-h-[96px] rounded-2xl border-2 border-dashed border-border text-fg-muted font-bold text-sm inline-flex items-center justify-center gap-2 enabled:hover:border-primary-500 enabled:hover:text-link disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                >
+                  <Plus size={16} />
+                  {i === shownEmpty - 1 && freeSlots > shownEmpty
+                    ? `+${freeSlots - shownEmpty + 1} vagas disponíveis`
+                    : `Vaga ${count + i + 1} disponível`}
+                </button>
+              ))}
+            </div>
+          )
         )}
 
         {/* ── Tab: Chaveamento ── */}
         {tab === 'bracket' && (
           <div className="flex flex-col gap-6">
-            {/* Sortear Confronto */}
-            {isEditable && (
-              <div className="flex items-center gap-3">
-                <Button loading={drawingBracket} onClick={() => requestDraw('bracket')}>
-                  <Shuffle size={16} />
-                  {hasBracketDraw ? 'Refazer Sorteio de Confrontos' : 'Sortear Confrontos'}
-                </Button>
-                <p className="text-sm text-fg-muted">
-                  {hasBracketDraw
-                    ? 'Sorteio realizado — clique para refazer'
-                    : 'Sorteia aleatoriamente quem enfrenta quem na 1ª rodada'}
-                </p>
-              </div>
-            )}
-
             {!hasBracketDraw ? (
-              <div className="text-center py-12 text-fg-muted">
-                <Network size={40} className="mx-auto mb-3 text-fg-muted" />
-                <p className="text-sm">Nenhum sorteio de confrontos realizado ainda.</p>
-                {isEditable && <p className="text-xs mt-1">Clique em "Sortear Confrontos" para definir os confrontos da 1ª rodada.</p>}
+              <div className="text-center py-14 rounded-2xl border-2 border-dashed border-border text-fg-muted">
+                <Network size={40} className="mx-auto mb-3 text-fg-muted/60" />
+                <p className="text-sm font-semibold">Nenhum sorteio de confrontos realizado ainda.</p>
+                {isEditable && <p className="text-xs mt-1">Clique em "Sortear confrontos" para definir a 1ª rodada.</p>}
               </div>
             ) : (
               <>
-                {/* Confrontos 1ª rodada */}
+                <div className="rounded-2xl border border-border bg-surface p-4 sm:p-6">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+                    <h3 className="text-base font-extrabold text-fg">Chaveamento completo</h3>
+                    <p className="text-xs text-fg-muted">Clique em um participante para avançá-lo de fase</p>
+                  </div>
+                  <BracketPreview tournament={tournament} matchType={matchType} onRefresh={onRefresh} />
+                </div>
+
                 <div className="flex flex-col gap-3">
-                  <h3 className="text-base font-bold italic text-fg">Confrontos da 1ª Rodada</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <h3 className="text-sm font-extrabold text-fg">Confrontos da 1ª rodada</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                     {buildFirstRoundMatches(tournament.teams).map((match, i) => (
-                      <div key={i} className="bg-surface border border-border rounded-xl p-4 flex flex-col gap-2">
-                        <div className="text-xs font-semibold text-fg-muted uppercase tracking-wider">Jogo {i + 1}</div>
+                      <div key={i} className="bg-surface border border-border rounded-2xl p-4 flex flex-col gap-2">
+                        <div className="text-[11px] font-bold text-fg-muted uppercase tracking-wider">Jogo {i + 1}</div>
                         <MatchSlotRow team={match.team1} seed={match.seed1} matchType={matchType} />
                         <div className="flex items-center gap-2">
                           <div className="flex-1 h-px bg-surface-hover" />
-                          <span className="text-xs font-bold text-fg-muted">VS</span>
+                          <span className="text-[11px] font-extrabold text-fg-muted">VS</span>
                           <div className="flex-1 h-px bg-surface-hover" />
                         </div>
                         <MatchSlotRow team={match.team2} seed={match.seed2} matchType={matchType} />
                       </div>
                     ))}
                   </div>
-                </div>
-
-                {/* Visual bracket */}
-                <div className="flex flex-col gap-2">
-                  <h3 className="text-base font-bold italic text-fg">Chaveamento Completo</h3>
-                  <p className="text-xs text-fg-muted">Clique em um participante para avançá-lo de fase</p>
-                  <BracketPreview tournament={tournament} matchType={matchType} onRefresh={onRefresh} />
                 </div>
               </>
             )}
@@ -457,6 +560,20 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
         confirmLabel="Refazer Sorteio"
       />
     </Layout>
+  )
+}
+
+function InfoCard({
+  icon, label, aside, children,
+}: { icon: ReactNode; label: string; aside?: string; children: ReactNode }) {
+  return (
+    <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 min-w-0">
+      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-fg-muted mb-2">
+        <span className="inline-flex items-center gap-1.5">{icon}{label}</span>
+        {aside && <span className="tabular-nums">{aside}</span>}
+      </div>
+      {children}
+    </div>
   )
 }
 
@@ -501,7 +618,7 @@ function MatchSlotRow({ team, seed, matchType }: { team: Tournament['teams'][0] 
   const photo = players[0]?.photo
   return (
     <div className="flex items-center gap-2">
-      <div className="w-6 h-6 rounded-full bg-primary-soft flex items-center justify-center text-[10px] font-bold text-primary-soft-fg shrink-0">{seed}</div>
+      <div className="w-6 h-6 rounded-md bg-primary-soft flex items-center justify-center text-[10px] font-extrabold text-primary-soft-fg shrink-0">{seed}</div>
       {photo
         ? <img src={photo} alt={team.name} className="w-7 h-7 rounded-full object-cover border border-border shrink-0" />
         : <div className="w-7 h-7 rounded-full bg-surface-hover flex items-center justify-center text-xs font-bold text-fg-muted shrink-0">{team.name.charAt(0).toUpperCase()}</div>
@@ -633,7 +750,7 @@ function BracketPreview({ tournament, matchType, onRefresh }: BracketPreviewProp
                 const key = `${match.round}_${match.matchIndex}`
                 return (
                   <div key={mIdx} className={`flex items-center transition-opacity ${savingKey === key ? 'opacity-60' : ''}`}>
-                    <div className="w-44 border border-border rounded-lg overflow-hidden bg-surface shadow-card">
+                    <div className="w-52 border border-border rounded-xl overflow-hidden bg-surface shadow-card">
                       <BracketSlotCell match={match} teamSlot="team1" matchType={matchType} onClickTeam={handleClickTeam} />
                       <div className="border-t border-border" />
                       <BracketSlotCell match={match} teamSlot="team2" matchType={matchType} onClickTeam={handleClickTeam} />
@@ -648,8 +765,8 @@ function BracketPreview({ tournament, matchType, onRefresh }: BracketPreviewProp
 
         {/* Champion slot */}
         <div className="flex flex-col shrink-0 ml-1" style={{ paddingTop: SLOT_H * (Math.pow(2, rounds.length) - 1) }}>
-          <div className="flex items-center justify-center gap-1 text-xs font-semibold text-tone-amber-fg uppercase tracking-wider mb-2 whitespace-nowrap"><Crown size={12} /> Campeão</div>
-          <div className="w-44 border-2 border-tone-amber-solid rounded-lg px-3 py-3 bg-tone-amber-bg text-center min-h-[40px] flex items-center justify-center">
+          <div className="flex items-center justify-center gap-1 text-xs font-semibold text-tone-amber-solid uppercase tracking-wider mb-2 whitespace-nowrap"><Crown size={12} /> Campeão</div>
+          <div className="w-52 border-2 border-tone-amber-solid/60 rounded-xl px-3 py-3 bg-tone-amber-bg text-center min-h-[48px] flex items-center justify-center">
             {tournament.champion
               ? <p className="text-sm font-bold text-tone-amber-fg">{tournament.champion}</p>
               : <p className="text-xs text-fg-muted">A definir</p>
@@ -692,24 +809,24 @@ function BracketSlotCell({
       type="button"
       onClick={() => onClickTeam(match, team)}
       className={`w-full flex items-center gap-2 px-3 text-left transition-all ${
-        isWinner ? 'bg-tone-green-bg' : isLoser ? 'opacity-50' : 'hover:bg-surface-hover'
+        isWinner ? 'bg-primary-soft' : isLoser ? 'opacity-40' : 'hover:bg-surface-hover'
       } cursor-pointer`}
       style={{ height: SLOT_H }}
     >
       {photo
         ? <img src={photo} alt={team.name} className="w-7 h-7 rounded-full object-cover border border-border shrink-0" />
         : <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-            isWinner ? 'bg-tone-green-bg text-tone-green-fg' : 'bg-primary-soft text-primary-soft-fg'
+            isWinner ? 'bg-orange-500 text-white' : 'bg-surface-hover text-fg-muted'
           }`}>{team.name.charAt(0).toUpperCase()}</div>
       }
       <div className="min-w-0 flex-1">
-        <p className={`text-xs truncate ${isWinner ? 'font-extrabold text-tone-green-fg' : 'font-medium text-fg'}`}>{team.name}</p>
+        <p className={`text-xs font-semibold truncate ${isWinner ? 'text-primary-soft-fg font-extrabold' : 'text-fg'}`}>{team.name}</p>
         {matchType === 'TEAM' && players.length > 1 && (
           <p className="text-[10px] text-fg-muted truncate">{players.map(p => p.name).join(', ')}</p>
         )}
       </div>
       {isWinner && (
-        <div className="w-4 h-4 rounded-full bg-tone-green-solid flex items-center justify-center shrink-0">
+        <div className="w-4 h-4 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
           <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>
