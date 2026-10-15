@@ -153,7 +153,7 @@ export default function LoginPage() {
   }
 
   const headerText: Record<Step, { title: string; subtitle: string }> = {
-    'login': { title: 'Bem-vindo de volta.', subtitle: 'Acesse sua conta e gerencie sua arena.' },
+    'login': { title: 'Seja Bem-vindo', subtitle: 'Acesse sua conta e gerencie sua arena.' },
     'request-code': { title: 'Esqueci minha senha', subtitle: 'Informe o telefone cadastrado na sua conta para receber um código por SMS' },
     'reset-password': { title: 'Criar nova senha', subtitle: `Enviamos um código por SMS para ${formatPhone(resetPhone)}` },
   }
