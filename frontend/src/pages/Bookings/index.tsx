@@ -277,27 +277,24 @@ export default function BookingsPage() {
 
   // Só na Lista: administradores transferem agendamentos confirmados (inclusive
   // ocorrências de mensalista) para outra quadra.
-  const listColumns = isAdmin
-    ? [
-        ...columns,
-        {
-          key: 'actions',
-          header: '',
-          cell: (b: Booking) =>
-            b.status === 'CONFIRMED' ? (
-              <button
-                type="button"
-                title="Transferir para outra quadra"
-                aria-label="Transferir para outra quadra"
-                onClick={(e) => { e.stopPropagation(); setTransferTarget(b) }}
-                className="p-1.5 rounded-lg text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/20 transition-colors"
-              >
-                <ArrowRightLeft size={16} />
-              </button>
-            ) : null,
-        },
-      ]
-    : columns
+  const LIST_GRID =
+    'grid grid-cols-[minmax(150px,1.25fr)_minmax(130px,1fr)_minmax(190px,1.7fr)_minmax(90px,.7fr)_minmax(110px,.9fr)_minmax(80px,.7fr)_48px] gap-x-4 items-center px-4'
+
+  function weekdayShort(date: string) {
+    const d = new Date(date.slice(0, 10) + 'T12:00:00')
+    return d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')
+  }
+
+  function initials(name: string) {
+    return (name.trim().slice(0, 2) || '?').toUpperCase()
+  }
+
+  const activeFilterChips = [
+    filterCourt ? courts.find((c) => c.id === filterCourt)?.name ?? '' : 'Todas as quadras',
+    filterStatus ? statusOptions.find((s) => s.value === filterStatus)?.label ?? '' : 'Todos os status',
+    sort === 'recent' ? 'Ordenado por data de criação' : sort === 'asc' ? 'Data crescente' : 'Data decrescente',
+  ].filter(Boolean)
+
 
   return (
     <Layout title="Agendamentos">
@@ -338,113 +335,102 @@ export default function BookingsPage() {
 
         {/* List filters card */}
         {viewMode === 'list' && (
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex items-end gap-3 flex-wrap">
-            <div className="relative flex-1 min-w-36">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Buscar cliente..."
-                value={filterCustomer}
-                onChange={(e) => setFilterCustomer(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+          <div className="bg-surface rounded-xl border border-border shadow-card p-4 flex flex-col gap-4">
+            <div className="flex items-end gap-4 flex-wrap">
+              <label className="flex flex-col gap-1 flex-1 basis-64 min-w-0">
+                <span className="text-xs font-medium text-fg-muted">Cliente</span>
+                <span className="relative block">
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Buscar por nome ou telefone"
+                    value={filterCustomer}
+                    onChange={(e) => setFilterCustomer(e.target.value)}
+                    className="w-full h-10 pl-9 pr-3 text-sm rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted hover:bg-surface-hover focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none"
+                  />
+                </span>
+              </label>
+              <div className="flex flex-col gap-1">
+                <span id="lbl-feito-em" className="text-xs font-medium text-fg-muted">Feito em</span>
+                <div role="group" aria-labelledby="lbl-feito-em" className="inline-flex h-10 p-[3px] gap-0.5 rounded-lg border border-border bg-surface-hover">
+                  {[
+                    { label: 'Hoje', value: toInputDate(new Date()) },
+                    { label: 'Todos', value: '' },
+                  ].map(({ label, value }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setFilterCreatedDate(value)}
+                      className={`px-3.5 text-[13px] rounded-md font-semibold italic transition-colors ${
+                        filterCreatedDate === value
+                          ? 'bg-orange-500 text-white'
+                          : 'text-fg-muted hover:text-fg'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <DatePicker label="Data do feito em" value={filterCreatedDate} onChange={(e) => setFilterCreatedDate(e.target.value)} className="w-44 h-10" />
+              <Select
+                label="Ordenar por"
+                options={[
+                  { value: 'recent', label: 'Data de criação' },
+                  { value: 'asc', label: 'Crescente' },
+                  { value: 'desc', label: 'Decrescente' },
+                ]}
+                value={sort}
+                onChange={(e) => setSort(e.target.value as 'recent' | 'asc' | 'desc')}
+                className="w-48 h-10"
               />
             </div>
-            <div className="flex gap-1 shrink-0">
-              {[
-                { label: 'Hoje', value: toInputDate(new Date()) },
-                { label: 'Todos', value: '' },
-              ].map(({ label, value }) => (
-                <button
-                  key={label}
-                  onClick={() => setFilterCreatedDate(value)}
-                  className={`px-2.5 py-1.5 text-xs rounded-lg font-medium transition-colors ${
-                    filterCreatedDate === value
-                      ? 'bg-orange-500 text-white'
-                      : 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4">
+              <Select
+                label="Quadra"
+                options={[{ value: '', label: 'Todas' }, ...courts.map((c) => ({ value: c.id, label: c.name }))]}
+                value={filterCourt}
+                onChange={(e) => setFilterCourt(e.target.value)}
+                className="h-10"
+              />
+              <Select
+                label="Status"
+                options={statusOptions}
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="h-10"
+              />
+              <Select
+                label="Origem"
+                options={[
+                  { value: '', label: 'Todas as origens' },
+                  { value: 'PUBLIC', label: 'Só online (link público)' },
+                  { value: 'MANUAL', label: 'Só manual' },
+                  { value: 'RENTAL', label: 'Só mensalistas' },
+                ]}
+                value={filterSource}
+                onChange={(e) => setFilterSource(e.target.value as '' | 'MANUAL' | 'PUBLIC' | 'RENTAL')}
+                className="h-10"
+              />
+              <Select
+                label="Cupom"
+                options={[
+                  { value: '', label: 'Todos' },
+                  { value: '__any__', label: 'Com cupom (qualquer)' },
+                  { value: '__none__', label: 'Sem cupom' },
+                  ...coupons.map((c) => ({ value: c.code, label: c.code })),
+                ]}
+                value={filterCoupon}
+                onChange={(e) => setFilterCoupon(e.target.value)}
+                className="h-10"
+              />
             </div>
-            <DatePicker label="Feito em" value={filterCreatedDate} onChange={(e) => setFilterCreatedDate(e.target.value)} className="w-36" />
-            <Select
-              label="Quadra"
-              options={[{ value: '', label: 'Todas' }, ...courts.map((c) => ({ value: c.id, label: c.name }))]}
-              value={filterCourt}
-              onChange={(e) => setFilterCourt(e.target.value)}
-              className="w-40"
-            />
-            <Select
-              label="Status"
-              options={statusOptions}
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="w-40"
-            />
-            <Select
-              label="Origem"
-              options={[
-                { value: '', label: 'Todas as origens' },
-                { value: 'PUBLIC', label: 'Só online (link público)' },
-                { value: 'MANUAL', label: 'Só manual' },
-                { value: 'RENTAL', label: 'Só mensalistas' },
-              ]}
-              value={filterSource}
-              onChange={(e) => setFilterSource(e.target.value as '' | 'MANUAL' | 'PUBLIC' | 'RENTAL')}
-              className="w-48"
-            />
-            <Select
-              label="Cupom"
-              options={[
-                { value: '', label: 'Todos' },
-                { value: '__any__', label: 'Com cupom (qualquer)' },
-                { value: '__none__', label: 'Sem cupom' },
-                ...coupons.map((c) => ({ value: c.code, label: c.code })),
-              ]}
-              value={filterCoupon}
-              onChange={(e) => setFilterCoupon(e.target.value)}
-              className="w-44"
-            />
-            <Select
-              label="Ordenar por"
-              options={[
-                { value: 'recent', label: 'Data de criação' },
-                { value: 'asc', label: 'Crescente' },
-                { value: 'desc', label: 'Decrescente' },
-              ]}
-              value={sort}
-              onChange={(e) => setSort(e.target.value as 'recent' | 'asc' | 'desc')}
-              className="w-44"
-            />
           </div>
         )}
 
         {/* ── Lista ── */}
         {viewMode === 'list' && (
           <>
-            {/* Count card */}
-            {!loading && (
-              <div className="flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
-                <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-orange-50 dark:bg-orange-900/20">
-                  <CalendarDays size={16} className="text-orange-500" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-gray-900 dark:text-gray-100 leading-none">{bookings.length}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    agendamento{bookings.length !== 1 ? 's' : ''}
-                    {filterCreatedDate
-                      ? ` feito${bookings.length !== 1 ? 's' : ''} em ${new Date(filterCreatedDate + 'T12:00:00').toLocaleDateString('pt-BR')}`
-                      : ' no total'}
-                    {filterCourt ? ` · ${courts.find(c => c.id === filterCourt)?.name ?? ''}` : ''}
-                    {filterStatus ? ` · ${statusOptions.find(s => s.value === filterStatus)?.label ?? ''}` : ''}
-                    {filterSource === 'PUBLIC' ? ' · online' : filterSource === 'MANUAL' ? ' · manual' : filterSource === 'RENTAL' ? ' · mensalistas' : ''}
-                    {filterCoupon === '__any__' ? ' · com cupom' : filterCoupon === '__none__' ? ' · sem cupom' : filterCoupon ? ` · cupom ${filterCoupon}` : ''}
-                  </p>
-                </div>
-              </div>
-            )}
-
             {bookings.length === 0 && !loading ? (
               <EmptyState
                 icon={<CalendarDays size={48} />}
@@ -453,14 +439,130 @@ export default function BookingsPage() {
                 action={{ label: 'Novo Agendamento', onClick: () => setFormOpen(true) }}
               />
             ) : (
-              <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden overflow-x-auto">
-                <Table
-                  columns={listColumns}
-                  data={bookings}
-                  keyExtractor={(b) => b.id}
-                  loading={loading}
-                  onRowClick={openDetail}
-                />
+              <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+                {/* Resumo + filtros ativos */}
+                {!loading && (
+                  <div className="flex items-center justify-between gap-3 flex-wrap p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary-soft text-primary-soft-fg">
+                        <CalendarDays size={18} />
+                      </div>
+                      <div>
+                        <p className="text-[28px] leading-[30px] font-extrabold italic text-fg">{bookings.length}</p>
+                        <p className="text-xs text-fg-muted">
+                          agendamento{bookings.length !== 1 ? 's' : ''}
+                          {filterCreatedDate
+                            ? ` feito${bookings.length !== 1 ? 's' : ''} em ${new Date(filterCreatedDate + 'T12:00:00').toLocaleDateString('pt-BR')}`
+                            : ' no total'}
+                          {filterSource === 'PUBLIC' ? ' · online' : filterSource === 'MANUAL' ? ' · manual' : filterSource === 'RENTAL' ? ' · mensalistas' : ''}
+                          {filterCoupon === '__any__' ? ' · com cupom' : filterCoupon === '__none__' ? ' · sem cupom' : filterCoupon ? ` · cupom ${filterCoupon}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {activeFilterChips.map((chip) => (
+                        <span key={chip} className="inline-flex items-center h-6 px-2.5 rounded-full bg-tone-gray-bg text-tone-gray-fg text-xs font-semibold">
+                          {chip}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="overflow-x-auto border-t border-border">
+                  <div role="table" aria-label="Lista de agendamentos" className="min-w-[960px]">
+                    <div role="row" className={`${LIST_GRID} h-10 bg-surface-hover border-b border-border text-[11px] font-semibold italic uppercase tracking-[.06em] text-fg-muted`}>
+                      <span role="columnheader">Data e horário</span>
+                      <span role="columnheader">Quadra</span>
+                      <span role="columnheader">Cliente</span>
+                      <span role="columnheader">Valor</span>
+                      <span role="columnheader">Status</span>
+                      <span role="columnheader">Pgto</span>
+                      <span role="columnheader" />
+                    </div>
+                    {loading ? (
+                      <p className="px-4 py-8 text-center text-sm text-fg-muted">Carregando...</p>
+                    ) : (
+                      bookings.map((b) => (
+                        <div
+                          key={b.id}
+                          role="row"
+                          tabIndex={0}
+                          onClick={() => openDetail(b)}
+                          onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openDetail(b) }}
+                          className={`${LIST_GRID} min-h-[68px] py-2 border-b border-border last:border-b-0 cursor-pointer hover:bg-surface-hover transition-colors focus-visible:outline-2 focus-visible:outline-orange-400 focus-visible:-outline-offset-2`}
+                        >
+                          <div role="cell">
+                            <p className="font-semibold text-fg">{formatDate(b.date)}</p>
+                            <p className="text-xs text-fg-muted flex items-center gap-1.5">
+                              {weekdayShort(b.date)} · {b.startTime} – {b.endTime}
+                              <RainIndicator forecast={rainForecast} date={b.date} startTime={b.startTime} endTime={b.endTime} size={12} />
+                            </p>
+                          </div>
+                          <div role="cell" className="text-fg">{b.court?.name ?? '—'}</div>
+                          <div role="cell" className="flex items-center gap-3 min-w-0">
+                            <span aria-hidden="true" className="w-9 h-9 shrink-0 rounded-full bg-primary-soft text-primary-soft-fg inline-flex items-center justify-center text-[13px] font-bold italic">
+                              {initials(b.customerName)}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-fg flex items-center flex-wrap gap-1.5">
+                                {b.customerName}
+                                {b.source === 'RENTAL' && (
+                                  <span className="shrink-0 inline-flex items-center h-5 px-2 rounded-full bg-primary-soft text-primary-soft-fg text-[11px] font-semibold">
+                                    Mensalista
+                                  </span>
+                                )}
+                                {b.source === 'PUBLIC' && (
+                                  <span title="Agendado pelo link público" className="shrink-0 inline-flex items-center gap-1 h-5 px-2 rounded-full bg-tone-sky-bg text-tone-sky-fg text-[11px] font-semibold">
+                                    <Globe size={12} /> Online
+                                  </span>
+                                )}
+                                {b.premium && (
+                                  <span
+                                    title={b.periodLabel ?? 'Horário mais desejado'}
+                                    className="inline-flex items-center gap-0.5 shrink-0 h-5 px-2 rounded-full bg-tone-amber-bg text-tone-amber-fg text-[11px] font-bold"
+                                  >
+                                    <Flame size={11} /> MAIS DESEJADO
+                                  </span>
+                                )}
+                                {b.couponCode && (
+                                  <span
+                                    title={`Cupom ${b.couponCode}${b.discountAmount ? ` — desconto de ${formatCurrency(Number(b.discountAmount))}` : ''}`}
+                                    className="inline-flex items-center gap-0.5 shrink-0 h-5 px-2 rounded-full bg-tone-green-bg text-tone-green-fg text-[11px] font-bold"
+                                  >
+                                    <Ticket size={11} /> {b.couponCode}
+                                  </span>
+                                )}
+                              </p>
+                              {b.customerPhone && <p className="text-xs text-fg-muted">{b.customerPhone}</p>}
+                            </div>
+                          </div>
+                          <div role="cell" className="font-semibold text-fg">{formatCurrency(Number(b.totalPrice))}</div>
+                          <div role="cell"><Badge label={BOOKING_STATUS_LABELS[b.status]} status={b.status} /></div>
+                          <div role="cell">
+                            <Badge
+                              label={b.payment ? (b.payment.status === 'PAID' ? 'Pago' : 'Pendente') : '—'}
+                              status={b.payment?.status ?? 'gray'}
+                            />
+                          </div>
+                          <div role="cell">
+                            {isAdmin && b.status === 'CONFIRMED' && (
+                              <button
+                                type="button"
+                                title="Transferir para outra quadra"
+                                aria-label="Transferir para outra quadra"
+                                onClick={(e) => { e.stopPropagation(); setTransferTarget(b) }}
+                                className="inline-flex items-center justify-center w-11 h-11 rounded-lg text-fg-muted hover:bg-primary-soft hover:text-primary-soft-fg transition-colors"
+                              >
+                                <ArrowRightLeft size={18} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
               </div>
             )}
           </>
