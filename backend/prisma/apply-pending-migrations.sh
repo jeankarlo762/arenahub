@@ -4,7 +4,7 @@
 # e `npm start` usa `db push --accept-data-loss`. Aqui cada SQL pendente é aditivo e idempotente e roda numa ÚNICA transação:
 # falhou = nada mudou. Depois confere com `prisma migrate diff` que o banco bate com o schema.
 #
-# Uso (com o backend PARADO e o backup feito — ver DEPLOY-PROSPECCAO.md §F):
+# Uso (com o backend PARADO e um backup feito — Railway > Postgres > Backups):
 #   DATABASE_URL=postgresql://... prisma/apply-pending-migrations.sh --confirm-backup [--out-dir ./pre-migracao]
 set -euo pipefail
 cd "$(dirname "$0")/.."
