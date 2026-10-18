@@ -43,6 +43,12 @@ export async function crmIntegrationRoutes(app: FastifyInstance) {
         return reply.status(200).send(result)
       } catch (err) {
         const e = err as { statusCode?: number; code?: string; message?: string; tenantId?: string }
+        // Falha DEPOIS de criar a arena (ex.: erro inesperado na transação): o CRM precisa receber o tenantId mesmo num 5xx,
+        // senão a próxima tentativa tenta criar a arena de novo e bate em "Email da arena já cadastrado" para sempre.
+        if (e.tenantId && !(e.statusCode && e.statusCode < 500)) {
+          request.log.error({ err }, 'Falha ao configurar a arena do CRM')
+          return reply.status(500).send({ error: true, message: 'Erro interno ao configurar a arena. Tente novamente.', code: 'PROVISION_FAILED', tenantId: e.tenantId })
+        }
         if (e.statusCode && e.statusCode < 500) {
           return reply.status(e.statusCode).send({ error: true, message: e.message, code: e.code ?? 'ERROR', ...(e.tenantId ? { tenantId: e.tenantId } : {}) })
         }

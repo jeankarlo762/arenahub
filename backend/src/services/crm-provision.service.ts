@@ -41,7 +41,7 @@ export function zodMessage(err: z.ZodError): string {
  * briefing de configuração. Idempotente: reutiliza o tenant (por tenantId ou,
  * numa reexecução após falha, pelo e-mail) e o núcleo pula se já há quadras.
  */
-export async function provisionFromCrm(body: CrmProvisionBody): Promise<{ tenantId: string; generatedPasswords: GeneratedUserPassword[] }> {
+export async function provisionFromCrm(body: CrmProvisionBody): Promise<{ tenantId: string; generatedPasswords: GeneratedUserPassword[]; alreadyProvisioned: boolean }> {
   const { customer } = body
 
   // 1) Monta e valida o input ANTES de criar qualquer coisa.
@@ -94,12 +94,15 @@ export async function provisionFromCrm(body: CrmProvisionBody): Promise<{ tenant
   if (!tenantId) throw badRequest('Não foi possível resolver a arena do cliente')
 
   // 3) Configuração (transação atômica, idempotente por court.count > 0).
+  let core: { skipped: boolean }
   try {
-    await provisionTenantCore(tenantId, input)
+    core = await provisionTenantCore(tenantId, input)
   } catch (err) {
     // Devolve o tenantId para o CRM gravar e a nova tentativa reaproveitar a mesma arena.
     throw Object.assign(err as Error, { tenantId })
   }
 
-  return { tenantId, generatedPasswords: built.generatedPasswords }
+  // Reexecução num tenant já configurado: nada foi criado, então as senhas geradas agora não valem. Devolve vazio + o aviso,
+  // para o CRM não trocar os logins corretos por senhas que não existem.
+  return { tenantId, generatedPasswords: core.skipped ? [] : built.generatedPasswords, alreadyProvisioned: core.skipped }
 }

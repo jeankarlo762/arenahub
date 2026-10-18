@@ -60,14 +60,15 @@ export async function createTenantFromLead(leadId: string) {
  * Idempotente: se o tenant já tem quadra, pula (reexecução após falha).
  * Usada por `provisionTenant` (pipeline) e pela integração CRM.
  */
-export async function provisionTenantCore(tenantId: string, input: ProvisionInput): Promise<void> {
-  await tenantStore.run({ tenantId, unitId: null, user: getUser() ?? null }, async () => {
+export async function provisionTenantCore(tenantId: string, input: ProvisionInput): Promise<{ skipped: boolean }> {
+  return tenantStore.run({ tenantId, unitId: null, user: getUser() ?? null }, async () => {
     // Idempotência em reexecuções: se uma tentativa anterior já commitou a
     // transação abaixo (quadras/produtos/clientes) mas falhou antes do
     // changeStage final, uma quadra já existe pro tenant — pula a recriação
     // (que não é idempotente) e só garante o avanço de etapa no final.
     const alreadyProvisioned = await prisma.court.count({ where: { tenantId } })
-    if (alreadyProvisioned > 0) return
+    // `skipped` avisa quem chamou que NADA foi criado (as senhas geradas para os usuários do briefing não foram aplicadas).
+    if (alreadyProvisioned > 0) return { skipped: true }
 
     try {
       await prisma.$transaction(async (tx) => {
@@ -109,6 +110,7 @@ export async function provisionTenantCore(tenantId: string, input: ProvisionInpu
           await tx.tenant.update({ where: { id: tenantId }, data: { bookingSlug: input.bookingSlug } })
         }
       }, { timeout: 30000 })
+      return { skipped: false }
     } catch (err) {
       const e = err as { code?: string; meta?: { target?: string[] } }
       if (e.code === 'P2002') {
