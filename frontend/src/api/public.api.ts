@@ -1,5 +1,4 @@
 import axios from 'axios'
-import { PublicBriefingData, BriefingAnswers, BriefingTemplateType } from '../types/briefing'
 
 export const publicApi = axios.create({
   baseURL: import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api',
@@ -59,28 +58,6 @@ export async function createBookingBatchWithCoupon(
     coupon: BatchCouponResult | null
     couponError: string | null
   }>(`/public/booking/${slug}/batch`, items)
-  return res.data
-}
-
-// ---------- Briefing público (link enviado pela equipe MK ao lead) ----------
-
-// GET /api/public/briefing/:token — resumo do lead + os templates ATIVOS
-// (CADASTRO/TECNICO, cada um pode não existir ainda) + quais types o lead já respondeu.
-export async function getBriefing(token: string): Promise<PublicBriefingData> {
-  const res = await publicApi.get<PublicBriefingData>(`/public/briefing/${token}`)
-  return res.data
-}
-
-// POST /api/public/briefing/:token/:type — lead envia as respostas de um dos
-// dois templates ativos. `type` vai em minúsculo na URL (o backend
-// normaliza pra CADASTRO/TECNICO internamente).
-export async function submitBriefing(
-  token: string,
-  type: BriefingTemplateType,
-  answers: BriefingAnswers,
-): Promise<{ id: string; submittedAt: string }> {
-  const urlType = type.toLowerCase()
-  const res = await publicApi.post(`/public/briefing/${token}/${urlType}`, answers)
   return res.data
 }
 

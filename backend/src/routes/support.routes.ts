@@ -4,6 +4,7 @@ import { prisma } from '../config/database'
 import { authenticate } from '../middlewares/auth'
 import { sendTicketMessageSchema, withAttachment } from '../schemas/support.schema'
 import * as supportService from '../services/support.service'
+import * as crmSupport from '../services/crm-support-sync.service'
 
 const createTicketSchema = withAttachment({
   title: z.string().min(1, 'Título obrigatório').max(200),
@@ -57,6 +58,8 @@ export async function supportRoutes(app: FastifyInstance) {
     if (!ticket) {
       return reply.status(404).send({ error: true, message: 'Ticket não encontrado', code: 'NOT_FOUND' })
     }
+    // Respostas da equipe ficam no CRM: traz as novas antes de mostrar a conversa (falha não impede a leitura).
+    await crmSupport.syncTicket(ticket.id).catch((err) => req.log.warn({ err }, 'Falha ao buscar respostas do suporte no CRM'))
     return reply.send(await supportService.listTicketMessages(ticket.id, ticket))
   })
 
@@ -75,6 +78,7 @@ export async function supportRoutes(app: FastifyInstance) {
       attachmentBase64: input.attachmentBase64 ?? null,
       attachmentName: input.attachmentName ?? null,
     })
+    crmSupport.notifyTicketChanged(ticket.id, (err) => req.log.warn({ err }, 'Falha ao enviar mensagem de suporte ao CRM'))
     return reply.status(201).send(message)
   })
 
@@ -101,6 +105,7 @@ export async function supportRoutes(app: FastifyInstance) {
       },
     })
 
+    crmSupport.notifyTicketChanged(ticket.id, (err) => req.log.warn({ err }, 'Falha ao enviar ticket de suporte ao CRM'))
     return reply.status(201).send(ticket)
   })
 }

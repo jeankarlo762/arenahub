@@ -71,7 +71,7 @@ function getBookingEndDateTime(booking: Booking): Date {
 export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }: BookingDetailProps) {
   const navigate = useNavigate()
   const { user } = useAuthStore()
-  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
+  const isAdmin = user?.role === 'ADMIN'
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [paymentFormOpen, setPaymentFormOpen] = useState(false)
   const [comandaFormOpen, setComandaFormOpen] = useState(false)

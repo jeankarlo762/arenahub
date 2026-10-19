@@ -50,24 +50,6 @@ export async function createSupportTicket(payload: CreateTicketPayload): Promise
   return res.data
 }
 
-export interface TicketListResponse {
-  tickets: SupportTicket[]
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
-
-export async function listSupportTickets(params?: {
-  status?: string
-  tenantId?: string
-  page?: number
-  pageSize?: number
-}): Promise<TicketListResponse> {
-  const res = await api.get<TicketListResponse>('/superadmin/support/tickets', { params })
-  return res.data
-}
-
 export async function listMyTickets(): Promise<SupportTicket[]> {
   const res = await api.get<SupportTicket[]>('/support/tickets')
   return res.data
@@ -85,20 +67,5 @@ export async function listTicketMessages(ticketId: string): Promise<TicketMessag
 
 export async function sendTicketMessage(ticketId: string, payload: SendMessagePayload): Promise<TicketMessage> {
   const res = await api.post<TicketMessage>(`/support/tickets/${ticketId}/messages`, payload)
-  return res.data
-}
-
-export async function updateTicketStatus(id: string, status: string): Promise<SupportTicket> {
-  const res = await api.patch<SupportTicket>(`/superadmin/support/tickets/${id}`, { status })
-  return res.data
-}
-
-export async function listAdminTicketMessages(ticketId: string): Promise<TicketMessage[]> {
-  const res = await api.get<TicketMessage[]>(`/superadmin/support/tickets/${ticketId}/messages`)
-  return res.data
-}
-
-export async function sendAdminTicketMessage(ticketId: string, payload: SendMessagePayload): Promise<TicketMessage> {
-  const res = await api.post<TicketMessage>(`/superadmin/support/tickets/${ticketId}/messages`, payload)
   return res.data
 }

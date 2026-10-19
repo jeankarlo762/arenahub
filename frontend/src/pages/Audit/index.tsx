@@ -193,7 +193,7 @@ export default function AuditPage() {
                     <li key={log.id} className="flex items-start gap-3 px-5 py-3 border-b border-divider last:border-0 hover:bg-surface-hover transition-colors">
                       <span className="w-12 shrink-0 pt-1 text-xs font-semibold italic text-fg-muted tabular-nums">{fmtTime(log.createdAt)}</span>
                       <div className="w-8 h-8 rounded-full bg-surface-hover border border-border flex items-center justify-center shrink-0 text-fg-muted">
-                        {log.userRole === 'ADMIN' || log.userRole === 'SUPERADMIN'
+                        {log.userRole === 'ADMIN'
                           ? <Shield size={14} className="text-link" />
                           : <UserIcon size={14} />}
                       </div>

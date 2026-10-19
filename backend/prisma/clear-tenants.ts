@@ -29,12 +29,12 @@ async function main() {
   await prisma.player.deleteMany()
   await prisma.paymentFee.deleteMany()
 
-  // Delete tenant users (exclude SUPERADMIN)
-  await prisma.user.deleteMany({ where: { role: { not: 'SUPERADMIN' } } })
+  // Delete tenant users (contas sem arena ficam)
+  await prisma.user.deleteMany({ where: { tenantId: { not: null } } })
 
   // Delete tenants
   const { count } = await prisma.tenant.deleteMany()
-  console.log(`✅ Removed ${count} tenant(s). SUPERADMIN users preserved.`)
+  console.log(`✅ Removed ${count} tenant(s). Contas sem arena preservadas.`)
 }
 
 main()

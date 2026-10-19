@@ -2,11 +2,11 @@ export interface User {
   id: string
   name: string
   email: string
-  role: 'ADMIN' | 'OPERATOR' | 'SUPERADMIN'
+  role: 'ADMIN' | 'OPERATOR'
   phone?: string | null
   active: boolean
   createdAt: string
-  /** Prazo de expiração do login temporário da PRÓPRIA arena do usuário (null = permanente ou SUPERADMIN). */
+  /** Prazo de expiração do login temporário da PRÓPRIA arena do usuário (null = permanente). */
   tenantTrialExpiresAt?: string | null
 }
 

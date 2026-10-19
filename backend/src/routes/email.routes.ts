@@ -8,7 +8,8 @@ import { handleGoogleCallback } from '../services/email.service'
 export async function emailRoutes(app: FastifyInstance) {
   app.get('/oauth/callback', async (request, reply) => {
     const { code, state, error } = request.query as { code?: string; state?: string; error?: string }
-    const panel = `${env.FRONTEND_URL.replace(/\/$/, '')}/superadmin/email`
+    // A configuração do e-mail global fica no módulo ArenaHub do CRM.
+    const panel = `${(env.CRM_FRONTEND_URL ?? env.FRONTEND_URL).replace(/\/$/, '')}/arenahub/integracoes`
 
     if (error || !code || !state) {
       return reply.redirect(`${panel}?email_error=${encodeURIComponent(error || 'missing_code')}`)

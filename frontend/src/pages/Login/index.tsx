@@ -43,7 +43,7 @@ type ResetFormData = z.infer<typeof resetSchema>
 type Step = 'login' | 'request-code' | 'reset-password'
 
 export default function LoginPage() {
-  const { login, loading, isAuthenticated, user } = useAuth()
+  const { login, loading, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const [showPassword, setShowPassword] = useState(false)
   const [step, setStep] = useState<Step>('login')
@@ -66,17 +66,13 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate(user?.role === 'SUPERADMIN' ? '/superadmin' : '/', { replace: true })
+      navigate('/', { replace: true })
     }
-  }, [isAuthenticated, navigate, user])
+  }, [isAuthenticated, navigate])
 
   async function onSubmit(data: FormData) {
     try {
-      const result = await login(data.email, data.password)
-      if (result.user.role === 'SUPERADMIN') {
-        navigate('/superadmin', { replace: true })
-        return
-      }
+      await login(data.email, data.password)
       navigate('/', { replace: true })
     } catch (err: unknown) {
       const response = (err as { response?: { status?: number; data?: { message?: string } } }).response

@@ -47,7 +47,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const { user } = useAuthStore()
-  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
+  const isAdmin = user?.role === 'ADMIN'
   const [selectedPayMethod, setSelectedPayMethod] = useState('CASH')
 
   const loadOrder = useCallback(async () => {

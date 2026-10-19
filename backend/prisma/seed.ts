@@ -7,24 +7,6 @@ const prisma = new PrismaClient()
 async function main() {
   console.log('🌱 Iniciando seed...')
 
-  // Super Admin — force password + role on every seed so it's always accessible
-  const superAdminHash = await bcrypt.hash('superadmin123', 10)
-  // Migrate old email if it still exists
-  const oldSuper = await prisma.user.findUnique({ where: { email: 'superadmin@arenahub.com' } })
-  if (oldSuper) {
-    await prisma.user.update({ where: { email: 'superadmin@arenahub.com' }, data: { email: 'superadmin@quadras.com' } })
-  }
-  await prisma.user.upsert({
-    where: { email: 'superadmin@quadras.com' },
-    update: { passwordHash: superAdminHash, role: 'SUPERADMIN', active: true },
-    create: {
-      name: 'Super Admin',
-      email: 'superadmin@quadras.com',
-      passwordHash: superAdminHash,
-      role: 'SUPERADMIN',
-    },
-  })
-
   // Demo tenant — owns all the example data below
   const demoTenant = await prisma.tenant.upsert({
     where: { email: 'demo@arenahub.com' },

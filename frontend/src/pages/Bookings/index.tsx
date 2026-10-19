@@ -60,7 +60,7 @@ function exportHistoryCSV(bookings: Booking[]) {
 
 export default function BookingsPage() {
   const { user } = useAuthStore()
-  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
+  const isAdmin = user?.role === 'ADMIN'
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [adHocOpen, setAdHocOpen] = useState(false)
   const [bookings, setBookings] = useState<Booking[]>([])

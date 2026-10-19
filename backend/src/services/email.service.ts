@@ -88,7 +88,7 @@ async function getRow() {
   return prisma.emailConfig.findUnique({ where: { id: CONFIG_ID } })
 }
 
-// Config "pública" — sem segredos, para o painel do super admin.
+// Config "pública" — sem segredos, para o módulo ArenaHub do CRM.
 export async function getEmailConfig() {
   const row = await getRow()
   return {

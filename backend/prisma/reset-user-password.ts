@@ -1,6 +1,6 @@
 /**
- * Credential rotation: sets a user's password (default: SUPERADMIN).
- * Run with: npx tsx prisma/reset-superadmin-password.ts <nova-senha> [email]
+ * Credential rotation: sets a user's password.
+ * Run with: npx tsx prisma/reset-user-password.ts <nova-senha> <email>
  * Points at whatever DATABASE_URL is active in the environment it runs in
  * (local .env, or the production value when run via `railway run`).
  * The password is passed as an argument on purpose — never hardcode a real
@@ -13,11 +13,11 @@ import bcrypt from 'bcryptjs'
 const prisma = new PrismaClient()
 
 const NEW_PASSWORD = process.argv[2]
-const EMAIL = process.argv[3] || 'superadmin@quadras.com'
+const EMAIL = process.argv[3]
 
 async function main() {
-  if (!NEW_PASSWORD || NEW_PASSWORD.length < 6) {
-    console.error('Uso: npx tsx prisma/reset-superadmin-password.ts <nova-senha> [email]')
+  if (!NEW_PASSWORD || NEW_PASSWORD.length < 6 || !EMAIL) {
+    console.error('Uso: npx tsx prisma/reset-user-password.ts <nova-senha> <email>')
     process.exit(1)
   }
 

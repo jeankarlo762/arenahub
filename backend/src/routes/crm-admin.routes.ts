@@ -1,18 +1,21 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../config/database'
-import { authenticate, requireSuperAdmin } from '../middlewares/auth'
+import { requireCrmApiKey, crmActor } from '../middlewares/crm-api-key'
 import { hashPassword } from '../utils/password'
 import * as emailService from '../services/email.service'
-import * as contractService from '../services/contract.service'
-import * as zapsignService from '../services/zapsign.service'
 import * as whatsappCloudService from '../services/whatsapp-cloud.service'
-import * as supportService from '../services/support.service'
-import { sendTicketMessageSchema } from '../schemas/support.schema'
-import { getUser } from '../config/tenant-context'
 import * as tenantService from '../services/tenant.service'
 import { queryAuditLogs, type AuditQueryFilters } from '../services/audit.service'
 import { env } from '../config/env'
+
+/**
+ * Administração das arenas pelo módulo "ArenaHub" do CRM MK (antigo painel
+ * Super Admin). Server-to-server: autenticada só pela x-api-key do CRM, sem
+ * JWT e sem contexto de tenant — as consultas daqui enxergam todas as arenas,
+ * como o super admin enxergava. Os formatos de resposta são os mesmos do
+ * antigo /api/superadmin, para o CRM só repassar.
+ */
 
 // adminName/adminEmail/adminPassword são opcionais — toda arena já ganha um
 // login de suporte padrão da MK automaticamente (ver tenant.service.ts). Se
@@ -28,7 +31,7 @@ const createTenantSchema = z.object({
   adminName: z.string().min(1, 'Nome do admin obrigatório').optional(),
   adminEmail: z.string().email('Email do admin inválido').transform((v) => v.toLowerCase().trim()).optional(),
   adminPassword: z.string().min(6, 'Senha mínima 6 caracteres').optional(),
-  // Login temporário: se enviado, a arena é excluída automaticamente após esta data.
+  // Login temporário: se enviado, a arena é desativada automaticamente após esta data.
   expiresAt: z.string().datetime().optional().nullable(),
 }).refine((d) => {
   const filled = [d.adminName, d.adminEmail, d.adminPassword].filter((v) => v !== undefined && v !== '')
@@ -42,40 +45,33 @@ const createTenantUserSchema = z.object({
   role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).default('OPERATOR'),
 })
 
-// Paginação opcional: quando nenhum dos dois params é enviado, os endpoints que a
-// usam mantêm o comportamento atual (array completo, sem paginar) — compatibilidade
-// com o frontend, que ainda não consome o formato paginado.
+// Paginação opcional: sem page/pageSize, devolve o array completo (formato que
+// as telas consomem hoje).
 const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
 })
 
-export async function superAdminRoutes(app: FastifyInstance) {
-  app.addHook('preHandler', authenticate)
-  app.addHook('preHandler', requireSuperAdmin)
+const notFound = (reply: FastifyReply, message: string) =>
+  reply.status(404).send({ error: true, message, code: 'NOT_FOUND' })
+
+export async function crmAdminRoutes(app: FastifyInstance) {
+  app.addHook('preHandler', requireCrmApiKey)
 
   // ---------- Tenants ----------
   app.get('/tenants', async (req: FastifyRequest<{ Querystring: { page?: string; pageSize?: string } }>, reply: FastifyReply) => {
     const { page, pageSize } = paginationQuerySchema.parse(req.query)
+    const query = { orderBy: { createdAt: 'desc' as const }, include: { _count: { select: { users: true } } } }
 
     if (page === undefined && pageSize === undefined) {
-      const tenants = await prisma.tenant.findMany({
-        orderBy: { createdAt: 'desc' },
-        include: { _count: { select: { users: true } } },
-      })
-      return reply.send(tenants)
+      return reply.send(await prisma.tenant.findMany(query))
     }
 
     const finalPage = page ?? 1
     const finalPageSize = pageSize ?? 20
     const [total, tenants] = await prisma.$transaction([
       prisma.tenant.count(),
-      prisma.tenant.findMany({
-        orderBy: { createdAt: 'desc' },
-        include: { _count: { select: { users: true } } },
-        skip: (finalPage - 1) * finalPageSize,
-        take: finalPageSize,
-      }),
+      prisma.tenant.findMany({ ...query, skip: (finalPage - 1) * finalPageSize, take: finalPageSize }),
     ])
     return reply.send({ items: tenants, total, page: finalPage, pageSize: finalPageSize })
   })
@@ -86,10 +82,6 @@ export async function superAdminRoutes(app: FastifyInstance) {
       ...input,
       expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
     })
-    // Toda arena precisa ter um Cliente (PipelineLead) vinculado — quem nasce
-    // do Pipe/briefing já traz um; esta é a única via que cria a arena direto,
-    // então fecha a exceção aqui.
-    await tenantService.ensureLeadForTenant(tenant)
     return reply.status(reactivated ? 200 : 201).send({ ...tenant, reactivated })
   })
 
@@ -106,9 +98,7 @@ export async function superAdminRoutes(app: FastifyInstance) {
     }).parse(req.body)
 
     const existing = await prisma.tenant.findUnique({ where: { id: req.params.id } })
-    if (!existing) {
-      return reply.status(404).send({ error: true, message: 'Arena não encontrada', code: 'NOT_FOUND' })
-    }
+    if (!existing) return notFound(reply, 'Arena não encontrada')
 
     const { expiresAt, ...rest } = input
     let trialExpiresAt = expiresAt !== undefined ? (expiresAt ? new Date(expiresAt) : null) : existing.trialExpiresAt
@@ -139,9 +129,7 @@ export async function superAdminRoutes(app: FastifyInstance) {
       if (e.code === 'P2002') {
         return reply.status(409).send({ error: true, message: 'Slug já está em uso por outra arena', code: 'CONFLICT' })
       }
-      if (e.code === 'P2025') {
-        return reply.status(404).send({ error: true, message: 'Arena não encontrada', code: 'NOT_FOUND' })
-      }
+      if (e.code === 'P2025') return notFound(reply, 'Arena não encontrada')
       throw err
     }
   })
@@ -151,7 +139,21 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.status(204).send()
   })
 
-  // ---------- Users (across all tenants) ----------
+  // Resumo (quadras, agendamentos, bar) e quadras da arena — detalhe da arena no CRM.
+  app.get<{ Params: { id: string } }>('/tenants/:id/dashboard-summary', async (req, reply: FastifyReply) => {
+    return reply.send(await tenantService.getTenantDashboardSummary(req.params.id))
+  })
+
+  app.get<{ Params: { id: string } }>('/tenants/:id/courts', async (req, reply: FastifyReply) => {
+    return reply.send(await tenantService.listTenantCourts(req.params.id))
+  })
+
+  // Quadra inativa pode ser excluída (soft delete) mesmo que seja a última.
+  app.delete<{ Params: { id: string; courtId: string } }>('/tenants/:id/courts/:courtId', async (req, reply: FastifyReply) => {
+    return reply.send(await tenantService.deleteTenantCourt(req.params.id, req.params.courtId))
+  })
+
+  // ---------- Usuários das arenas ----------
   const userSelect = {
     id: true, name: true, email: true, role: true, active: true, createdAt: true,
     tenant: { select: { id: true, name: true, active: true, trialExpiresAt: true } },
@@ -172,98 +174,64 @@ export async function superAdminRoutes(app: FastifyInstance) {
     tenantTrialExpiresAt: u.tenant?.trialExpiresAt ?? null,
   })
 
+  // Só usuários de arena: contas antigas sem arena (o super admin legado) não aparecem nem podem ser alteradas daqui.
+  const tenantUserWhere = { tenantId: { not: null } }
+
   app.get('/users', async (req: FastifyRequest<{ Querystring: { page?: string; pageSize?: string } }>, reply: FastifyReply) => {
     const { page, pageSize } = paginationQuerySchema.parse(req.query)
-    const where = { role: { not: 'SUPERADMIN' as const } }
+    const query = { where: tenantUserWhere, select: userSelect, orderBy: { createdAt: 'desc' as const } }
 
     if (page === undefined && pageSize === undefined) {
-      const users = await prisma.user.findMany({
-        where,
-        select: userSelect,
-        orderBy: { createdAt: 'desc' },
-      })
-      return reply.send(users.map(mapUser))
+      return reply.send((await prisma.user.findMany(query)).map(mapUser))
     }
 
     const finalPage = page ?? 1
     const finalPageSize = pageSize ?? 20
     const [total, users] = await prisma.$transaction([
-      prisma.user.count({ where }),
-      prisma.user.findMany({
-        where,
-        select: userSelect,
-        orderBy: { createdAt: 'desc' },
-        skip: (finalPage - 1) * finalPageSize,
-        take: finalPageSize,
-      }),
+      prisma.user.count({ where: tenantUserWhere }),
+      prisma.user.findMany({ ...query, skip: (finalPage - 1) * finalPageSize, take: finalPageSize }),
     ])
     return reply.send({ items: users.map(mapUser), total, page: finalPage, pageSize: finalPageSize })
   })
 
-  // Users of a specific tenant
   app.get<{ Params: { id: string }; Querystring: { page?: string; pageSize?: string } }>('/tenants/:id/users', async (req, reply: FastifyReply) => {
     const { page, pageSize } = paginationQuerySchema.parse(req.query)
     const where = { tenantId: req.params.id }
-    const select = { id: true, name: true, email: true, role: true, active: true, createdAt: true } as const
+    const query = {
+      where,
+      select: { id: true, name: true, email: true, role: true, active: true, createdAt: true },
+      orderBy: { createdAt: 'desc' as const },
+    }
 
     if (page === undefined && pageSize === undefined) {
-      const users = await prisma.user.findMany({
-        where,
-        select,
-        orderBy: { createdAt: 'desc' },
-      })
-      return reply.send(users)
+      return reply.send(await prisma.user.findMany(query))
     }
 
     const finalPage = page ?? 1
     const finalPageSize = pageSize ?? 20
     const [total, users] = await prisma.$transaction([
       prisma.user.count({ where }),
-      prisma.user.findMany({
-        where,
-        select,
-        orderBy: { createdAt: 'desc' },
-        skip: (finalPage - 1) * finalPageSize,
-        take: finalPageSize,
-      }),
+      prisma.user.findMany({ ...query, skip: (finalPage - 1) * finalPageSize, take: finalPageSize }),
     ])
     return reply.send({ items: users, total, page: finalPage, pageSize: finalPageSize })
-  })
-
-  // Cards informativos do drawer de Cliente (quadras, agendamentos, bar)
-  app.get<{ Params: { id: string } }>('/tenants/:id/dashboard-summary', async (req, reply: FastifyReply) => {
-    return reply.send(await tenantService.getTenantDashboardSummary(req.params.id))
-  })
-
-  // Lista/exclusão de quadras do tenant a partir do drawer de Cliente — quadra
-  // inativa pode ser excluída (soft delete) mesmo que seja a última.
-  app.get<{ Params: { id: string } }>('/tenants/:id/courts', async (req, reply: FastifyReply) => {
-    return reply.send(await tenantService.listTenantCourts(req.params.id))
-  })
-
-  app.delete<{ Params: { id: string; courtId: string } }>('/tenants/:id/courts/:courtId', async (req, reply: FastifyReply) => {
-    return reply.send(await tenantService.deleteTenantCourt(req.params.id, req.params.courtId))
   })
 
   app.post<{ Params: { id: string } }>('/tenants/:id/users', async (req, reply: FastifyReply) => {
     const input = createTenantUserSchema.parse(req.body)
 
     const tenant = await prisma.tenant.findUnique({ where: { id: req.params.id } })
-    if (!tenant) {
-      return reply.status(404).send({ error: true, message: 'Tenant não encontrado', code: 'NOT_FOUND' })
-    }
+    if (!tenant) return notFound(reply, 'Arena não encontrada')
 
     const existing = await prisma.user.findUnique({ where: { email: input.email } })
     if (existing) {
       return reply.status(409).send({ error: true, message: 'Email já está em uso', code: 'CONFLICT' })
     }
 
-    const passwordHash = await hashPassword(input.password)
     const user = await prisma.user.create({
       data: {
         name: input.name,
         email: input.email,
-        passwordHash,
+        passwordHash: await hashPassword(input.password),
         role: input.role,
         tenantId: tenant.id,
       },
@@ -272,7 +240,6 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.status(201).send(user)
   })
 
-  // Edit any tenant user
   app.patch<{ Params: { id: string } }>('/users/:id', async (req, reply: FastifyReply) => {
     const input = z.object({
       name: z.string().min(1, 'Nome não pode ser vazio').optional(),
@@ -281,10 +248,8 @@ export async function superAdminRoutes(app: FastifyInstance) {
       password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres').optional(),
     }).parse(req.body)
 
-    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { role: true } })
-    if (!target || target.role === 'SUPERADMIN') {
-      return reply.status(404).send({ error: true, message: 'Usuário não encontrado', code: 'NOT_FOUND' })
-    }
+    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { tenantId: true } })
+    if (!target?.tenantId) return notFound(reply, 'Usuário não encontrado')
 
     const data: Record<string, unknown> = {}
     if (input.name !== undefined) data.name = input.name
@@ -300,18 +265,15 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.send(user)
   })
 
-  // Delete any tenant user permanently. Blocked for the arena's last ADMIN so
-  // a tenant is never left without anyone able to log in.
+  // Exclusão bloqueada para o último ADMIN da arena — a arena nunca fica sem ninguém que consiga entrar.
   app.delete<{ Params: { id: string } }>('/users/:id', async (req, reply: FastifyReply) => {
     const target = await prisma.user.findUnique({
       where: { id: req.params.id },
-      select: { id: true, name: true, role: true, tenantId: true },
+      select: { id: true, role: true, tenantId: true },
     })
-    if (!target || target.role === 'SUPERADMIN') {
-      return reply.status(404).send({ error: true, message: 'Usuário não encontrado', code: 'NOT_FOUND' })
-    }
+    if (!target?.tenantId) return notFound(reply, 'Usuário não encontrado')
 
-    if (target.role === 'ADMIN' && target.tenantId) {
+    if (target.role === 'ADMIN') {
       const otherAdmins = await prisma.user.count({
         where: { tenantId: target.tenantId, role: 'ADMIN', id: { not: target.id } },
       })
@@ -329,7 +291,7 @@ export async function superAdminRoutes(app: FastifyInstance) {
   })
 
   // ---------- Master Key ----------
-  // Senha mestra que permite o super admin acessar qualquer conta (suporte).
+  // Senha mestra que permite à equipe MK entrar em qualquer conta de arena (POST /api/auth/masterkey).
   app.get('/master-key', async (_req: FastifyRequest, reply: FastifyReply) => {
     const mk = await prisma.masterKey.findFirst({ orderBy: { createdAt: 'desc' } })
     return reply.send({ configured: !!mk, updatedAt: mk?.updatedAt ?? null })
@@ -338,9 +300,10 @@ export async function superAdminRoutes(app: FastifyInstance) {
   app.put('/master-key', async (req: FastifyRequest, reply: FastifyReply) => {
     const { key } = z.object({ key: z.string().min(8, 'A senha mestra deve ter no mínimo 8 caracteres') }).parse(req.body)
     const keyHash = await hashPassword(key)
+    const actor = crmActor(req)
     await prisma.$transaction([
       prisma.masterKey.deleteMany({}),
-      prisma.masterKey.create({ data: { keyHash, createdBy: req.user.id } }),
+      prisma.masterKey.create({ data: { keyHash, createdBy: `crm:${actor.email ?? actor.name}` } }),
     ])
     return reply.send({ configured: true })
   })
@@ -350,80 +313,10 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.status(204).send()
   })
 
-  // ---------- Suporte (tickets enviados pelos tenants) ----------
-  app.get('/support/tickets', async (req: FastifyRequest<{ Querystring: {
-    status?: string; tenantId?: string; page?: string; pageSize?: string
-  } }>, reply: FastifyReply) => {
-    const q = req.query
-    const page = Math.max(1, parseInt(q.page ?? '1', 10) || 1)
-    const pageSize = Math.min(100, Math.max(1, parseInt(q.pageSize ?? '20', 10) || 20))
-    const where: Record<string, unknown> = {}
-    if (q.status) where.status = q.status
-    if (q.tenantId) where.tenantId = q.tenantId
-
-    const [total, tickets] = await Promise.all([
-      prisma.supportTicket.count({ where }),
-      prisma.supportTicket.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        include: { _count: { select: { messages: true } } },
-      }),
-    ])
-
-    return reply.send({ tickets, total, page, pageSize, totalPages: Math.ceil(total / pageSize) })
-  })
-
-  app.patch<{ Params: { id: string } }>('/support/tickets/:id', async (req, reply: FastifyReply) => {
-    const input = z.object({
-      status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']).optional(),
-    }).parse(req.body)
-
-    const existing = await prisma.supportTicket.findUnique({ where: { id: req.params.id } })
-    if (!existing) {
-      return reply.status(404).send({ error: true, message: 'Ticket não encontrado', code: 'NOT_FOUND' })
-    }
-
-    const ticket = await prisma.supportTicket.update({
-      where: { id: req.params.id },
-      data: input,
-    })
-    return reply.send(ticket)
-  })
-
-  app.get<{ Params: { id: string } }>('/support/tickets/:id/messages', async (req, reply: FastifyReply) => {
-    const ticket = await prisma.supportTicket.findUnique({
-      where: { id: req.params.id },
-      select: { id: true, replyText: true, repliedAt: true, updatedAt: true },
-    })
-    if (!ticket) {
-      return reply.status(404).send({ error: true, message: 'Ticket não encontrado', code: 'NOT_FOUND' })
-    }
-    return reply.send(await supportService.listTicketMessages(ticket.id, ticket))
-  })
-
-  app.post<{ Params: { id: string } }>('/support/tickets/:id/messages', async (req, reply: FastifyReply) => {
-    const ticket = await prisma.supportTicket.findUnique({ where: { id: req.params.id }, select: { id: true } })
-    if (!ticket) {
-      return reply.status(404).send({ error: true, message: 'Ticket não encontrado', code: 'NOT_FOUND' })
-    }
-    const input = sendTicketMessageSchema.parse(req.body)
-    const message = await supportService.addTicketMessage(ticket.id, {
-      authorType: 'SUPPORT',
-      authorName: getUser()?.name ?? 'Equipe ArenaHub',
-      body: input.body,
-      attachmentBase64: input.attachmentBase64 ?? null,
-      attachmentName: input.attachmentName ?? null,
-    })
-    return reply.status(201).send(message)
-  })
-
   // ---------- Auditoria global (todas as arenas) ----------
   app.get('/audit', async (req: FastifyRequest<{ Querystring: AuditQueryFilters }>, reply: FastifyReply) => {
     const { logs, total, page, pageSize, totalPages } = await queryAuditLogs(req.query)
 
-    // Resolve tenant names for display
     const tenantIds = [...new Set(logs.map((l) => l.tenantId).filter((x): x is string => !!x))]
     const tenantsList = tenantIds.length
       ? await prisma.tenant.findMany({ where: { id: { in: tenantIds } }, select: { id: true, name: true } })
@@ -439,8 +332,24 @@ export async function superAdminRoutes(app: FastifyInstance) {
     })
   })
 
-  // ---------- Integração de E-mail (Gmail OAuth2) ----------
-  // Config global de envio de e-mail. Segredos nunca são retornados ao painel.
+  // ---------- Alertas de falha de envio (WhatsApp/e-mail) de todas as arenas ----------
+  app.get('/alerts', async (_req: FastifyRequest, reply: FastifyReply) => {
+    const alerts = await prisma.systemAlert.findMany({
+      where: { resolved: false },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    })
+    return reply.send(alerts)
+  })
+
+  app.patch<{ Params: { id: string } }>('/alerts/:id/resolve', async (req, reply: FastifyReply) => {
+    const alert = await prisma.systemAlert.findUnique({ where: { id: req.params.id } })
+    if (!alert) return notFound(reply, 'Alerta não encontrado')
+    return reply.send(await prisma.systemAlert.update({ where: { id: alert.id }, data: { resolved: true } }))
+  })
+
+  // ---------- E-mail global (Gmail OAuth2) ----------
+  // Segredos nunca são devolvidos.
   app.get('/email', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await emailService.getEmailConfig())
   })
@@ -460,12 +369,14 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.send(await emailService.setEmailConfig(input))
   })
 
-  // Gera a URL de consentimento do Google. O redirect_uri aponta para o callback
-  // público do backend — usa BACKEND_URL quando configurada, em vez de confiar
-  // no header Host da requisição.
-  app.post('/email/auth-url', async (req: FastifyRequest, reply: FastifyReply) => {
-    const base = env.BACKEND_URL ? env.BACKEND_URL.replace(/\/$/, '') : `${req.protocol}://${req.headers.host}`
-    const redirectUri = `${base}/api/email/oauth/callback`
+  // URL de consentimento do Google. O redirect_uri é o callback público deste
+  // backend, que depois devolve o navegador para a tela de integrações do CRM.
+  // Exige BACKEND_URL: o Host desta requisição é o do CRM chamando, não o público.
+  app.post('/email/auth-url', async (_req: FastifyRequest, reply: FastifyReply) => {
+    if (!env.BACKEND_URL) {
+      return reply.status(409).send({ error: true, message: 'Defina BACKEND_URL no ArenaHub (endereço público do backend) para conectar o Gmail.', code: 'CONFIG' })
+    }
+    const redirectUri = `${env.BACKEND_URL.replace(/\/$/, '')}/api/email/oauth/callback`
     return reply.send(await emailService.getGoogleAuthUrl(redirectUri))
   })
 
@@ -480,85 +391,7 @@ export async function superAdminRoutes(app: FastifyInstance) {
     return reply.send({ ok: true })
   })
 
-  // ---------- Contratos (geração + assinatura via ZapSign) ----------
-  const contractSchema = z.object({
-    clientName: z.string().min(1, 'Nome obrigatório').max(200),
-    clientDocument: z.string().max(30).optional().nullable(),
-    clientEmail: z.string().email('E-mail inválido').or(z.literal('')).optional().nullable(),
-    clientPhone: z.string().max(30).optional().nullable(),
-    clientAddress: z.string().max(300).optional().nullable(),
-    title: z.string().max(200).optional(),
-    serviceObject: z.string().max(2000).optional().nullable(),
-    monthlyValue: z.coerce.number().min(0).optional(),
-    paymentDay: z.coerce.number().int().min(1).max(31).optional().nullable(),
-    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal('')),
-    durationMonths: z.coerce.number().int().min(0).optional().nullable(),
-    bodyText: z.string().max(20000).optional().nullable(),
-    notes: z.string().max(2000).optional().nullable(),
-  })
-
-  app.get('/contracts', async (req: FastifyRequest<{ Querystring: { status?: string; search?: string } }>, reply: FastifyReply) => {
-    return reply.send(await contractService.listContracts(req.query))
-  })
-
-  app.get<{ Params: { id: string } }>('/contracts/:id', async (req, reply: FastifyReply) => {
-    return reply.send(await contractService.getContract(req.params.id))
-  })
-
-  app.post('/contracts', async (req: FastifyRequest, reply: FastifyReply) => {
-    const input = contractSchema.parse(req.body)
-    const c = await contractService.createContract(
-      { ...input, startDate: input.startDate || null },
-      req.user.id,
-    )
-    return reply.status(201).send(c)
-  })
-
-  app.patch<{ Params: { id: string } }>('/contracts/:id', async (req, reply: FastifyReply) => {
-    const input = contractSchema.partial().parse(req.body)
-    const c = await contractService.updateContract(req.params.id, { ...input, startDate: input.startDate || null })
-    return reply.send(c)
-  })
-
-  app.delete<{ Params: { id: string } }>('/contracts/:id', async (req, reply: FastifyReply) => {
-    await contractService.deleteContract(req.params.id)
-    return reply.status(204).send()
-  })
-
-  // Download do PDF gerado (rascunho/preview)
-  app.get<{ Params: { id: string } }>('/contracts/:id/pdf', async (req, reply: FastifyReply) => {
-    const { buffer, filename } = await contractService.generatePdf(req.params.id)
-    return reply
-      .header('Content-Type', 'application/pdf')
-      .header('Content-Disposition', `attachment; filename="${filename}"`)
-      .send(buffer)
-  })
-
-  // Enviar para assinatura (ZapSign)
-  app.post<{ Params: { id: string } }>('/contracts/:id/send', async (req, reply: FastifyReply) => {
-    return reply.send(await contractService.sendForSignature(req.params.id))
-  })
-
-  // Dar baixa manual (assinatura física ou fora do fluxo do ZapSign)
-  app.post<{ Params: { id: string } }>('/contracts/:id/mark-signed', async (req, reply: FastifyReply) => {
-    return reply.send(await contractService.markSigned(req.params.id))
-  })
-
-  // ---------- Integrações (ZapSign) ----------
-  app.get('/integrations/zapsign', async (_req: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(await zapsignService.getConfig())
-  })
-
-  app.put('/integrations/zapsign', async (req: FastifyRequest, reply: FastifyReply) => {
-    const input = z.object({
-      apiToken: z.string().max(400).optional(),
-      sandbox: z.boolean().optional(),
-      active: z.boolean().optional(),
-    }).parse(req.body)
-    return reply.send(await zapsignService.setConfig(input))
-  })
-
-  // ---------- Integrações (WhatsApp Cloud API — App global pra Coexistência) ----------
+  // ---------- WhatsApp Cloud API (App global usado no cadastro das arenas) ----------
   app.get('/integrations/whatsapp-cloud', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await whatsappCloudService.getGlobalConfig())
   })

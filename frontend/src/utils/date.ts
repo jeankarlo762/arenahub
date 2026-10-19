@@ -17,8 +17,6 @@ export function toInputDate(date: string | Date): string {
   return format(d, 'yyyy-MM-dd')
 }
 
-export const DAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
-
 export function timeToMinutes(time: string): number {
   const [h, m] = time.split(':').map(Number)
   return h * 60 + m

@@ -13,7 +13,7 @@ import { signRefreshToken, hashToken } from '../utils/token'
 import { hashPassword } from '../utils/password'
 
 const payload = { sub: 'u1', email: 'a@a.com', role: 'ADMIN' }
-const activeUser = { id: 'u1', email: 'a@a.com', role: 'ADMIN', active: true, tenant: { active: true } }
+const activeUser = { id: 'u1', email: 'a@a.com', role: 'ADMIN', active: true, tenantId: 't1', tenant: { active: true } }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -51,6 +51,12 @@ describe('refresh token (persistido no banco)', () => {
   it('bloqueia arena desativada com 403', async () => {
     db.user.findUnique.mockResolvedValue({ ...activeUser, tenant: { active: false } })
     await expect(refresh(signRefreshToken(payload))).rejects.toMatchObject({ statusCode: 403 })
+  })
+
+  it('recusa conta sem arena (antigo super admin) com 403', async () => {
+    db.user.findUnique.mockResolvedValue({ ...activeUser, role: 'SUPERADMIN', tenantId: null, tenant: null })
+    await expect(refresh(signRefreshToken(payload))).rejects.toMatchObject({ statusCode: 403 })
+    expect(db.refreshToken.create).not.toHaveBeenCalled()
   })
 
   it('dois tokens emitidos no mesmo segundo são diferentes', () => {

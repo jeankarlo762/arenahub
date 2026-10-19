@@ -70,13 +70,11 @@ export async function settingsRoutes(app: FastifyInstance) {
 
   // Alertas de falha de envio (WhatsApp/e-mail) — SystemAlert não é um
   // TENANT_MODEL (middleware de isolamento não filtra sozinho), então o
-  // escopo por tenant é explícito aqui. SUPERADMIN (sem tenantId) vê todos.
+  // escopo por tenant é explícito aqui. Os alertas de todas as arenas ficam
+  // no módulo ArenaHub do CRM (/api/integrations/crm/admin/alerts).
   app.get('/alerts', admin, async (request, reply) => {
-    const where = request.user.tenantId
-      ? { tenantId: request.user.tenantId, resolved: false }
-      : { resolved: false }
     const alerts = await prisma.systemAlert.findMany({
-      where,
+      where: { tenantId: request.user.tenantId as string, resolved: false },
       orderBy: { createdAt: 'desc' },
       take: 50,
     })
@@ -88,8 +86,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     admin,
     async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
       const { id } = request.params
-      const where = request.user.tenantId ? { id, tenantId: request.user.tenantId } : { id }
-      const alert = await prisma.systemAlert.findFirst({ where })
+      const alert = await prisma.systemAlert.findFirst({ where: { id, tenantId: request.user.tenantId as string } })
       if (!alert) {
         return reply.status(404).send({ error: true, message: 'Alerta não encontrado', code: 'NOT_FOUND' })
       }

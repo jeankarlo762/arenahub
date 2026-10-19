@@ -24,7 +24,7 @@ export interface AuditQueryFilters {
 
 export interface AuditQueryScope {
   // Quando informado (mesmo `null`), força o filtro por esse tenant e ignora
-  // `filters.tenantId`. Omitir para consultas globais (super admin).
+  // `filters.tenantId`. Omitir para consultas globais (módulo ArenaHub do CRM).
   tenantId?: string | null
   // Busca por texto (userName/userEmail/summary) sem diferenciar maiúsculas.
   caseInsensitiveSearch?: boolean

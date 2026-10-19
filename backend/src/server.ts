@@ -9,10 +9,10 @@ import { registerRoutes } from './routes'
 import { errorHandler } from './middlewares/errorHandler'
 import { prisma } from './config/database'
 import { tenantStore, createStore } from './config/tenant-context'
-import { initSeedIfNeeded } from './seed'
 import { startReminderScheduler } from './services/reminder.service'
 import { startTenantExpiryScheduler } from './services/tenant-expiry.service'
 import { startRentalBookingScheduler } from './services/rental-booking.service'
+import { startCrmSupportSync, stopCrmSupportSync } from './services/crm-support-sync.service'
 
 // bodyLimit raised to 8MB so base64 image payloads (player/team photos) fit.
 // trustProxy: 1 — confia apenas no primeiro proxy (a borda do Railway) para
@@ -55,8 +55,6 @@ app.register(cors, {
   origin: allowedOrigins ?? true,
 })
 
-registerRoutes(app)
-
 app.setErrorHandler(errorHandler)
 
 // Healthcheck do Railway: confere também o banco. Se o Postgres cair, responde 503
@@ -72,12 +70,14 @@ app.get('/health', async (_request, reply) => {
 
 async function start() {
   try {
-    await initSeedIfNeeded(prisma)
+    // Aguardado: parte das rotas (inclusive as do CRM) é registrada depois do import dinâmico do WhatsApp.
+    await registerRoutes(app)
     await app.listen({ port: env.PORT, host: '0.0.0.0' })
     console.log(`Server running on http://localhost:${env.PORT}`)
     startReminderScheduler()
     startTenantExpiryScheduler()
     startRentalBookingScheduler()
+    startCrmSupportSync()
   } catch (err) {
     app.log.error(err)
     await prisma.$disconnect()
@@ -91,6 +91,7 @@ process.on('SIGINT', async () => {
 })
 
 process.on('SIGTERM', async () => {
+  stopCrmSupportSync()
   await app.close()
   await prisma.$disconnect()
   process.exit(0)

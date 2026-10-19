@@ -19,10 +19,10 @@ const createCategorySchema = z.object({
 })
 
 function isAdminRole(request: FastifyRequest): boolean {
-  return request.user?.role === 'ADMIN' || request.user?.role === 'SUPERADMIN'
+  return request.user?.role === 'ADMIN'
 }
 
-// Remove costPrice (custo do produto, restrito a ADMIN/SUPERADMIN) de dentro
+// Remove costPrice (custo do produto, restrito a ADMIN) de dentro
 // de items[].product antes de devolver uma comanda para um OPERATOR — mesmo
 // tratamento já aplicado a /products, agora estendido às comandas, que
 // também trazem o produto completo via include.

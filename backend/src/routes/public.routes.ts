@@ -23,13 +23,10 @@ import {
   resolveCoupon,
   redeemCoupon,
 } from '../services/marketing.service'
-import * as briefingService from '../services/briefing.service'
 import * as landingPageService from '../services/landing-page.service'
 import * as arenaLogoService from '../services/arena-logo.service'
+import { forwardSiteLeadToCrm } from '../services/crm-lead-forward.service'
 import { landingSiteFilesRoutes } from './landing-site-files.routes'
-import * as pipelineService from '../services/pipeline.service'
-import { createLeadSchema } from '../schemas/pipeline.schema'
-import { submitBriefingSchema, briefingTypeParamSchema } from '../schemas/briefing.schema'
 import {
   DEFAULT_WHATSAPP_TEMPLATE,
   DEFAULT_WHATSAPP_OWNER_TEMPLATE,
@@ -809,28 +806,8 @@ export async function publicRoutes(app: FastifyInstance) {
     return reply.send({ ok: true, result: 'no_show' })
   })
 
-  // GET /api/public/briefing/:token — resumo do lead + os templates ATIVOS
-  // (CADASTRO/TECNICO) com seus fields + quais types o lead já respondeu.
-  app.get('/briefing/:token', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const { token } = request.params as { token: string }
-    return reply.send(await briefingService.getPublicBriefingData(token))
-  })
-
-  // POST /api/public/briefing/:token/:type — lead envia as respostas de um
-  // dos dois templates ativos (type: cadastro|tecnico na URL).
-  app.post('/briefing/:token/:type', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const { token, type } = request.params as { token: string; type: string }
-    const parsedType = briefingTypeParamSchema.parse(type)
-    const answers = submitBriefingSchema.parse(request.body)
-
-    const lead = await briefingService.getLeadByBriefingToken(token)
-    const response = await briefingService.submitResponse(lead.id, parsedType, answers)
-    return reply.status(201).send(response)
-  })
-
   // POST /api/public/leads — formulário "Tenho interesse" do site público.
-  // Cai direto no Pipeline Comercial do SuperAdmin (etapa CADASTRO), sem
-  // depender de e-mail — createdBy fica null (ninguém logado enviou isso).
+  // O comercial fica no CRM MK: o lead é repassado para o funil de lá.
   app.post('/leads', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
     const body = z.object({
       contactName: z.string().min(1, 'Nome obrigatório').max(120),
@@ -840,9 +817,13 @@ export async function publicRoutes(app: FastifyInstance) {
       email: z.string().email('E-mail inválido'),
     }).parse(request.body)
 
-    const input = createLeadSchema.parse({ ...body, notes: 'Origem: formulário do site público' })
-    const lead = await pipelineService.createLead(input)
-    return reply.status(201).send({ ok: true, id: lead.id })
+    try {
+      const { id } = await forwardSiteLeadToCrm(body)
+      return reply.status(201).send({ ok: true, id })
+    } catch (err) {
+      request.log.error({ err }, 'Falha ao repassar o lead do site para o CRM')
+      return reply.status(503).send({ error: true, message: 'Não foi possível enviar agora. Tente novamente em instantes.', code: 'UNAVAILABLE' })
+    }
   })
 
   // Webhook da API oficial do WhatsApp (Meta Cloud API) — endpoint único

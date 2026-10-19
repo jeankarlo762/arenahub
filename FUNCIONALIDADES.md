@@ -9,7 +9,7 @@ Documento de referência das funcionalidades presentes no sistema e sugestões d
 
 ### Acesso e conta
 - **Multi-arena (multi-tenant):** cada arena tem seus próprios dados isolados.
-- **Perfis de acesso:** Administrador, Operador e Super Administrador.
+- **Perfis de acesso:** Administrador e Operador. A administração das arenas fica no módulo ArenaHub do CRM MK.
 - **Login seguro:** autenticação com JWT e sessão persistente.
 - **Recuperação de senha:** via código enviado por SMS.
 - **Modo escuro / claro.**
@@ -72,7 +72,7 @@ Documento de referência das funcionalidades presentes no sistema e sugestões d
 - **Suporte:** abertura de tickets com anexo, direto da plataforma.
 - **Integrações:** conexão do WhatsApp via QR Code (Baileys) e editor da mensagem de confirmação.
 - **Branding:** cor primária, logo e nome de exibição por arena.
-- **Super Admin:** gestão de arenas, usuários, financeiro (MRR), auditoria global, segurança (master key) e suporte.
+- **Administração das arenas (no CRM MK, módulo ArenaHub):** gestão de arenas e módulos, usuários, auditoria global, alertas, segurança (master key) e integrações globais; o suporte às arenas é atendido no Suporte do CRM.
 - **Conformidade LGPD:** política de privacidade, termos de uso e banner de consentimento.
 
 ---

@@ -1,6 +1,12 @@
 export interface ModulesConfig {
   admin: string[]
   operator: string[]
+  /**
+   * Módulos que o super admin já conhecia quando salvou a configuração. Um módulo conhecido que não está
+   * em `admin` foi desligado de propósito e assim fica; só módulos NOVOS (fora de `known`) nascem ligados.
+   * Ausente em configurações antigas, que seguem a regra anterior até o próximo salvamento.
+   */
+  known?: string[]
 }
 
 export const ALL_MODULES = [
@@ -27,7 +33,8 @@ export const DEFAULT_MODULES_CONFIG: ModulesConfig = {
 
 // Módulos criados depois que as arenas já tinham configuração salva. Como a
 // configuração é uma lista de permitidos, sem isso um módulo novo nasceria
-// invisível para todo mundo — o super admin ainda pode desmarcá-lo depois.
+// invisível para todo mundo. Vale só para módulos que o super admin ainda não
+// conhecia (ver `known`): desmarcar um módulo conhecido tem que valer.
 const NEW_MODULES_ON_BY_DEFAULT = ['marketing', 'landingpage']
 
 export function parseModulesConfig(raw: string | null | undefined): ModulesConfig {
@@ -35,7 +42,7 @@ export function parseModulesConfig(raw: string | null | undefined): ModulesConfi
   try {
     const parsed = JSON.parse(raw) as ModulesConfig
     return {
-      admin: withNewModules(parsed.admin ?? []),
+      admin: withNewModules(parsed.admin ?? [], parsed.known),
       operator: parsed.operator ?? [],
     }
   } catch {
@@ -43,7 +50,7 @@ export function parseModulesConfig(raw: string | null | undefined): ModulesConfi
   }
 }
 
-function withNewModules(admin: string[]): string[] {
-  const missing = NEW_MODULES_ON_BY_DEFAULT.filter((key) => !admin.includes(key))
+function withNewModules(admin: string[], known: string[] = []): string[] {
+  const missing = NEW_MODULES_ON_BY_DEFAULT.filter((key) => !admin.includes(key) && !known.includes(key))
   return missing.length > 0 ? [...admin, ...missing] : admin
 }

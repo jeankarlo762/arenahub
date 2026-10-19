@@ -46,7 +46,7 @@ export function setUser(user: ActingUser): void {
 }
 
 /** Returns the current tenant id, or undefined outside a tenant context
- *  (superadmin routes, login, seed script). */
+ *  (CRM integration routes, login, seed script). */
 export function getTenantId(): string | undefined {
   return tenantStore.getStore()?.tenantId ?? undefined
 }
