@@ -13,6 +13,7 @@ import { startReminderScheduler } from './services/reminder.service'
 import { startTenantExpiryScheduler } from './services/tenant-expiry.service'
 import { startRentalBookingScheduler } from './services/rental-booking.service'
 import { startCrmSupportSync, stopCrmSupportSync } from './services/crm-support-sync.service'
+import { startSiteLeadRetry, stopSiteLeadRetry } from './services/crm-lead-forward.service'
 
 // bodyLimit raised to 8MB so base64 image payloads (player/team photos) fit.
 // trustProxy: 1 — confia apenas no primeiro proxy (a borda do Railway) para
@@ -78,6 +79,7 @@ async function start() {
     startTenantExpiryScheduler()
     startRentalBookingScheduler()
     startCrmSupportSync()
+    startSiteLeadRetry()
   } catch (err) {
     app.log.error(err)
     await prisma.$disconnect()
@@ -92,6 +94,7 @@ process.on('SIGINT', async () => {
 
 process.on('SIGTERM', async () => {
   stopCrmSupportSync()
+  stopSiteLeadRetry()
   await app.close()
   await prisma.$disconnect()
   process.exit(0)

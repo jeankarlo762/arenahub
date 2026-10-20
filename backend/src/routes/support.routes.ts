@@ -58,8 +58,8 @@ export async function supportRoutes(app: FastifyInstance) {
     if (!ticket) {
       return reply.status(404).send({ error: true, message: 'Ticket não encontrado', code: 'NOT_FOUND' })
     }
-    // Respostas da equipe ficam no CRM: traz as novas antes de mostrar a conversa (falha não impede a leitura).
-    await crmSupport.syncTicket(ticket.id).catch((err) => req.log.warn({ err }, 'Falha ao buscar respostas do suporte no CRM'))
+    // Respostas da equipe ficam no CRM: traz as novas antes de mostrar a conversa (falha ou lentidão — até 5 s — não impede a leitura).
+    await crmSupport.syncTicket(ticket.id, { timeoutMs: 5_000 }).catch((err) => req.log.warn({ err }, 'Falha ao buscar respostas do suporte no CRM'))
     return reply.send(await supportService.listTicketMessages(ticket.id, ticket))
   })
 

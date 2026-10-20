@@ -82,6 +82,17 @@ describe('API de administração das arenas (módulo ArenaHub do CRM)', () => {
     expect(db.user.update).not.toHaveBeenCalled()
   })
 
+  it('não rebaixa nem desativa o único administrador ativo da arena', async () => {
+    db.user.findUnique.mockResolvedValue({ id: 'u1', role: 'ADMIN', active: true, tenantId: 't1' })
+    db.user.count.mockResolvedValue(0)
+    expect((await call('PATCH', '/users/u1', { role: 'OPERATOR' })).statusCode).toBe(409)
+    expect((await call('PATCH', '/users/u1', { active: false })).statusCode).toBe(409)
+    expect(db.user.update).not.toHaveBeenCalled()
+
+    db.user.update.mockResolvedValue({ id: 'u1', name: 'Novo nome' })
+    expect((await call('PATCH', '/users/u1', { name: 'Novo nome' })).statusCode).toBe(200)
+  })
+
   it('não exclui o último administrador da arena', async () => {
     db.user.findUnique.mockResolvedValue({ id: 'u1', role: 'ADMIN', tenantId: 't1' })
     db.user.count.mockResolvedValue(0)

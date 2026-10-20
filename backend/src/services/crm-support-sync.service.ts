@@ -17,6 +17,7 @@ const PREFIX = '/api/public/support'
 const REPLY_ID_PREFIX = 'crm_'
 const SYNC_INTERVAL_MS = 2 * 60_000
 const SYNC_WINDOW_DAYS = 60
+const DEFAULT_TIMEOUT_MS = 15_000
 
 // Situações do CRM -> situações que o painel da arena conhece.
 const STATUS_FROM_CRM: Record<string, string> = {
@@ -26,6 +27,9 @@ const STATUS_FROM_CRM: Record<string, string> = {
   RESOLVED: 'RESOLVED',
   CLOSED: 'CLOSED',
 }
+
+// Situações daqui que o CRM aceita na criação do ticket (as mesmas chaves).
+const STATUS_TO_CRM = new Set(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'])
 
 type CrmMessage = {
   id: string
@@ -38,28 +42,32 @@ type CrmMessage = {
   createdAt: string
 }
 
+export type SyncOptions = { timeoutMs?: number }
+
 export function isCrmSupportEnabled(): boolean {
   return !!(env.CRM_URL && env.CRM_INBOUND_API_KEY)
 }
 
-async function crmFetch(path: string, init: { method: 'GET' | 'POST'; body?: unknown }): Promise<Response> {
+async function crmFetch(path: string, init: { method: 'GET' | 'POST'; body?: unknown }, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Response> {
   return fetch(`${(env.CRM_URL as string).replace(/\/+$/, '')}${path}`, {
     method: init.method,
     headers: { 'content-type': 'application/json', 'x-api-key': env.CRM_INBOUND_API_KEY as string },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(timeoutMs),
   })
 }
 
-async function expectOk(res: Response, what: string) {
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { message?: string }
-    throw new Error(`${what}: CRM respondeu ${res.status}${body.message ? ` (${body.message})` : ''}`)
-  }
+async function errorMessage(res: Response, what: string): Promise<string> {
+  const body = (await res.json().catch(() => ({}))) as { message?: string }
+  return `${what}: CRM respondeu ${res.status}${body.message ? ` (${body.message})` : ''}`
 }
 
-/** Espelha o ticket no CRM (cria ou confirma que já existe). */
-export async function pushTicket(ticketId: string): Promise<void> {
+async function expectOk(res: Response, what: string) {
+  if (!res.ok) throw new Error(await errorMessage(res, what))
+}
+
+/** Espelha o ticket no CRM (cria ou confirma que já existe), com a situação atual daqui. */
+export async function pushTicket(ticketId: string, opts: SyncOptions = {}): Promise<void> {
   if (!isCrmSupportEnabled()) return
   const t = await prisma.supportTicket.findUnique({ where: { id: ticketId } })
   if (!t) return
@@ -75,18 +83,24 @@ export async function pushTicket(ticketId: string): Promise<void> {
       description: t.description,
       attachmentBase64: t.attachmentBase64,
       attachmentName: t.attachmentName,
+      // Sem isso o CRM criaria todo ticket como OPEN, e a sincronização reabriria aqui os já resolvidos.
+      ...(STATUS_TO_CRM.has(t.status) && { status: t.status }),
       createdAt: t.createdAt.toISOString(),
     },
-  })
+  }, opts.timeoutMs)
   await expectOk(res, 'Envio do ticket')
 }
 
-/** Envia ao CRM as mensagens da arena que ele ainda não tem (as respostas que vieram do CRM ficam de fora). */
-async function pushTenantMessages(ticketId: string, alreadyInCrm: Set<string> = new Set()): Promise<void> {
+/**
+ * Envia ao CRM as mensagens da arena que ele ainda não tem (as respostas que vieram do CRM ficam de fora) e devolve
+ * quantas entraram. Uma mensagem recusada (4xx) não trava as seguintes: fica registrada no log e é pulada.
+ */
+async function pushTenantMessages(ticketId: string, alreadyInCrm: Set<string> = new Set(), opts: SyncOptions = {}): Promise<number> {
   const messages = await prisma.supportTicketMessage.findMany({
     where: { ticketId, authorType: 'TENANT' },
     orderBy: { createdAt: 'asc' },
   })
+  let sent = 0
   for (const m of messages.filter((x) => !alreadyInCrm.has(x.id))) {
     const res = await crmFetch(`${PREFIX}/tickets/${encodeURIComponent(ticketId)}/messages`, {
       method: 'POST',
@@ -98,22 +112,29 @@ async function pushTenantMessages(ticketId: string, alreadyInCrm: Set<string> = 
         attachmentName: m.attachmentName,
         createdAt: m.createdAt.toISOString(),
       },
-    })
-    await expectOk(res, 'Envio da mensagem')
+    }, opts.timeoutMs)
+    if (res.ok) {
+      sent++
+    } else if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 429) {
+      console.error(`[Suporte CRM] Mensagem ${m.id} recusada:`, await errorMessage(res, 'Envio da mensagem'))
+    } else {
+      throw new Error(await errorMessage(res, 'Envio da mensagem'))
+    }
   }
+  return sent
 }
 
 /**
  * Acerta um ticket com o CRM numa leitura: traz as respostas da equipe e a situação, e envia só o que o CRM ainda
  * não tem (o ticket inteiro, se ele não o conhece; senão, as mensagens da arena que faltam).
  */
-export async function syncTicket(ticketId: string): Promise<void> {
+export async function syncTicket(ticketId: string, opts: SyncOptions = {}): Promise<void> {
   if (!isCrmSupportEnabled()) return
-  const res = await crmFetch(`${PREFIX}/tickets/${encodeURIComponent(ticketId)}/messages`, { method: 'GET' })
+  const res = await crmFetch(`${PREFIX}/tickets/${encodeURIComponent(ticketId)}/messages`, { method: 'GET' }, opts.timeoutMs)
   if (res.status === 404) {
     // O CRM ainda não conhece o ticket (recém-aberto, ou criado antes de configurar a integração): envia agora.
-    await pushTicket(ticketId)
-    await pushTenantMessages(ticketId)
+    await pushTicket(ticketId, opts)
+    await pushTenantMessages(ticketId, new Set(), opts)
     return
   }
   await expectOk(res, 'Leitura das respostas')
@@ -138,8 +159,11 @@ export async function syncTicket(ticketId: string): Promise<void> {
 
   // Mensagens da arena que o CRM já recebeu voltam com externalId = id daqui.
   const received = new Set(data.messages.map((m) => m.externalId).filter((x): x is string => !!x))
-  await pushTenantMessages(ticketId, received)
+  const sent = await pushTenantMessages(ticketId, received, opts)
 
+  // Se acabou de entrar mensagem nova da arena, a situação lida acima ficou velha (o CRM reabre o ticket ao receber):
+  // vale a daqui, que já foi reaberta em addTicketMessage, e a próxima leitura traz a do CRM.
+  if (sent > 0) return
   const status = STATUS_FROM_CRM[data.status]
   if (status) await prisma.supportTicket.updateMany({ where: { id: ticketId, NOT: { status } }, data: { status } })
 }
@@ -150,24 +174,31 @@ export function notifyTicketChanged(ticketId: string, log: (err: unknown) => voi
   void syncTicket(ticketId).catch(log)
 }
 
-/** Sincroniza os tickets ainda em aberto (uma leitura por ticket; só envia o que faltar). */
+let syncing = false
+
+/** Sincroniza os tickets ainda em aberto (uma leitura por ticket; só envia o que faltar). Nunca roda duas vezes ao mesmo tempo. */
 export async function syncOpenTickets(): Promise<number> {
-  if (!isCrmSupportEnabled()) return 0
-  const since = new Date(Date.now() - SYNC_WINDOW_DAYS * 86_400_000)
-  const tickets = await prisma.supportTicket.findMany({
-    where: { status: { not: 'CLOSED' }, updatedAt: { gte: since } },
-    select: { id: true },
-    orderBy: { updatedAt: 'desc' },
-    take: 200,
-  })
-  for (const t of tickets) {
-    try {
-      await syncTicket(t.id)
-    } catch (err) {
-      console.error(`[Suporte CRM] Falha ao sincronizar o ticket ${t.id}:`, (err as Error).message)
+  if (!isCrmSupportEnabled() || syncing) return 0
+  syncing = true
+  try {
+    const since = new Date(Date.now() - SYNC_WINDOW_DAYS * 86_400_000)
+    const tickets = await prisma.supportTicket.findMany({
+      where: { status: { not: 'CLOSED' }, updatedAt: { gte: since } },
+      select: { id: true },
+      orderBy: { updatedAt: 'desc' },
+      take: 200,
+    })
+    for (const t of tickets) {
+      try {
+        await syncTicket(t.id)
+      } catch (err) {
+        console.error(`[Suporte CRM] Falha ao sincronizar o ticket ${t.id}:`, (err as Error).message)
+      }
     }
+    return tickets.length
+  } finally {
+    syncing = false
   }
-  return tickets.length
 }
 
 let timer: NodeJS.Timeout | null = null

@@ -25,7 +25,7 @@ import {
 } from '../services/marketing.service'
 import * as landingPageService from '../services/landing-page.service'
 import * as arenaLogoService from '../services/arena-logo.service'
-import { forwardSiteLeadToCrm } from '../services/crm-lead-forward.service'
+import { submitSiteLead } from '../services/crm-lead-forward.service'
 import { landingSiteFilesRoutes } from './landing-site-files.routes'
 import {
   DEFAULT_WHATSAPP_TEMPLATE,
@@ -807,23 +807,20 @@ export async function publicRoutes(app: FastifyInstance) {
   })
 
   // POST /api/public/leads — formulário "Tenho interesse" do site público.
-  // O comercial fica no CRM MK: o lead é repassado para o funil de lá.
+  // O comercial fica no CRM MK: o lead é repassado para o funil de lá. Se o CRM
+  // não responder, o lead fica guardado aqui e é reenviado depois (nunca se perde).
+  // Limites iguais aos do CRM, para nada ser recusado lá depois de aceito aqui.
   app.post('/leads', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
     const body = z.object({
       contactName: z.string().min(1, 'Nome obrigatório').max(120),
       arenaName: z.string().min(1, 'Nome da arena obrigatório').max(120),
       address: z.string().max(200).optional(),
       phone: z.string().min(1, 'Telefone obrigatório').max(30),
-      email: z.string().email('E-mail inválido'),
+      email: z.string().trim().email('E-mail inválido').max(120, 'E-mail muito longo'),
     }).parse(request.body)
 
-    try {
-      const { id } = await forwardSiteLeadToCrm(body)
-      return reply.status(201).send({ ok: true, id })
-    } catch (err) {
-      request.log.error({ err }, 'Falha ao repassar o lead do site para o CRM')
-      return reply.status(503).send({ error: true, message: 'Não foi possível enviar agora. Tente novamente em instantes.', code: 'UNAVAILABLE' })
-    }
+    const { id } = await submitSiteLead(body, (err) => request.log.error({ err }, 'Falha ao repassar o lead do site para o CRM; guardado para reenvio'))
+    return reply.status(201).send({ ok: true, id })
   })
 
   // Webhook da API oficial do WhatsApp (Meta Cloud API) — endpoint único

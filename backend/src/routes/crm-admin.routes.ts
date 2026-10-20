@@ -8,6 +8,7 @@ import * as whatsappCloudService from '../services/whatsapp-cloud.service'
 import * as tenantService from '../services/tenant.service'
 import { queryAuditLogs, type AuditQueryFilters } from '../services/audit.service'
 import { env } from '../config/env'
+import { setUser } from '../config/tenant-context'
 
 /**
  * Administração das arenas pelo módulo "ArenaHub" do CRM MK (antigo painel
@@ -57,6 +58,11 @@ const notFound = (reply: FastifyReply, message: string) =>
 
 export async function crmAdminRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireCrmApiKey)
+  // Autor das alterações na auditoria do ArenaHub = quem agiu no CRM (sem isso, os registros sairiam como "Sistema").
+  app.addHook('preHandler', async (request) => {
+    const actor = crmActor(request)
+    setUser({ id: actor.id ?? 'crm', name: `${actor.name} (CRM)`, email: actor.email ?? '', role: 'CRM' })
+  })
 
   // ---------- Tenants ----------
   app.get('/tenants', async (req: FastifyRequest<{ Querystring: { page?: string; pageSize?: string } }>, reply: FastifyReply) => {
@@ -248,8 +254,23 @@ export async function crmAdminRoutes(app: FastifyInstance) {
       password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres').optional(),
     }).parse(req.body)
 
-    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { tenantId: true } })
+    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, tenantId: true, role: true, active: true } })
     if (!target?.tenantId) return notFound(reply, 'Usuário não encontrado')
+
+    // Rebaixar ou desativar o único ADMIN ativo deixaria a arena sem ninguém que consiga administrá-la.
+    const losesAdmin = target.role === 'ADMIN' && target.active && (input.role === 'OPERATOR' || input.active === false)
+    if (losesAdmin) {
+      const otherAdmins = await prisma.user.count({
+        where: { tenantId: target.tenantId, role: 'ADMIN', active: true, id: { not: target.id } },
+      })
+      if (otherAdmins === 0) {
+        return reply.status(409).send({
+          error: true,
+          message: 'Este é o único administrador ativo da arena. Promova ou ative outro admin antes de rebaixar ou desativar este usuário.',
+          code: 'CONFLICT',
+        })
+      }
+    }
 
     const data: Record<string, unknown> = {}
     if (input.name !== undefined) data.name = input.name

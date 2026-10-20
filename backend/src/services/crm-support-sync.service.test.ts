@@ -7,7 +7,7 @@ const db = vi.hoisted(() => ({
 vi.mock('../config/database', () => ({ prisma: db }))
 
 import { env } from '../config/env'
-import { syncTicket, pushTicket } from './crm-support-sync.service'
+import { syncTicket, pushTicket, syncOpenTickets } from './crm-support-sync.service'
 
 const KEY = 'k'.repeat(40)
 const fetchMock = vi.fn()
@@ -39,6 +39,13 @@ describe('sincronização do suporte com o CRM', () => {
     expect(url).toBe('https://crm.exemplo.com/api/public/support/tickets')
     expect(init.headers['x-api-key']).toBe(KEY)
     expect(JSON.parse(init.body)).toMatchObject({ externalId: 't1', externalTenantId: 'arena1', title: 'Ajuda' })
+  })
+
+  it('envia a situação daqui junto (ticket já resolvido não entra no CRM como novo)', async () => {
+    db.supportTicket.findUnique.mockResolvedValue({ id: 't1', title: 'x', description: 'y', status: 'RESOLVED', createdAt: new Date() })
+    fetchMock.mockResolvedValue(json(201, { created: true }))
+    await pushTicket('t1')
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ status: 'RESOLVED' })
   })
 
   it('traz só as respostas da equipe, com id estável (idempotente) e situação traduzida', async () => {
@@ -75,6 +82,31 @@ describe('sincronização do suporte com o CRM', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ externalId: 'local2' })
   })
 
+  it('depois de enviar mensagem nova da arena não grava a situação lida antes (o CRM acabou de reabrir o ticket)', async () => {
+    db.supportTicketMessage.findMany.mockResolvedValue([{ id: 'local9', authorName: 'Zé', body: 'voltou a dar erro', createdAt: new Date() }])
+    fetchMock
+      .mockResolvedValueOnce(json(200, { status: 'CLOSED', messages: [] }))
+      .mockResolvedValue(json(201, { created: true }))
+    await syncTicket('t1')
+    expect(db.supportTicket.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('mensagem recusada pelo CRM (400) não trava as seguintes', async () => {
+    db.supportTicketMessage.findMany.mockResolvedValue([
+      { id: 'ruim', authorName: 'Zé', body: '   ', createdAt: new Date() },
+      { id: 'boa', authorName: 'Zé', body: 'ok', createdAt: new Date() },
+    ])
+    fetchMock
+      .mockResolvedValueOnce(json(200, { status: 'OPEN', messages: [] }))
+      .mockResolvedValueOnce(json(400, { message: 'Mensagem vazia' }))
+      .mockResolvedValueOnce(json(201, { created: true }))
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await syncTicket('t1')
+    spy.mockRestore()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toMatchObject({ externalId: 'boa' })
+  })
+
   it('ticket ainda desconhecido no CRM (404): envia ticket e mensagens da arena', async () => {
     db.supportTicket.findUnique.mockResolvedValue({ id: 't1', title: 'x', description: 'y', createdAt: new Date() })
     db.supportTicketMessage.findMany.mockResolvedValue([{ id: 'msg1', authorName: 'Zé', body: 'oi', createdAt: new Date() }])
@@ -89,5 +121,15 @@ describe('sincronização do suporte com o CRM', () => {
       'https://crm.exemplo.com/api/public/support/tickets/t1/messages',
     ])
     expect(db.supportTicketMessage.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ticketId: 't1', authorType: 'TENANT' } }))
+  })
+
+  it('a sincronização periódica nunca roda duas vezes ao mesmo tempo', async () => {
+    let release: (v: unknown) => void = () => undefined
+    db.supportTicket.findMany.mockReturnValueOnce(new Promise((r) => { release = r }))
+    const first = syncOpenTickets()
+    expect(await syncOpenTickets()).toBe(0)
+    release([])
+    expect(await first).toBe(0)
+    expect(db.supportTicket.findMany).toHaveBeenCalledTimes(1)
   })
 })
