@@ -141,7 +141,7 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                   step={0.01}
                   value={pricePerSlot}
                   onChange={(e) => setPricePerSlot(e.target.value)}
-                  className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
+                  className="w-full min-w-0 rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
                 />
               </div>
               <p className="text-xs text-fg-muted mt-1">{formatCurrency(Number(pricePerSlot) || 0)} / slot</p>
@@ -155,7 +155,7 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                   step={15}
                   value={slotMinutes}
                   onChange={(e) => setSlotMinutes(e.target.value)}
-                  className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
+                  className="w-full min-w-0 rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
                 />
                 <span className="text-sm text-fg-muted whitespace-nowrap">min</span>
               </div>
@@ -171,7 +171,7 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                 value={slotInterval}
                 onChange={(e) => setSlotInterval(e.target.value)}
                 placeholder="Igual à duração"
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
+                className="w-full min-w-0 rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
               />
               <span className="text-sm text-fg-muted whitespace-nowrap">min</span>
             </div>

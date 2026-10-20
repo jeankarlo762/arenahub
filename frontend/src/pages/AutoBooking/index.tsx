@@ -123,7 +123,7 @@ export default function AutoBookingPage() {
             <Card>
               <h2 className="text-base font-bold italic text-fg mb-3">Link para clientes</h2>
               <div className="flex items-center gap-2 p-3 bg-surface-hover rounded-[10px] border border-border">
-                <p className="flex-1 text-sm text-fg font-mono truncate">{publicUrl}</p>
+                <p className="flex-1 min-w-0 text-sm text-fg font-mono truncate">{publicUrl}</p>
                 <Button variant="secondary" size="sm" onClick={handleCopy} title="Copiar link">
                   {copied ? <Check size={14} /> : <Copy size={14} />}
                   {copied ? 'Copiado' : 'Copiar'}

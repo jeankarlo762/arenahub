@@ -61,7 +61,7 @@ const isPaid = (b: Booking) => b.payment?.status === 'PAID'
 
 function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 mb-4">
+    <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-2 mb-4">
       <h2 className="text-base font-bold italic text-fg">{children}</h2>
       {action}
     </div>
@@ -77,9 +77,9 @@ function Kpi({ label, value, hint, children, loading }: {
 }) {
   if (loading) return <Card className="p-4"><Skeleton className="h-16" /></Card>
   return (
-    <Card className="p-4">
+    <Card className="p-3.5 sm:p-4 min-w-0">
       <p className="text-xs text-fg-muted">{label}</p>
-      <p className="text-2xl font-extrabold italic tracking-tight text-fg mt-1">{value}</p>
+      <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-tight text-fg mt-1 break-words">{value}</p>
       {children}
       {hint && <p className="text-xs text-fg-muted mt-1">{hint}</p>}
     </Card>
@@ -210,7 +210,7 @@ export default function DashboardPage() {
   return (
     <Layout title="Hoje">
       <div className="flex flex-col gap-5">
-        <div className="flex items-center justify-between gap-3 text-xs text-fg-muted">
+        <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
           <span className="capitalize">{formatDate(today, "EEEE, dd 'de' MMMM")}</span>
           {lastUpdated && (
             <span>Atualizado às {lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TZ })}</span>
@@ -218,7 +218,7 @@ export default function DashboardPage() {
         </div>
 
         {/* KPIs */}
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           <Kpi loading={loading} label="Receita de hoje" value={formatCurrency(revenue)} hint="Pagamentos recebidos" />
           <Kpi loading={loading} label="Ocupação" value={`${occupancy}%`}>
             <div className="h-1.5 rounded-full bg-surface-hover mt-2 overflow-hidden">
@@ -256,7 +256,7 @@ export default function DashboardPage() {
                     <Card key={c.id} className="p-4">
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-bold italic text-fg truncate">{c.name}</p>
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold italic text-primary-500">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold italic text-primary-500 shrink-0">
                           <span className="w-2 h-2 rounded-full bg-primary-500 animate-pulse" /> Em jogo
                         </span>
                       </div>
@@ -297,7 +297,7 @@ export default function DashboardPage() {
         <Card>
           <SectionTitle
             action={
-              <div className="flex items-center gap-3 text-xs text-fg-muted">
+              <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
                 {(Object.keys(SOURCE_LABEL) as BookingSource[]).map((s) => (
                   <span key={s} className="inline-flex items-center gap-1.5">
                     <span className={cn('w-2.5 h-2.5 rounded-sm', SOURCE_DOT[s])} /> {SOURCE_LABEL[s]}
@@ -316,12 +316,14 @@ export default function DashboardPage() {
             <div className="overflow-x-auto">
               <div className="min-w-[760px]">
                 <div className="flex">
-                  <div className="w-28 shrink-0" />
+                  <div className="w-28 shrink-0 sticky left-0 z-10 bg-surface" />
                   <div className="relative flex-1 h-5">
-                    {hours.map((h) => (
+                    {hours.map((h, i) => (
                       <span
                         key={h}
-                        className="absolute text-[11px] text-fg-muted -translate-x-1/2"
+                        // O 1º rótulo fica em left:0 colado na coluna sticky das quadras (z-10):
+                        // sem o translate pra não ficar metade escondido atrás dela.
+                        className={`absolute text-[11px] text-fg-muted ${i === 0 ? '' : '-translate-x-1/2'}`}
                         style={{ left: `${((h * 60 - DAY_START) / DAY_SPAN) * 100}%` }}
                       >
                         {String(h).padStart(2, '0')}
@@ -332,7 +334,7 @@ export default function DashboardPage() {
                 <div className="relative">
                   {courts.map((c) => (
                     <div key={c.id} className="flex items-center border-t border-border">
-                      <div className="w-28 shrink-0 pr-2 text-sm font-semibold italic text-fg truncate">{c.name}</div>
+                      <div className="w-28 shrink-0 pr-2 sticky left-0 z-10 bg-surface self-stretch flex items-center min-w-0"><span className="text-sm font-semibold italic text-fg truncate">{c.name}</span></div>
                       <div className="relative flex-1 h-12">
                         {hours.map((h) => (
                           <span

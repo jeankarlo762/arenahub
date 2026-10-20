@@ -430,7 +430,7 @@ export function PromotionForm({ open, promotion, onClose, onSuccess }: Promotion
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input label="Início" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
               <Input label="Fim" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
             </div>

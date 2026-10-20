@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { isLgViewport } from '../../utils/breakpoints'
 import {
   LayoutDashboard,
   MapPin,
@@ -89,7 +90,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 
 export function Sidebar() {
   const { user, refreshToken, clearAuth, hasModule } = useAuthStore()
-  const { sidebarOpen, toggleSidebar, darkMode, toggleDarkMode } = useUIStore()
+  const { sidebarOpen, toggleSidebar, setSidebarOpen, darkMode, toggleDarkMode } = useUIStore()
   const navigate = useNavigate()
   const navRef = useRef<HTMLElement>(null)
 
@@ -126,8 +127,12 @@ export function Sidebar() {
       )}
 
       <aside
+        // No celular a sidebar é um drawer: ao tocar num link, fecha (senão continua cobrindo a tela da nova rota).
+        onClick={(e) => {
+          if (!isLgViewport() && (e.target as HTMLElement).closest('a')) setSidebarOpen(false)
+        }}
         className={cn(
-          'fixed top-0 left-0 h-screen z-30 flex flex-col bg-rail text-white transition-all duration-200 overflow-hidden',
+          'fixed top-0 left-0 h-screen h-dvh z-30 flex flex-col bg-rail text-white transition-all duration-200 overflow-hidden',
           sidebarOpen ? 'w-[248px]' : 'w-0 overflow-hidden lg:w-16',
         )}
       >

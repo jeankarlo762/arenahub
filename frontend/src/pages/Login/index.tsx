@@ -199,8 +199,9 @@ export default function LoginPage() {
       </aside>
 
       {/* Painel direito: formulário */}
-      <main className="h-dvh overflow-hidden flex flex-col items-center justify-center px-6 py-4 bg-gradient-to-b from-background to-surface">
-        <div className="w-full max-w-[400px] flex flex-col gap-[clamp(12px,2.4vh,24px)]">
+      <main className="h-dvh overflow-y-auto flex flex-col items-center px-6 py-4 bg-gradient-to-b from-background to-surface">
+        {/* my-auto centraliza quando cabe; em telas baixas (celular deitado/teclado aberto) rola em vez de cortar o formulário */}
+        <div className="w-full max-w-[400px] my-auto flex flex-col gap-[clamp(12px,2.4vh,24px)]">
           <div role="img" aria-label="Grupo MK" className="[@media(max-height:680px)]:hidden flex flex-col italic text-orange-500 leading-none select-none">
             <span className="text-sm font-medium tracking-[0.02em] ml-1">GRUPO</span>
             <span className="text-5xl font-black tracking-[-0.04em] -mt-0.5">MK</span>

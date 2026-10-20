@@ -50,13 +50,13 @@ export function ContactSection({ content }: { content: LandingSectionsContent })
                   >
                     <row.icon size={19} />
                   </span>
-                  <span style={{ color: 'inherit' }}>{row.label}</span>
+                  <span className="min-w-0" style={{ color: 'inherit', overflowWrap: 'anywhere' }}>{row.label}</span>
                 </>
               )
               return (
-                <li key={i} className="flex items-center" style={{ gap: '1rem', color: '#f3ece0' }}>
+                <li key={i} className="flex items-center min-w-0" style={{ gap: '1rem', color: '#f3ece0' }}>
                   {row.href ? (
-                    <a href={row.href} target="_blank" rel="noreferrer" className="flex items-center hover:opacity-80 transition-opacity" style={{ gap: '1rem', color: 'inherit', textDecoration: 'none' }}>
+                    <a href={row.href} target="_blank" rel="noreferrer" className="flex items-center min-w-0 hover:opacity-80 transition-opacity" style={{ gap: '1rem', color: 'inherit', textDecoration: 'none' }}>
                       {inner}
                     </a>
                   ) : inner}

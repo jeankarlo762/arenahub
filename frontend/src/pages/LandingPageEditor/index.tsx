@@ -361,7 +361,7 @@ export default function LandingPageEditorPage() {
             </a>
           </div>
 
-          <div className="flex items-center justify-between gap-3 sticky bottom-0 bg-background py-3">
+          <div className="flex items-center justify-between flex-wrap gap-3 sticky bottom-0 bg-background py-3">
             <Button variant="secondary" onClick={handleExport} loading={exporting}>
               <Download size={15} /> Exportar projeto
             </Button>

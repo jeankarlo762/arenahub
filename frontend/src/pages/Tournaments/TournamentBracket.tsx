@@ -246,7 +246,8 @@ export default function TournamentBracketPage() {
 
       {/* Bracket */}
       <div className="flex-1 overflow-auto relative z-10">
-        <div className="min-h-full flex items-center justify-center p-6 sm:p-10">
+        {/* w-max + min-w-full: centraliza quando cabe e, quando a chave é mais larga que a tela, rola desde a 1ª rodada (justify-center sozinho cortava o início) */}
+        <div className="min-h-full min-w-full w-max flex items-center justify-center p-6 sm:p-10">
           {tournament.teams.length === 0 ? (
             <div className="flex flex-col items-center gap-4 text-gray-500">
               <Trophy size={56} className="text-gray-700" />

@@ -15,7 +15,7 @@ export function Layout({ children, title, breadcrumb }: LayoutProps) {
   const { sidebarOpen } = useUIStore()
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden">
+    <div className="flex h-screen h-dvh bg-background overflow-hidden">
       <Sidebar />
       <div
         className={cn(

@@ -11,6 +11,10 @@ export function ScrollX({ children, className }: { children: ReactNode; classNam
   const [overflow, setOverflow] = useState(false)
   const [atEnd, setAtEnd] = useState(true)
 
+  // Registra uma vez só (não depende de `children`): o ResizeObserver acompanha
+  // o container e os filhos diretos (largura do conteúdo), e o MutationObserver
+  // passa a observar filhos que entram/saem — assim mudanças de conteúdo
+  // reavaliam o overflow sem recriar listeners a cada render.
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -19,15 +23,26 @@ export function ScrollX({ children, className }: { children: ReactNode; classNam
       setOverflow(canScroll)
       setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 4)
     }
+    const ro = new ResizeObserver(check)
+    const observeAll = () => {
+      ro.disconnect()
+      ro.observe(el)
+      Array.from(el.children).forEach((c) => ro.observe(c))
+    }
+    const mo = new MutationObserver(() => {
+      observeAll()
+      check()
+    })
+    observeAll()
+    mo.observe(el, { childList: true })
     check()
     el.addEventListener('scroll', check, { passive: true })
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
     return () => {
       el.removeEventListener('scroll', check)
       ro.disconnect()
+      mo.disconnect()
     }
-  }, [children])
+  }, [])
 
   return (
     <div className="relative">

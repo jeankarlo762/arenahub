@@ -394,7 +394,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
           </div>
 
           <div className="bg-surface-hover rounded-xl p-3 flex flex-col gap-2">
-            <div className="grid grid-cols-[1fr_auto_1fr_1fr_auto] gap-2 items-center px-1">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1fr)_auto] gap-1.5 sm:gap-2 items-center px-1">
               <span className="text-xs font-semibold text-fg-muted">Início</span>
               <span className="text-xs text-fg-muted w-4 text-center">–</span>
               <span className="text-xs font-semibold text-fg-muted">Fim</span>
@@ -404,17 +404,17 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
 
             {fields.map((field, i) => (
               <div key={field.id} className="flex flex-col gap-1">
-                <div className="grid grid-cols-[1fr_auto_1fr_1fr_auto] gap-2 items-center">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1fr)_auto] gap-1.5 sm:gap-2 items-center">
                   <input
                     type="time"
                     {...register(`slots.${i}.startTime`)}
-                    className="px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
                   />
                   <span className="text-fg-muted text-sm text-center">–</span>
                   <input
                     type="time"
                     {...register(`slots.${i}.endTime`)}
-                    className="px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
                   />
                   <div className="relative">
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-fg-muted text-xs pointer-events-none">R$</span>

@@ -251,7 +251,7 @@ export function IntegrationsTab() {
 
       {/* ── Conexão WhatsApp ── */}
       <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+        <div className="flex items-center justify-between flex-wrap gap-3 px-4 sm:px-6 py-4 border-b border-border">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 bg-tone-green-solid rounded-xl flex items-center justify-center">
               <MessageCircle size={18} className="text-white" />

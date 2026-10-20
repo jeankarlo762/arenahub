@@ -478,7 +478,7 @@ function RentalReportTab() {
       ) : !report ? null : (
         <>
           {/* Summary cards */}
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             <Card>
               <p className="text-xs text-fg-muted mb-1">Mensalistas Ativos</p>
               <p className="text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg">{report.activeCount}</p>
@@ -493,7 +493,7 @@ function RentalReportTab() {
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">Receita Estimada</p>
-              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-primary-soft-fg">{formatCurrency(report.estimatedRevenue)}</p>
+              <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] break-words text-primary-soft-fg">{formatCurrency(report.estimatedRevenue)}</p>
               <p className="text-xs text-fg-muted mt-1">No período selecionado</p>
             </Card>
           </div>
@@ -514,7 +514,7 @@ function RentalReportTab() {
                         </div>
                         <p className="text-sm font-medium text-fg truncate">{court.courtName}</p>
                       </div>
-                      <div className="flex items-center gap-4 shrink-0 text-sm">
+                      <div className="flex flex-col items-end sm:flex-row sm:items-center gap-0.5 sm:gap-4 shrink-0 text-sm">
                         <span className="text-fg-muted">{court.rentalCount} mensalista{court.rentalCount !== 1 ? 's' : ''}</span>
                         <span className="font-semibold text-primary-soft-fg">{formatCurrency(court.estimatedRevenue)}</span>
                       </div>

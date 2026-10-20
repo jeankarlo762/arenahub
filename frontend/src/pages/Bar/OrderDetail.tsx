@@ -157,14 +157,14 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
         size="lg"
         footer={
           order?.status === 'CANCELLED' ? (
-            <div className="flex gap-2 w-full justify-between">
+            <div className="flex flex-wrap gap-2 w-full justify-between">
               <Button variant="secondary" onClick={onClose}>Fechar</Button>
               {deleteButton}
             </div>
           ) : (
-            <div className="flex gap-2 w-full justify-between">
+            <div className="flex flex-wrap gap-2 w-full justify-between">
               <Button variant="secondary" onClick={onClose}>Fechar janela</Button>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 {deleteButton}
                 {isOpen && (
                   <Button
@@ -205,7 +205,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
           <div className="flex flex-col gap-5">
             {/* Header */}
             <div className="flex items-center justify-between gap-3 pb-4 border-b border-border">
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-xl font-bold text-fg">#{order.number}</p>
                 <p className="text-fg font-medium">{order.customerName}</p>
                 {order.notes && <p className="text-sm text-fg-muted mt-0.5">{order.notes}</p>}
@@ -231,8 +231,8 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
 
             {/* Add item */}
             {canEdit && (
-              <div className="flex gap-2 items-end bg-surface-hover rounded-xl p-3">
-                <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2 items-end bg-surface-hover rounded-xl p-3">
+                <div className="flex-1 basis-full sm:basis-0 min-w-0">
                   <p className="text-xs font-medium text-fg mb-1">Produto</p>
                   <SearchableSelect
                     options={products.map((p) => ({
@@ -245,13 +245,13 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                     placeholder="Buscar produto..."
                   />
                 </div>
-                <div className="w-28 shrink-0">
+                <div className="w-32 sm:w-28 shrink-0">
                   <p className="text-xs font-medium text-fg mb-1">Qtd</p>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                      className="w-7 h-9 flex items-center justify-center rounded-lg border border-border bg-surface text-fg-muted hover:bg-surface-hover transition-colors"
+                      className="w-9 sm:w-7 h-9 flex items-center justify-center rounded-lg border border-border bg-surface text-fg-muted hover:bg-surface-hover transition-colors"
                     >
                       <Minus size={13} />
                     </button>
@@ -265,7 +265,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => q + 1)}
-                      className="w-7 h-9 flex items-center justify-center rounded-lg border border-border bg-surface text-fg-muted hover:bg-surface-hover transition-colors"
+                      className="w-9 sm:w-7 h-9 flex items-center justify-center rounded-lg border border-border bg-surface text-fg-muted hover:bg-surface-hover transition-colors"
                     >
                       <Plus size={13} />
                     </button>
@@ -283,27 +283,31 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                 <p className="text-sm text-fg-muted text-center py-6">Nenhum item adicionado ainda</p>
               ) : (
                 <>
-                  <div className="grid grid-cols-[1fr_60px_100px_100px_40px] gap-3 pb-2 text-xs font-semibold text-fg-muted uppercase tracking-wider">
+                  {/* Grade única com subgrid: no celular a coluna Total é `auto` (cabe "R$ 10.000,00"
+                      sem invadir o botão de excluir) e continua alinhada entre cabeçalho e linhas. */}
+                  <div className="grid grid-cols-[minmax(0,1fr)_40px_auto_32px] sm:grid-cols-[1fr_60px_100px_100px_40px] gap-x-2 sm:gap-x-3 divide-y divide-divider">
+                  <div className="col-span-full grid grid-cols-subgrid pb-2 text-xs font-semibold text-fg-muted uppercase tracking-wider">
                     <span>Produto</span>
                     <span className="text-center">Qtd</span>
-                    <span className="text-right">Unit.</span>
-                    <span className="text-right">Total</span>
+                    <span className="text-right hidden sm:block">Unit.</span>
+                    <span className="text-right whitespace-nowrap">Total</span>
                     <span />
                   </div>
                   {order.items.map((item) => (
                     <div
                       key={item.id}
-                      className="grid grid-cols-[1fr_60px_100px_100px_40px] gap-3 items-center py-3"
+                      className="col-span-full grid grid-cols-subgrid items-center py-3"
                     >
-                      <div>
-                        <p className="text-sm font-medium text-fg">{item.product.name}</p>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-fg break-words">{item.product.name}</p>
                         {item.product.category && (
                           <p className="text-xs text-fg-muted">{item.product.category}</p>
                         )}
+                        <p className="text-xs text-fg-muted sm:hidden">{formatCurrency(Number(item.unitPrice))} un.</p>
                       </div>
                       <p className="text-sm text-center text-fg">{item.quantity}x</p>
-                      <p className="text-sm text-right text-fg">{formatCurrency(Number(item.unitPrice))}</p>
-                      <p className="text-sm font-semibold text-right text-fg">{formatCurrency(Number(item.subtotal))}</p>
+                      <p className="text-sm text-right text-fg hidden sm:block">{formatCurrency(Number(item.unitPrice))}</p>
+                      <p className="text-sm font-semibold text-right text-fg whitespace-nowrap">{formatCurrency(Number(item.subtotal))}</p>
                       {canEdit ? (
                         <button
                           onClick={() => handleRemoveItem(item.id)}
@@ -315,6 +319,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                       ) : <span />}
                     </div>
                   ))}
+                  </div>
                   <div className="flex justify-end pt-3">
                     <p className="text-base font-bold text-primary-soft-fg">
                       Total: {formatCurrency(Number(order.total))}

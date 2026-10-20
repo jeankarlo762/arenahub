@@ -229,7 +229,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
 
         {date && courtId && (
           <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 Horários
                 {selectionCount > 0 && (

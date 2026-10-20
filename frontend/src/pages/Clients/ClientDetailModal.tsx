@@ -91,18 +91,18 @@ export function ClientDetailModal({ client, open, onClose }: Props) {
 
           {/* Summary cards */}
           {history && (
-            <div className="grid grid-cols-3 gap-3">
-              <div className="bg-surface rounded-xl border border-border p-3 text-center">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="bg-surface rounded-xl border border-border p-2 sm:p-3 text-center min-w-0">
                 <DollarSign size={16} className="mx-auto mb-1 text-tone-green-fg" />
-                <p className="text-lg font-bold text-tone-green-fg">{formatCurrency(history.totalSpent)}</p>
+                <p className="text-sm sm:text-lg font-bold text-tone-green-fg break-words">{formatCurrency(history.totalSpent)}</p>
                 <p className="text-xs text-fg-muted">Total gasto</p>
               </div>
-              <div className="bg-surface rounded-xl border border-border p-3 text-center">
+              <div className="bg-surface rounded-xl border border-border p-2 sm:p-3 text-center min-w-0">
                 <CalendarDays size={16} className="mx-auto mb-1 text-fg-muted" />
                 <p className="text-lg font-bold text-fg">{history.totalBookings}</p>
                 <p className="text-xs text-fg-muted">Agendamentos</p>
               </div>
-              <div className="bg-surface rounded-xl border border-border p-3 text-center">
+              <div className="bg-surface rounded-xl border border-border p-2 sm:p-3 text-center min-w-0">
                 <ClipboardList size={16} className="mx-auto mb-1 text-orange-500" />
                 <p className="text-lg font-bold text-fg">{history.totalOrders}</p>
                 <p className="text-xs text-fg-muted">Comandas</p>

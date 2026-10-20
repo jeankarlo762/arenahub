@@ -87,7 +87,7 @@ export function CourtsManageSection({ onChange }: { onChange?: () => void }) {
   }
 
   return (
-    <div className="bg-surface rounded-xl border border-border p-5 flex items-center justify-between gap-4">
+    <div className="bg-surface rounded-xl border border-border p-5 flex items-center justify-between flex-wrap gap-4">
       <div>
         <p className="text-base font-bold italic text-fg">Gerenciar quadras</p>
         <p className="text-xs text-fg-muted mt-0.5">Crie, edite, configure horários e ative/desative suas quadras.</p>

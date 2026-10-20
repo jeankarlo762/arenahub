@@ -17,10 +17,11 @@ export function Header({ title, breadcrumb }: HeaderProps) {
   const { toggleSidebar } = useUIStore()
 
   return (
-    <header className="relative h-16 flex items-center gap-4 px-6 bg-surface border-b border-border shrink-0">
+    <header className="relative h-16 flex items-center gap-2 sm:gap-4 px-3 sm:px-6 bg-surface border-b border-border shrink-0">
       <button
         onClick={toggleSidebar}
-        className="p-1.5 rounded-lg hover:bg-surface-hover text-fg-muted transition-colors lg:hidden"
+        aria-label="Abrir menu"
+        className="p-2 -ml-1 rounded-lg hover:bg-surface-hover text-fg-muted transition-colors lg:hidden shrink-0"
       >
         <Menu size={20} />
       </button>
@@ -35,7 +36,7 @@ export function Header({ title, breadcrumb }: HeaderProps) {
       <div className="hidden md:block min-[1240px]:hidden absolute left-1/2 -translate-x-1/2 pointer-events-none">
         <HeaderClock />
       </div>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-3 shrink-0">
         <div className="md:hidden"><HeaderClock compact /></div>
         <div className="hidden min-[1240px]:block"><HeaderClock /></div>
         <TemporaryAccessBadge />

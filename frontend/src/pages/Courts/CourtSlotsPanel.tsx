@@ -9,6 +9,11 @@ import { toInputDate, isSlotPast, timesOverlap } from '../../utils/date'
 import { formatCurrency, formatDuration } from '../../utils/format'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 
+/** Largura do popup de detalhes do horário (px) — usada no estilo e no cálculo de posição. */
+const POPUP_WIDTH = 240
+/** Margem mínima entre o popup e as bordas da tela (px). */
+const POPUP_MARGIN = 8
+
 interface CourtSlotsPanelProps {
   court: Court
   onBookSlots?: (court: Court, date: string, slots: AvailabilitySlot[]) => void
@@ -122,7 +127,16 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
     setPopupStyle({
       position: 'fixed',
       top: rect.bottom + 6,
-      left: Math.max(8, rect.left + rect.width / 2 - 120),
+      width: POPUP_WIDTH,
+      // Limita também pela direita pra não sair da tela no celular. clientWidth
+      // exclui a barra de rolagem vertical (innerWidth a inclui).
+      left: Math.max(
+        POPUP_MARGIN,
+        Math.min(
+          rect.left + rect.width / 2 - POPUP_WIDTH / 2,
+          document.documentElement.clientWidth - POPUP_WIDTH - POPUP_MARGIN,
+        ),
+      ),
       zIndex: 9999,
     })
     setPopup({ booking: slot.booking, slot })
@@ -320,7 +334,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
         <div
           ref={popupRef}
           style={popupStyle}
-          className="w-60 bg-surface rounded-xl border border-border shadow-xl p-4 flex flex-col gap-3"
+          className="bg-surface rounded-xl border border-border shadow-xl p-4 flex flex-col gap-3"
         >
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-fg-muted uppercase tracking-wider">

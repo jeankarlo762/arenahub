@@ -247,15 +247,15 @@ function NewTicketModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-overlay/50" onClick={onClose} />
-      <div className="relative bg-surface rounded-2xl shadow-card w-full max-w-lg border border-border">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+      <div className="relative bg-surface rounded-2xl shadow-card w-full max-w-lg max-h-[90vh] max-h-[90dvh] flex flex-col border border-border">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border shrink-0">
           <div className="flex items-center gap-2">
             <LifeBuoy size={18} className="text-link" />
             <h3 className="text-base font-bold italic text-fg">Novo Ticket</h3>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-fg-muted hover:bg-surface-hover transition-colors text-lg leading-none">×</button>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto min-h-0">
           <div>
             <label className="block text-sm font-medium text-fg-muted mb-1.5">Título <span className="text-tone-red-fg">*</span></label>
             <input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="Descreva o problema brevemente" maxLength={200} required

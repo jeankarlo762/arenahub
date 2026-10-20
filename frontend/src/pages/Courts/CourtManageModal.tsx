@@ -38,7 +38,7 @@ export function CourtManageModal({
       footer={<Button variant="secondary" onClick={onClose}>Fechar</Button>}
     >
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <p className="text-sm text-fg-muted">Crie, edite e configure suas quadras.</p>
           <Button size="sm" onClick={onNew}>
             <Plus size={15} /> Nova Quadra
