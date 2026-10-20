@@ -82,7 +82,7 @@ function DayRow({ day, hours, today, tomorrow }: {
   const nowHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date()))
 
   return (
-    <li className={`py-3 ${day.date === today ? 'bg-sky-50/60 dark:bg-sky-900/10 -mx-6 px-6' : ''}`}>
+    <li className={`py-3 ${day.date === today ? 'bg-sky-50/60 dark:bg-sky-900/10 -mx-4 px-4 sm:-mx-6 sm:px-6' : ''}`}>
       <div className="flex items-center gap-3">
         <div className="w-24 shrink-0">
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 capitalize">{title}</p>

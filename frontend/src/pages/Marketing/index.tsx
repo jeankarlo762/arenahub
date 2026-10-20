@@ -26,12 +26,13 @@ export default function MarketingPage() {
   return (
     <Layout title="Marketing">
       <div className="flex flex-col gap-6">
-        <div className="flex gap-1 border-b border-border">
+        <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
+        <div className="flex gap-1 border-b border-border w-max min-w-full">
           {TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
                 activeTab === t.key
                   ? 'border-orange-500 text-link'
                   : 'border-transparent text-fg-muted hover:text-fg'
@@ -40,6 +41,7 @@ export default function MarketingPage() {
               <t.icon size={14} /> {t.label}
             </button>
           ))}
+        </div>
         </div>
 
         {activeTab === 'coupons' && <CouponsTab />}

@@ -18,7 +18,7 @@ export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!role || role === 'SUPERADMIN') return
+    if (!role) return
     const loadArena = () => arenaApi.getArena().then((a) => { setArena(a); setLogoFailed(false) }).catch(() => {})
     loadArena()
     // Trocar/remover a logo em Configurações > Geral atualiza o cartão sem recarregar a página.

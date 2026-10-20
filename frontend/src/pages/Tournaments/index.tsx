@@ -320,7 +320,7 @@ function TournamentCard({
           </div>
         )}
 
-        <div className="mt-auto pt-1 flex items-center justify-between gap-3">
+        <div className="mt-auto pt-1 flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center">
             {teams.slice(0, 4).map((tm, i) => (
               <span

@@ -47,15 +47,15 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
       return
     }
 
-    // Non-superadmin users must belong to a tenant. Fail closed otherwise.
-    if (user.role !== 'SUPERADMIN' && !user.tenantId) {
+    // Every user must belong to a tenant (arena administration lives in the CRM). Fail closed otherwise.
+    if (!user.tenantId) {
       reply.status(403).send({ error: true, message: 'Usuário sem arena vinculada', code: 'NO_TENANT' })
       return
     }
 
     // Block access as soon as the user's arena is deactivated, even for
     // sessions/tokens issued before the deactivation happened.
-    if (user.role !== 'SUPERADMIN' && user.tenant?.active === false) {
+    if (user.tenant?.active === false) {
       reply.status(403).send({ error: true, message: 'Arena desativada. Acesso bloqueado — contate o suporte.', code: 'TENANT_INACTIVE' })
       return
     }
@@ -87,23 +87,16 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
 }
 
 export async function requireAdmin(request: FastifyRequest, reply: FastifyReply): Promise<void> {
-  if (request.user?.role !== 'ADMIN' && request.user?.role !== 'SUPERADMIN') {
+  if (request.user?.role !== 'ADMIN') {
     return reply.status(403).send({ error: true, message: 'Permissão insuficiente', code: 'FORBIDDEN' })
   }
 }
 
-// Bloqueia rotas de CRUD de tenant para o super admin (tenantId null) — sem
-// isso o middleware de isolamento do Prisma pula o filtro tenantId por
-// completo e mistura dados de todas as arenas. O super admin deve usar as
-// rotas dedicadas em superadmin.routes.ts.
+// Defesa extra nas rotas de CRUD de tenant: sem tenantId o middleware de
+// isolamento do Prisma pularia o filtro e misturaria dados de todas as arenas.
+// (`authenticate` já recusa usuários sem arena.)
 export async function requireTenant(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (!request.user?.tenantId) {
     return reply.status(403).send({ error: true, message: 'Rota exclusiva de usuários vinculados a uma arena', code: 'FORBIDDEN' })
-  }
-}
-
-export async function requireSuperAdmin(request: FastifyRequest, reply: FastifyReply): Promise<void> {
-  if (request.user?.role !== 'SUPERADMIN') {
-    return reply.status(403).send({ error: true, message: 'Acesso restrito ao super administrador', code: 'FORBIDDEN' })
   }
 }

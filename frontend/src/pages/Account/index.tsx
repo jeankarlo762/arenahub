@@ -13,7 +13,6 @@ import * as authApi from '../../api/auth.api'
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Administrador',
   OPERATOR: 'Operador',
-  SUPERADMIN: 'Super Administrador',
 }
 
 export default function AccountPage() {

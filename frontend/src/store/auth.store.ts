@@ -12,7 +12,7 @@ interface AuthState {
   isAuthenticated: boolean
   // Fica false só na janela entre "já sei que existe um token salvo" e "já
   // confirmei quem é esse usuário" (chamada a /auth/me em AppInit). Enquanto
-  // for false, as rotas protegidas (RequireAuth/RequireAdmin/RequireSuperAdmin
+  // for false, as rotas protegidas (RequireAuth/RequireAdmin
   // em App.tsx) devem mostrar um loading em vez de decidir com base em
   // `user`, que ainda pode estar null mesmo com isAuthenticated=true — sem
   // isso, um F5 ou link direto pra qualquer rota protegida chuta o usuário
@@ -51,7 +51,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   hasModule: (key: string) => {
     const { modules, user } = get()
-    if (user?.role === 'SUPERADMIN') return true
     if (!modules) return false  // still loading — hide until confirmed
     if (user?.role === 'ADMIN') return modules.admin.includes(key)
     if (user?.role === 'OPERATOR') return modules.operator.includes(key)

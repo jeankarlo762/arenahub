@@ -516,7 +516,7 @@ export default function PublicBookingPage() {
               </Section>
             ) : (
               <div className="flex flex-col gap-3">
-                <h2 className="italic font-extrabold leading-none text-[26px]" style={{ color: 'rgb(var(--fg))' }}>{selectedCourt.name}</h2>
+                <h2 className="italic font-extrabold leading-tight text-[26px] break-words" style={{ color: 'rgb(var(--fg))' }}>{selectedCourt.name}</h2>
                 <CourtDetails court={selectedCourt} />
               </div>
             )}
@@ -895,9 +895,9 @@ export default function PublicBookingPage() {
                 ? `${selectionItems[0].startTime} – ${selectionItems[0].endTime}`
                 : `${selectionItems.length} horários (${selectionItems.map((s) => s.startTime).join(', ')})`}
             </p>
-            <p className="text-[26px] leading-tight tabular-nums" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{brl(totalPrice)}</p>
+            <p className="text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{brl(totalPrice)}</p>
           </div>
-          <PrimaryButton onClick={() => setStep('form')} className="h-[52px] px-6 text-base">
+          <PrimaryButton onClick={() => setStep('form')} className="h-[52px] px-5 min-[400px]:px-6 text-base">
             Continuar <ArrowRight size={18} />
           </PrimaryButton>
         </BottomBar>
@@ -908,9 +908,9 @@ export default function PublicBookingPage() {
         <BottomBar className="lg:hidden">
           <div className="flex-1 min-w-0">
             <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>{canSubmit ? 'Total' : 'Preencha nome, WhatsApp e aceite a política'}</p>
-            <p className={`text-[26px] leading-tight tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{brl(totalWithCoupon)}</p>
+            <p className={`text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{brl(totalWithCoupon)}</p>
           </div>
-          <PrimaryButton onClick={handleSubmit} disabled={!canSubmit} loading={submitting} className="h-[52px] px-5 text-base">
+          <PrimaryButton onClick={handleSubmit} disabled={!canSubmit} loading={submitting} className="h-[52px] px-4 min-[400px]:px-5 text-base">
             {submitLabel}
           </PrimaryButton>
         </BottomBar>
@@ -946,7 +946,7 @@ function ArenaHeader({ tenant, courts }: { tenant: TenantInfo; courts: PublicCou
       <div className="relative max-w-5xl w-full mx-auto px-4 py-6 flex items-end gap-4 flex-wrap">
         <ArenaLogo tenant={tenant} size={64} shadow />
         <div className="flex-1 min-w-[220px]">
-          <h1 className="italic font-black leading-[1.05] tracking-[-0.02em]" style={{ fontSize: 'clamp(1.6rem, 5vw, 2.1rem)' }}>{tenant.name}</h1>
+          <h1 className="italic font-black leading-[1.05] tracking-[-0.02em] break-words" style={{ fontSize: 'clamp(1.6rem, 5vw, 2.1rem)' }}>{tenant.name}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-white/85">
             {tenant.address && (
               <span className="flex items-center gap-1.5 min-w-0"><MapPin size={13} className="shrink-0" /><span className="truncate">{tenant.address}</span></span>
@@ -1092,7 +1092,7 @@ function SlotButton({
         <span className="flex items-center gap-1 text-[19px] leading-none tabular-nums" style={DISPLAY}>
           <Check size={15} strokeWidth={3} />{slot.startTime}
         </span>
-        <span className="text-[11px] font-semibold mt-1 opacity-90">até {slot.endTime}{displayPrice > 0 ? ` · ${brl(displayPrice)}` : ''}</span>
+        <span className="text-[11px] font-semibold mt-1 opacity-90 px-1 text-center leading-tight">até {slot.endTime}{displayPrice > 0 ? ` · ${brl(displayPrice)}` : ''}</span>
         {promoLabel && <span className="absolute -top-2 right-1.5 max-w-[90%] truncate text-[9px] font-bold uppercase text-white bg-tone-green-solid px-1.5 py-0.5 rounded-full italic">{promoLabel}</span>}
       </button>
     )
@@ -1114,7 +1114,7 @@ function SlotButton({
         {premium && <Flame size={13} className="text-tone-amber-solid" />}{slot.startTime}
       </span>
       {displayPrice > 0 && (
-        <span className="text-[11px] mt-1 tabular-nums">
+        <span className="text-[11px] mt-1 tabular-nums px-1 text-center leading-tight">
           {promoLabel && <span className="line-through mr-1" style={{ color: 'rgb(var(--fg-muted))' }}>{brl(Number(slot.basePrice ?? slot.price))}</span>}
           <span className={promoLabel ? 'font-bold text-tone-green-fg' : ''} style={!promoLabel ? { color: 'rgb(var(--fg-muted))' } : undefined}>{brl(displayPrice)}</span>
         </span>
@@ -1157,9 +1157,9 @@ function TicketHead({ court, onChange }: { court: PublicCourt; onChange: () => v
 
 function InfoTile({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string; sub: string }) {
   return (
-    <div className="rounded-[10px] px-4 py-3 flex flex-col gap-1 min-w-0" style={{ background: 'rgb(var(--background))' }}>
+    <div className="rounded-[10px] px-3 sm:px-4 py-3 flex flex-col gap-1 min-w-0" style={{ background: 'rgb(var(--background))' }}>
       <span className="flex items-center gap-1.5 text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>{icon}{label}</span>
-      <span className="text-[19px] sm:text-[21px] leading-tight tabular-nums whitespace-nowrap" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{value}</span>
+      <span className="text-[17px] min-[400px]:text-[19px] sm:text-[21px] leading-tight tabular-nums whitespace-nowrap" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{value}</span>
       <span className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>{sub}</span>
     </div>
   )
@@ -1230,7 +1230,7 @@ function BottomBar({ className = '', children }: { className?: string; children:
       className={`fixed bottom-0 left-0 right-0 z-20 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] ${className}`}
       style={{ background: 'rgb(var(--surface))', borderTop: '1px solid rgb(var(--border))', boxShadow: '0 -12px 30px rgba(0,0,0,0.18)' }}
     >
-      <div className="max-w-xl mx-auto flex items-center gap-4">{children}</div>
+      <div className="max-w-xl mx-auto flex items-center gap-3 sm:gap-4">{children}</div>
     </div>
   )
 }

@@ -115,7 +115,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
   return (
     <div className="flex flex-col gap-3">
       {/* Cabeçalho com botão de atualizar */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <p className="text-base font-bold italic text-fg">Preços e duração das quadras</p>
         <button
           onClick={load}
@@ -188,6 +188,8 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                         <span className="text-xs text-tone-red-fg bg-tone-red-bg px-2 py-0.5 rounded-full shrink-0">Inativa</span>
                       )}
                     </div>
+                    {/* No celular o resumo de preço/duração vai pra 2ª linha (à direita só cabe tipo + ações). */}
+                    <p className="text-xs text-fg-muted mt-0.5 sm:hidden">{formatCurrency(Number(court.pricePerSlot))} · {court.slotMinutes} min</p>
                   </>
                 )}
               </div>
@@ -195,7 +197,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
               {!isNameEditing && (
                 <div className="flex items-center gap-3 shrink-0">
                   <span className="text-xs text-fg-muted bg-surface-hover px-2 py-0.5 rounded-full">{court.type}</span>
-                  <span className="text-xs text-fg-muted">{formatCurrency(Number(court.pricePerSlot))} · {court.slotMinutes} min</span>
+                  <span className="text-xs text-fg-muted hidden sm:inline">{formatCurrency(Number(court.pricePerSlot))} · {court.slotMinutes} min</span>
                   <button
                     onClick={(e) => startNameEdit(court, e)}
                     className="p-1.5 rounded-lg border border-border text-fg-muted hover:text-link hover:border-primary-500/40 transition-colors"
@@ -215,7 +217,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
             {isExpanded && (
               <div className="border-t border-border px-5 py-4 flex flex-col gap-4">
                 <p className="text-sm font-medium text-fg-muted">Preço, duração e intervalo</p>
-                <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-4 items-end">
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-4 items-end">
                   <div>
                     <label className="text-xs font-medium text-fg-muted block mb-1">Valor por slot (R$)</label>
                     <div className="flex items-center gap-1">
@@ -226,7 +228,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                         step={0.01}
                         value={edit.pricePerSlot}
                         onChange={(e) => setPriceField(court.id, 'pricePerSlot', e.target.value)}
-                        className="w-full rounded-lg border border-border px-3 py-2 text-sm text-fg bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none"
+                        className="w-full min-w-0 rounded-lg border border-border px-3 py-2 text-sm text-fg bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none"
                       />
                     </div>
                   </div>
@@ -239,7 +241,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                         step={15}
                         value={edit.slotMinutes}
                         onChange={(e) => setPriceField(court.id, 'slotMinutes', e.target.value)}
-                        className="w-full rounded-lg border border-border px-3 py-2 text-sm text-fg bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none"
+                        className="w-full min-w-0 rounded-lg border border-border px-3 py-2 text-sm text-fg bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none"
                       />
                       <span className="text-xs text-fg-muted whitespace-nowrap">min</span>
                     </div>
@@ -254,7 +256,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                         value={edit.slotInterval}
                         onChange={(e) => setPriceField(court.id, 'slotInterval', e.target.value)}
                         placeholder="= duração"
-                        className="w-full rounded-lg border border-border px-3 py-2 text-sm text-fg bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none"
+                        className="w-full min-w-0 rounded-lg border border-border px-3 py-2 text-sm text-fg bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none"
                       />
                       <span className="text-xs text-fg-muted whitespace-nowrap">min</span>
                     </div>

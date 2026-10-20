@@ -318,7 +318,7 @@ function RevenueView() {
               <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
                 <h2 className="text-base font-bold italic text-fg">Receita Diária</h2>
                 {source === 'all' && (
-                  <div className="flex items-center gap-3 text-xs text-fg-muted">
+                  <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-primary-500" />Quadras</span>
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-chart-2" />Mensalistas</span>
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-chart-3" />Bar</span>

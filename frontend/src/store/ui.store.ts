@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { isLgViewport } from '../utils/breakpoints'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 
@@ -43,7 +44,8 @@ const initial = readSaved()
 const initialDark = applyTheme(initial)
 
 export const useUIStore = create<UIState>((set, get) => ({
-  sidebarOpen: true,
+  // No celular/tablet (< lg) a sidebar é um drawer sobreposto: começa fechada.
+  sidebarOpen: isLgViewport(),
   theme: initial,
   darkMode: initialDark,
 

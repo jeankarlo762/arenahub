@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { prisma } from '../config/database'
 import * as tenantService from './tenant.service'
-import { provisionSchema } from '../schemas/pipeline.schema'
-import { buildProvisionInput, provisionTenantCore, GeneratedUserPassword } from './pipeline-provisioning.service'
+import { provisionSchema } from '../schemas/provision.schema'
+import { buildProvisionInput, provisionTenantCore, GeneratedUserPassword } from './tenant-provisioning.service'
 
 export const crmProvisionBodySchema = z.object({
   customer: z.object({

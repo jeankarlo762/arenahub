@@ -67,7 +67,7 @@ export function HeroSection({ content, onCtaClick }: { content: LandingSectionsC
           )}
         </div>
         <h1
-          className="uppercase text-white text-balance mx-auto"
+          className="uppercase text-white text-balance mx-auto break-words max-w-full"
           style={{ fontSize: 'clamp(2.8rem, 5.1vw, 4.75rem)', maxWidth: '820px', lineHeight: 1.04 }}
         >
           {title}

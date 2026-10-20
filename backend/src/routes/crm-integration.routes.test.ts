@@ -8,7 +8,7 @@ const db = vi.hoisted(() => ({
   tenant: { findUnique: vi.fn() },
 }))
 vi.mock('../config/database', () => ({ prisma: db }))
-vi.mock('../services/pipeline-provisioning.service', async (orig) => ({ ...(await orig<typeof import('../services/pipeline-provisioning.service')>()), provisionTenantCore: core.provisionTenantCore }))
+vi.mock('../services/tenant-provisioning.service', async (orig) => ({ ...(await orig<typeof import('../services/tenant-provisioning.service')>()), provisionTenantCore: core.provisionTenantCore }))
 vi.mock('../services/tenant.service', () => tenants)
 
 import { env } from '../config/env'

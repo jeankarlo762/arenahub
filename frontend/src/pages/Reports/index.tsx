@@ -90,25 +90,25 @@ export default function ReportsPage() {
             {/* ─── Receita total ─── */}
             <section>
               <h2 className="text-base font-bold italic text-fg mb-3">Receita por Origem (período)</h2>
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 <Card>
                   <p className="text-xs text-fg-muted mb-1">Quadras (recebido)</p>
-                  <p className="text-2xl font-extrabold italic tracking-tight text-fg">{formatCurrency(courtsReceived)}</p>
+                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-tight break-words text-fg">{formatCurrency(courtsReceived)}</p>
                   <p className="text-xs text-fg-muted">{courtsSummary?.paymentCount ?? 0} pagamento(s)</p>
                 </Card>
                 <Card>
                   <p className="text-xs text-fg-muted mb-1">Bar</p>
-                  <p className="text-2xl font-extrabold italic tracking-tight text-link">{formatCurrency(barRevenue)}</p>
+                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-tight break-words text-link">{formatCurrency(barRevenue)}</p>
                   <p className="text-xs text-fg-muted">{barStats?.orderCount ?? 0} comandas</p>
                 </Card>
                 <Card>
                   <p className="text-xs text-fg-muted mb-1">Mensalistas (estimado)</p>
-                  <p className="text-2xl font-extrabold italic tracking-tight text-link">{formatCurrency(rentalsEstimated)}</p>
+                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-tight break-words text-link">{formatCurrency(rentalsEstimated)}</p>
                   <p className="text-xs text-fg-muted">{rentalReport?.activeCount ?? 0} mensalistas ativos</p>
                 </Card>
                 <Card className="border-primary-500/40 bg-primary-soft">
                   <p className="text-xs text-fg-muted mb-1">Total Geral (recebido)</p>
-                  <p className="text-2xl font-extrabold italic tracking-tight text-tone-green-fg">{formatCurrency(totalGeral)}</p>
+                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-tight break-words text-tone-green-fg">{formatCurrency(totalGeral)}</p>
                   <p className="text-xs text-fg-muted">Quadras + Bar + Mensalistas pagos no período</p>
                 </Card>
               </div>

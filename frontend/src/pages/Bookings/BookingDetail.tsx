@@ -71,7 +71,7 @@ function getBookingEndDateTime(booking: Booking): Date {
 export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }: BookingDetailProps) {
   const navigate = useNavigate()
   const { user } = useAuthStore()
-  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
+  const isAdmin = user?.role === 'ADMIN'
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [paymentFormOpen, setPaymentFormOpen] = useState(false)
   const [comandaFormOpen, setComandaFormOpen] = useState(false)
@@ -185,8 +185,8 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
         headerActions={headerActions}
       >
         <div className="flex flex-col gap-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
               <Badge label={BOOKING_STATUS_LABELS[booking.status]} status={booking.status} />
               {isRentalBooking && (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-2 py-0.5 rounded-full">
@@ -209,7 +209,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
                 </span>
               )}
             </div>
-            <span className="text-xs text-gray-400 dark:text-gray-500">#{booking.id.slice(-6).toUpperCase()}</span>
+            <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">#{booking.id.slice(-6).toUpperCase()}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">

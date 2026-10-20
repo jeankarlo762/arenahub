@@ -228,25 +228,27 @@ export default function BarPage() {
       <div className="flex flex-col gap-6">
         {/* Tabs */}
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex gap-1 border-b border-border">
+          <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
+          <div className="flex gap-1 border-b border-border w-max min-w-full">
             <button
               onClick={() => setTab('products')}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${tab === 'products' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'products' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
             >
               <Package size={15} /> Cardápio
             </button>
             <button
               onClick={() => setTab('stock')}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${tab === 'stock' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'stock' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
             >
               <Boxes size={15} /> Estoque
             </button>
             <button
               onClick={() => setTab('stats')}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${tab === 'stats' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'stats' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
             >
               <BarChart2 size={15} /> Relatório
             </button>
+          </div>
           </div>
 
           {tab === 'products' && (
@@ -416,11 +418,11 @@ export default function BarPage() {
             ) : (
               <>
                 {/* Summary cards */}
-                <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-                  <Card><p className="text-xs text-fg-muted mb-1">Faturamento</p><p className="text-xl sm:text-2xl font-extrabold italic text-fg">{formatCurrency(stats.revenue)}</p></Card>
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+                  <Card><p className="text-xs text-fg-muted mb-1">Faturamento</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic text-fg break-words">{formatCurrency(stats.revenue)}</p></Card>
                   <Card><p className="text-xs text-fg-muted mb-1">Comandas pagas</p><p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-fg">{stats.orderCount}</p></Card>
                   <Card><p className="text-xs text-fg-muted mb-1">Itens vendidos</p><p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-fg">{stats.itemCount}</p></Card>
-                  <Card><p className="text-xs text-fg-muted mb-1">Ticket médio</p><p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg">{formatCurrency(stats.avgTicket)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Ticket médio</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg break-words">{formatCurrency(stats.avgTicket)}</p></Card>
                 </div>
 
                 {/* Bar chart */}

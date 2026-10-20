@@ -11,17 +11,14 @@ import { clientRoutes } from './client.routes'
 import { rentalRoutes } from './rental.routes'
 import { playerRoutes } from './player.routes'
 import { unitRoutes } from './unit.routes'
-import { superAdminRoutes } from './superadmin.routes'
-import { pipelineRoutes } from './pipeline.routes'
-import { briefingRoutes } from './briefing.routes'
 import { publicRoutes } from './public.routes'
 import { auditRoutes } from './audit.routes'
 import { supportRoutes } from './support.routes'
 import { emailRoutes } from './email.routes'
-import { zapsignRoutes } from './zapsign.routes'
 import { marketingRoutes } from './marketing.routes'
 import { landingPageRoutes } from './landing-page.routes'
 import { crmIntegrationRoutes } from './crm-integration.routes'
+import { crmAdminRoutes } from './crm-admin.routes'
 
 export async function registerRoutes(app: FastifyInstance) {
   app.register(authRoutes, { prefix: '/api/auth' })
@@ -36,9 +33,6 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(rentalRoutes, { prefix: '/api' })
   app.register(playerRoutes, { prefix: '/api' })
   app.register(unitRoutes, { prefix: '/api' })
-  app.register(superAdminRoutes, { prefix: '/api/superadmin' })
-  app.register(pipelineRoutes, { prefix: '/api/superadmin/pipeline' })
-  app.register(briefingRoutes, { prefix: '/api/superadmin/briefing' })
   app.register(publicRoutes, { prefix: '/api/public' })
   app.register(auditRoutes, { prefix: '/api/audit' })
   app.register(supportRoutes, { prefix: '/api/support' })
@@ -55,9 +49,10 @@ export async function registerRoutes(app: FastifyInstance) {
   }
 
   app.register(emailRoutes, { prefix: '/api/email' })
-  app.register(zapsignRoutes, { prefix: '/api/zapsign' })
   app.register(marketingRoutes, { prefix: '/api/marketing' })
   app.register(landingPageRoutes, { prefix: '/api/landing-page' })
   // Integração server-to-server do CRM MK: autenticada só por x-api-key (sem JWT/tenant).
   app.register(crmIntegrationRoutes, { prefix: '/api/integrations/crm' })
+  // Administração das arenas pelo módulo ArenaHub do CRM (substitui o antigo painel Super Admin).
+  app.register(crmAdminRoutes, { prefix: '/api/integrations/crm/admin' })
 }

@@ -34,7 +34,7 @@ export async function userRoutes(app: FastifyInstance) {
     if (!req.user.tenantId) {
       reply.status(400).send({
         error: true,
-        message: 'Esta rota exige um usuário vinculado a uma arena; use /api/superadmin/tenants/:id/users',
+        message: 'Esta rota exige um usuário vinculado a uma arena',
         code: 'BAD_REQUEST',
       })
       return
@@ -61,7 +61,7 @@ export async function userRoutes(app: FastifyInstance) {
       where: { id: req.params.id },
       select: { tenantId: true, role: true },
     })
-    if (!target || target.role === 'SUPERADMIN' || target.tenantId !== req.user.tenantId) {
+    if (!target || target.tenantId !== req.user.tenantId) {
       reply.status(404).send({ error: true, message: 'Usuário não encontrado', code: 'NOT_FOUND' })
       return
     }

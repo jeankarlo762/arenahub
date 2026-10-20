@@ -191,3 +191,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 input[type="date"]::-webkit-datetime-edit-year-field,
 input[type="date"]::-webkit-datetime-edit-month-field,
 input[type="date"]::-webkit-datetime-edit-day-field { padding: 0 1px; }
+
+/* iOS Safari dá zoom automático ao focar campo com fonte < 16px. No celular
+   (< sm/640px) força 16px em todos os campos de uma vez, em vez de ajustar
+   campo a campo; !important pra vencer utilitários como text-sm/text-xs.
+   No desktop (>= 640px) nada muda. */
+@media (max-width: 639.98px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

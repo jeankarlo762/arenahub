@@ -303,9 +303,9 @@ export default function ComandasPage() {
               {/* ── Coluna 2: produtos ── */}
               <section className="bg-surface border border-border rounded-xl shadow-card flex flex-col lg:max-h-[calc(100vh-190px)]">
                 <div className="px-4 py-3 border-b border-border flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-bold italic text-fg">Produtos</h2>
-                    {!ticket && <span className="text-xs text-fg-muted">Selecione uma comanda para lançar itens</span>}
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-bold italic text-fg shrink-0">Produtos</h2>
+                    {!ticket && <span className="text-xs text-fg-muted text-right min-w-0">Selecione uma comanda para lançar itens</span>}
                   </div>
                   <div className="flex gap-1.5 flex-wrap">
                     {categories.map((c) => (
@@ -397,7 +397,7 @@ export default function ComandasPage() {
                                   <button
                                     onClick={() => decrementItem(it.id, it.productId, it.quantity)}
                                     disabled={busyKey === `i:${it.id}`}
-                                    className="w-7 h-7 rounded-lg border border-border text-fg-muted hover:bg-surface-hover flex items-center justify-center transition-colors disabled:opacity-50"
+                                    className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg border border-border text-fg-muted hover:bg-surface-hover flex items-center justify-center transition-colors disabled:opacity-50"
                                     aria-label="Diminuir"
                                   >
                                     {it.quantity <= 1 ? <Trash2 size={13} /> : <Minus size={13} />}
@@ -406,7 +406,7 @@ export default function ComandasPage() {
                                   <button
                                     onClick={() => addProduct(it.product)}
                                     disabled={busyKey === `p:${it.productId}` || busyKey === `i:${it.id}`}
-                                    className="w-7 h-7 rounded-lg border border-border text-fg-muted hover:bg-surface-hover flex items-center justify-center transition-colors disabled:opacity-50"
+                                    className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg border border-border text-fg-muted hover:bg-surface-hover flex items-center justify-center transition-colors disabled:opacity-50"
                                     aria-label="Aumentar"
                                   >
                                     <Plus size={13} />

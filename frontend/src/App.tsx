@@ -7,20 +7,6 @@ import { useAuthStore } from './store/auth.store'
 import * as authApi from './api/auth.api'
 
 import LoginPage from './pages/Login'
-import SuperAdminLoginPage from './pages/SuperAdmin/Login'
-import SuperAdminDashboard from './pages/SuperAdmin/Dashboard'
-import TenantsPage from './pages/SuperAdmin'
-import BriefingPage from './pages/SuperAdmin/Briefing'
-import SuperAdminClientesPage from './pages/SuperAdmin/Clientes'
-import TenantUsersPage from './pages/SuperAdmin/TenantUsers'
-import SegurancaPage from './pages/SuperAdmin/Seguranca'
-import SuperAdminAuditoria from './pages/SuperAdmin/Auditoria'
-import AlertasPage from './pages/SuperAdmin/Alertas'
-import SuperAdminEmailPage from './pages/SuperAdmin/Email'
-import IntegracoesZapSignPage from './pages/SuperAdmin/Integracoes/ZapSign'
-import IntegracoesWhatsAppCloudPage from './pages/SuperAdmin/Integracoes/WhatsAppCloud'
-import GoogleCalendarPage from './pages/SuperAdmin/Integracoes/GoogleCalendar'
-import IntegracoesConfiguracoesPage from './pages/SuperAdmin/Integracoes/Configuracoes'
 import DashboardPage from './pages/Dashboard'
 import CourtsPage from './pages/Courts'
 import BookingsPage from './pages/Bookings'
@@ -43,7 +29,6 @@ import AccountPage from './pages/Account'
 import LandingPageEditorPage from './pages/LandingPageEditor'
 import PublicLandingPage from './pages/PublicLanding'
 import PublicBookingPage from './pages/PublicBooking'
-import BriefingPublicPage from './pages/BriefingPublic'
 import ConfirmPresencePage from './pages/ConfirmPresence'
 import PrivacidadePage from './pages/Privacidade'
 import TermosPage from './pages/Termos'
@@ -65,10 +50,9 @@ function AuthLoading() {
 }
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, user, userLoaded } = useAuthStore()
+  const { isAuthenticated, userLoaded } = useAuthStore()
   if (!isAuthenticated) return <Navigate to="/login" replace />
   if (!userLoaded) return <AuthLoading />
-  if (user?.role === 'SUPERADMIN') return <Navigate to="/superadmin" replace />
   return <>{children}</>
 }
 
@@ -76,16 +60,7 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user, userLoaded } = useAuthStore()
   if (!isAuthenticated) return <Navigate to="/login" replace />
   if (!userLoaded) return <AuthLoading />
-  if (user?.role === 'SUPERADMIN') return <Navigate to="/superadmin" replace />
   if (user?.role !== 'ADMIN') return <Navigate to="/" replace />
-  return <>{children}</>
-}
-
-function RequireSuperAdmin({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, user, userLoaded } = useAuthStore()
-  if (!isAuthenticated) return <Navigate to="/superadmin/login" replace />
-  if (!userLoaded) return <AuthLoading />
-  if (user?.role !== 'SUPERADMIN') return <Navigate to="/" replace />
   return <>{children}</>
 }
 
@@ -102,6 +77,24 @@ function AppInit() {
         }
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken])
+
+  // Módulos liberados pelo super admin (e o resto do perfil) chegam em /auth/me, que só rodava ao abrir o app —
+  // quem já estava logado só via a mudança depois de recarregar. Reconsulta ao voltar para a aba e a cada minuto.
+  useEffect(() => {
+    if (!accessToken) return
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return
+      authApi.getMe().then((u) => useAuthStore.getState().setUser(u)).catch(() => { /* sem rede: mantém o que já tem */ })
+    }
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    const timer = window.setInterval(refresh, 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+      window.clearInterval(timer)
+    }
   }, [accessToken])
 
   return null
@@ -121,20 +114,6 @@ export default function App() {
       />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/superadmin/login" element={<SuperAdminLoginPage />} />
-        <Route path="/superadmin" element={<RequireSuperAdmin><SuperAdminDashboard /></RequireSuperAdmin>} />
-        <Route path="/superadmin/tenants" element={<RequireSuperAdmin><TenantsPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/briefing" element={<RequireSuperAdmin><BriefingPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/clientes" element={<RequireSuperAdmin><SuperAdminClientesPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/usuarios" element={<RequireSuperAdmin><TenantUsersPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/auditoria" element={<RequireSuperAdmin><SuperAdminAuditoria /></RequireSuperAdmin>} />
-        <Route path="/superadmin/seguranca" element={<RequireSuperAdmin><SegurancaPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/email" element={<RequireSuperAdmin><SuperAdminEmailPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/integracoes/zapsign" element={<RequireSuperAdmin><IntegracoesZapSignPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/integracoes/whatsapp-cloud" element={<RequireSuperAdmin><IntegracoesWhatsAppCloudPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/integracoes/google-calendar" element={<RequireSuperAdmin><GoogleCalendarPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/integracoes/configuracoes" element={<RequireSuperAdmin><IntegracoesConfiguracoesPage /></RequireSuperAdmin>} />
-        <Route path="/superadmin/alertas" element={<RequireSuperAdmin><AlertasPage /></RequireSuperAdmin>} />
         <Route path="/" element={<RequireAuth><DashboardPage /></RequireAuth>} />
         <Route path="/courts" element={<RequireAuth><CourtsPage /></RequireAuth>} />
         <Route path="/bookings" element={<RequireAuth><BookingsPage /></RequireAuth>} />
@@ -159,7 +138,6 @@ export default function App() {
         <Route path="/agendamento/:slug" element={<PublicBookingPage />} />
         <Route path="/booking/:slug" element={<RedirectToAgendamento />} />
         <Route path="/site/:slug" element={<PublicLandingPage />} />
-        <Route path="/briefing/:token" element={<BriefingPublicPage />} />
         <Route path="/confirmar/:id" element={<ConfirmPresencePage />} />
         <Route path="/privacidade" element={<PrivacidadePage />} />
         <Route path="/termos" element={<TermosPage />} />

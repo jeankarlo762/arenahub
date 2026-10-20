@@ -5,7 +5,7 @@ import { formatExpiryLabel } from '../../utils/format'
 
 // Mostra "acesso temporário — expira em Xh" pro usuário logado numa arena
 // com login temporário (trialExpiresAt). Some sozinho quando a arena não
-// tem prazo (permanente) ou pro SUPERADMIN (sem tenant). Recalcula a cada
+// tem prazo (permanente). Recalcula a cada
 // minuto só pro texto acompanhar o relógio — o bloqueio de acesso em si já
 // acontece no backend (tenant.active vira false) assim que expira de fato.
 export function TemporaryAccessBadge() {

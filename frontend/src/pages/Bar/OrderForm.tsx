@@ -98,7 +98,7 @@ export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBac
         onClose={onClose}
         title={isEdit ? 'Editar Comanda' : 'Nova Comanda'}
         footer={
-          <div className="flex items-center justify-between w-full">
+          <div className="flex flex-wrap items-center justify-between gap-2 w-full">
             <div>
               {onBack && (
                 <Button variant="ghost" onClick={onBack} type="button">
@@ -106,7 +106,7 @@ export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBac
                 </Button>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2 ml-auto">
               <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>Cancelar</Button>
               <Button onClick={handleSubmit(onSubmit)} loading={isSubmitting || checkingNumber}>
                 {isEdit ? 'Salvar' : 'Abrir Comanda'}

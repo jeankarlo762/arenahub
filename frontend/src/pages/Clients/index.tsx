@@ -11,6 +11,7 @@ import { Modal } from '../../components/ui/Modal'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { formatCurrency, formatPhone } from '../../utils/format'
+import { LG_MEDIA_QUERY } from '../../utils/breakpoints'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -43,7 +44,7 @@ function isRentalClient(c: Client, rentals: Rental[]): boolean {
 }
 
 function useIsDesktop(): boolean {
-  const query = '(min-width: 1024px)'
+  const query = LG_MEDIA_QUERY
   const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
   useEffect(() => {
     const mq = window.matchMedia(query)

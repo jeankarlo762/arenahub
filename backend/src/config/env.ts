@@ -30,8 +30,6 @@ const envSchema = z.object({
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_FROM_NUMBER: z.string().optional(),
-  // ZapSign (assinatura eletrônica de contratos) — optional até configurar.
-  ZAPSIGN_API_TOKEN: z.string().optional(),
   GOOGLE_PLACES_API_KEY: z.string().optional(),
   TAVILY_API_KEY: z.string().optional(),
   PLACES_MOCK: z.enum(['true','false']).default('false'),
@@ -121,7 +119,16 @@ const envSchema = z.object({
     (v) => (typeof v === 'string' && v.trim() !== '' ? v : undefined),
     z.string().min(32).optional(),
   ),
-  ZAPSIGN_BASE_URL: z.string().default('https://api.zapsign.com.br/api/v1'),
+  // ArenaHub -> CRM MK: tickets de suporte das arenas e leads do formulário do site.
+  // CRM_URL = endereço do backend do CRM (sem /api); CRM_INBOUND_API_KEY = SUPPORT_INBOUND_API_KEY do CRM.
+  // Sem as duas, nada é enviado (os tickets continuam gravados aqui e são reenviados quando configurar).
+  CRM_URL: z.preprocess((v) => (typeof v === 'string' && v.trim() !== '' ? v : undefined), z.string().url().optional()),
+  CRM_INBOUND_API_KEY: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() !== '' ? v : undefined),
+    z.string().min(32).optional(),
+  ),
+  // Painel do CRM (frontend): destino do navegador ao fim do OAuth do Gmail global.
+  CRM_FRONTEND_URL: z.preprocess((v) => (typeof v === 'string' && v.trim() !== '' ? v : undefined), z.string().url().optional()),
 })
 
 const parsed = envSchema.safeParse(process.env)

@@ -13,6 +13,14 @@ Este documento tem duas partes: **A) o plano** (decisões, fases, critérios de 
 
 Decisões D1–D10 adotadas conforme as recomendações da seção A2 (sua instrução: "faça o que você ver que faz mais sentido"). Nada foi commitado nem publicado.
 
+## 18/10/2026 — Super Admin vira o módulo "ArenaHub" do CRM (F10 concluída)
+Branches `feat/superadmin-para-crm` (ArenaHub) e `feat/modulo-arenahub` (CRM `crm-mk`, Fastify + React — não o Next.js descrito abaixo).
+- **ArenaHub:** saem o painel `/superadmin` (frontend), as rotas `/api/superadmin/*`, pipeline, briefing (inclusive o link público), contratos e ZapSign. O login de contas sem arena é recusado. Entra a API de administração `/api/integrations/crm/admin/*` (mesma chave `CRM_PROVISION_API_KEY`), com os mesmos caminhos e respostas do antigo `/api/superadmin`. O núcleo de provisionamento ficou em `tenant-provisioning.service.ts` e `provision.schema.ts`.
+- **Suporte:** os tickets continuam nascendo no ArenaHub e são espelhados no Suporte do CRM (`/api/public/support`); as respostas da equipe voltam por sincronização (`crm-support-sync.service.ts`, a cada 2 min e ao abrir a conversa).
+- **Site:** `POST /api/public/leads` repassa o lead para o funil do CRM (`/api/public/site-leads`).
+- **Variáveis novas no ArenaHub:** `CRM_URL`, `CRM_INBOUND_API_KEY` (= `SUPPORT_INBOUND_API_KEY` do CRM), `CRM_FRONTEND_URL` e `BACKEND_URL` (obrigatória para conectar o Gmail).
+- As tabelas do comercial (`PipelineLead`, `Briefing*`, `Contract`, `ZapSignConfig`) **continuam no banco**: nenhum dado foi apagado. Removê-las é um passo separado, depois de conferir que os imports para o CRM estão completos.
+
 ## 26/09/2026 — F0 e parte da F1 (no CRM, branch `master`, working tree)
 **Feito**
 - `prisma/schema.prisma`: campos novos em `Prospect` (`contactName`, `siteStatus`, `siteDestination`, `whatsappDigits`, `searchTabId`), `Campaign` (público por filtro e variações), `CampaignMessage.messageUsed`, `Implantation` (campos do kanban), `Company` (`legalName`, `address`), `ArenaHubClient` (`phone2`, `externalTenantId`), `Contract.implantationId`, `FormTemplate.kind`; modelos novos `ProspectSearchLog` e `ImplantationStageConfig`. Tudo **aditivo**: nenhum comportamento atual muda.

@@ -63,7 +63,7 @@ async function createSupportUser(tx: Db, tenantId: string, arenaName: string): P
  * Creates a new tenant + usuário de suporte padrão (sempre) + admin informado
  * (quando fornecido), ou — se um tenant inativo (soft-deleted) já ocupa esse
  * email — reativa com os dados recém-enviados. Compartilhada pelo fluxo
- * direto "novo tenant" do SuperAdmin, pela automação do briefing de cadastro
+ * direto "nova arena" do módulo ArenaHub do CRM, pela automação do briefing de cadastro
  * e pelo provisionamento do Pipeline, então todos ficam com as mesmas regras.
  */
 export async function createOrReactivateTenant(input: CreateOrReactivateTenantInput) {
@@ -170,36 +170,8 @@ export async function createOrReactivateTenant(input: CreateOrReactivateTenantIn
 }
 
 /**
- * Toda arena precisa ter um Cliente (PipelineLead) associado — normalmente já
- * existe, porque a arena nasce a partir de um lead que percorreu o funil.
- * O único caminho que cria uma arena sem lead é a criação direta pelo super
- * admin (`POST /superadmin/tenants`, fora do Pipe) — chamada só ali, logo
- * após criar o tenant, pra fechar essa exceção sem duplicar lead nos outros
- * dois fluxos (briefing de cadastro e provisionamento do Pipeline), que já
- * chegam aqui a partir de um lead existente.
- */
-export async function ensureLeadForTenant(
-  tenant: { id: string; name: string; email: string; phone: string | null },
-): Promise<void> {
-  const existing = await prisma.pipelineLead.findUnique({ where: { tenantId: tenant.id } })
-  if (existing) return
-  await prisma.pipelineLead.create({
-    data: {
-      arenaName: tenant.name,
-      contactName: tenant.name,
-      email: tenant.email,
-      phone: tenant.phone ?? '',
-      tenantId: tenant.id,
-      stage: 'ENTREGA_RECENTE',
-      stageChangedAt: new Date(),
-      validatedAt: new Date(),
-    },
-  })
-}
-
-/**
  * Removes a tenant and every record that belongs to it. Used only by the
- * SuperAdmin "excluir arena" action (deliberate, manual) — the temporary-
+ * "excluir arena" action of the CRM's ArenaHub module (deliberate, manual) — the temporary-
  * login expiry scheduler deactivates instead of deleting, see
  * `deactivateExpiredTenants`.
  */
@@ -332,10 +304,10 @@ export async function deactivateExpiredTenants(): Promise<number> {
 }
 
 /**
- * Cards informativos do drawer de Cliente no superadmin (quadras, agendamentos,
- * bar) — roda fora do contexto normal de tenant (superadmin não "está logado
+ * Cards informativos do detalhe da arena no CRM (quadras, agendamentos,
+ * bar) — roda fora do contexto normal de tenant (a integração não "está logada
  * como" a arena), por isso usa `tenantStore.run` pra popular o tenantId só
- * durante essas consultas, mesmo padrão já usado no provisionamento do Pipeline.
+ * durante essas consultas, mesmo padrão já usado no provisionamento.
  */
 export async function getTenantDashboardSummary(tenantId: string) {
   return tenantStore.run({ tenantId, unitId: null, user: null }, async () => {
@@ -360,7 +332,7 @@ export async function getTenantDashboardSummary(tenantId: string) {
   })
 }
 
-// Quadras do tenant, pro drawer de Cliente do super admin — permite excluir
+// Quadras do tenant, pro detalhe da arena no CRM — permite excluir
 // (soft delete, mesma regra do painel do tenant) quadras inativas direto
 // dali, inclusive até não sobrar nenhuma quadra cadastrada.
 export async function listTenantCourts(tenantId: string) {

@@ -33,35 +33,35 @@ export function Modal({ open, onClose, title, children, footer, headerActions, s
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div
         className="absolute inset-0 bg-overlay/50 backdrop-blur-sm"
         onClick={onClose}
       />
       <div
         className={cn(
-          'relative w-full bg-surface rounded-xl shadow-xl flex flex-col max-h-[90vh]',
+          'relative w-full bg-surface rounded-xl shadow-xl flex flex-col max-h-[90vh] max-h-[90dvh]',
           sizes[size],
         )}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
-          <h2 className="text-lg font-semibold text-fg">{title}</h2>
-          <div className="flex items-center gap-1">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-4 border-b border-border shrink-0">
+          <h2 className="text-lg font-semibold text-fg min-w-0 break-words">{title}</h2>
+          <div className="flex items-center gap-1 shrink-0">
             {headerActions}
             <button
               onClick={onClose}
               aria-label="Fechar"
-              className="rounded-lg p-1 text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
+              className="rounded-lg p-1 max-sm:p-2 max-sm:-my-1 max-sm:-mr-1 text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
             >
               <X size={20} />
             </button>
           </div>
         </div>
 
-        <div className="overflow-y-auto flex-1 px-6 py-4">{children}</div>
+        <div className="overflow-y-auto flex-1 min-h-0 px-4 sm:px-6 py-4">{children}</div>
 
         {footer && (
-          <div className="px-6 py-4 border-t border-border flex flex-wrap justify-end gap-3 shrink-0">
+          <div className="px-4 sm:px-6 py-4 border-t border-border flex flex-wrap justify-end gap-3 shrink-0">
             {footer}
           </div>
         )}

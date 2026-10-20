@@ -76,7 +76,7 @@ function delegateFor(model: string) {
 /**
  * Automatic tenant isolation. Every read/write on a tenant-owned model is
  * scoped to the current request's tenant (from AsyncLocalStorage). Requests
- * without a tenant context (login, superadmin, seed) pass through unscoped.
+ * without a tenant context (login, CRM integration, seed) pass through unscoped.
  *
  * Fail-closed: if a query forgets to filter, the tenant filter is injected
  * here, so cross-tenant data can never leak.
@@ -224,7 +224,7 @@ prisma.$use(async (params, next) => {
     }
 
     // Ações fora de um request tenant-scoped (agendadores em background,
-    // operações do super admin sobre dados de um tenant) não têm tenantId no
+    // operações da integração CRM sobre dados de um tenant) não têm tenantId no
     // contexto — recupera do registro afetado para a ação continuar visível
     // na trilha de auditoria daquele tenant em vez de gravar tenantId: null.
     let tenantId = getTenantId() ?? null

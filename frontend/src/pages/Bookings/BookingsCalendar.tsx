@@ -426,8 +426,8 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
 
           {/* Day headers */}
           <div className="flex border-b border-gray-100 dark:border-gray-800 sticky top-0 bg-white dark:bg-gray-900 z-20">
-            {/* Gutter */}
-            <div className="w-14 shrink-0 border-r border-gray-100 dark:border-gray-800" />
+            {/* Gutter (fixo à esquerda ao rolar a semana na horizontal no celular) */}
+            <div className="w-14 shrink-0 border-r border-gray-100 dark:border-gray-800 sticky left-0 z-10 bg-white dark:bg-gray-900" />
             {days.map((day, i) => {
               const isToday = toInputDate(day) === todayStr
               return (
@@ -452,7 +452,7 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
           <div className="flex" style={{ height: TOTAL_HEIGHT }}>
 
             {/* Hour labels gutter */}
-            <div className="w-14 shrink-0 border-r border-gray-100 dark:border-gray-800 relative">
+            <div className="w-14 shrink-0 border-r border-gray-100 dark:border-gray-800 sticky left-0 z-10 bg-white dark:bg-gray-900">
               {HOURS.map((hour) => (
                 <div
                   key={hour}

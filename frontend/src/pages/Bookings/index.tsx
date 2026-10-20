@@ -10,6 +10,7 @@ import { DatePicker } from '../../components/ui/DatePicker'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { Card } from '../../components/ui/Card'
+import { ScrollX } from '../../components/ui/ScrollX'
 import { BookingForm } from './BookingForm'
 import { AdHocBookingForm } from './AdHocBookingForm'
 import { BookingDetail } from './BookingDetail'
@@ -60,7 +61,7 @@ function exportHistoryCSV(bookings: Booking[]) {
 
 export default function BookingsPage() {
   const { user } = useAuthStore()
-  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN'
+  const isAdmin = user?.role === 'ADMIN'
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [adHocOpen, setAdHocOpen] = useState(false)
   const [bookings, setBookings] = useState<Booking[]>([])
@@ -301,7 +302,8 @@ export default function BookingsPage() {
       <div className="flex flex-col gap-6">
         {/* Tabs + Action */}
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700">
+          <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
+          <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700 w-max min-w-full">
             {([
               { mode: 'list' as ViewMode, icon: List, label: 'Lista' },
               { mode: 'calendar' as ViewMode, icon: CalendarDays, label: 'Calendário' },
@@ -311,7 +313,7 @@ export default function BookingsPage() {
               <button
                 key={mode}
                 onClick={() => setViewMode(mode)}
-                className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
                   viewMode === mode
                     ? 'border-orange-500 text-orange-600'
                     : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
@@ -321,7 +323,8 @@ export default function BookingsPage() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
             {isAdmin && (
               <Button variant="secondary" onClick={() => setAdHocOpen(true)}>
                 <Plus size={16} /> Agendamento avulso
@@ -469,7 +472,7 @@ export default function BookingsPage() {
                   </div>
                 )}
 
-                <div className="overflow-x-auto border-t border-border">
+                <ScrollX className="border-t border-border">
                   <div role="table" aria-label="Lista de agendamentos" className="min-w-[960px]">
                     <div role="row" className={`${LIST_GRID} h-10 bg-surface-hover border-b border-border text-[11px] font-semibold italic uppercase tracking-[.06em] text-fg-muted`}>
                       <span role="columnheader">Data e horário</span>
@@ -562,7 +565,7 @@ export default function BookingsPage() {
                       ))
                     )}
                   </div>
-                </div>
+                </ScrollX>
               </div>
             )}
           </>
@@ -625,7 +628,7 @@ export default function BookingsPage() {
             )}
 
             {!historyLoading && historyBookings.length > 0 && (
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <p className="text-xs text-gray-400 dark:text-gray-500">
                   {historyBookings.length} agendamento{historyBookings.length !== 1 ? 's' : ''} encontrado{historyBookings.length !== 1 ? 's' : ''}
                 </p>
@@ -707,9 +710,9 @@ export default function BookingsPage() {
                 )}
 
                 {/* Summary cards — período selecionado */}
-                <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                   <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Agendamentos no período</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.totalFiltered}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Valor total</p><p className="text-xl sm:text-2xl font-bold text-orange-600">{formatCurrency(reportStats.totalValue)}</p></Card>
+                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Valor total</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-bold text-orange-600 break-words">{formatCurrency(reportStats.totalValue)}</p></Card>
                   <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média por dia (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerDay.toFixed(1)}</p></Card>
                   <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média por semana (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerWeek.toFixed(1)}</p></Card>
                 </div>

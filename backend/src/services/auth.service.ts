@@ -47,8 +47,12 @@ export async function login(input: LoginInput) {
   if (!user.active) {
     throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
   }
+  // Só contas de arena entram aqui; a administração das arenas fica no CRM MK.
+  if (!user.tenantId) {
+    throw Object.assign(new Error('O painel Super Admin agora fica no CRM MK (módulo ArenaHub). Esta conta não tem arena vinculada.'), { statusCode: 403 })
+  }
   // Block access when the user's arena (tenant) is deactivated.
-  if (user.role !== 'SUPERADMIN' && user.tenant && !user.tenant.active) {
+  if (user.tenant && !user.tenant.active) {
     throw Object.assign(
       new Error('Arena desativada. Acesso bloqueado — contate o suporte.'),
       { statusCode: 403 },
@@ -68,9 +72,9 @@ export async function login(input: LoginInput) {
   }
 }
 
-// Suporte: entra em qualquer conta usando a master key definida pelo super
-// admin, em vez da senha do próprio usuário. Nunca funciona para alcançar
-// uma conta SUPERADMIN, ignora o status active/tenant.active (acesso de
+// Suporte: entra em qualquer conta de arena usando a master key definida no
+// módulo ArenaHub do CRM, em vez da senha do próprio usuário. Nunca funciona
+// para contas sem arena, ignora o status active/tenant.active (acesso de
 // suporte deve sempre funcionar) e sempre deixa rastro em AuditLog.
 export async function loginWithMasterKey(email: string, masterKey: string) {
   const user = await prisma.user.findUnique({
@@ -78,9 +82,9 @@ export async function loginWithMasterKey(email: string, masterKey: string) {
     include: { tenant: { select: { active: true } } },
   })
 
-  if (!user || user.role === 'SUPERADMIN') {
-    // Compara contra o hash dummy mesmo quando o usuário não existe (ou é
-    // SUPERADMIN) para não vazar essa informação por timing.
+  if (!user || !user.tenantId) {
+    // Compara contra o hash dummy mesmo quando o usuário não existe (ou não
+    // tem arena) para não vazar essa informação por timing.
     await comparePassword(masterKey, DUMMY_PASSWORD_HASH)
     throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
   }
@@ -143,7 +147,10 @@ export async function refresh(token: string) {
   if (!user || !user.active) {
     throw Object.assign(new Error('Usuário inativo'), { statusCode: 401 })
   }
-  if (user.role !== 'SUPERADMIN' && user.tenant && !user.tenant.active) {
+  if (!user.tenantId) {
+    throw Object.assign(new Error('Usuário sem arena vinculada'), { statusCode: 403 })
+  }
+  if (user.tenant && !user.tenant.active) {
     throw Object.assign(new Error('Arena desativada. Acesso bloqueado — contate o suporte.'), { statusCode: 403 })
   }
 

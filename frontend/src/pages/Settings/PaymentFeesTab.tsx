@@ -68,7 +68,7 @@ export function PaymentFeesTab() {
   return (
     <div className="flex flex-col gap-4 max-w-lg">
       {hasDirty && (
-        <div className="flex items-center justify-between gap-3 px-3 py-2 bg-tone-amber-bg border border-tone-amber-fg/30 rounded-xl text-sm text-tone-amber-fg">
+        <div className="flex items-center justify-between flex-wrap gap-3 px-3 py-2 bg-tone-amber-bg border border-tone-amber-fg/30 rounded-xl text-sm text-tone-amber-fg">
           <div className="flex items-center gap-2">
             <AlertTriangle size={15} className="shrink-0" />
             Você tem alterações não salvas.
