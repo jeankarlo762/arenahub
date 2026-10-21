@@ -8,7 +8,8 @@ import { formatCurrency } from '../../utils/format'
 import type { Rental, RentalPayment } from '../../types/rental'
 import * as rentalsApi from '../../api/rentals.api'
 import { errMsg } from '../../utils/apiError'
-import { WEEKDAY_LABELS, METHOD_LABELS } from '../../constants/shared'
+import { METHOD_LABELS } from '../../constants/shared'
+import { scheduleGroups } from '../../utils/rentalSchedule'
 
 interface RentalDetailModalProps {
   open: boolean
@@ -108,7 +109,11 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
             <div className="min-w-0">
               <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-wide">Quadra</p>
               <p className="text-sm font-semibold text-fg">{rental.court?.name ?? '—'}</p>
-              <p className="text-xs text-fg-muted">{rental.weekdays.map(d => WEEKDAY_LABELS[d]).join(', ')}</p>
+              {scheduleGroups(rental.weekdays, rental.slots).map((g, i) => (
+                <p key={i} className="text-xs text-fg-muted">
+                  <span className="font-semibold">{g.days}:</span> {g.slots.map((s) => `${s.startTime}–${s.endTime}`).join(', ')}
+                </p>
+              ))}
             </div>
           </div>
           <div className="flex items-center gap-3 bg-surface-hover rounded-xl px-4 py-3">

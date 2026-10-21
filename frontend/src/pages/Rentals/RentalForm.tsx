@@ -16,6 +16,7 @@ import type { Court } from '../../types/court'
 import * as rentalsApi from '../../api/rentals.api'
 import { errMsg } from '../../utils/apiError'
 import { WEEKDAY_LABELS } from '../../constants/shared'
+import { slotsForWeekday } from '../../utils/rentalSchedule'
 
 const PLAN_OPTIONS = [
   { value: '', label: 'Selecione um plano' },
@@ -65,6 +66,8 @@ const schema = z.object({
     startTime: z.string().min(1, 'Horário de início obrigatório'),
     endTime: z.string().min(1, 'Horário de término obrigatório'),
     price: z.coerce.number().min(0).default(0),
+    // Dias em que este horário vale; ausente = todos os dias marcados.
+    weekdays: z.array(z.number()).optional(),
   }).refine((s) => !s.startTime || !s.endTime || s.endTime > s.startTime, {
     message: 'Horário de término deve ser depois do início',
     path: ['endTime'],
@@ -78,6 +81,22 @@ const schema = z.object({
   const isDaily = data.plan === 'DAILY'
   if (!isDaily && data.weekdays.length === 0) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Selecione ao menos um dia da semana', path: ['weekdays'] })
+  }
+  if (!isDaily && data.weekdays.length > 0) {
+    // Grade por dia: todo horário cai em algum dia marcado, e todo dia marcado tem horário.
+    data.slots.forEach((slot, i) => {
+      if (slot.weekdays && !slot.weekdays.some((d) => data.weekdays.includes(d))) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Marque ao menos um dia para este horário', path: ['slots', i, 'startTime'] })
+      }
+    })
+    const emptyDays = data.weekdays.filter((wd) => slotsForWeekday(data.weekdays, data.slots, wd).length === 0)
+    if (emptyDays.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Sem horário em: ${emptyDays.map((d) => WEEKDAY_LABELS[d]).join(', ')}`,
+        path: ['weekdays'],
+      })
+    }
   }
   if (isDaily && !data.endDate) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Informe a data de término para mensalista diário', path: ['endDate'] })
@@ -115,6 +134,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
   const { fields, append, remove } = useFieldArray({ control, name: 'slots' })
 
   const plan = watch('plan')
+  const watchedSlots = watch('slots')
   const startDate = watch('startDate')
 
   const isDaily = plan === 'DAILY'
@@ -181,6 +201,13 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
     }
   }, [isDaily, setValue])
 
+  // Liga/desliga um dia só para um horário (grade diferente por dia).
+  function toggleSlotWeekday(i: number, d: number) {
+    const current = watchedSlots?.[i]?.weekdays ?? selectedWeekdays
+    const updated = current.includes(d) ? current.filter((x) => x !== d) : [...current, d].sort((a, b) => a - b)
+    setValue(`slots.${i}.weekdays`, updated, { shouldValidate: true })
+  }
+
   function toggleWeekday(d: number) {
     if (!availableDays.has(d)) return
     const updated = selectedWeekdays.includes(d)
@@ -202,7 +229,11 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
       clientName: data.clientName,
       clientPhone: data.clientPhone || undefined,
       weekdays,
-      slots: data.slots,
+      // Horário que vale em todos os dias marcados vai sem `weekdays` (formato simples).
+      slots: data.slots.map(({ weekdays: own, ...slot }) => {
+        const days = isDaily || !own ? [] : own.filter((d) => weekdays.includes(d))
+        return days.length > 0 && days.length < weekdays.length ? { ...slot, weekdays: days } : slot
+      }),
       startDate: data.startDate,
       endDate,
       plan: effectivePlan,
@@ -436,6 +467,28 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                     <Trash2 size={14} />
                   </button>
                 </div>
+                {showWeekdays && selectedWeekdays.length > 1 && (
+                  <div className="flex items-center gap-1 flex-wrap pl-1">
+                    <span className="text-[11px] text-fg-muted mr-1">Dias:</span>
+                    {selectedWeekdays.map((d) => {
+                      const on = slotsForWeekday(selectedWeekdays, [watchedSlots?.[i] ?? {}], d).length > 0
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => toggleSlotWeekday(i, d)}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${
+                            on
+                              ? 'bg-orange-500 text-white border-orange-500'
+                              : 'bg-surface text-fg-muted border-border hover:border-orange-300'
+                          }`}
+                        >
+                          {WEEKDAY_LABELS[d]}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
                 {(errors.slots?.[i]?.startTime?.message || errors.slots?.[i]?.endTime?.message) && (
                   <p className="text-xs text-tone-red-fg pl-1">
                     {errors.slots?.[i]?.endTime?.message ?? errors.slots?.[i]?.startTime?.message}
@@ -444,6 +497,11 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
               </div>
             ))}
           </div>
+          {showWeekdays && selectedWeekdays.length > 1 && (
+            <p className="text-xs text-fg-muted mt-1">
+              Cada horário vale em todos os dias marcados. Desmarque os dias em que ele não acontece (ex.: 4 horários na segunda, 1 na sexta).
+            </p>
+          )}
           {errors.slots?.root?.message && (
             <p className="text-xs text-tone-red-fg mt-1">{errors.slots.root.message}</p>
           )}

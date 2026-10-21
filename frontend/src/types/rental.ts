@@ -2,6 +2,8 @@ export interface RentalSlot {
   startTime: string
   endTime: string
   price: number
+  // Dias da semana em que este horário vale; ausente = todos os dias do mensalista.
+  weekdays?: number[]
 }
 
 export type RentalPlan = '1M' | '3M' | '6M' | '12M' | 'CUSTOM'

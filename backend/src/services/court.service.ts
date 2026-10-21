@@ -1,6 +1,7 @@
 import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
 import { generateSlots, timeToMinutes } from '../utils/date'
+import { slotsForWeekday } from '../utils/rental-schedule'
 import { getDayHours } from './business-hours.service'
 import { resolveSlotPricing, TimePeriodDTO } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
@@ -282,8 +283,8 @@ export async function getCourtAvailability(courtId: string, date: string, option
       // Check if a rental covers this slot
       const rentedBy = todayRentals.find((r) => {
         try {
-          const rSlots: { startTime: string; endTime: string }[] = JSON.parse(r.slots)
-          return rSlots.some(
+          const rSlots: { startTime: string; endTime: string; weekdays?: number[] }[] = JSON.parse(r.slots)
+          return slotsForWeekday(JSON.parse(r.weekdays), rSlots, dayOfWeek2).some(
             (rs) =>
               !releasedRentalSlots.has(`${r.id}|${rs.startTime}`) &&
               slotStartMin < timeToMinutes(rs.endTime) && slotEndMin > timeToMinutes(rs.startTime),

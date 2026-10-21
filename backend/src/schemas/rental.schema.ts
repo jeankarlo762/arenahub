@@ -5,6 +5,9 @@ export const rentalSlotSchema = z.object({
   startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
   endTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
   price: z.number().min(0, 'Valor deve ser >= 0').default(0),
+  // Dias da semana em que este horário vale (ver utils/rental-schedule.ts).
+  // Ausente = todos os dias do mensalista.
+  weekdays: z.array(z.number().int().min(0).max(6)).optional(),
 }).refine((d) => d.startTime < d.endTime, {
   message: 'Horário de início deve ser anterior ao término',
   path: ['endTime'],
