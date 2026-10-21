@@ -30,6 +30,8 @@ export const createRentalSchema = z.object({
   paymentDay: z.number().int().min(1).max(31).optional().nullable(),
   paymentFrequency: z.enum(['DAILY', 'MONTHLY']).optional().default('MONTHLY'),
   notes: z.string().optional(),
+  // Mensalista pode ocupar horários fechados ao público (ex.: 12:00 no intervalo).
+  allowAnyTime: z.boolean().optional(),
 })
 
 export const updateRentalSchema = createRentalSchema.partial().extend({

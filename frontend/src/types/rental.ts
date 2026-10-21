@@ -37,6 +37,8 @@ export interface Rental {
   paymentFrequency?: RentalPaymentFrequency | null
   notes?: string
   active: boolean
+  // Pode ocupar qualquer horário do dia, mesmo fechado ao público.
+  allowAnyTime?: boolean
   createdAt: string
   updatedAt: string
 }

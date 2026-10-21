@@ -77,6 +77,7 @@ const schema = z.object({
   paymentMethod: z.string().optional(),
   paymentDay: z.string().optional(),
   notes: z.string().optional(),
+  allowAnyTime: z.boolean().optional(),
 }).superRefine((data, ctx) => {
   const isDaily = data.plan === 'DAILY'
   if (!isDaily && data.weekdays.length === 0) {
@@ -171,6 +172,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
         paymentMethod: rental.paymentMethod ?? '',
         paymentDay: rental.paymentDay != null ? String(rental.paymentDay) : '',
         notes: rental.notes ?? '',
+        allowAnyTime: rental.allowAnyTime ?? false,
       })
     } else {
       setSelectedWeekdays([])
@@ -180,7 +182,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
         plan: '', weekdays: [],
         slots: [{ startTime: '', endTime: '', price: 0 }],
         startDate: '', endDate: '',
-        paymentMethod: '', paymentDay: '', notes: '',
+        paymentMethod: '', paymentDay: '', notes: '', allowAnyTime: false,
       })
     }
   }, [open, rental, reset])
@@ -241,6 +243,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
       paymentFrequency,
       paymentDay: !isDaily ? paymentDayNum : null,
       notes: data.notes,
+      allowAnyTime: !!data.allowAnyTime,
     }
 
     try {
@@ -505,6 +508,15 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
           {errors.slots?.root?.message && (
             <p className="text-xs text-tone-red-fg mt-1">{errors.slots.root.message}</p>
           )}
+          <label className="flex items-start gap-2 mt-3 cursor-pointer">
+            <input type="checkbox" {...register('allowAnyTime')} className="mt-0.5 accent-orange-500" />
+            <span className="text-sm text-fg">
+              Liberar qualquer horário do dia
+              <span className="block text-xs text-fg-muted">
+                O mensalista pode ficar em horários fechados ao público (ex.: 12:00), sem a checagem do horário de funcionamento da quadra.
+              </span>
+            </span>
+          </label>
         </div>
 
         {/* Período — varia conforme plano */}

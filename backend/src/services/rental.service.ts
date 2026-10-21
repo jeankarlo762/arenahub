@@ -336,7 +336,7 @@ export async function createRental(input: CreateRentalInput) {
   }
   if (input.courtId) {
     await assertNoRentalConflict(input.courtId, input.weekdays, input.slots)
-    await assertRentalFitsCalendar(input.courtId, input.weekdays, input.slots)
+    if (!input.allowAnyTime) await assertRentalFitsCalendar(input.courtId, input.weekdays, input.slots)
     await assertNoBookingConflict(
       input.courtId, input.weekdays, input.slots,
       new Date(input.startDate + 'T00:00:00'),
@@ -360,6 +360,7 @@ export async function createRental(input: CreateRentalInput) {
         paymentDay: input.paymentDay ?? null,
         paymentFrequency: input.paymentFrequency ?? 'MONTHLY',
         notes: input.notes,
+        allowAnyTime: input.allowAnyTime ?? false,
       },
       include: {
         court: { select: { id: true, name: true } },
@@ -398,11 +399,12 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
   }
 
   const targetCourtId = input.courtId !== undefined ? input.courtId : existing.courtId
-  if (targetCourtId && (input.courtId !== undefined || input.weekdays || input.slots)) {
+  const allowAnyTime = input.allowAnyTime ?? existing.allowAnyTime
+  if (targetCourtId && (input.courtId !== undefined || input.weekdays || input.slots || input.allowAnyTime === false)) {
     const weekdays = input.weekdays ?? JSON.parse(existing.weekdays)
     const slots = input.slots ?? JSON.parse(existing.slots)
     await assertNoRentalConflict(targetCourtId, weekdays, slots, id)
-    await assertRentalFitsCalendar(targetCourtId, weekdays, slots)
+    if (!allowAnyTime) await assertRentalFitsCalendar(targetCourtId, weekdays, slots)
   }
 
   // Mudou onde/quando o mensalista ocupa o calendário: reconfere contra os agendamentos já marcados.
@@ -437,6 +439,7 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
       ...(input.paymentFrequency !== undefined && { paymentFrequency: input.paymentFrequency ?? null }),
       ...(input.notes !== undefined && { notes: input.notes }),
       ...(input.active !== undefined && { active: input.active }),
+      ...(input.allowAnyTime !== undefined && { allowAnyTime: input.allowAnyTime }),
     },
     include: {
       court: { select: { id: true, name: true } },
