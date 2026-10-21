@@ -21,15 +21,11 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { WEEKDAY_LABELS } from '../../constants/shared'
 import { errMsg } from '../../utils/apiError'
 import { formatDate } from '../../utils/date'
+import { weeklyRevenue, scheduleGroups } from '../../utils/rentalSchedule'
 
-// Sum of all slot prices for a single occurrence
-function rentalSlotRevenue(r: Rental): number {
-  return r.slots.reduce((s, sl) => s + (Number(sl.price) || 0), 0)
-}
-
-// Approx monthly value (slot revenue × weekday count × ~4.33 weeks)
+// Approx monthly value (valor de uma semana — cada dia com seus horários — × ~4.33 semanas)
 function rentalMonthlyValue(r: Rental): number {
-  return rentalSlotRevenue(r) * r.weekdays.length * 4.33
+  return weeklyRevenue(r.weekdays, r.slots) * 4.33
 }
 
 // Days until expiration; null when indefinite
@@ -348,12 +344,12 @@ export default function RentalsPage() {
                           <div className="flex items-center gap-1 text-xs text-fg-muted mt-0.5">
                             <MapPin size={11} className="shrink-0" />
                             <span className="truncate">{r.court?.name ?? 'Sem quadra definida'}</span>
-                            <span>·</span>
-                            <span className="truncate">{r.weekdays.map(d => WEEKDAY_LABELS[d]).join(', ')}</span>
                           </div>
                           <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                            {r.slots.map((s, i) => (
-                              <span key={i} className="text-xs text-fg-muted">{s.startTime}–{s.endTime}</span>
+                            {scheduleGroups(r.weekdays, r.slots).map((g, i) => (
+                              <span key={i} className="text-xs text-fg-muted">
+                                <span className="font-semibold">{g.days}:</span> {g.slots.map((s) => `${s.startTime}–${s.endTime}`).join(', ')}
+                              </span>
                             ))}
                             <span className={`px-2 py-0.5 text-[11px] font-semibold italic rounded-full ${toneClass}`}>{exp.text}</span>
                           </div>

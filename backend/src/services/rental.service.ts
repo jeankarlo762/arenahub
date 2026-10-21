@@ -2,6 +2,7 @@ import { prisma, Db } from '../config/database'
 import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
+import { slotsForWeekday, dayRevenue, normalizeRentalSlots } from '../utils/rental-schedule'
 import { syncRentalBookings, removeFutureRentalBookings } from './rental-booking.service'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 
@@ -66,7 +67,7 @@ function countWeekdayOccurrences(weekday: number, start: Date, end: Date): numbe
 
 export interface RentalPaymentInput {
   weekdays: number[]
-  slots: { price: number }[]
+  slots: { price: number; weekdays?: number[] }[]
   startDate: string
   endDate?: string
   paymentDay?: number | null
@@ -86,7 +87,6 @@ export interface PlannedRentalPayment {
 export function computeRentalPayments(input: RentalPaymentInput): PlannedRentalPayment[] {
   if (input.weekdays.length === 0) return []
 
-  const slotRevenue = input.slots.reduce((s, sl) => s + (sl.price || 0), 0)
   const startDate = new Date(input.startDate + 'T00:00:00')
   const endDate = input.endDate
     ? new Date(input.endDate + 'T00:00:00')
@@ -102,8 +102,8 @@ export function computeRentalPayments(input: RentalPaymentInput): PlannedRentalP
   if (frequency === 'DAILY') {
     const cur = new Date(startDate)
     while (cur <= endDate) {
-      if (input.weekdays.includes(cur.getDay())) {
-        payments.push({ dueDate: new Date(cur), amount: slotRevenue, periodStart: new Date(cur), periodEnd: new Date(cur) })
+      if (slotsForWeekday(input.weekdays, input.slots, cur.getDay()).length > 0) {
+        payments.push({ dueDate: new Date(cur), amount: dayRevenue(input.weekdays, input.slots, cur.getDay()), periodStart: new Date(cur), periodEnd: new Date(cur) })
       }
       cur.setDate(cur.getDate() + 1)
     }
@@ -117,7 +117,7 @@ export function computeRentalPayments(input: RentalPaymentInput): PlannedRentalP
 
       let monthAmount = 0
       for (const wd of input.weekdays) {
-        monthAmount += countWeekdayOccurrences(wd, effectiveStart, effectiveEnd) * slotRevenue
+        monthAmount += countWeekdayOccurrences(wd, effectiveStart, effectiveEnd) * dayRevenue(input.weekdays, input.slots, wd)
       }
 
       const dueDay = input.paymentDay ?? 1
@@ -183,15 +183,14 @@ export async function hasBlockingRentalConflict(
 
   return rentals.some((r) => {
     let wds: number[] = []
-    let rSlots: { startTime: string; endTime: string }[] = []
+    let rSlots: { startTime: string; endTime: string; weekdays?: number[] }[] = []
     try {
       wds = JSON.parse(r.weekdays)
       rSlots = JSON.parse(r.slots)
     } catch {
       return false
     }
-    if (!wds.includes(dayOfWeek)) return false
-    return rSlots.some(
+    return slotsForWeekday(wds, rSlots, dayOfWeek).some(
       (rs) => !releasedKeys.has(`${r.id}|${rs.startTime}`) && timesOverlap(startTime, endTime, rs.startTime, rs.endTime),
     )
   })
@@ -200,7 +199,7 @@ export async function hasBlockingRentalConflict(
 async function assertNoRentalConflict(
   courtId: string,
   weekdays: number[],
-  slots: { startTime: string; endTime: string }[],
+  slots: { startTime: string; endTime: string; weekdays?: number[] }[],
   excludeRentalId?: string,
 ) {
   const others = await prisma.rental.findMany({
@@ -214,17 +213,18 @@ async function assertNoRentalConflict(
 
   for (const other of others) {
     let otherWeekdays: number[] = []
-    let otherSlots: { startTime: string; endTime: string }[] = []
+    let otherSlots: { startTime: string; endTime: string; weekdays?: number[] }[] = []
     try {
       otherWeekdays = JSON.parse(other.weekdays)
       otherSlots = JSON.parse(other.slots)
     } catch {
       continue
     }
-    const sharedWeekday = weekdays.some((wd) => otherWeekdays.includes(wd))
-    if (!sharedWeekday) continue
-    const overlap = slots.some((s) =>
-      otherSlots.some((os) => timesOverlap(s.startTime, s.endTime, os.startTime, os.endTime)),
+    // Só conflita se, no MESMO dia da semana, um horário de cada um se sobrepõe.
+    const overlap = [...new Set(weekdays)].some((wd) =>
+      slotsForWeekday(weekdays, slots, wd).some((s) =>
+        slotsForWeekday(otherWeekdays, otherSlots, wd).some((os) => timesOverlap(s.startTime, s.endTime, os.startTime, os.endTime)),
+      ),
     )
     if (overlap) {
       throw Object.assign(
@@ -248,7 +248,7 @@ function badRequest(message: string) {
 async function assertRentalFitsCalendar(
   courtId: string,
   weekdays: number[],
-  slots: { startTime: string; endTime: string }[],
+  slots: { startTime: string; endTime: string; weekdays?: number[] }[],
 ) {
   const court = await prisma.court.findFirst({ where: { id: courtId, deletedAt: null } })
   if (!court) return
@@ -262,7 +262,7 @@ async function assertRentalFitsCalendar(
     }
     const open = timeToMinutes(hours.openTime)
     const close = closingTimeToMinutes(hours.closeTime)
-    for (const s of slots) {
+    for (const s of slotsForWeekday(weekdays, slots, wd)) {
       if (timeToMinutes(s.startTime) < open || closingTimeToMinutes(s.endTime) > close) {
         throw badRequest(
           `O horário ${s.startTime}–${s.endTime} fica fora do funcionamento da quadra \"${court.name}\" (${WEEKDAY_NAMES[wd]}: ${hours.openTime}–${hours.closeTime})`,
@@ -278,7 +278,7 @@ async function assertRentalFitsCalendar(
 async function assertNoBookingConflict(
   courtId: string,
   weekdays: number[],
-  slots: { startTime: string; endTime: string }[],
+  slots: { startTime: string; endTime: string; weekdays?: number[] }[],
   startDate: Date,
   endDate: Date | null,
   excludeRentalId?: string,
@@ -300,8 +300,7 @@ async function assertNoBookingConflict(
   const conflicts = bookings.filter(
     (b) =>
       (!excludeRentalId || b.rentalId !== excludeRentalId) &&
-      weekdays.includes(b.date.getDay()) &&
-      slots.some((s) => timesOverlap(s.startTime, s.endTime, b.startTime, b.endTime)),
+      slotsForWeekday(weekdays, slots, b.date.getDay()).some((s) => timesOverlap(s.startTime, s.endTime, b.startTime, b.endTime)),
   )
   if (conflicts.length === 0) return
 
@@ -315,7 +314,18 @@ async function assertNoBookingConflict(
   )
 }
 
+// Cada horário com dias próprios precisa cair em algum dia do mensalista, e
+// cada dia do mensalista precisa ter ao menos um horário.
+function assertScheduleConsistent(weekdays: number[], slots: { startTime: string; weekdays?: number[] }[]) {
+  const orphan = slots.find((s) => s.weekdays && s.weekdays.length > 0 && !s.weekdays.some((d) => weekdays.includes(d)))
+  if (orphan) throw badRequest(`O horário ${orphan.startTime} não está em nenhum dos dias do mensalista`)
+  const emptyDay = [...new Set(weekdays)].find((wd) => slotsForWeekday(weekdays, slots, wd).length === 0)
+  if (emptyDay !== undefined) throw badRequest(`Nenhum horário marcado para ${WEEKDAY_NAMES[emptyDay]}`)
+}
+
 export async function createRental(input: CreateRentalInput) {
+  assertScheduleConsistent(input.weekdays, input.slots)
+  input = { ...input, slots: normalizeRentalSlots(input.weekdays, input.slots) }
   if (input.courtId) {
     const court = await prisma.court.findFirst({ where: { id: input.courtId, deletedAt: null } })
     if (!court) throw Object.assign(new Error('Quadra não encontrada'), { statusCode: 404 })
@@ -326,7 +336,7 @@ export async function createRental(input: CreateRentalInput) {
   }
   if (input.courtId) {
     await assertNoRentalConflict(input.courtId, input.weekdays, input.slots)
-    await assertRentalFitsCalendar(input.courtId, input.weekdays, input.slots)
+    if (!input.allowAnyTime) await assertRentalFitsCalendar(input.courtId, input.weekdays, input.slots)
     await assertNoBookingConflict(
       input.courtId, input.weekdays, input.slots,
       new Date(input.startDate + 'T00:00:00'),
@@ -350,6 +360,7 @@ export async function createRental(input: CreateRentalInput) {
         paymentDay: input.paymentDay ?? null,
         paymentFrequency: input.paymentFrequency ?? 'MONTHLY',
         notes: input.notes,
+        allowAnyTime: input.allowAnyTime ?? false,
       },
       include: {
         court: { select: { id: true, name: true } },
@@ -379,12 +390,21 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
     if (!client) throw Object.assign(new Error('Cliente não encontrado'), { statusCode: 404 })
   }
 
+  // Mudou dias ou horários: os dias de cada horário são reconferidos contra os dias do mensalista.
+  if (input.weekdays || input.slots) {
+    const weekdays: number[] = input.weekdays ?? JSON.parse(existing.weekdays)
+    const slots = input.slots ?? JSON.parse(existing.slots)
+    assertScheduleConsistent(weekdays, slots)
+    input = { ...input, slots: normalizeRentalSlots(weekdays, slots) }
+  }
+
   const targetCourtId = input.courtId !== undefined ? input.courtId : existing.courtId
-  if (targetCourtId && (input.courtId !== undefined || input.weekdays || input.slots)) {
+  const allowAnyTime = input.allowAnyTime ?? existing.allowAnyTime
+  if (targetCourtId && (input.courtId !== undefined || input.weekdays || input.slots || input.allowAnyTime === false)) {
     const weekdays = input.weekdays ?? JSON.parse(existing.weekdays)
     const slots = input.slots ?? JSON.parse(existing.slots)
     await assertNoRentalConflict(targetCourtId, weekdays, slots, id)
-    await assertRentalFitsCalendar(targetCourtId, weekdays, slots)
+    if (!allowAnyTime) await assertRentalFitsCalendar(targetCourtId, weekdays, slots)
   }
 
   // Mudou onde/quando o mensalista ocupa o calendário: reconfere contra os agendamentos já marcados.
@@ -419,6 +439,7 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
       ...(input.paymentFrequency !== undefined && { paymentFrequency: input.paymentFrequency ?? null }),
       ...(input.notes !== undefined && { notes: input.notes }),
       ...(input.active !== undefined && { active: input.active }),
+      ...(input.allowAnyTime !== undefined && { allowAnyTime: input.allowAnyTime }),
     },
     include: {
       court: { select: { id: true, name: true } },
@@ -552,14 +573,14 @@ export async function getRentalReport(startDate?: string, endDate?: string) {
     if (rentalStart > rentalEnd) continue
 
     const weekdays: number[] = JSON.parse(rental.weekdays)
-    const slots: { startTime: string; endTime: string; price: number }[] = JSON.parse(rental.slots)
-    const slotRevenue = slots.reduce((s, sl) => s + (sl.price || 0), 0)
+    const slots: { startTime: string; endTime: string; price: number; weekdays?: number[] }[] = JSON.parse(rental.slots)
 
     const existing = rental.courtId && rental.court
       ? courtMap.get(rental.courtId) ?? { name: rental.court.name, count: 0, revenue: 0 }
       : null
 
     for (const wd of weekdays) {
+      const slotRevenue = dayRevenue(weekdays, slots, wd)
       const occurrences = countWeekdayOccurrences(wd, rentalStart, rentalEnd)
       totalEstimatedRevenue += occurrences * slotRevenue
       weekdayCount[wd] += occurrences

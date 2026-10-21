@@ -10,6 +10,7 @@ import { TransferBookingModal } from './TransferBookingModal'
 import { RainIndicator } from '../../components/RainIndicator'
 import { useRainForecast } from '../../hooks/useRainForecast'
 import { toInputDate } from '../../utils/date'
+import { slotsForWeekday } from '../../utils/rentalSchedule'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -254,7 +255,7 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
       )
       .flatMap((r) =>
         // Só desenha o bloqueio virtual onde a agenda ainda não tem a ocorrência (além do horizonte gerado).
-        r.slots.filter((slot) => !generated.has(`${r.id}|${slot.startTime}`)).map((slot, i) => ({
+        slotsForWeekday(r.weekdays, r.slots, weekday).filter((slot) => !generated.has(`${r.id}|${slot.startTime}`)).map((slot, i) => ({
           key: `rental-${r.id}-${i}`,
           courtId: r.courtId as string,
           courtName: r.court?.name ?? '—',

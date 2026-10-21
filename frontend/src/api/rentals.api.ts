@@ -19,6 +19,7 @@ interface RentalRaw {
   paymentFrequency?: string | null
   notes?: string
   active: boolean
+  allowAnyTime?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -69,6 +70,7 @@ export async function createRental(data: {
   paymentDay?: number | null
   paymentFrequency?: string
   notes?: string
+  allowAnyTime?: boolean
 }): Promise<Rental> {
   const res = await api.post<RentalRaw>('/rentals', data)
   return parseRental(res.data)
@@ -88,6 +90,7 @@ export async function updateRental(id: string, data: Partial<{
   paymentDay: number | null
   paymentFrequency: string
   notes: string
+  allowAnyTime: boolean
   active: boolean
 }>): Promise<Rental> {
   const res = await api.put<RentalRaw>(`/rentals/${id}`, data)

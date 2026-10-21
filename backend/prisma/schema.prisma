@@ -561,6 +561,9 @@ model Rental {
   paymentFrequency String?
   notes            String?
   active           Boolean         @default(true)
+  // Libera qualquer horário do dia (00:00–24:00), mesmo fora do funcionamento
+  // da quadra ou fechado ao público — ver assertRentalFitsCalendar.
+  allowAnyTime     Boolean         @default(false)
   source           String          @default("MANUAL")
   payments         RentalPayment[]
   // Ocorrências geradas na agenda (Booking.source = RENTAL) — ver rental-booking.service.ts

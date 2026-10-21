@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Rental" ADD COLUMN IF NOT EXISTS "allowAnyTime" BOOLEAN NOT NULL DEFAULT false;

@@ -1,5 +1,6 @@
 import { prisma, Db } from '../config/database'
 import { timesOverlap } from '../utils/date'
+import { slotsForWeekday } from '../utils/rental-schedule'
 
 // Cada ocorrência de um mensalista (dia da semana × horário, dentro do período
 // dele) vira um Booking real (source = 'RENTAL', rentalId preenchido) — assim
@@ -23,6 +24,7 @@ interface RentalSlot {
   startTime: string
   endTime: string
   price?: number
+  weekdays?: number[]
 }
 
 export interface SyncResult {
@@ -71,8 +73,7 @@ export async function syncRentalBookings(rentalId: string, db: Db = prisma): Pro
     horizon.setDate(horizon.getDate() + HORIZON_DAYS)
     const last = rental.endDate && rental.endDate < horizon ? rental.endDate : horizon
     for (const cur = new Date(first); cur <= last; cur.setDate(cur.getDate() + 1)) {
-      if (!weekdays.includes(cur.getDay())) continue
-      for (const slot of slots) desired.set(`${toDateStr(cur)}|${slot.startTime}`, { date: new Date(cur), slot })
+      for (const slot of slotsForWeekday(weekdays, slots, cur.getDay())) desired.set(`${toDateStr(cur)}|${slot.startTime}`, { date: new Date(cur), slot })
     }
   }
 
