@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { useNavigate } from 'react-router-dom'
 import { Layout } from '../../components/layout/Layout'
 import { Card } from '../../components/ui/Card'
@@ -139,11 +140,9 @@ export default function DashboardPage() {
     setLoading(false)
   }, [isAdmin, pendingSince])
 
-  useEffect(() => {
-    load()
-    const id = setInterval(() => load(true), REFRESH_MS)
-    return () => clearInterval(id)
-  }, [load])
+  useEffect(() => { load() }, [load])
+  // Atualiza sozinho, pausa com a aba em segundo plano e consulta na hora ao voltar pra ela.
+  useLiveRefresh(() => load(true), { interval: REFRESH_MS })
 
   // ── Derivados ──
   const active = useMemo(
