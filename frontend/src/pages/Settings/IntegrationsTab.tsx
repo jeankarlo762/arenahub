@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Loader2, MessageCircle, RefreshCw, XCircle, Info, Phone, ShieldCheck, Link2 } from 'lucide-react'
 import {
   getWhatsAppStatus, connectWhatsApp, disconnectWhatsApp,
@@ -12,6 +12,7 @@ import {
 import { formatPhone } from '../../utils/format'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import toast from 'react-hot-toast'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 
 type ConnectionMethod = 'qr' | 'developer' | 'coexistence'
 
@@ -47,6 +48,10 @@ const STATUS_CONFIG = {
   connecting:   { label: 'Aguardando QR', color: 'bg-primary-soft text-link', icon: Loader2 },
   disconnected: { label: 'Desconectado',  color: 'bg-surface-hover text-fg-muted',        icon: XCircle },
 }
+
+// Depois de clicar em "Conectar", a tela consulta o status bem rápido por até
+// 3 minutos — tempo de sobra pra pegar o celular e escanear o QR.
+const FAST_POLL_WINDOW_MS = 3 * 60_000
 
 const ALL_VARS = [
   { tag: '{nome}',    desc: 'Nome do cliente' },
@@ -92,7 +97,16 @@ function MessageBlock({
 
 export function IntegrationsTab() {
   const [info, setInfo] = useState<WhatsAppInfo>({ status: 'disconnected', qr: null })
+  const [statusLoaded, setStatusLoaded] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [loadingConn, setLoadingConn] = useState(false)
+  const [fastPollUntil, setFastPollUntil] = useState(0)
+  const [justConnected, setJustConnected] = useState(false)
+  // Status anterior, pra detectar a virada "conectando → conectado" e avisar na hora.
+  const prevStatusRef = useRef<WhatsAppInfo['status'] | null>(null)
+  // Já mostrou um QR nesta tentativa? Se o QR some e ainda não conectou, é
+  // porque foi lido e o WhatsApp está terminando o pareamento.
+  const sawQrRef = useRef(false)
 
   const [method, setMethod] = useState<ConnectionMethod>('qr')
   const [cloudStatus, setCloudStatus] = useState<WhatsAppCloudStatus | null>(null)
@@ -106,13 +120,36 @@ export function IntegrationsTab() {
   const [config, setConfig] = useState<WhatsAppConfig>({ confirmation: '', reminder: '', owner: '', ownerNumber: '' })
   const [savedConfig, setSavedConfig] = useState<WhatsAppConfig>({ confirmation: '', reminder: '', owner: '', ownerNumber: '' })
   const [savingConfig, setSavingConfig] = useState(false)
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  async function refresh() {
-    try { setInfo(await getWhatsAppStatus()) } catch { /* ignore */ }
+  const refresh = useCallback(async () => {
+    try {
+      const next = await getWhatsAppStatus()
+      if (next.qr) sawQrRef.current = true
+      const prev = prevStatusRef.current
+      if (prev && prev !== 'connected' && next.status === 'connected') {
+        toast.success('WhatsApp conectado!')
+        setJustConnected(true)
+        window.setTimeout(() => setJustConnected(false), 2400)
+        setFastPollUntil(0)
+      }
+      if (next.status !== 'connecting') sawQrRef.current = false
+      prevStatusRef.current = next.status
+      setInfo(next)
+    } catch { /* mantém o último status na tela */ }
+    finally { setStatusLoaded(true) }
+  }, [])
+
+  // Atualiza sozinho: rápido (1,5s) enquanto está conectando ou logo depois de
+  // clicar em "Conectar"; devagar (15s) no resto do tempo — assim a tela também
+  // percebe se o WhatsApp cair ou for desconectado pelo celular.
+  const fastPoll = info.status === 'connecting' || Date.now() < fastPollUntil
+  useLiveRefresh(refresh, { interval: fastPoll ? 1500 : 15_000 })
+
+  async function handleManualRefresh() {
+    setRefreshing(true)
+    await refresh()
+    setRefreshing(false)
   }
-  function startPolling() { stopPolling(); pollRef.current = setInterval(refresh, 3000) }
-  function stopPolling() { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null } }
 
   async function refreshCloud() {
     try {
@@ -126,8 +163,7 @@ export function IntegrationsTab() {
     refresh()
     refreshCloud()
     getWhatsAppConfig().then((c) => { setConfig(c); setSavedConfig(c) }).catch(() => {})
-    return () => stopPolling()
-  }, [])
+  }, [refresh])
 
   async function handleSaveDeveloper() {
     if (!wabaId.trim() || !phoneNumberId.trim() || !accessToken.trim()) {
@@ -206,24 +242,28 @@ export function IntegrationsTab() {
     finally { setDisconnectingCloud(false) }
   }
 
-  useEffect(() => {
-    if (info.status === 'connecting') startPolling()
-    else stopPolling()
-  }, [info.status])
-
   async function handleConnect() {
+    // Mostra "gerando QR" na hora, sem esperar a resposta do servidor.
     setLoadingConn(true)
+    sawQrRef.current = false
+    prevStatusRef.current = 'connecting'
+    setInfo({ status: 'connecting', qr: null })
+    setFastPollUntil(Date.now() + FAST_POLL_WINDOW_MS)
     try {
-      await connectWhatsApp(); await refresh(); startPolling()
-      toast.success('Escaneie o QR Code com o WhatsApp')
-    } catch { toast.error('Erro ao iniciar conexão') }
-    finally { setLoadingConn(false) }
+      await connectWhatsApp()
+      await refresh()
+    } catch {
+      toast.error('Não foi possível iniciar a conexão. Tente de novo.')
+      await refresh()
+    } finally { setLoadingConn(false) }
   }
 
   async function handleDisconnect() {
     setLoadingConn(true)
     try {
-      await disconnectWhatsApp(); setInfo({ status: 'disconnected', qr: null })
+      await disconnectWhatsApp()
+      prevStatusRef.current = 'disconnected'
+      setInfo({ status: 'disconnected', qr: null })
       toast.success('WhatsApp desconectado')
     } catch { toast.error('Erro ao desconectar') }
     finally { setLoadingConn(false) }
@@ -244,6 +284,9 @@ export function IntegrationsTab() {
 
   const cfg = STATUS_CONFIG[info.status]
   const StatusIcon = cfg.icon
+  // QR já foi lido e o WhatsApp está terminando o pareamento.
+  const pairing = info.status === 'connecting' && !info.qr && (sawQrRef.current || !!info.restoring)
+  const statusLabel = !statusLoaded ? 'Verificando…' : pairing ? 'Conectando…' : cfg.label
   const isDirty = JSON.stringify(config) !== JSON.stringify(savedConfig)
 
   return (
@@ -261,9 +304,11 @@ export function IntegrationsTab() {
               <p className="text-xs text-fg-muted">Notificações automáticas de agendamento</p>
             </div>
           </div>
-          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${cfg.color}`}>
-            <StatusIcon size={12} className={info.status === 'connecting' ? 'animate-spin' : ''} />
-            {cfg.label}
+          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold italic transition-colors duration-300 ${cfg.color}`}>
+            {statusLoaded
+              ? <StatusIcon size={12} className={info.status === 'connecting' ? 'animate-spin' : ''} />
+              : <Loader2 size={12} className="animate-spin" />}
+            {statusLabel}
           </span>
         </div>
 
@@ -338,9 +383,16 @@ export function IntegrationsTab() {
             </div>
           )}
 
-          {method === 'qr' && info.status === 'connected' && (
+          {method === 'qr' && !statusLoaded && (
+            <div className="space-y-2" aria-busy="true">
+              <div className="h-4 w-3/4 rounded bg-surface-hover animate-pulse" />
+              <div className="h-4 w-1/2 rounded bg-surface-hover animate-pulse" />
+            </div>
+          )}
+
+          {method === 'qr' && statusLoaded && info.status === 'connected' && (
             <div className="flex items-start gap-3 p-4 bg-tone-green-bg border border-tone-green-fg/30 rounded-xl">
-              <CheckCircle2 size={18} className="text-tone-green-fg shrink-0 mt-0.5" />
+              <CheckCircle2 size={18} className={`text-tone-green-fg shrink-0 mt-0.5 ${justConnected ? 'animate-bounce' : ''}`} />
               <div>
                 <p className="text-sm font-medium text-tone-green-fg">WhatsApp conectado!</p>
                 <p className="text-xs text-tone-green-fg mt-0.5">Clientes recebem confirmação da reserva e pedido de confirmação de presença automaticamente.</p>
@@ -348,18 +400,30 @@ export function IntegrationsTab() {
             </div>
           )}
 
-          {method === 'qr' && info.status === 'connecting' && (
-            <div className="flex flex-col items-center gap-4 py-2">
+          {method === 'qr' && statusLoaded && info.status === 'connecting' && (
+            <div className="flex flex-col items-center gap-4 py-2" aria-live="polite">
               {info.qr ? (
                 <>
-                  <p className="text-sm text-fg-muted text-center">
-                    Abra o WhatsApp → <strong>Dispositivos conectados</strong> → <strong>Conectar dispositivo</strong> → escaneie:
-                  </p>
+                  <ol className="text-sm text-fg-muted text-center space-y-0.5">
+                    <li>1. Abra o WhatsApp no celular da arena</li>
+                    <li>2. Toque em <strong className="text-fg">Dispositivos conectados</strong> → <strong className="text-fg">Conectar dispositivo</strong></li>
+                    <li>3. Aponte a câmera para o código abaixo</li>
+                  </ol>
                   <div className="p-3 bg-surface rounded-xl border border-border shadow-sm">
-                    <img src={info.qr} alt="QR Code WhatsApp" className="w-52 h-52" />
+                    <img src={info.qr} alt="QR Code para conectar o WhatsApp" className="w-52 h-52" />
                   </div>
-                  <p className="text-xs text-fg-muted">O QR Code expira em ~60s. Atualizando automaticamente...</p>
+                  <p className="flex items-center gap-2 text-xs text-fg-muted">
+                    <span className="w-2 h-2 rounded-full bg-tone-green-solid animate-pulse" aria-hidden /> Esperando a leitura — esta tela atualiza sozinha
+                  </p>
                 </>
+              ) : pairing ? (
+                <div className="flex flex-col items-center gap-3 py-6 text-center">
+                  <Loader2 size={32} className="animate-spin text-tone-green-solid" />
+                  <p className="text-sm font-semibold text-fg">
+                    {sawQrRef.current ? 'QR Code lido! Conectando ao seu WhatsApp…' : 'Reconectando ao seu WhatsApp…'}
+                  </p>
+                  <p className="text-xs text-fg-muted">Leva só alguns segundos. Não feche esta tela.</p>
+                </div>
               ) : (
                 <div className="flex flex-col items-center gap-3 py-6">
                   <Loader2 size={32} className="animate-spin text-link" />
@@ -369,7 +433,7 @@ export function IntegrationsTab() {
             </div>
           )}
 
-          {method === 'qr' && info.status === 'disconnected' && (
+          {method === 'qr' && statusLoaded && info.status === 'disconnected' && (
             <p className="text-sm text-fg-muted">
               Conecte o WhatsApp da arena para enviar confirmações e lembretes automáticos.
             </p>
@@ -378,10 +442,10 @@ export function IntegrationsTab() {
           {method === 'qr' && (
             <div className="flex items-center gap-3">
               {info.status !== 'connected' ? (
-                <button onClick={handleConnect} disabled={loadingConn || info.status === 'connecting'}
-                  className="flex items-center gap-2 px-4 py-2 bg-tone-green-solid hover:brightness-110 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors">
-                  {loadingConn ? <Loader2 size={14} className="animate-spin" /> : <MessageCircle size={14} />}
-                  {info.status === 'connecting' ? 'Aguardando QR Code...' : 'Conectar WhatsApp'}
+                <button onClick={handleConnect} disabled={!statusLoaded || loadingConn || info.status === 'connecting'}
+                  className="flex items-center gap-2 px-4 py-2 bg-tone-green-solid hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg transition-colors">
+                  {loadingConn || info.status === 'connecting' ? <Loader2 size={14} className="animate-spin" /> : <MessageCircle size={14} />}
+                  {info.status === 'connecting' ? (pairing ? 'Conectando…' : 'Aguardando leitura do QR…') : 'Conectar WhatsApp'}
                 </button>
               ) : (
                 <button onClick={handleDisconnect} disabled={loadingConn}
@@ -390,9 +454,9 @@ export function IntegrationsTab() {
                   Desconectar
                 </button>
               )}
-              <button onClick={refresh} title="Atualizar status"
+              <button onClick={handleManualRefresh} title="Atualizar status agora" aria-label="Atualizar status agora"
                 className="p-2 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg transition-colors">
-                <RefreshCw size={14} />
+                <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
               </button>
             </div>
           )}

@@ -1,6 +1,7 @@
 ﻿import { useState, useEffect, useCallback, useRef } from 'react'
 import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy, Flame, Ticket, ArrowRightLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { Layout } from '../../components/layout/Layout'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
@@ -118,8 +119,9 @@ export default function BookingsPage() {
     return () => { if (historySearchDebounceRef.current) clearTimeout(historySearchDebounceRef.current) }
   }, [historySearch])
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // `silent`: atualização em segundo plano, sem spinner por cima da lista.
+  const load = useCallback(async (silent?: unknown) => {
+    if (silent !== true) setLoading(true)
     try {
       const params: Record<string, string> = { sort }
       if (filterCreatedDate) params.createdDate = filterCreatedDate
@@ -132,7 +134,7 @@ export default function BookingsPage() {
       else if (filterCoupon) params.couponCode = filterCoupon
       setBookings(await bookingsApi.listBookings(params))
     } catch {
-      toast.error('Erro ao carregar agendamentos')
+      if (silent !== true) toast.error('Erro ao carregar agendamentos')
     } finally {
       setLoading(false)
     }
@@ -177,6 +179,8 @@ export default function BookingsPage() {
   useEffect(() => { courtsApi.listCourts().then(setCourts) }, [])
   useEffect(() => { marketingApi.listCoupons().then(setCoupons).catch(() => {}) }, [])
   useEffect(() => { if (viewMode === 'list') load() }, [load, viewMode])
+  // Reservas feitas pelo link público ou em outro computador aparecem sozinhas (pausa com formulário aberto).
+  useLiveRefresh(() => load(true), { interval: 30_000, enabled: viewMode === 'list' && !formOpen && !detailOpen })
   useEffect(() => { if (viewMode === 'history') loadHistory() }, [viewMode, loadHistory])
   // Só busca automaticamente ao entrar na aba — depois disso, só via botão
   // "Filtrar" (os filtros de valor/busca digitados a cada tecla não devem

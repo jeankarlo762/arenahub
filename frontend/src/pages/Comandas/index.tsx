@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { Plus, Search, History, Trash2, Minus, CheckCircle, Receipt, ExternalLink, Package } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Button } from '../../components/ui/Button'
@@ -43,8 +44,9 @@ export default function ComandasPage() {
   const [showNumbers, setShowNumbers] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // `silent`: atualização em segundo plano, sem spinner por cima da tela.
+  const load = useCallback(async (silent?: unknown) => {
+    if (silent !== true) setLoading(true)
     try {
       const [open, closed] = await Promise.all([
         barApi.listOrders('OPEN'),
@@ -58,6 +60,8 @@ export default function ComandasPage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+  // Comandas abertas ou fechadas no bar ou em outro caixa aparecem sozinhas.
+  useLiveRefresh(() => load(true), { interval: 20_000, enabled: !formOpen })
   useEffect(() => {
     barApi.listProducts(true).then(setProducts).catch(() => toast.error('Erro ao carregar produtos'))
   }, [])
