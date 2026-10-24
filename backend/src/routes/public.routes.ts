@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { prisma } from '../config/database'
 import * as courtsApi from '../services/court.service'
 import * as barService from '../services/bar.service'
-import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { timesOverlap, timeToMinutes, minutesToTime, closingTimeToMinutes } from '../utils/date'
 import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
@@ -93,7 +93,8 @@ async function createValidatedPublicBooking(
   // Envio em lote (vários horários no mesmo request): quantos deles caem no
   // mesmo turno deste item, calculado pelo chamador sobre o lote inteiro —
   // sem isso, cada item seria validado isoladamente e nunca veria 2+.
-  shiftCountOverride?: number,
+  // Mapa chave-do-turno → quantos horários do lote caem nele.
+  shiftCountOverride?: number | Record<string, number>,
 ): Promise<CreatedBooking> {
   const [dateYear, dateMonth, dateDay] = body.date.split('-').map(Number)
   const parsedDate = new Date(body.date + 'T00:00:00')
@@ -663,20 +664,31 @@ export async function publicRoutes(app: FastifyInstance) {
     // independente, mas a promoção de um turno só prevalece com 2+ horários
     // dentro dele NO MESMO envio — conta aqui, por quadra+turno, antes do
     // loop (a validação de cada item roda isolada e não veria os outros).
+    // Um item pode cobrir vários horários seguidos (a página junta 10:00 e
+    // 11:00 numa reserva só, 10:00–12:00), então a contagem percorre cada
+    // horário dentro do intervalo do item, no passo da duração da quadra.
     const shifts = await getActiveShifts(tenant.id)
-    const shiftCountByKey = new Map<string, number>()
+    const courtIds = [...new Set(items.map((b) => b.courtId))]
+    const courtSteps = new Map(
+      (await prisma.court.findMany({ where: { id: { in: courtIds }, tenantId: tenant.id }, select: { id: true, slotMinutes: true } }))
+        .map((c) => [c.id, c.slotMinutes > 0 ? c.slotMinutes : 60] as const),
+    )
+    const shiftCountByCourtDay = new Map<string, Record<string, number>>()
     for (const body of items) {
-      const shift = findShiftForTime(shifts, body.startTime)
-      if (!shift) continue
-      const key = `${body.courtId}|${body.date}|${shift.key}`
-      shiftCountByKey.set(key, (shiftCountByKey.get(key) ?? 0) + 1)
+      const step = courtSteps.get(body.courtId) ?? 60
+      const dayKey = `${body.courtId}|${body.date}`
+      const counts = shiftCountByCourtDay.get(dayKey) ?? {}
+      for (let t = timeToMinutes(body.startTime); t < timeToMinutes(body.endTime); t += step) {
+        const shift = findShiftForTime(shifts, minutesToTime(t))
+        if (shift) counts[shift.key] = (counts[shift.key] ?? 0) + 1
+      }
+      shiftCountByCourtDay.set(dayKey, counts)
     }
 
     for (const body of items) {
       try {
-        const shift = findShiftForTime(shifts, body.startTime)
-        const shiftCount = shift ? shiftCountByKey.get(`${body.courtId}|${body.date}|${shift.key}`) : undefined
-        const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body, shiftCount)
+        const shiftCounts = shiftCountByCourtDay.get(`${body.courtId}|${body.date}`) ?? {}
+        const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body, shiftCounts)
 
         results.push({ ok: true, startTime: body.startTime, endTime: body.endTime, booking })
         createdBookings.push({ id: booking.id, totalPrice })
