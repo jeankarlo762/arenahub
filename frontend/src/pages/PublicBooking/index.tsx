@@ -91,6 +91,13 @@ const MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'se
 /** Fonte display (Montserrat itálico) dos títulos e números de destaque. */
 const DISPLAY: CSSProperties = { fontStyle: 'italic', fontWeight: 800, letterSpacing: '-0.02em' }
 
+// Duração de um bloco de horários em minutos ("00:00" no fim = meia-noite).
+function blockMinutes({ startTime, endTime }: { startTime: string; endTime: string }): number {
+  const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
+  const diff = toMin(endTime) - toMin(startTime)
+  return diff > 0 ? diff : diff + 24 * 60
+}
+
 function brl(v: number): string {
   return `R$ ${Number(v).toFixed(2).replace('.', ',')}`
 }
@@ -283,6 +290,30 @@ export default function PublicBookingPage() {
     }
   }).sort((a, b) => a.startTime.localeCompare(b.startTime))
 
+  // Horários seguidos viram uma reserva só: 10:00–11:00 + 11:00–12:00 =
+  // 10:00–12:00. É assim que vão pro servidor (um agendamento, não dois) e
+  // como aparecem no resumo. O preço de cada bloco é a soma dos horários dele
+  // — o backend calcula igual (mesma promoção de turno, ver o lote).
+  type SelectionItem = (typeof selectionItems)[number]
+  const bookingBlocks = selectionItems.reduce<SelectionItem[]>((blocks, item) => {
+    const last = blocks[blocks.length - 1]
+    if (last && last.endTime === item.startTime) {
+      blocks[blocks.length - 1] = {
+        ...last,
+        endTime: item.endTime,
+        price: last.price + item.price,
+        basePrice: last.basePrice + item.basePrice,
+        premium: last.premium || item.premium,
+        promo: last.promo || item.promo,
+        promoLabel: last.promoLabel ?? item.promoLabel,
+        label: last.label ?? item.label,
+      }
+    } else {
+      blocks.push({ ...item })
+    }
+    return blocks
+  }, [])
+
   const totalPrice = selectionItems.reduce((sum, s) => sum + s.price, 0)
   const couponDiscount = coupon ? Math.min(coupon.discountAmount, totalPrice) : 0
   const totalWithCoupon = Math.max(0, totalPrice - couponDiscount)
@@ -346,14 +377,15 @@ export default function PublicBookingPage() {
 
   async function handleSubmit() {
     if (!validateForm()) return
-    if (selectionItems.length === 0 || !selectedCourt || !slug) return
+    if (bookingBlocks.length === 0 || !selectedCourt || !slug) return
     setSubmitting(true)
     try {
-      // Uma única chamada cobrindo todos os horários/pacotes selecionados —
-      // o backend valida/cria cada um e manda uma notificação consolidada.
+      // Uma única chamada cobrindo todos os horários selecionados — cada
+      // bloco de horários seguidos vira UM agendamento (10:00–12:00); o
+      // backend valida/cria cada um e manda uma notificação consolidada.
       const { results, couponError: batchCouponError } = await createBookingBatchWithCoupon(
         slug,
-        selectionItems.map((item, index) => ({
+        bookingBlocks.map((item, index) => ({
           courtId: selectedCourt.id,
           date: selectedDate,
           startTime: item.startTime,
@@ -450,7 +482,7 @@ export default function PublicBookingPage() {
   const showBookingBar = step === 'booking' && selectionItems.length > 0
   const showFormBar = step === 'form' && selectionItems.length > 0
 
-  const submitLabel = `Confirmar ${selectionItems.length > 1 ? `${selectionItems.length} horários` : 'reserva'}`
+  const submitLabel = `Confirmar ${bookingBlocks.length > 1 ? `${bookingBlocks.length} horários` : 'reserva'}`
 
   return (
     <div
@@ -683,9 +715,11 @@ export default function PublicBookingPage() {
                 <InfoTile icon={<CalendarDays size={14} />} label="Data" value={shortDateLabel(selectedDate)} sub={fullDateLabel(selectedDate)} />
                 <InfoTile
                   icon={<Clock size={14} />}
-                  label={selectionItems.length > 1 ? 'Horários' : 'Horário'}
-                  value={selectionItems.length === 1 ? `${selectionItems[0].startTime} – ${selectionItems[0].endTime}` : `${selectionItems.length} horários`}
-                  sub={`${formatDuration(selectedCourt.slotMinutes)} de jogo${selectionItems.length > 1 ? ' cada' : ''}`}
+                  label={bookingBlocks.length > 1 ? 'Horários' : 'Horário'}
+                  value={bookingBlocks.length === 1 ? `${bookingBlocks[0].startTime} – ${bookingBlocks[0].endTime}` : `${bookingBlocks.length} horários`}
+                  sub={bookingBlocks.length === 1
+                    ? `${formatDuration(blockMinutes(bookingBlocks[0]))} de jogo`
+                    : `${formatDuration(selectedCourt.slotMinutes)} por horário`}
                 />
               </div>
 
@@ -693,7 +727,7 @@ export default function PublicBookingPage() {
 
               <div className="p-5 flex flex-col gap-4">
                 <div className="flex flex-col gap-2 text-sm">
-                  {selectionItems.map((s) => (
+                  {bookingBlocks.map((s) => (
                     <div key={s.startTime} className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5 tabular-nums" style={{ color: 'rgb(var(--fg-muted))' }}>
                         {s.premium && <Flame size={12} className="text-tone-amber-solid" />}
@@ -891,9 +925,9 @@ export default function PublicBookingPage() {
           <div className="flex-1 min-w-0">
             <p className="text-xs truncate" style={{ color: 'rgb(var(--fg-muted))' }}>
               {shortDateLabel(selectedDate)} ·{' '}
-              {selectionItems.length === 1
-                ? `${selectionItems[0].startTime} – ${selectionItems[0].endTime}`
-                : `${selectionItems.length} horários (${selectionItems.map((s) => s.startTime).join(', ')})`}
+              {bookingBlocks.length === 1
+                ? `${bookingBlocks[0].startTime} – ${bookingBlocks[0].endTime}`
+                : `${bookingBlocks.length} horários (${bookingBlocks.map((s) => `${s.startTime}–${s.endTime}`).join(', ')})`}
             </p>
             <p className="text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{brl(totalPrice)}</p>
           </div>
@@ -1089,11 +1123,26 @@ function SlotButton({
         className="relative h-[68px] rounded-xl flex flex-col items-center justify-center shadow-md active:scale-[0.97] transition-transform"
         style={{ background: 'var(--accent)', color: 'var(--accent-fg)', boxShadow: `0 8px 20px ${mix(35)}` }}
       >
-        <span className="flex items-center gap-1 text-[19px] leading-none tabular-nums" style={DISPLAY}>
-          <Check size={15} strokeWidth={3} />{slot.startTime}
+        {/* Selecionado: início e fim lado a lado (ex.: 22:00 – 23:00), preço embaixo.
+            O check vai pro canto pra sobrar largura pro intervalo no celular. */}
+        <span
+          className="absolute -top-2 left-1.5 flex items-center justify-center w-5 h-5 rounded-full"
+          style={{ background: 'var(--accent-fg)', color: 'var(--accent)' }}
+          aria-hidden="true"
+        >
+          <Check size={12} strokeWidth={3.5} />
         </span>
-        <span className="text-[11px] font-semibold mt-1 opacity-90 px-1 text-center leading-tight">até {slot.endTime}{displayPrice > 0 ? ` · ${brl(displayPrice)}` : ''}</span>
-        {promoLabel && <span className="absolute -top-2 right-1.5 max-w-[90%] truncate text-[9px] font-bold uppercase text-white bg-tone-green-solid px-1.5 py-0.5 rounded-full italic">{promoLabel}</span>}
+        <span
+          className="whitespace-nowrap text-[clamp(13px,3.9vw,17px)] leading-none tabular-nums"
+          style={DISPLAY}
+          aria-label={`${slot.startTime} às ${slot.endTime}`}
+        >
+          {slot.startTime} – {slot.endTime}
+        </span>
+        {displayPrice > 0 && (
+          <span className="text-[11px] font-semibold mt-1.5 opacity-90 tabular-nums">{brl(displayPrice)}</span>
+        )}
+        {promoLabel && <span className="absolute -top-2 right-1.5 max-w-[72%] truncate text-[9px] font-bold uppercase text-white bg-tone-green-solid px-1.5 py-0.5 rounded-full italic">{promoLabel}</span>}
       </button>
     )
   }

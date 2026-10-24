@@ -171,4 +171,16 @@ describe('resolveBookingPricing com turnos — a promoção só vale pra reserva
     const pricing = resolveBookingPricing([], { ...COURT, slotMinutes: 60 }, DAY, '19:00', '20:00', undefined, undefined, [shift()], 2)
     expect(pricing.totalPrice).toBe(40) // metade do combo (80) — o outro horário do lote soma a outra metade
   })
+
+  it('shiftCountOverride como mapa por turno: reserva juntando 2 horários seguidos fecha no combo', () => {
+    // O link público junta 19:00 e 20:00 numa reserva só (19:00–21:00).
+    const s = shift()
+    const pricing = resolveBookingPricing([], { ...COURT, slotMinutes: 60 }, DAY, '19:00', '21:00', undefined, undefined, [s], { [s.key]: 2 })
+    expect(pricing.totalPrice).toBe(80)
+  })
+
+  it('shiftCountOverride como mapa: turno ausente do mapa conta 0 (preço normal)', () => {
+    const pricing = resolveBookingPricing([], { ...COURT, slotMinutes: 60 }, DAY, '19:00', '21:00', undefined, undefined, [shift()], {})
+    expect(pricing.totalPrice).toBe(200)
+  })
 })
