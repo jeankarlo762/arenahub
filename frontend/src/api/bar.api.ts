@@ -1,5 +1,5 @@
 import api from './axios'
-import type { BarProduct, BarOrder, BarOrderStatus } from '../types/bar'
+import type { BarProduct, BarOrder, BarOrderStatus, OrdersReport, OrdersReportFilters } from '../types/bar'
 
 // Categories
 export interface BarCategory { id: string; name: string; createdAt: string }
@@ -165,5 +165,32 @@ export async function removeItem(orderId: string, itemId: string): Promise<BarOr
 
 export async function reopenOrder(id: string, clearItems: boolean, newCustomerName?: string): Promise<BarOrder> {
   const res = await api.patch<BarOrder>(`/bar/orders/${id}/reopen`, { clearItems, newCustomerName })
+  return res.data
+}
+
+// Recebimento parcial ou total — a comanda só fecha quando o saldo zera.
+export async function addPayment(orderId: string, amount: number, paymentMethod: string): Promise<BarOrder> {
+  const res = await api.post<BarOrder>(`/bar/orders/${orderId}/payments`, { amount, paymentMethod })
+  return res.data
+}
+
+export async function removePayment(orderId: string, transactionId: string): Promise<BarOrder> {
+  const res = await api.delete<BarOrder>(`/bar/orders/${orderId}/payments/${transactionId}`)
+  return res.data
+}
+
+// Acréscimo (positivo) ou desconto (negativo) em R$ no valor final.
+export async function setAdjustment(orderId: string, adjustment: number): Promise<BarOrder> {
+  const res = await api.put<BarOrder>(`/bar/orders/${orderId}/adjustment`, { adjustment })
+  return res.data
+}
+
+export async function getOrdersReport(filters: OrdersReportFilters): Promise<OrdersReport> {
+  const params: Record<string, string> = {}
+  for (const [k, v] of Object.entries(filters)) {
+    if (v === undefined || v === '' || v === false) continue
+    params[k] = String(v)
+  }
+  const res = await api.get<OrdersReport>('/bar/orders/report', { params })
   return res.data
 }

@@ -2,12 +2,14 @@ import { prisma, Db, Prisma } from '../config/database'
 import { findOrCreateClientByPhone } from './client.service'
 import { getTenantId, getUnitId } from '../config/tenant-context'
 import { lowestFreeNumber } from '../utils/order-number'
+import { toCents, fromCents, remainingCents, closingPaymentMethod, applyAdjustment } from '../utils/order-payment'
 import {
   CreateProductInput,
   UpdateProductInput,
   CreateOrderInput,
   UpdateOrderInput,
   AddItemInput,
+  OrdersReportFilters,
 } from '../schemas/bar.schema'
 
 // ─── Categories ──────────────────────────────────────────────────────────────
@@ -160,6 +162,8 @@ export async function getOrder(id: string) {
         include: { product: true },
         orderBy: { createdAt: 'asc' },
       },
+      // Recebimentos (parciais ou não) — o ticket mostra cada um.
+      transactions: { orderBy: { createdAt: 'asc' } },
     },
   })
   if (!order) throw Object.assign(new Error('Comanda não encontrada'), { statusCode: 404 })
@@ -268,9 +272,11 @@ export async function updateOrderStatus(id: string, status: string, paymentMetho
       })
     }
 
+    // Comanda paga em partes com formas diferentes fica como MIXED.
+    const methods = [...order.transactions.map((t) => t.paymentMethod), ...(payingNow.greaterThan(0) ? [paymentMethod] : [])]
     return prisma.barOrder.update({
       where: { id },
-      data: { status, paymentMethod, paidAmount: order.total },
+      data: { status, paymentMethod: closingPaymentMethod(methods) ?? paymentMethod, paidAmount: order.total },
       include: { items: { include: { product: true } } },
     })
   }
@@ -529,6 +535,10 @@ export async function removeItem(orderId: string, itemId: string) {
 
   const item = await prisma.barOrderItem.findFirst({ where: { id: itemId, orderId } })
   if (!item) throw Object.assign(new Error('Item não encontrado'), { statusCode: 404 })
+  // Com recebimento parcial, o total não pode cair abaixo do que já foi pago.
+  if (toCents(Number(order.total) - Number(item.subtotal)) < toCents(Number(order.paidAmount))) {
+    throw Object.assign(new Error('Não dá para remover: o valor da comanda ficaria menor do que o que já foi recebido'), { statusCode: 409 })
+  }
 
   const product = await prisma.barProduct.findUnique({ where: { id: item.productId } })
 
@@ -547,4 +557,156 @@ export async function removeItem(orderId: string, itemId: string) {
   ])
 
   return getOrder(orderId)
+}
+
+// ─── Recebimentos (pagamento parcial) ────────────────────────────────────────
+// O cliente pode pagar só uma parte: o valor entra no Financeiro na hora (cada
+// BarTransaction conta como receita) e a comanda CONTINUA ABERTA com o saldo.
+// Ela só fecha quando o total estiver 100% pago.
+
+function assertOpen(order: { status: string }) {
+  if (order.status !== 'OPEN') {
+    throw Object.assign(new Error('Só dá para alterar recebimentos de uma comanda aberta'), { statusCode: 409 })
+  }
+}
+
+export async function addPayment(orderId: string, amount: number, paymentMethod: string) {
+  const order = await getOrder(orderId)
+  assertOpen(order)
+  const totalCents = toCents(Number(order.total))
+  const paidCents = toCents(Number(order.paidAmount))
+  const remaining = remainingCents(totalCents, paidCents)
+  const amountCents = toCents(amount)
+  if (remaining === 0) {
+    throw Object.assign(new Error('Esta comanda não tem saldo a receber'), { statusCode: 409 })
+  }
+  if (amountCents > remaining) {
+    throw Object.assign(new Error(`O valor passa do saldo em aberto (R$ ${fromCents(remaining).toFixed(2).replace('.', ',')})`), { statusCode: 400 })
+  }
+  const newPaidCents = paidCents + amountCents
+  const fullyPaid = newPaidCents >= totalCents
+  const tenantId = (order as { tenantId?: string | null }).tenantId ?? null
+
+  await prisma.$transaction([
+    prisma.barTransaction.create({
+      data: { orderId, amount: fromCents(amountCents), paymentMethod, ...(tenantId ? { tenantId } : {}) },
+    }),
+    prisma.barOrder.update({
+      where: { id: orderId },
+      data: fullyPaid
+        ? {
+            paidAmount: fromCents(newPaidCents),
+            status: 'CLOSED',
+            paymentMethod: closingPaymentMethod([...order.transactions.map((t) => t.paymentMethod), paymentMethod]),
+          }
+        : { paidAmount: fromCents(newPaidCents) },
+    }),
+  ])
+  return getOrder(orderId)
+}
+
+// Desfaz um recebimento lançado por engano (só com a comanda aberta).
+export async function removePayment(orderId: string, transactionId: string) {
+  const order = await getOrder(orderId)
+  assertOpen(order)
+  const tx = order.transactions.find((t) => t.id === transactionId)
+  if (!tx) throw Object.assign(new Error('Recebimento não encontrado'), { statusCode: 404 })
+  const newPaidCents = Math.max(0, toCents(Number(order.paidAmount)) - toCents(Number(tx.amount)))
+  await prisma.$transaction([
+    prisma.barTransaction.delete({ where: { id: transactionId } }),
+    prisma.barOrder.update({ where: { id: orderId }, data: { paidAmount: fromCents(newPaidCents) } }),
+  ])
+  return getOrder(orderId)
+}
+
+// Acréscimo (positivo) ou desconto (negativo) em R$ no valor final.
+export async function setAdjustment(orderId: string, adjustment: number) {
+  const order = await getOrder(orderId)
+  assertOpen(order)
+  const result = applyAdjustment(
+    toCents(Number(order.total)),
+    toCents(Number(order.adjustment)),
+    toCents(adjustment),
+    toCents(Number(order.paidAmount)),
+  )
+  if ('error' in result) throw Object.assign(new Error(result.error), { statusCode: 400 })
+  await prisma.barOrder.update({
+    where: { id: orderId },
+    data: { adjustment: fromCents(toCents(adjustment)), total: fromCents(result.totalCents) },
+  })
+  return getOrder(orderId)
+}
+
+// ─── Relatório de comandas ───────────────────────────────────────────────────
+
+export async function getOrdersReport(filters: OrdersReportFilters) {
+  // Dia de negócio em -03:00 (mesma convenção de getBarStats).
+  const createdAt = {
+    ...(filters.startDate ? { gte: new Date(filters.startDate + 'T00:00:00-03:00') } : {}),
+    ...(filters.endDate ? { lte: new Date(filters.endDate + 'T23:59:59-03:00') } : {}),
+  }
+  const statusWhere =
+    filters.status === 'PARTIAL'
+      ? { status: 'OPEN', paidAmount: { gt: 0 } }
+      : filters.status
+        ? { status: filters.status }
+        : {}
+
+  const orders = await prisma.barOrder.findMany({
+    where: {
+      ...(filters.startDate || filters.endDate ? { createdAt } : {}),
+      ...statusWhere,
+      ...(filters.customer ? { customerName: { contains: filters.customer, mode: 'insensitive' as const } } : {}),
+      ...(filters.paymentMethod
+        ? {
+            OR: [
+              { transactions: { some: { paymentMethod: filters.paymentMethod } } },
+              { paymentMethod: filters.paymentMethod },
+            ],
+          }
+        : {}),
+    },
+    include: {
+      transactions: { orderBy: { createdAt: 'asc' } },
+      _count: { select: { items: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 1000,
+  })
+
+  const rows = orders
+    .map((o) => {
+      const totalCents = toCents(Number(o.total))
+      const paidCents = toCents(Number(o.paidAmount))
+      // Cancelada não tem saldo a receber.
+      const balanceCents = o.status === 'CANCELLED' ? 0 : remainingCents(totalCents, paidCents)
+      return {
+        id: o.id,
+        number: o.number,
+        customerName: o.customerName,
+        status: o.status === 'OPEN' && paidCents > 0 ? 'PARTIAL' : o.status,
+        itemCount: o._count.items,
+        total: fromCents(totalCents),
+        adjustment: Number(o.adjustment),
+        paidAmount: fromCents(paidCents),
+        balance: fromCents(balanceCents),
+        paymentMethod: o.paymentMethod,
+        createdAt: o.createdAt,
+        payments: o.transactions.map((t) => ({ id: t.id, amount: Number(t.amount), paymentMethod: t.paymentMethod, createdAt: t.createdAt })),
+      }
+    })
+    .filter((r) => !filters.onlyWithBalance || r.balance > 0)
+
+  const sum = (f: (r: (typeof rows)[number]) => number) => fromCents(rows.reduce((acc, r) => acc + toCents(f(r)), 0))
+  const notCancelled = rows.filter((r) => r.status !== 'CANCELLED')
+  return {
+    summary: {
+      count: rows.length,
+      total: fromCents(notCancelled.reduce((acc, r) => acc + toCents(r.total), 0)),
+      received: sum((r) => r.paidAmount),
+      openBalance: sum((r) => r.balance),
+      adjustments: sum((r) => r.adjustment),
+    },
+    orders: rows,
+  }
 }

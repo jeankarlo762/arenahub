@@ -475,7 +475,13 @@ model BarOrder {
   clientId      String?
   client        Client?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
   status        String           @default("OPEN")
+  // total = soma dos itens + adjustment (valor final da comanda).
   total         Decimal          @default(0)
+  // Acréscimo (positivo) ou desconto (negativo) em R$ no valor final —
+  // já incluído em `total`.
+  adjustment    Decimal          @default(0)
+  // Soma dos recebimentos (BarTransaction). Pode ficar abaixo de `total`
+  // com a comanda ABERTA (pagamento parcial); ela só fecha com 100% pago.
   paidAmount    Decimal          @default(0)
   notes         String?
   paymentMethod String?

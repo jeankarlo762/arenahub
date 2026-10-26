@@ -38,6 +38,34 @@ export const orderStatusSchema = z.object({
   path: ['paymentMethod'],
 })
 
+const paymentMethodSchema = z.enum(['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER'])
+
+// Recebimento (total ou parcial) de uma comanda aberta.
+export const addPaymentSchema = z.object({
+  amount: z.number().positive('Informe o valor recebido'),
+  paymentMethod: paymentMethodSchema,
+})
+
+// Acréscimo (positivo) ou desconto (negativo) em R$ no valor final.
+export const orderAdjustmentSchema = z.object({
+  adjustment: z.number().min(-1_000_000).max(1_000_000),
+})
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data no formato AAAA-MM-DD')
+
+// Relatório de comandas (todos os filtros opcionais).
+// status PARTIAL = aberta com parte já paga.
+export const ordersReportFiltersSchema = z.object({
+  startDate: isoDate.optional(),
+  endDate: isoDate.optional(),
+  status: z.enum(['OPEN', 'PARTIAL', 'CLOSED', 'CANCELLED']).optional(),
+  customer: z.string().trim().max(100).optional(),
+  paymentMethod: paymentMethodSchema.optional(),
+  onlyWithBalance: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
+})
+
+export type OrdersReportFilters = z.infer<typeof ordersReportFiltersSchema>
+
 export const addItemSchema = z.object({
   productId: z.string().min(1),
   quantity: z.number().int().positive('Quantidade deve ser positiva'),

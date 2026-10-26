@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh'
-import { Plus, Search, History, Trash2, Minus, CheckCircle, Receipt, ExternalLink, Package } from 'lucide-react'
+import { Plus, Search, History, Trash2, Minus, CheckCircle, Receipt, ExternalLink, Package, X, BarChart3 } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
@@ -17,6 +17,7 @@ import { METHOD_LABELS } from '../../constants/shared'
 
 import { OrderDetail } from '../Bar/OrderDetail'
 import { OrderForm } from '../Bar/OrderForm'
+import { OrdersReportModal } from './OrdersReportModal'
 
 const PAYMENT_METHODS = ['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER']
 
@@ -38,7 +39,15 @@ export default function ComandasPage() {
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [payMethod, setPayMethod] = useState('CASH')
   const [paying, setPaying] = useState(false)
+  // Valor a receber agora — vazio = o saldo inteiro (fecha a comanda).
+  const [receiveAmount, setReceiveAmount] = useState('')
+  // Acréscimo/desconto em R$ no valor final.
+  const [adjustOpen, setAdjustOpen] = useState(false)
+  const [adjustSign, setAdjustSign] = useState<1 | -1>(-1)
+  const [adjustValue, setAdjustValue] = useState('')
+  const [adjusting, setAdjusting] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
 
   // `silent`: atualização em segundo plano, sem spinner por cima da tela.
   const load = useCallback(async (silent?: unknown) => {
@@ -90,7 +99,7 @@ export default function ComandasPage() {
   }
 
   function hasPartialPayment(o: BarOrder): boolean {
-    return Number((o as unknown as { paidAmount?: number }).paidAmount ?? 0) > 0
+    return Number(o.paidAmount ?? 0) > 0
   }
 
   const ordersToClear = openOrders.filter((o) => !hasPartialPayment(o))
@@ -116,9 +125,19 @@ export default function ComandasPage() {
 
   // ── Ações do ticket ──
   const ticketOpen = ticket?.status === 'OPEN'
-  const ticketPaid = Number((ticket as unknown as { paidAmount?: number } | null)?.paidAmount ?? 0)
+  const ticketPaid = Number(ticket?.paidAmount ?? 0)
   const ticketTotal = Number(ticket?.total ?? 0)
-  const ticketRemaining = ticketPaid > 0 ? ticketTotal - ticketPaid : ticketTotal
+  const ticketAdjustment = Number(ticket?.adjustment ?? 0)
+  const ticketRemaining = Math.max(0, Math.round((ticketTotal - ticketPaid) * 100) / 100)
+  const receiveValue = receiveAmount.trim() === '' ? ticketRemaining : Number(receiveAmount.replace(',', '.'))
+  const receiveIsFull = Math.round(receiveValue * 100) >= Math.round(ticketRemaining * 100)
+
+  // Trocar de comanda limpa o valor digitado e o editor de ajuste.
+  useEffect(() => {
+    setReceiveAmount('')
+    setAdjustOpen(false)
+    setAdjustValue('')
+  }, [ticket?.id])
 
   async function addProduct(product: BarProduct, qty = 1) {
     if (!ticket || !ticketOpen) { toast.error('Selecione uma comanda aberta'); return }
@@ -166,20 +185,73 @@ export default function ComandasPage() {
     }
   }
 
-  async function closeAndReceive() {
+  // Recebe o valor digitado (ou o saldo inteiro). Pagamento parcial deixa a
+  // comanda aberta com o restante; quando o saldo zera, ela fecha sozinha.
+  async function receive() {
     if (!ticket) return
+    if (!receiveValue || isNaN(receiveValue) || receiveValue <= 0) { toast.error('Informe o valor recebido'); return }
+    if (Math.round(receiveValue * 100) > Math.round(ticketRemaining * 100)) {
+      toast.error(`O valor passa do restante (${formatCurrency(ticketRemaining)})`)
+      return
+    }
     setPaying(true)
     try {
-      await barApi.updateOrderStatus(ticket.id, 'CLOSED', payMethod)
-      toast.success('Comanda marcada como paga')
-      setSelectedOrderId(null)
-      setPayMethod('CASH')
-      load()
+      const updated = await barApi.addPayment(ticket.id, receiveValue, payMethod)
+      if (updated.status === 'CLOSED') {
+        toast.success(`Comanda #${updated.number} paga e fechada`)
+        setSelectedOrderId(null)
+        setPayMethod('CASH')
+        load()
+      } else {
+        const left = Math.max(0, Number(updated.total) - Number(updated.paidAmount ?? 0))
+        toast.success(`Recebido ${formatCurrency(receiveValue)} — restam ${formatCurrency(left)}`)
+        setTicket(updated)
+        setReceiveAmount('')
+        refreshList()
+      }
     } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao atualizar comanda')
+      toast.error(errMsg(err) ?? 'Erro ao registrar o recebimento')
     } finally {
       setPaying(false)
     }
+  }
+
+  async function undoPayment(transactionId: string) {
+    if (!ticket) return
+    setBusyKey(`t:${transactionId}`)
+    try {
+      const updated = await barApi.removePayment(ticket.id, transactionId)
+      setTicket(updated)
+      refreshList()
+      toast.success('Recebimento desfeito')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao desfazer o recebimento')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function saveAdjustment(value: number) {
+    if (!ticket) return
+    setAdjusting(true)
+    try {
+      const updated = await barApi.setAdjustment(ticket.id, value)
+      setTicket(updated)
+      refreshList()
+      setAdjustOpen(false)
+      setAdjustValue('')
+      toast.success(value === 0 ? 'Ajuste removido' : value > 0 ? 'Acréscimo aplicado' : 'Desconto aplicado')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao aplicar o ajuste')
+    } finally {
+      setAdjusting(false)
+    }
+  }
+
+  function applyAdjustmentDraft() {
+    const v = Number(adjustValue.replace(',', '.'))
+    if (!v || isNaN(v) || v <= 0) { toast.error('Informe o valor do ajuste'); return }
+    saveAdjustment(adjustSign * v)
   }
 
   // ── Derivados ──
@@ -222,6 +294,9 @@ export default function ComandasPage() {
               <Trash2 size={16} /> Remover todas
             </Button>
           )}
+          <Button variant="secondary" onClick={() => setReportOpen(true)}>
+            <BarChart3 size={16} /> Relatório
+          </Button>
           <Button onClick={openNew}>
             <Plus size={16} /> Nova comanda
           </Button>
@@ -394,20 +469,101 @@ export default function ComandasPage() {
                     </div>
 
                     <div className="border-t border-border p-4 flex flex-col gap-3">
+                      {ticketAdjustment !== 0 && (
+                        <div className="flex flex-col gap-0.5 text-xs text-fg-muted">
+                          <div className="flex justify-between">
+                            <span>Itens</span>
+                            <span>{formatCurrency(ticketTotal - ticketAdjustment)}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>{ticketAdjustment > 0 ? 'Acréscimo' : 'Desconto'}</span>
+                            <span className="flex items-center gap-1.5">
+                              {ticketAdjustment > 0 ? '+' : '−'} {formatCurrency(Math.abs(ticketAdjustment))}
+                              {ticketOpen && (
+                                <button
+                                  onClick={() => saveAdjustment(0)}
+                                  disabled={adjusting}
+                                  title="Remover ajuste"
+                                  className="text-fg-muted hover:text-tone-red-fg disabled:opacity-50"
+                                >
+                                  <X size={12} />
+                                </button>
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                       <div className="flex items-end justify-between">
                         <span className="text-sm text-fg-muted">Total</span>
                         <span className="text-[26px] leading-none font-extrabold italic tracking-[-.02em] text-fg">
                           {formatCurrency(ticketTotal)}
                         </span>
                       </div>
-                      {ticketPaid > 0 && (
-                        <div className="text-xs text-fg-muted flex justify-between">
-                          <span>Já pago: {formatCurrency(ticketPaid)}</span>
-                          <span className="font-semibold italic text-tone-amber-fg">Restante: {formatCurrency(ticketRemaining)}</span>
+
+                      {(ticket.transactions?.length ?? 0) > 0 && (
+                        <div className="flex flex-col gap-1 rounded-lg bg-surface-hover px-3 py-2">
+                          <span className="text-[11px] font-semibold italic text-fg-muted uppercase tracking-wide">Recebido</span>
+                          {ticket.transactions!.map((t) => (
+                            <div key={t.id} className="flex items-center justify-between text-xs text-fg">
+                              <span>{METHOD_LABELS[t.paymentMethod] ?? t.paymentMethod} · {new Date(t.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+                              <span className="flex items-center gap-1.5 font-semibold">
+                                {formatCurrency(Number(t.amount))}
+                                {ticketOpen && (
+                                  <button
+                                    onClick={() => undoPayment(t.id)}
+                                    disabled={busyKey === `t:${t.id}`}
+                                    title="Desfazer recebimento"
+                                    className="text-fg-muted hover:text-tone-red-fg disabled:opacity-50"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                )}
+                              </span>
+                            </div>
+                          ))}
+                          <div className="flex justify-between text-xs font-semibold italic text-tone-amber-fg border-t border-border pt-1 mt-0.5">
+                            <span>Restante</span>
+                            <span>{formatCurrency(ticketRemaining)}</span>
+                          </div>
                         </div>
                       )}
+
                       {ticketOpen && (
                         <>
+                          {adjustOpen ? (
+                            <div className="flex items-center gap-1.5">
+                              <div className="flex rounded-lg border border-border overflow-hidden shrink-0">
+                                <button
+                                  onClick={() => setAdjustSign(-1)}
+                                  className={cn('px-2.5 h-9 text-xs font-semibold italic', adjustSign === -1 ? 'bg-fg text-background' : 'text-fg-muted')}
+                                >
+                                  Desconto
+                                </button>
+                                <button
+                                  onClick={() => setAdjustSign(1)}
+                                  className={cn('px-2.5 h-9 text-xs font-semibold italic', adjustSign === 1 ? 'bg-fg text-background' : 'text-fg-muted')}
+                                >
+                                  Acréscimo
+                                </button>
+                              </div>
+                              <input
+                                type="number" min={0} step={0.01} placeholder="R$" value={adjustValue}
+                                onChange={(e) => setAdjustValue(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') applyAdjustmentDraft() }}
+                                className="flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500"
+                              />
+                              <Button size="sm" onClick={applyAdjustmentDraft} loading={adjusting}>Aplicar</Button>
+                              <button onClick={() => setAdjustOpen(false)} className="text-fg-muted hover:text-fg" title="Cancelar"><X size={14} /></button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setAdjustOpen(true)}
+                              className="self-start text-xs font-semibold italic text-link hover:underline"
+                            >
+                              {ticketAdjustment !== 0 ? 'Alterar acréscimo/desconto' : '+ Acréscimo ou desconto'}
+                            </button>
+                          )}
+
                           <div className="grid grid-cols-3 gap-1.5">
                             {PAYMENT_METHODS.map((m) => (
                               <button
@@ -422,8 +578,22 @@ export default function ComandasPage() {
                               </button>
                             ))}
                           </div>
-                          <Button size="lg" onClick={closeAndReceive} loading={paying} disabled={ticket.items.length === 0}>
-                            <CheckCircle size={16} /> Fechar e receber {formatCurrency(ticketRemaining)}
+                          <div>
+                            <label className="text-xs font-medium text-fg-muted block mb-1">Valor recebido agora</label>
+                            <input
+                              type="number" min={0} step={0.01}
+                              placeholder={formatCurrency(ticketRemaining)}
+                              value={receiveAmount}
+                              onChange={(e) => setReceiveAmount(e.target.value)}
+                              className="w-full h-10 rounded-lg border border-border px-3 text-sm bg-surface text-fg outline-none focus:border-orange-500"
+                            />
+                            <p className="text-[11px] text-fg-muted mt-1">Deixe vazio para receber o restante. Valor menor deixa a comanda aberta com o saldo.</p>
+                          </div>
+                          <Button size="lg" onClick={receive} loading={paying} disabled={ticket.items.length === 0 || ticketRemaining <= 0}>
+                            <CheckCircle size={16} />
+                            {receiveIsFull
+                              ? `Receber e fechar ${formatCurrency(ticketRemaining)}`
+                              : `Receber parcial ${formatCurrency(receiveValue || 0)}`}
                           </Button>
                         </>
                       )}
@@ -477,6 +647,12 @@ export default function ComandasPage() {
           </>
         )}
       </div>
+
+      <OrdersReportModal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        onOpenOrder={(id) => { setReportOpen(false); openDetail(id) }}
+      />
 
       <OrderForm
         open={formOpen}

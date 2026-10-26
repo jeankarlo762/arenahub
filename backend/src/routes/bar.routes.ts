@@ -24,6 +24,7 @@ export async function barRoutes(app: FastifyInstance) {
   app.get('/top-clients', barController.getTopClients)
 
   // Orders
+  app.get('/orders/report', barController.getOrdersReport)
   app.get('/orders', barController.listOrders)
   app.post('/orders', barController.createOrder)
   app.get('/orders/by-number/:number', barController.getOrderByNumber)
@@ -34,4 +35,8 @@ export async function barRoutes(app: FastifyInstance) {
   app.patch('/orders/:id/reopen', barController.reopenOrder)
   app.post('/orders/:id/items', barController.addItem)
   app.delete('/orders/:id/items/:itemId', barController.removeItem)
+  // Recebimentos (pagamento parcial) e acréscimo/desconto no valor final
+  app.post('/orders/:id/payments', barController.addPayment)
+  app.delete('/orders/:id/payments/:transactionId', barController.removePayment)
+  app.put('/orders/:id/adjustment', barController.setAdjustment)
 }
