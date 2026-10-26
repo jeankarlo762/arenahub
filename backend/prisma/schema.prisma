@@ -443,14 +443,13 @@ model BarOrder {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  // "number" e o numero da MESA (grid fixo, ex.: ate 300), reutilizado
-  // indefinidamente ao longo do tempo — nao e um ticket sequencial unico.
-  // Nao da pra expressar "unico soh entre comandas OPEN" num unique
-  // declarativo do Prisma (precisaria de indice parcial via SQL manual,
-  // fora do padrao atual do projeto de so usar `db push`). A garantia de
-  // "nao abrir 2 comandas com o mesmo numero de mesa ao mesmo tempo" fica
-  // a nivel de aplicacao em createOrder (checa OPEN existente + retry em
-  // caso de corrida) — ver bar.service.ts.
+  // "number" e AUTOMATICO: o sistema escolhe o menor numero livre entre as
+  // comandas OPEN (comanda fechada libera o numero) — ninguem digita nem
+  // altera. Nao e um ticket sequencial unico ao longo do tempo. Nao da pra
+  // expressar "unico soh entre comandas OPEN" num unique declarativo do
+  // Prisma (precisaria de indice parcial via SQL manual, fora do padrao do
+  // projeto de so usar `db push`); a garantia fica em bar.service.ts
+  // (withOrderNumber: transacao + advisory lock por arena/unidade).
   @@index([tenantId])
   @@index([tenantId, number])
   @@index([tenantId, status])

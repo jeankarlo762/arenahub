@@ -87,7 +87,6 @@ export async function getOrder(id: string): Promise<BarOrder> {
 }
 
 export async function createOrder(data: {
-  number: number
   customerName: string
   customerPhone?: string
   notes?: string
@@ -161,11 +160,6 @@ export async function deleteOrder(id: string): Promise<void> {
 
 export async function removeItem(orderId: string, itemId: string): Promise<BarOrder> {
   const res = await api.delete<BarOrder>(`/bar/orders/${orderId}/items/${itemId}`)
-  return res.data
-}
-
-export async function getOrderByNumber(number: number): Promise<BarOrder | null> {
-  const res = await api.get<BarOrder | null>(`/bar/orders/by-number/${number}`)
   return res.data
 }
 

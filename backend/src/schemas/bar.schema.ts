@@ -17,7 +17,7 @@ export const addProductPhotoSchema = z.object({
 })
 
 export const createOrderSchema = z.object({
-  number: z.number().int().positive('Número obrigatório'),
+  // Sem `number`: o número da comanda é sempre automático (bar.service.ts).
   customerName: z.string().min(1, 'Nome do cliente obrigatório'),
   // Opcional: quando informado, a comanda é vinculada a um Client existente
   // (ou um novo é criado) casando pelo telefone — ver client.service.ts.

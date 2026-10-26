@@ -8,14 +8,50 @@ export type FeatureFlagKey =
 
 export type FeatureFlags = Record<FeatureFlagKey, boolean>
 
-export interface FeatureFlagGroup {
-  module: string
-  flags: { key: FeatureFlagKey; label: string; description: string }[]
+export interface FeatureFlagDef {
+  key: FeatureFlagKey
+  label: string
+  description: string
 }
 
-export const FEATURE_FLAG_GROUPS: FeatureFlagGroup[] = [
+// Configurações Gerais organizadas por módulo, nesta ordem fixa. Regra do
+// produto: toda lógica específica de um cliente vira uma opção liga/desliga
+// aqui, dentro do módulo a que pertence — o código continua um só para todas
+// as arenas. Módulo sem opção ainda aparece na lista, vazio.
+export type SettingsModuleKey =
+  | 'general'
+  | 'courts'
+  | 'schedules'
+  | 'orders'
+  | 'bar'
+  | 'rentals'
+  | 'tournaments'
+  | 'publicLink'
+  | 'marketing'
+  | 'financial'
+
+export interface SettingsModule {
+  key: SettingsModuleKey
+  label: string
+  flags: FeatureFlagDef[]
+}
+
+export const SETTINGS_MODULES: SettingsModule[] = [
   {
-    module: 'Agendamento',
+    key: 'general',
+    label: 'Geral',
+    flags: [
+      {
+        key: 'whatsapp_reminder',
+        label: 'Lembrete de presença (WhatsApp)',
+        description: 'Envia lembrete pelo WhatsApp antes do horário agendado, pedindo confirmação de presença.',
+      },
+    ],
+  },
+  { key: 'courts', label: 'Quadras', flags: [] },
+  {
+    key: 'schedules',
+    label: 'Horários',
     flags: [
       {
         key: 'booking_buffer',
@@ -24,8 +60,14 @@ export const FEATURE_FLAG_GROUPS: FeatureFlagGroup[] = [
       },
     ],
   },
+  { key: 'orders', label: 'Comandas', flags: [] },
+  { key: 'bar', label: 'Bar', flags: [] },
+  { key: 'rentals', label: 'Mensalista', flags: [] },
+  { key: 'tournaments', label: 'Torneios', flags: [] },
+  { key: 'publicLink', label: 'Link público', flags: [] },
   {
-    module: 'Marketing',
+    key: 'marketing',
+    label: 'Marketing',
     flags: [
       {
         key: 'marketing_promotions',
@@ -39,18 +81,9 @@ export const FEATURE_FLAG_GROUPS: FeatureFlagGroup[] = [
       },
     ],
   },
-  {
-    module: 'Notificações',
-    flags: [
-      {
-        key: 'whatsapp_reminder',
-        label: 'Lembrete de presença (WhatsApp)',
-        description: 'Envia lembrete pelo WhatsApp antes do horário agendado, pedindo confirmação de presença.',
-      },
-    ],
-  },
+  { key: 'financial', label: 'Financeiro', flags: [] },
 ]
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = Object.fromEntries(
-  FEATURE_FLAG_GROUPS.flatMap((g) => g.flags.map((f) => [f.key, true])),
+  SETTINGS_MODULES.flatMap((m) => m.flags.map((f) => [f.key, true])),
 ) as FeatureFlags

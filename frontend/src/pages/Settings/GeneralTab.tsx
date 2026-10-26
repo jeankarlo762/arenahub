@@ -6,7 +6,8 @@ import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { Input } from '../../components/ui/Input'
 import * as settingsApi from '../../api/settings.api'
-import { FEATURE_FLAG_GROUPS, DEFAULT_FEATURE_FLAGS, type FeatureFlagKey, type FeatureFlags } from '../../config/featureFlags'
+import { SETTINGS_MODULES, DEFAULT_FEATURE_FLAGS, type FeatureFlagKey, type FeatureFlags, type SettingsModuleKey } from '../../config/featureFlags'
+import { cn } from '../../utils/cn'
 import { invalidateFeatureFlagsCache } from '../../hooks/useFeatureFlags'
 import { errMsg } from '../../utils/apiError'
 import { WeatherCityCard } from './WeatherCityCard'
@@ -16,6 +17,8 @@ export function GeneralTab() {
   const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS)
   const [loading, setLoading] = useState(true)
   const [savingKey, setSavingKey] = useState<FeatureFlagKey | null>(null)
+  const [moduleKey, setModuleKey] = useState<SettingsModuleKey>('general')
+  const activeModule = SETTINGS_MODULES.find((m) => m.key === moduleKey) ?? SETTINGS_MODULES[0]
   const [resetOpen, setResetOpen] = useState(false)
   const [resetText, setResetText] = useState('')
   const [resetting, setResetting] = useState(false)
@@ -78,13 +81,37 @@ export function GeneralTab() {
         </div>
       </div>
 
-      {FEATURE_FLAG_GROUPS.map((group) => (
-        <div key={group.module} className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
-          <div className="px-5 py-3 border-b border-border">
-            <p className="text-base font-bold italic text-fg-muted">{group.module}</p>
-          </div>
-          <div className="px-5 py-2 flex flex-col divide-y divide-border">
-            {group.flags.map((flag) => (
+      <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
+        {/* Módulos — ordem fixa; cada opção fica no módulo a que pertence */}
+        <div className="px-4 py-3 border-b border-border flex gap-1.5 flex-wrap" role="tablist" aria-label="Módulos">
+          {SETTINGS_MODULES.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              role="tab"
+              aria-selected={m.key === moduleKey}
+              onClick={() => setModuleKey(m.key)}
+              className={cn(
+                'px-3 h-8 rounded-full text-xs font-semibold italic transition-colors inline-flex items-center gap-1.5',
+                m.key === moduleKey ? 'bg-fg text-background' : 'bg-surface-hover text-fg-muted hover:text-fg',
+              )}
+            >
+              {m.label}
+              {m.flags.length > 0 && (
+                <span className={cn('text-[10px] font-bold not-italic', m.key === moduleKey ? 'opacity-70' : 'text-orange-500')}>
+                  {m.flags.length}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="px-5 py-2 flex flex-col divide-y divide-border" role="tabpanel">
+          {activeModule.flags.length === 0 ? (
+            <p className="text-sm text-fg-muted py-6 text-center">
+              Nenhuma opção específica em {activeModule.label} ainda.
+            </p>
+          ) : (
+            activeModule.flags.map((flag) => (
               <div key={flag.key} className="flex items-center justify-between gap-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-fg">{flag.label}</p>
@@ -94,6 +121,7 @@ export function GeneralTab() {
                   type="button"
                   role="switch"
                   aria-checked={flags[flag.key]}
+                  aria-label={flag.label}
                   disabled={savingKey === flag.key}
                   onClick={() => toggle(flag.key)}
                   className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${
@@ -107,10 +135,10 @@ export function GeneralTab() {
                   />
                 </button>
               </div>
-            ))}
-          </div>
+            ))
+          )}
         </div>
-      ))}
+      </div>
 
       <ArenaLogoCard />
 

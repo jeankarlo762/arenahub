@@ -1,6 +1,7 @@
 import { prisma, Db, Prisma } from '../config/database'
 import { findOrCreateClientByPhone } from './client.service'
-import { getTenantId } from '../config/tenant-context'
+import { getTenantId, getUnitId } from '../config/tenant-context'
+import { lowestFreeNumber } from '../utils/order-number'
 import {
   CreateProductInput,
   UpdateProductInput,
@@ -165,12 +166,32 @@ export async function getOrder(id: string) {
   return order
 }
 
-export async function createOrder(input: CreateOrderInput) {
-  const exists = await prisma.barOrder.findFirst({ where: { number: input.number, status: 'OPEN' } })
-  if (exists) {
-    throw Object.assign(new Error(`Comanda #${input.number} já está aberta`), { statusCode: 409 })
-  }
+// ─── Numeração automática ────────────────────────────────────────────────────
+// O número da comanda é escolhido pelo sistema (menor número livre entre as
+// comandas ABERTAS — ver utils/order-number.ts); ninguém digita nem altera.
+// Duas aberturas simultâneas não podem pegar o mesmo número: a escolha e o
+// INSERT rodam numa transação que segura um advisory lock por arena/unidade,
+// então a segunda espera a primeira gravar antes de calcular o próximo livre.
+// (As queries dentro da transação continuam passando pelo filtro automático
+// de tenant/unidade de config/database.ts.)
+async function withOrderNumber<T>(
+  work: (tx: Prisma.TransactionClient, nextNumber: (preferred?: number) => Promise<number>) => Promise<T>,
+): Promise<T> {
+  const lockKey = `bar-order-number:${getTenantId() ?? 'none'}:${getUnitId() ?? 'all'}`
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+    const nextNumber = async (preferred?: number) => {
+      const open = await tx.barOrder.findMany({ where: { status: 'OPEN' }, select: { number: true } })
+      const used = open.map((o) => o.number)
+      // Reabrir uma comanda tenta manter o número antigo, se ele estiver livre.
+      if (preferred && preferred > 0 && !used.includes(preferred)) return preferred
+      return lowestFreeNumber(used)
+    }
+    return work(tx, nextNumber)
+  })
+}
 
+export async function createOrder(input: CreateOrderInput) {
   // Vincula o cliente pelo telefone, se informado (best-effort): um erro
   // aqui não pode impedir a abertura da comanda, só segue sem clientId.
   let clientId: string | null = null
@@ -182,36 +203,16 @@ export async function createOrder(input: CreateOrderInput) {
     }
   }
 
-  // The check above is only a friendly pre-check — it can't stop a race
-  // between two concurrent requests, and @@unique([tenantId, number]) is the
-  // real guard. On a collision (P2002), retry with the next number instead
-  // of failing the whole request.
-  const MAX_ATTEMPTS = 5
-  let lastErr: unknown
-
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    try {
-      return await prisma.barOrder.create({
-        data: {
-          number: input.number + attempt,
-          customerName: input.customerName,
-          clientId,
-          notes: input.notes,
-        },
-        include: { items: { include: { product: true } } },
-      })
-    } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        lastErr = err
-        continue
-      }
-      throw err
-    }
-  }
-
-  throw Object.assign(
-    new Error(`Não foi possível abrir a comanda: número #${input.number} e os seguintes já estão em uso`),
-    { statusCode: 409, cause: lastErr },
+  return withOrderNumber(async (tx, nextNumber) =>
+    tx.barOrder.create({
+      data: {
+        number: await nextNumber(),
+        customerName: input.customerName,
+        clientId,
+        notes: input.notes,
+      },
+      include: { items: { include: { product: true } } },
+    }),
   )
 }
 
@@ -240,10 +241,15 @@ export async function updateOrderStatus(id: string, status: string, paymentMetho
   }
 
   if (status === 'OPEN' && order.status === 'CLOSED') {
-    const alreadyOpen = await prisma.barOrder.findFirst({ where: { number: order.number, status: 'OPEN' } })
-    if (alreadyOpen) {
-      throw Object.assign(new Error(`Comanda #${order.number} já está aberta`), { statusCode: 409 })
-    }
+    // Reabrir mantém o número se ele estiver livre; se outra comanda aberta
+    // já usa esse número, a reaberta recebe o próximo número livre.
+    return withOrderNumber(async (tx, nextNumber) =>
+      tx.barOrder.update({
+        where: { id },
+        data: { status, number: await nextNumber(order.number) },
+        include: { items: { include: { product: true } } },
+      }),
+    )
   }
 
   // When closing (paying), create a BarTransaction for the unpaid remainder
@@ -456,21 +462,18 @@ export async function getOrderByNumber(number: number) {
 export async function reopenOrder(id: string, clearItems: boolean, newCustomerName?: string) {
   const order = await getOrder(id)
 
-  // Ensure no OPEN order already exists for this number (grid would only show one)
-  const alreadyOpen = await prisma.barOrder.findFirst({ where: { number: order.number, status: 'OPEN' } })
-  if (alreadyOpen) {
-    throw Object.assign(new Error(`Comanda #${order.number} já está aberta`), { statusCode: 409 })
-  }
-
-  // Create a NEW row — preserves the closed order in history
-  const newOrder = await prisma.barOrder.create({
-    data: {
-      number: order.number,
-      customerName: newCustomerName ?? order.customerName,
-      notes: clearItems ? null : order.notes,
-    },
-    include: { items: { include: { product: true } } },
-  })
+  // Create a NEW row — preserves the closed order in history. Keeps the old
+  // number when it's free; otherwise the system picks the next free one.
+  const newOrder = await withOrderNumber(async (tx, nextNumber) =>
+    tx.barOrder.create({
+      data: {
+        number: await nextNumber(order.number),
+        customerName: newCustomerName ?? order.customerName,
+        notes: clearItems ? null : order.notes,
+      },
+      include: { items: { include: { product: true } } },
+    }),
+  )
 
   if (!clearItems && order.items.length > 0) {
     const totalAmount = order.items.reduce((sum, item) => sum.plus(item.subtotal), new Prisma.Decimal(0))

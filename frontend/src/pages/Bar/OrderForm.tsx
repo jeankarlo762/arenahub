@@ -1,9 +1,9 @@
-﻿import { useState, useEffect } from 'react'
+﻿import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { ArrowLeft, AlertTriangle } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -14,8 +14,9 @@ import * as barApi from '../../api/bar.api'
 import { errMsg } from '../../utils/apiError'
 import { formatPhone } from '../../utils/format'
 
+// O número da comanda é automático: o sistema escolhe o menor número livre
+// ao abrir (ver backend/src/services/bar.service.ts). Não há campo de número.
 const schema = z.object({
-  number: z.coerce.number().int().positive('Número obrigatório').max(300, 'Número deve ser até 300'),
   customerName: z.string().min(1, 'Nome do cliente obrigatório'),
   // Opcional — quando informado, a comanda é vinculada a um Client existente
   // (ou um novo é criado) casando pelo telefone.
@@ -29,45 +30,24 @@ interface OrderFormProps {
   onClose: () => void
   onSuccess: (order: BarOrder) => void
   order?: BarOrder
-  presetNumber?: number
   onBack?: () => void
 }
 
-export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBack }: OrderFormProps) {
+export function OrderForm({ open, onClose, onSuccess, order, onBack }: OrderFormProps) {
   const isEdit = !!order
-  const { register, handleSubmit, reset, setValue, watch, getValues, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
   })
 
-  // conflictOrder: an OPEN order already exists with the typed number
-  const [conflictOrder, setConflictOrder] = useState<BarOrder | null>(null)
-  const [checkingNumber, setCheckingNumber] = useState(false)
-
-  const numberReg = register('number')
   const phoneReg = register('customerPhone')
 
   useEffect(() => {
     if (open) {
       reset(order
-        ? { number: order.number, customerName: order.customerName, customerPhone: '', notes: order.notes ?? '' }
-        : { number: presetNumber, customerName: '', customerPhone: '', notes: '' })
-      setConflictOrder(null)
+        ? { customerName: order.customerName, customerPhone: '', notes: order.notes ?? '' }
+        : { customerName: '', customerPhone: '', notes: '' })
     }
-  }, [open, order, presetNumber, reset])
-
-  async function handleNumberBlur() {
-    if (isEdit) return
-    const num = Number(getValues('number'))
-    if (!num || num <= 0) return
-    if (num === presetNumber) return
-    setCheckingNumber(true)
-    try {
-      const existing = await barApi.getOrderByNumber(num)
-      // getOrderByNumber now returns only OPEN orders
-      setConflictOrder(existing ?? null)
-    } catch { /* ignore */ }
-    finally { setCheckingNumber(false) }
-  }
+  }, [open, order, reset])
 
   async function onSubmit(data: FormData) {
     try {
@@ -77,7 +57,6 @@ export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBac
         toast.success('Comanda atualizada')
       } else {
         result = await barApi.createOrder({
-          number: data.number,
           customerName: data.customerName,
           customerPhone: data.customerPhone || undefined,
           notes: data.notes,
@@ -92,89 +71,49 @@ export function OrderForm({ open, onClose, onSuccess, order, presetNumber, onBac
   }
 
   return (
-    <>
-      <Modal
-        open={open && !conflictOrder}
-        onClose={onClose}
-        title={isEdit ? 'Editar Comanda' : 'Nova Comanda'}
-        footer={
-          <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-            <div>
-              {onBack && (
-                <Button variant="ghost" onClick={onBack} type="button">
-                  <ArrowLeft size={15} /> Voltar
-                </Button>
-              )}
-            </div>
-            <div className="flex flex-wrap justify-end gap-2 ml-auto">
-              <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>Cancelar</Button>
-              <Button onClick={handleSubmit(onSubmit)} loading={isSubmitting || checkingNumber}>
-                {isEdit ? 'Salvar' : 'Abrir Comanda'}
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={isEdit ? `Editar Comanda #${order.number}` : 'Nova Comanda'}
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+          <div>
+            {onBack && (
+              <Button variant="ghost" onClick={onBack} type="button">
+                <ArrowLeft size={15} /> Voltar
               </Button>
-            </div>
+            )}
           </div>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          {!isEdit && (
-            <Input
-              label="Número da comanda *"
-              type="number"
-              min={1}
-              max={300}
-              placeholder="ex: 5"
-              error={errors.number?.message}
-              {...numberReg}
-              onBlur={(e) => { numberReg.onBlur(e); handleNumberBlur() }}
-            />
-          )}
-          <ClientSearchInput
-            label="Cliente *"
-            value={watch('customerName') ?? ''}
-            onChange={(name, _id) => setValue('customerName', name, { shouldValidate: true })}
-            error={errors.customerName?.message}
-          />
-          {!isEdit && (
-            <Input
-              label="Telefone (opcional)"
-              placeholder="(11) 99999-9999"
-              inputMode="tel"
-              {...phoneReg}
-              onChange={(e) => setValue('customerPhone', formatPhone(e.target.value))}
-            />
-          )}
-          <Textarea label="Observações" {...register('notes')} placeholder="Observações opcionais..." />
-        </div>
-      </Modal>
-
-      {conflictOrder && (
-        <Modal
-          open={true}
-          onClose={() => setConflictOrder(null)}
-          title={`Comanda #${conflictOrder.number} já está aberta`}
-          size="sm"
-          footer={<Button variant="secondary" onClick={() => setConflictOrder(null)}>Voltar</Button>}
-        >
-          <div className="flex flex-col gap-4">
-            <div className="flex items-start gap-3 bg-tone-amber-bg border border-border rounded-lg p-3">
-              <AlertTriangle size={16} className="text-amber-500 mt-0.5 shrink-0" />
-              <div className="text-sm">
-                <p className="font-semibold text-tone-amber-fg">Comanda em uso</p>
-                <p className="text-tone-amber-fg mt-0.5">
-                  A comanda <strong>#{conflictOrder.number}</strong> já está aberta para <strong>{conflictOrder.customerName}</strong>.
-                  Escolha outro número ou acesse a comanda existente.
-                </p>
-              </div>
-            </div>
-            <Button
-              className="w-full justify-center"
-              onClick={() => { onSuccess(conflictOrder); setConflictOrder(null); onClose() }}
-            >
-              Ver comanda #{conflictOrder.number}
+          <div className="flex flex-wrap justify-end gap-2 ml-auto">
+            <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>Cancelar</Button>
+            <Button onClick={handleSubmit(onSubmit)} loading={isSubmitting}>
+              {isEdit ? 'Salvar' : 'Abrir Comanda'}
             </Button>
           </div>
-        </Modal>
-      )}
-    </>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {!isEdit && (
+          <p className="text-xs text-fg-muted">O número da comanda é gerado automaticamente ao abrir.</p>
+        )}
+        <ClientSearchInput
+          label="Cliente *"
+          value={watch('customerName') ?? ''}
+          onChange={(name, _id) => setValue('customerName', name, { shouldValidate: true })}
+          error={errors.customerName?.message}
+        />
+        {!isEdit && (
+          <Input
+            label="Telefone (opcional)"
+            placeholder="(11) 99999-9999"
+            inputMode="tel"
+            {...phoneReg}
+            onChange={(e) => setValue('customerPhone', formatPhone(e.target.value))}
+          />
+        )}
+        <Textarea label="Observações" {...register('notes')} placeholder="Observações opcionais..." />
+      </div>
+    </Modal>
   )
 }
