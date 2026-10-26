@@ -18,6 +18,7 @@ import { METHOD_LABELS } from '../../constants/shared'
 import { OrderDetail } from '../Bar/OrderDetail'
 import { OrderForm } from '../Bar/OrderForm'
 import { OrdersReportModal } from './OrdersReportModal'
+import { AdjustmentEditor } from './AdjustmentEditor'
 
 const PAYMENT_METHODS = ['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER']
 
@@ -43,8 +44,6 @@ export default function ComandasPage() {
   const [receiveAmount, setReceiveAmount] = useState('')
   // Acréscimo/desconto em R$ no valor final.
   const [adjustOpen, setAdjustOpen] = useState(false)
-  const [adjustSign, setAdjustSign] = useState<1 | -1>(-1)
-  const [adjustValue, setAdjustValue] = useState('')
   const [adjusting, setAdjusting] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
@@ -128,6 +127,8 @@ export default function ComandasPage() {
   const ticketPaid = Number(ticket?.paidAmount ?? 0)
   const ticketTotal = Number(ticket?.total ?? 0)
   const ticketAdjustment = Number(ticket?.adjustment ?? 0)
+  const ticketServiceAmount = Number(ticket?.serviceAmount ?? 0)
+  const ticketItemsTotal = Math.round((ticketTotal - ticketAdjustment - ticketServiceAmount) * 100) / 100
   const ticketRemaining = Math.max(0, Math.round((ticketTotal - ticketPaid) * 100) / 100)
   const receiveValue = receiveAmount.trim() === '' ? ticketRemaining : Number(receiveAmount.replace(',', '.'))
   const receiveIsFull = Math.round(receiveValue * 100) >= Math.round(ticketRemaining * 100)
@@ -136,7 +137,6 @@ export default function ComandasPage() {
   useEffect(() => {
     setReceiveAmount('')
     setAdjustOpen(false)
-    setAdjustValue('')
   }, [ticket?.id])
 
   async function addProduct(product: BarProduct, qty = 1) {
@@ -239,19 +239,12 @@ export default function ComandasPage() {
       setTicket(updated)
       refreshList()
       setAdjustOpen(false)
-      setAdjustValue('')
       toast.success(value === 0 ? 'Ajuste removido' : value > 0 ? 'Acréscimo aplicado' : 'Desconto aplicado')
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao aplicar o ajuste')
     } finally {
       setAdjusting(false)
     }
-  }
-
-  function applyAdjustmentDraft() {
-    const v = Number(adjustValue.replace(',', '.'))
-    if (!v || isNaN(v) || v <= 0) { toast.error('Informe o valor do ajuste'); return }
-    saveAdjustment(adjustSign * v)
   }
 
   // ── Derivados ──
@@ -337,6 +330,11 @@ export default function ComandasPage() {
                           <span className="block text-sm font-semibold text-fg truncate">{o.customerName}</span>
                           <span className="block text-xs text-fg-muted">
                             {o.items.length} {o.items.length === 1 ? 'item' : 'itens'}
+                            {Number(o.adjustment ?? 0) !== 0 && (
+                              <span className={cn('ml-1.5 font-semibold', Number(o.adjustment) > 0 ? 'text-tone-amber-fg' : 'text-tone-green-fg')}>
+                                {Number(o.adjustment) > 0 ? '+ acréscimo' : '− desconto'}
+                              </span>
+                            )}
                           </span>
                         </span>
                         <span className="text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(o.total))}</span>
@@ -428,13 +426,7 @@ export default function ComandasPage() {
                     </div>
 
                     <div className="flex-1 overflow-y-auto px-4 py-2 min-h-[120px]">
-                      {Number(ticket.serviceAmount ?? 0) > 0 && (
-                        <div className="py-2.5 flex items-center gap-2 border-b border-divider">
-                          <p className="flex-1 min-w-0 text-sm font-medium text-fg truncate">{ticket.serviceLabel ?? 'Serviço'}</p>
-                          <span className="w-20 text-right text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(ticket.serviceAmount))}</span>
-                        </div>
-                      )}
-                      {ticket.items.length === 0 && Number(ticket.serviceAmount ?? 0) > 0 ? null : ticket.items.length === 0 ? (
+                      {ticket.items.length === 0 ? (
                         <p className="text-sm text-fg-muted text-center py-8">Nenhum item lançado</p>
                       ) : (
                         <ul className="divide-y divide-divider">
@@ -475,13 +467,19 @@ export default function ComandasPage() {
                     </div>
 
                     <div className="border-t border-border p-4 flex flex-col gap-3">
-                      {ticketAdjustment !== 0 && (
-                        <div className="flex flex-col gap-0.5 text-xs text-fg-muted">
+                      <div className="flex flex-col gap-1 text-xs text-fg-muted">
+                        <div className="flex justify-between">
+                          <span>Itens</span>
+                          <span>{formatCurrency(ticketItemsTotal)}</span>
+                        </div>
+                        {ticketServiceAmount > 0 && (
                           <div className="flex justify-between">
-                            <span>Itens{Number(ticket.serviceAmount ?? 0) > 0 ? ' e serviço' : ''}</span>
-                            <span>{formatCurrency(ticketTotal - ticketAdjustment)}</span>
+                            <span>{ticket.serviceLabel ?? 'Serviço'}</span>
+                            <span>{formatCurrency(ticketServiceAmount)}</span>
                           </div>
-                          <div className="flex justify-between">
+                        )}
+                        {ticketAdjustment !== 0 && (
+                          <div className={cn('flex justify-between items-center font-semibold', ticketAdjustment > 0 ? 'text-tone-amber-fg' : 'text-tone-green-fg')}>
                             <span>{ticketAdjustment > 0 ? 'Acréscimo' : 'Desconto'}</span>
                             <span className="flex items-center gap-1.5">
                               {ticketAdjustment > 0 ? '+' : '−'} {formatCurrency(Math.abs(ticketAdjustment))}
@@ -497,9 +495,9 @@ export default function ComandasPage() {
                               )}
                             </span>
                           </div>
-                        </div>
-                      )}
-                      <div className="flex items-end justify-between">
+                        )}
+                      </div>
+                      <div className="flex items-end justify-between border-t border-divider pt-3">
                         <span className="text-sm text-fg-muted">Total</span>
                         <span className="text-[26px] leading-none font-extrabold italic tracking-[-.02em] text-fg">
                           {formatCurrency(ticketTotal)}
@@ -537,30 +535,14 @@ export default function ComandasPage() {
                       {ticketOpen && (
                         <>
                           {adjustOpen ? (
-                            <div className="flex items-center gap-1.5">
-                              <div className="flex rounded-lg border border-border overflow-hidden shrink-0">
-                                <button
-                                  onClick={() => setAdjustSign(-1)}
-                                  className={cn('px-2.5 h-9 text-xs font-semibold italic', adjustSign === -1 ? 'bg-fg text-background' : 'text-fg-muted')}
-                                >
-                                  Desconto
-                                </button>
-                                <button
-                                  onClick={() => setAdjustSign(1)}
-                                  className={cn('px-2.5 h-9 text-xs font-semibold italic', adjustSign === 1 ? 'bg-fg text-background' : 'text-fg-muted')}
-                                >
-                                  Acréscimo
-                                </button>
-                              </div>
-                              <input
-                                type="number" min={0} step={0.01} placeholder="R$" value={adjustValue}
-                                onChange={(e) => setAdjustValue(e.target.value)}
-                                onKeyDown={(e) => { if (e.key === 'Enter') applyAdjustmentDraft() }}
-                                className="flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500"
-                              />
-                              <Button size="sm" onClick={applyAdjustmentDraft} loading={adjusting}>Aplicar</Button>
-                              <button onClick={() => setAdjustOpen(false)} className="text-fg-muted hover:text-fg" title="Cancelar"><X size={14} /></button>
-                            </div>
+                            <AdjustmentEditor
+                              base={ticketTotal - ticketAdjustment}
+                              paid={ticketPaid}
+                              current={ticketAdjustment}
+                              busy={adjusting}
+                              onApply={saveAdjustment}
+                              onCancel={() => setAdjustOpen(false)}
+                            />
                           ) : (
                             <button
                               onClick={() => setAdjustOpen(true)}
@@ -641,6 +623,7 @@ export default function ComandasPage() {
                             {order.items.length} {order.items.length === 1 ? 'item' : 'itens'}
                             {order.paymentMethod && ` · ${METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}`}
                             {' · '}{formatDate(order.createdAt)}
+                            {Number(order.adjustment ?? 0) !== 0 && ` · ${Number(order.adjustment) > 0 ? 'acréscimo' : 'desconto'} ${formatCurrency(Math.abs(Number(order.adjustment)))}`}
                           </p>
                         </div>
                         <p className="text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(order.total))}</p>
