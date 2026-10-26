@@ -122,30 +122,7 @@ export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
           error={errors.type?.message}
           {...register('type')}
         />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-fg mb-1">Valor do Jogo (R$)</label>
-            <input
-              type="number"
-              min={0}
-              step={0.01}
-              className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
-              {...register('pricePerSlot')}
-            />
-            {errors.pricePerSlot && <p className="text-xs text-tone-red-fg mt-1">{errors.pricePerSlot.message}</p>}
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-fg mb-1">Duração do Jogo (min)</label>
-            <input
-              type="number"
-              min={15}
-              step={15}
-              className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
-              {...register('slotMinutes')}
-            />
-            {errors.slotMinutes && <p className="text-xs text-tone-red-fg mt-1">{errors.slotMinutes.message}</p>}
-          </div>
-        </div>
+        <p className="text-xs text-fg-muted -mt-1">Duração, faixas de horário e valores ficam em Configurações → Horários.</p>
         <Input
           label="Capacidade (pessoas)"
           type="number"

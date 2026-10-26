@@ -80,7 +80,10 @@ export async function getCourtBands(courtId: string): Promise<CourtBandsView> {
 
   // Sugestão: o que a quadra usa HOJE (Turnos da arena que ela atende), pra
   // salvar sem mudar nada de preço/horário. Sem turnos, as 4 faixas padrão.
+  // Faixa sem preço próprio herda o valor que a quadra cobra hoje — o preço
+  // agora vem só da faixa.
   const interval = court.slotInterval ?? null
+  const courtPrice = toNumber(court.pricePerSlot)
   const shifts = await getActiveShifts(court.tenantId)
   const allowed = parseEnabledShiftKeys(court.enabledShiftKeys)
   const source = allowed.length === 0 ? shifts : shifts.filter((s) => allowed.includes(s.key))
@@ -92,14 +95,14 @@ export async function getCourtBands(courtId: string): Promise<CourtBandsView> {
         endTime: s.endTime,
         active: true,
         premium: s.premium,
-        price: s.price,
+        price: s.price ?? courtPrice,
         promoPrice: s.promoPrice,
         promoLabel: s.promoLabel,
         intervalMinutes: interval,
         cleanupMinutes: s.bufferMinutes,
         sortOrder: i,
       }))
-    : DEFAULT_COURT_BANDS.map((b) => ({ ...b, id: null, intervalMinutes: interval }))
+    : DEFAULT_COURT_BANDS.map((b) => ({ ...b, id: null, intervalMinutes: interval, price: courtPrice || null }))
   return { courtId, configured: false, bands }
 }
 
@@ -114,6 +117,21 @@ export function findBandOverlap(bands: Pick<CourtBandInput, 'name' | 'startTime'
     if (active[i].start < active[i - 1].end) return [active[i - 1].name, active[i].name]
   }
   return null
+}
+
+function toInput(b: CourtBandDTO): CourtBandInput {
+  return {
+    name: b.name,
+    startTime: b.startTime,
+    endTime: b.endTime,
+    active: b.active,
+    premium: b.premium,
+    price: b.price ?? 0,
+    promoPrice: b.promoPrice,
+    promoLabel: b.promoLabel,
+    intervalMinutes: b.intervalMinutes,
+    cleanupMinutes: b.cleanupMinutes,
+  }
 }
 
 function assertValid(bands: CourtBandInput[]) {
@@ -139,24 +157,60 @@ export async function setCourtBands(courtId: string, bands: CourtBandInput[]): P
 
 // "Copiar para todas as quadras": as faixas desta quadra (salvas ou a
 // sugestão) passam a valer também nas outras quadras ativas da arena.
-// Duração e valor padrão de cada quadra NÃO são copiados — cada uma mantém
-// os seus; só as faixas (horários, intervalo, preço próprio, promoção,
-// limpeza).
+// A duração de cada quadra NÃO é copiada — só as faixas.
 export async function copyBandsToAllCourts(courtId: string): Promise<{ courts: number }> {
   const { bands } = await getCourtBands(courtId)
-  const input: CourtBandInput[] = bands.map((b) => ({
-    name: b.name,
-    startTime: b.startTime,
-    endTime: b.endTime,
-    active: b.active,
-    premium: b.premium,
-    price: b.price,
-    promoPrice: b.promoPrice,
-    promoLabel: b.promoLabel,
-    intervalMinutes: b.intervalMinutes,
-    cleanupMinutes: b.cleanupMinutes,
-  }))
+  const input = bands.map(toInput)
   const courts = await prisma.court.findMany({ where: { deletedAt: null }, select: { id: true } })
   for (const c of courts) await setCourtBands(c.id, input)
   return { courts: courts.length }
+}
+
+// ─── Modo "mesmas faixas para todas as quadras" ─────────────────────────────
+// Flag court_specific_bands desligada (padrão): a tela edita UM conjunto de
+// faixas (e a duração), que é gravado em todas as quadras. Por baixo continua
+// sendo faixa por quadra — ligar a flag depois só passa a editar cada uma.
+
+export interface SharedBandsView {
+  slotMinutes: number
+  configured: boolean
+  bands: CourtBandDTO[]
+}
+
+// Modelo exibido: a primeira quadra que já tem faixas salvas; sem nenhuma, a
+// sugestão da primeira quadra ativa.
+export async function getSharedBands(): Promise<SharedBandsView> {
+  const courts = await prisma.court.findMany({
+    where: { deletedAt: null },
+    orderBy: [{ active: 'desc' }, { createdAt: 'asc' }],
+    select: { id: true, slotMinutes: true, _count: { select: { bands: true } } },
+  })
+  if (courts.length === 0) return { slotMinutes: 60, configured: false, bands: [] }
+  const source = courts.find((c) => c._count.bands > 0) ?? courts[0]
+  const view = await getCourtBands(source.id)
+  return { slotMinutes: source.slotMinutes, configured: view.configured, bands: view.bands }
+}
+
+export async function setSharedBands(slotMinutes: number, bands: CourtBandInput[]): Promise<SharedBandsView> {
+  assertValid(bands)
+  const courts = await prisma.court.findMany({ where: { deletedAt: null }, select: { id: true } })
+  for (const c of courts) {
+    await prisma.court.update({ where: { id: c.id }, data: { slotMinutes } })
+    await setCourtBands(c.id, bands)
+  }
+  return getSharedBands()
+}
+
+// Quadra nova nasce com a duração e as faixas da arena (as da primeira quadra
+// que já tem faixas salvas) — senão ela cairia nos Turnos antigos, sem preço.
+export async function applyBandTemplateToNewCourt(courtId: string): Promise<void> {
+  const template = await prisma.court.findFirst({
+    where: { id: { not: courtId }, deletedAt: null, bands: { some: {} } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, slotMinutes: true },
+  })
+  if (!template) return
+  await prisma.court.update({ where: { id: courtId }, data: { slotMinutes: template.slotMinutes } })
+  const { bands } = await getCourtBands(template.id)
+  await setCourtBands(courtId, bands.map(toInput))
 }

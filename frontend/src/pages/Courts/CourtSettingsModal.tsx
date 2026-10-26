@@ -6,7 +6,6 @@ import { Button } from '../../components/ui/Button'
 import type { Court } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 import { WEEKDAY_LABELS } from '../../constants/shared'
-import { formatCurrency } from '../../utils/format'
 
 const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6]
 
@@ -77,8 +76,8 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
         <div className="flex gap-2.5 rounded-lg bg-surface-hover border border-border px-3 py-2.5 text-xs text-fg-muted">
           <Clock3 size={14} className="shrink-0 mt-0.5" />
           <p>
-            Hoje: {court.slotMinutes} min por {formatCurrency(Number(court.pricePerSlot))}. Duração, valor e as faixas de horário
-            (intervalo, preço por faixa, promoção e limpeza) ficam em <strong>Configurações → Horários</strong>.
+            Duração ({court.slotMinutes} min hoje) e as faixas de horário — valor, intervalo, promoção e limpeza — ficam em
+            <strong> Configurações → Horários</strong>.
           </p>
         </div>
 

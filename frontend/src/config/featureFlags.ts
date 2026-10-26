@@ -5,6 +5,7 @@ export type FeatureFlagKey =
   | 'marketing_promotions'
   | 'marketing_coupons'
   | 'whatsapp_reminder'
+  | 'court_specific_bands'
 
 export type FeatureFlags = Record<FeatureFlagKey, boolean>
 
@@ -54,9 +55,14 @@ export const SETTINGS_MODULES: SettingsModule[] = [
     label: 'Horários',
     flags: [
       {
+        key: 'court_specific_bands',
+        label: 'Definir faixas de horário individualmente por quadra',
+        description: 'Ligado: cada quadra tem as próprias faixas, intervalos e valores. Desligado: as mesmas faixas valem para todas as quadras.',
+      },
+      {
         key: 'booking_buffer',
-        label: 'Intervalo entre reservas',
-        description: 'Aplica o intervalo configurado em cada turno (Horários) entre duas reservas seguidas na mesma quadra.',
+        label: 'Tempo de limpeza entre reservas',
+        description: 'Aplica o tempo de limpeza de cada faixa (Horários) entre duas reservas seguidas na mesma quadra.',
       },
     ],
   },
@@ -84,6 +90,9 @@ export const SETTINGS_MODULES: SettingsModule[] = [
   { key: 'financial', label: 'Financeiro', flags: [] },
 ]
 
+// Espelha DEFAULT_OFF do backend: opções novas que nascem desligadas.
+const DEFAULT_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['court_specific_bands'])
+
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = Object.fromEntries(
-  SETTINGS_MODULES.flatMap((m) => m.flags.map((f) => [f.key, true])),
+  SETTINGS_MODULES.flatMap((m) => m.flags.map((f) => [f.key, !DEFAULT_OFF.has(f.key)])),
 ) as FeatureFlags

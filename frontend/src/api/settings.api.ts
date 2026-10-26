@@ -145,7 +145,7 @@ export interface CourtBand {
   sortOrder: number
 }
 
-export type CourtBandInput = Omit<CourtBand, 'id' | 'sortOrder'>
+export type CourtBandInput = Omit<CourtBand, 'id' | 'sortOrder' | 'price'> & { price: number }
 
 export interface CourtBandsView {
   courtId: string
@@ -166,5 +166,23 @@ export async function setCourtBands(courtId: string, bands: CourtBandInput[]): P
 
 export async function copyCourtBandsToAll(courtId: string): Promise<{ courts: number }> {
   const res = await api.post<{ courts: number }>(`/settings/courts/${encodeURIComponent(courtId)}/bands/copy-to-all`)
+  return res.data
+}
+
+// Mesmas faixas para todas as quadras (opção "Definir faixas individualmente
+// por quadra" desligada): uma duração e um conjunto de faixas para todas.
+export interface SharedBandsView {
+  slotMinutes: number
+  configured: boolean
+  bands: CourtBand[]
+}
+
+export async function getSharedBands(): Promise<SharedBandsView> {
+  const res = await api.get<SharedBandsView>('/settings/bands')
+  return res.data
+}
+
+export async function setSharedBands(slotMinutes: number, bands: CourtBandInput[]): Promise<SharedBandsView> {
+  const res = await api.put<SharedBandsView>('/settings/bands', { slotMinutes, bands })
   return res.data
 }

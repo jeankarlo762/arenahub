@@ -1,5 +1,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import * as courtService from '../services/court.service'
+import { applyBandTemplateToNewCourt } from '../services/court-band.service'
 import {
   createCourtSchema,
   updateCourtSchema,
@@ -20,7 +21,15 @@ export async function getById(request: FastifyRequest<{ Params: { id: string } }
 
 export async function create(request: FastifyRequest, reply: FastifyReply) {
   const input = createCourtSchema.parse(request.body)
-  return reply.status(201).send(await courtService.createCourt(input))
+  const court = await courtService.createCourt(input)
+  // Quadra nova já nasce com as faixas de horário da arena (best-effort: uma
+  // falha aqui não desfaz a quadra, só fica sem faixas até alguém salvar).
+  try {
+    await applyBandTemplateToNewCourt(court.id)
+  } catch (err) {
+    console.error('[Court] Erro ao aplicar faixas na quadra nova:', err)
+  }
+  return reply.status(201).send(court)
 }
 
 export async function update(

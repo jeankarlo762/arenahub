@@ -6,7 +6,7 @@ import { prisma } from '../config/database'
 import * as arenaLogoService from '../services/arena-logo.service'
 import { setArenaLogoSchema } from '../schemas/arena-logo.schema'
 import * as courtBandService from '../services/court-band.service'
-import { setCourtBandsSchema, courtIdParamSchema } from '../schemas/court-band.schema'
+import { setCourtBandsSchema, setSharedBandsSchema, courtIdParamSchema } from '../schemas/court-band.schema'
 
 const admin = { preHandler: requireAdmin }
 
@@ -58,6 +58,15 @@ export async function settingsRoutes(app: FastifyInstance) {
 
   // Faixas de horário por quadra (Configurações → Horários): Manhã, Tarde,
   // Horário nobre, Noite… com horário, intervalo, preço e promoção próprios.
+  // Mesmas faixas para todas as quadras (padrão; flag court_specific_bands
+  // desligada) — um conjunto só, gravado em cada quadra.
+  app.get('/bands', async (_req: FastifyRequest, reply) => {
+    return reply.send(await courtBandService.getSharedBands())
+  })
+  app.put('/bands', admin, async (req: FastifyRequest, reply) => {
+    const { slotMinutes, bands } = setSharedBandsSchema.parse(req.body)
+    return reply.send(await courtBandService.setSharedBands(slotMinutes, bands))
+  })
   app.get('/courts/:courtId/bands', async (req: FastifyRequest, reply) => {
     const { courtId } = courtIdParamSchema.parse(req.params)
     return reply.send(await courtBandService.getCourtBands(courtId))

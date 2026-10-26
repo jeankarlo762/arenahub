@@ -4,7 +4,6 @@ import toast from 'react-hot-toast'
 import { Spinner } from '../../components/ui/Spinner'
 import type { Court } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
-import { formatCurrency } from '../../utils/format'
 
 export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
   const [courts, setCourts] = useState<Court[]>([])
@@ -67,7 +66,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <p className="text-base font-bold italic text-fg">Quadras</p>
-          <p className="text-xs text-fg-muted">Duração, valor e faixas de horário de cada quadra ficam em Configurações → Horários.</p>
+          <p className="text-xs text-fg-muted">Duração, faixas de horário e valores ficam em Configurações → Horários.</p>
         </div>
         <button
           onClick={load}
@@ -130,7 +129,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                       )}
                     </div>
                     {/* No celular o resumo de preço/duração vai pra 2ª linha (à direita só cabe tipo + ações). */}
-                    <p className="text-xs text-fg-muted mt-0.5 sm:hidden">{formatCurrency(Number(court.pricePerSlot))} · {court.slotMinutes} min</p>
+                    <p className="text-xs text-fg-muted mt-0.5 sm:hidden">{court.slotMinutes} min</p>
                   </>
                 )}
               </div>
@@ -138,7 +137,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
               {!isNameEditing && (
                 <div className="flex items-center gap-3 shrink-0">
                   <span className="text-xs text-fg-muted bg-surface-hover px-2 py-0.5 rounded-full">{court.type}</span>
-                  <span className="text-xs text-fg-muted hidden sm:inline">{formatCurrency(Number(court.pricePerSlot))} · {court.slotMinutes} min</span>
+                  <span className="text-xs text-fg-muted hidden sm:inline">{court.slotMinutes} min</span>
                   <button
                     onClick={(e) => startNameEdit(court, e)}
                     className="p-1.5 rounded-lg border border-border text-fg-muted hover:text-link hover:border-primary-500/40 transition-colors"
