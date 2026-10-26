@@ -39,14 +39,25 @@ const PAYMENT_METHOD_OPTIONS = [
   { value: 'TRANSFER', label: 'Transferência' },
 ]
 
+// Término do plano: o dia anterior ao mesmo dia N meses depois
+// (26/10 + 1 mês → 25/11). Antes terminava no próprio 26/11, o que contava
+// uma ocorrência a mais e gerava uma segunda cobrança só para esse dia.
 function addMonths(dateStr: string, months: number): string {
-  const d = new Date(dateStr + 'T00:00:00')
-  const originalDay = d.getDate()
-  d.setMonth(d.getMonth() + months)
-  if (d.getDate() !== originalDay) {
-    d.setDate(0)
-  }
-  return d.toISOString().slice(0, 10)
+  const [y, m, d] = dateStr.split('-').map(Number)
+  const lastDay = new Date(y, m - 1 + months + 1, 0).getDate()
+  const end = new Date(y, m - 1 + months, Math.min(d, lastDay))
+  end.setDate(end.getDate() - 1)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`
+}
+
+function parseMoney(v: string | undefined): number | null {
+  const raw = (v ?? '').trim()
+  // "1.500,00" ou "380,00" (padrão BR); "380.50" também vale.
+  const t = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw
+  if (!t) return null
+  const n = Number(t)
+  return Number.isFinite(n) && n > 0 ? n : null
 }
 
 function formatDateBR(isoDate: string): string {
@@ -76,6 +87,8 @@ const schema = z.object({
   endDate: z.string().optional(),
   paymentMethod: z.string().optional(),
   paymentDay: z.string().optional(),
+  // Plano personalizado: valor mensal fixo, em R$ (vazio = calculado pelos horários).
+  monthlyPrice: z.string().optional(),
   notes: z.string().optional(),
   allowAnyTime: z.boolean().optional(),
 }).superRefine((data, ctx) => {
@@ -101,6 +114,9 @@ const schema = z.object({
   }
   if (isDaily && !data.endDate) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Informe a data de término para mensalista diário', path: ['endDate'] })
+  }
+  if (!isDaily && data.monthlyPrice?.trim() && parseMoney(data.monthlyPrice) === null) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Valor mensal inválido', path: ['monthlyPrice'] })
   }
   if (!isDaily && data.paymentDay?.trim()) {
     const paymentDayNum = parseInt(data.paymentDay, 10)
@@ -171,6 +187,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
         endDate: rental.endDate?.slice(0, 10) ?? '',
         paymentMethod: rental.paymentMethod ?? '',
         paymentDay: rental.paymentDay != null ? String(rental.paymentDay) : '',
+        monthlyPrice: rental.monthlyPrice != null ? Number(rental.monthlyPrice).toFixed(2).replace('.', ',') : '',
         notes: rental.notes ?? '',
         allowAnyTime: rental.allowAnyTime ?? false,
       })
@@ -182,7 +199,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
         plan: '', weekdays: [],
         slots: [{ startTime: '', endTime: '', price: 0 }],
         startDate: '', endDate: '',
-        paymentMethod: '', paymentDay: '', notes: '', allowAnyTime: false,
+        paymentMethod: '', paymentDay: '', monthlyPrice: '', notes: '', allowAnyTime: false,
       })
     }
   }, [open, rental, reset])
@@ -242,6 +259,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
       paymentMethod: data.paymentMethod || undefined,
       paymentFrequency,
       paymentDay: !isDaily ? paymentDayNum : null,
+      monthlyPrice: !isDaily ? parseMoney(data.monthlyPrice) : null,
       notes: data.notes,
       allowAnyTime: !!data.allowAnyTime,
     }
@@ -564,6 +582,20 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                 />
               )}
             </div>
+            {!isDaily && (
+              <div className="flex flex-col gap-1">
+                <Input
+                  label="Valor mensal fixo (opcional)"
+                  placeholder="ex: 380,00"
+                  inputMode="decimal"
+                  error={errors.monthlyPrice?.message}
+                  {...register('monthlyPrice')}
+                />
+                <p className="text-xs text-fg-muted">
+                  Preenchido, cada mês cobra este valor, tenha 4 ou 5 jogos. Vazio, cobra os jogos do mês × valor do horário.
+                </p>
+              </div>
+            )}
           </div>
         )}
 

@@ -35,6 +35,8 @@ export interface Rental {
   paymentMethod?: RentalPaymentMethod | null
   paymentDay?: number | null
   paymentFrequency?: RentalPaymentFrequency | null
+  // Plano personalizado: valor mensal fixo (null = ocorrências × valor do horário).
+  monthlyPrice?: number | string | null
   notes?: string
   active: boolean
   // Pode ocupar qualquer horário do dia, mesmo fechado ao público.

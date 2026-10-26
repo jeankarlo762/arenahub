@@ -69,6 +69,7 @@ export async function createRental(data: {
   paymentMethod?: string
   paymentDay?: number | null
   paymentFrequency?: string
+  monthlyPrice?: number | null
   notes?: string
   allowAnyTime?: boolean
 }): Promise<Rental> {
@@ -89,6 +90,7 @@ export async function updateRental(id: string, data: Partial<{
   paymentMethod: string
   paymentDay: number | null
   paymentFrequency: string
+  monthlyPrice: number | null
   notes: string
   allowAnyTime: boolean
   active: boolean
@@ -118,6 +120,30 @@ export interface RentalReport {
   estimatedRevenue: number
   topCourts: { courtName: string; rentalCount: number; estimatedRevenue: number }[]
   weekdayActivity: { weekday: number; rentalCount: number }[]
+  paidInPeriod: number
+  pendingInPeriod: number
+  overdueTotal: number
+  rentals: RentalReportRow[]
+}
+
+export interface RentalReportRow {
+  id: string
+  clientName: string
+  clientPhone: string | null
+  court: string | null
+  weekdays: number[]
+  slots: RentalSlot[]
+  plan: string | null
+  paymentFrequency: string | null
+  monthlyPrice: number | null
+  active: boolean
+  startDate: string
+  endDate: string | null
+  paidInPeriod: number
+  pendingInPeriod: number
+  overdue: number
+  overdueCount: number
+  nextDue: { date: string; amount: number } | null
 }
 
 export async function getRentalReport(params?: { startDate?: string; endDate?: string }): Promise<RentalReport> {

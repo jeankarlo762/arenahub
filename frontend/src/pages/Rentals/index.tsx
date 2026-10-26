@@ -14,7 +14,7 @@ import { DatePicker } from '../../components/ui/DatePicker'
 import { RentalForm } from './RentalForm'
 import type { Rental, RentalPayment } from '../../types/rental'
 import type { Court } from '../../types/court'
-import type { RentalReport } from '../../api/rentals.api'
+import type { RentalReport, RentalReportRow } from '../../api/rentals.api'
 import * as rentalsApi from '../../api/rentals.api'
 import * as courtsApi from '../../api/courts.api'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
@@ -23,8 +23,10 @@ import { errMsg } from '../../utils/apiError'
 import { formatDate } from '../../utils/date'
 import { weeklyRevenue, scheduleGroups } from '../../utils/rentalSchedule'
 
-// Approx monthly value (valor de uma semana — cada dia com seus horários — × ~4.33 semanas)
+// Valor mensal: o fixo do plano personalizado; senão aproximado (valor de uma
+// semana — cada dia com seus horários — × ~4.33 semanas).
 function rentalMonthlyValue(r: Rental): number {
+  if (r.monthlyPrice != null && Number(r.monthlyPrice) > 0) return Number(r.monthlyPrice)
   return weeklyRevenue(r.weekdays, r.slots) * 4.33
 }
 
@@ -488,7 +490,7 @@ function RentalReportTab() {
               <p className="text-2xl font-extrabold italic tracking-[-.02em] text-fg">{report.totalCount}</p>
             </Card>
             <Card>
-              <p className="text-xs text-fg-muted mb-1">Receita Estimada</p>
+              <p className="text-xs text-fg-muted mb-1">Receita prevista</p>
               <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] break-words text-primary-soft-fg">{formatCurrency(report.estimatedRevenue)}</p>
               <p className="text-xs text-fg-muted mt-1">No período selecionado</p>
             </Card>
@@ -538,8 +540,125 @@ function RentalReportTab() {
               )}
             </Card>
           </div>
+
+          {/* Recebimentos no período */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <Card>
+              <p className="text-xs text-fg-muted mb-1">Recebido</p>
+              <p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg">{formatCurrency(report.paidInPeriod ?? 0)}</p>
+              <p className="text-xs text-fg-muted mt-1">Mensalidades com vencimento no período</p>
+            </Card>
+            <Card>
+              <p className="text-xs text-fg-muted mb-1">A receber</p>
+              <p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-fg">{formatCurrency(report.pendingInPeriod ?? 0)}</p>
+              <p className="text-xs text-fg-muted mt-1">Em aberto no período</p>
+            </Card>
+            <Card>
+              <p className="text-xs text-fg-muted mb-1">Em atraso (total)</p>
+              <p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-tone-red-fg">{formatCurrency(report.overdueTotal ?? 0)}</p>
+              <p className="text-xs text-fg-muted mt-1">Vencidas e não pagas, até hoje</p>
+            </Card>
+          </div>
+
+          <RentalReportTable rows={report.rentals ?? []} />
         </>
       )}
     </div>
+  )
+}
+
+type RowFilter = 'all' | 'active' | 'overdue' | 'inactive'
+
+function RentalReportTable({ rows }: { rows: RentalReportRow[] }) {
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<RowFilter>('active')
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return rows
+      .filter((r) => filter === 'all' || (filter === 'active' && r.active) || (filter === 'inactive' && !r.active) || (filter === 'overdue' && r.overdue > 0))
+      .filter((r) => !q || r.clientName.toLowerCase().includes(q) || (r.court ?? '').toLowerCase().includes(q))
+      .sort((a, b) => b.overdue - a.overdue || a.clientName.localeCompare(b.clientName))
+  }, [rows, search, filter])
+
+  const FILTERS: { value: RowFilter; label: string }[] = [
+    { value: 'active', label: 'Ativos' },
+    { value: 'overdue', label: 'Em atraso' },
+    { value: 'inactive', label: 'Inativos' },
+    { value: 'all', label: 'Todos' },
+  ]
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 className="text-base font-semibold text-fg">Por mensalista</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted" />
+            <input
+              value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cliente ou quadra"
+              className="h-9 w-48 pl-8 pr-3 text-sm rounded-lg border border-border bg-surface text-fg outline-none focus:border-orange-500"
+            />
+          </div>
+          <div className="inline-flex rounded-lg bg-surface-hover p-0.5 gap-0.5">
+            {FILTERS.map((f) => (
+              <button
+                key={f.value} onClick={() => setFilter(f.value)}
+                className={`px-2.5 h-8 rounded-md text-xs font-semibold transition-colors ${filter === f.value ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'}`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="text-sm text-fg-muted text-center py-8">Nenhum mensalista neste filtro</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-[11px] italic uppercase tracking-[.05em] text-fg-muted border-b border-border">
+                <th className="py-2 pr-4 font-semibold">Mensalista</th>
+                <th className="py-2 pr-4 font-semibold">Horários</th>
+                <th className="py-2 pr-4 font-semibold">Plano</th>
+                <th className="py-2 pr-4 font-semibold text-right">Recebido</th>
+                <th className="py-2 pr-4 font-semibold text-right">A receber</th>
+                <th className="py-2 pr-4 font-semibold text-right">Em atraso</th>
+                <th className="py-2 font-semibold">Próximo vencimento</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((r) => (
+                <tr key={r.id} className={`border-b border-divider last:border-0 align-top ${r.active ? '' : 'opacity-60'}`}>
+                  <td className="py-3 pr-4">
+                    <p className="font-medium text-fg">{r.clientName}</p>
+                    <p className="text-xs text-fg-muted">{[r.court, r.clientPhone].filter(Boolean).join(' · ') || '—'}</p>
+                  </td>
+                  <td className="py-3 pr-4 text-xs text-fg-muted">
+                    {scheduleGroups(r.weekdays, r.slots).map((g, i) => (
+                      <p key={i}><span className="font-semibold text-fg">{g.days}:</span> {g.slots.map((sl) => `${sl.startTime}–${sl.endTime}`).join(', ')}</p>
+                    ))}
+                  </td>
+                  <td className="py-3 pr-4 text-xs text-fg-muted whitespace-nowrap">
+                    {r.paymentFrequency === 'DAILY' ? 'Diária' : r.monthlyPrice ? `Fixo ${formatCurrency(r.monthlyPrice)}/mês` : 'Por jogo'}
+                    {r.endDate ? <p>até {formatDate(r.endDate)}</p> : <p>sem término</p>}
+                  </td>
+                  <td className="py-3 pr-4 text-right font-semibold text-tone-green-fg whitespace-nowrap">{formatCurrency(r.paidInPeriod)}</td>
+                  <td className="py-3 pr-4 text-right text-fg whitespace-nowrap">{formatCurrency(r.pendingInPeriod)}</td>
+                  <td className={`py-3 pr-4 text-right whitespace-nowrap ${r.overdue > 0 ? 'font-semibold text-tone-red-fg' : 'text-fg-muted'}`}>
+                    {r.overdue > 0 ? `${formatCurrency(r.overdue)} (${r.overdueCount})` : '—'}
+                  </td>
+                  <td className="py-3 text-xs text-fg-muted whitespace-nowrap">
+                    {r.nextDue ? `${formatDate(r.nextDue.date)} · ${formatCurrency(r.nextDue.amount)}` : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   )
 }

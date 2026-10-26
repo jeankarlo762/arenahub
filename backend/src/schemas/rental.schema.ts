@@ -29,6 +29,8 @@ export const createRentalSchema = z.object({
   paymentMethod: paymentMethodEnum.optional(),
   paymentDay: z.number().int().min(1).max(31).optional().nullable(),
   paymentFrequency: z.enum(['DAILY', 'MONTHLY']).optional().default('MONTHLY'),
+  // Valor mensal fixo (plano personalizado). Ausente/null = calculado pelos horários.
+  monthlyPrice: z.number().positive('Valor mensal deve ser maior que zero').nullable().optional(),
   notes: z.string().optional(),
   // Mensalista pode ocupar horários fechados ao público (ex.: 12:00 no intervalo).
   allowAnyTime: z.boolean().optional(),
