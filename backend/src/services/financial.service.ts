@@ -1,6 +1,7 @@
 import { prisma, Prisma } from '../config/database'
 import { isPaginationRequested, resolvePagination, PaginationParams } from '../utils/pagination'
 import { loadBarReceipts, loadLegacyClosedOrders } from './bar-receipts.service'
+import { loadManualIncome } from './manual-entry.service'
 
 interface DateRange {
   startDate?: string
@@ -99,16 +100,19 @@ export async function getSummary({ startDate, endDate, source = 'courts' }: Date
   }
 
   if (source === 'all') {
-    const [courts, bar, rentals] = await Promise.all([
+    const [courts, bar, rentals, manual] = await Promise.all([
       getCourtsSummary(startDate, endDate),
       getBarRevenueSummary(startDate, endDate),
       getRentalRevenueSummary(startDate, endDate),
+      loadManualIncome(startDate, endDate),
     ])
+    // Receitas adicionais lançadas à mão entram só em "Tudo".
+    const manualTotal = manual.reduce((sum, m) => sum.plus(m.amount), new Prisma.Decimal(0))
     return {
-      total: new Prisma.Decimal(courts.total).plus(bar.total).plus(rentals.total).toNumber(),
-      received: new Prisma.Decimal(courts.received).plus(bar.received).plus(rentals.received).toNumber(),
+      total: new Prisma.Decimal(courts.total).plus(bar.total).plus(rentals.total).plus(manualTotal).toNumber(),
+      received: new Prisma.Decimal(courts.received).plus(bar.received).plus(rentals.received).plus(manualTotal).toNumber(),
       pending: new Prisma.Decimal(courts.pending).plus(rentals.pending).toNumber(),
-      paymentCount: courts.paymentCount + bar.paymentCount + rentals.paymentCount,
+      paymentCount: courts.paymentCount + bar.paymentCount + rentals.paymentCount + manual.length,
       bookingCount,
     }
   }
@@ -175,6 +179,13 @@ export async function getDailyRevenue({ startDate, endDate, days = 30, source = 
     }
   }
 
+  if (source === 'all') {
+    const fmt = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+    for (const m of await loadManualIncome(fmt(start), fmt(end))) {
+      dailyMap.set(m.date, (dailyMap.get(m.date) ?? new Prisma.Decimal(0)).plus(m.amount))
+    }
+  }
+
   return Array.from(dailyMap.entries()).map(([date, revenue]) => ({ date, revenue: revenue.toNumber() }))
 }
 
@@ -221,7 +232,7 @@ export async function getRevenueByCourt({ startDate, endDate, page, pageSize }: 
 export async function getTransactions({ startDate, endDate, source = 'all', page, pageSize }: DateRange & PaginationParams) {
   const dateFilter = buildDateFilter(startDate, endDate)
   const transactions: Array<{
-    id: string; date: string; type: 'court' | 'bar' | 'rental'; customerName: string;
+    id: string; date: string; type: 'court' | 'bar' | 'rental' | 'other'; customerName: string;
     description: string; amount: number; method: string; status?: string
   }> = []
 
@@ -298,6 +309,21 @@ export async function getTransactions({ startDate, endDate, source = 'all', page
     }
   }
 
+  // Receitas adicionais (lançamento manual) — só em "Tudo".
+  if (source === 'all') {
+    for (const m of await loadManualIncome(startDate, endDate)) {
+      transactions.push({
+        id: m.id,
+        date: m.date,
+        type: 'other',
+        customerName: '—',
+        description: m.description,
+        amount: m.amount,
+        method: m.method ?? 'OTHER',
+      })
+    }
+  }
+
   // Sort all by date desc
   const sorted = transactions.sort((a, b) => b.date.localeCompare(a.date))
 
@@ -350,6 +376,10 @@ export async function getRevenueByMethod({ startDate, endDate, source = 'courts'
     for (const p of rentalPayments) {
       add(p.rental.paymentMethod ?? 'UNKNOWN', p.amount)
     }
+  }
+
+  if (source === 'all') {
+    for (const m of await loadManualIncome(startDate, endDate)) add(m.method ?? 'OTHER', new Prisma.Decimal(m.amount))
   }
 
   return Array.from(methodMap.entries()).map(([method, data]) => ({ method, revenue: data.revenue.toNumber(), count: data.count }))

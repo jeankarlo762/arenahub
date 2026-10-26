@@ -15,6 +15,9 @@ const createTournamentBase = z.object({
   pointsFirst: z.number().int().min(0).optional(),
   pointsSecond: z.number().int().min(0).optional(),
   pointsThird: z.number().int().min(0).optional(),
+  // Inscrição pelo link público e valor da inscrição (pago na arena).
+  publicSignup: z.boolean().optional(),
+  entryFee: z.number().min(0, 'Valor inválido').nullable().optional(),
 })
 
 export const createTournamentSchema = createTournamentBase.refine(
@@ -65,6 +68,20 @@ export const drawSchema = z.object({
 export const drawTeamGroupsSchema = z.object({
   playersPerTeam: z.number().int().min(2).default(5),
 })
+
+const money = z.number({ invalid_type_error: 'Informe o valor' }).positive('O desconto deve ser maior que zero')
+
+export const tournamentCouponSchema = z.object({
+  code: z.string().trim().min(2, 'Código muito curto').max(30).regex(/^[A-Za-z0-9_-]+$/, 'Use só letras, números, - ou _').transform((v) => v.toUpperCase()),
+  amount: money,
+  maxUses: z.number().int().positive().nullable().optional(),
+  expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').nullable().optional(),
+  active: z.boolean().default(true),
+})
+
+export const tournamentCouponUpdateSchema = z.object({ active: z.boolean() })
+
+export type TournamentCouponInput = z.infer<typeof tournamentCouponSchema>
 
 export type CreateTournamentInput = z.infer<typeof createTournamentSchema>
 export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>

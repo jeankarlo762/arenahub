@@ -13,6 +13,24 @@ export interface TournamentTeam {
   players: string   // JSON string of TournamentPlayer[] (or legacy string[])
   groupNumber?: number
   finalPosition?: number | null
+  source?: 'MANUAL' | 'PUBLIC'
+  contactName?: string | null
+  contactPhone?: string | null
+  fee?: number | string | null
+  discount?: number | string | null
+  couponCode?: string | null
+  createdAt: string
+}
+
+export interface TournamentCoupon {
+  id: string
+  tournamentId: string
+  code: string
+  amount: number | string
+  maxUses: number | null
+  usedCount: number
+  expiresAt: string | null
+  active: boolean
   createdAt: string
 }
 
@@ -43,6 +61,8 @@ export interface Tournament {
   pointsSecond: number
   pointsThird: number
   bracketData?: string | null
+  publicSignup?: boolean
+  entryFee?: number | string | null
   createdAt: string
   updatedAt: string
 }

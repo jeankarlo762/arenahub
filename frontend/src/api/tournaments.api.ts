@@ -1,5 +1,5 @@
 import api from './axios'
-import type { Tournament, TournamentStatus, TournamentPlayer } from '../types/tournament'
+import type { Tournament, TournamentStatus, TournamentPlayer, TournamentCoupon } from '../types/tournament'
 
 export async function listTournaments(): Promise<Tournament[]> {
   const res = await api.get<Tournament[]>('/tournaments')
@@ -21,6 +21,8 @@ export async function createTournament(data: {
   maxTeams: number
   prizeInfo?: string
   courtId?: string | null
+  publicSignup?: boolean
+  entryFee?: number | null
 }): Promise<Tournament> {
   const res = await api.post<Tournament>('/tournaments', data)
   return res.data
@@ -100,4 +102,28 @@ export interface PlayerRankingEntry {
 export async function getPlayerRanking(): Promise<PlayerRankingEntry[]> {
   const res = await api.get<PlayerRankingEntry[]>('/tournaments/ranking')
   return res.data
+}
+
+// ── Cupons do torneio (desconto em R$ só no link de inscrição) ──
+
+export async function listCoupons(tournamentId: string): Promise<TournamentCoupon[]> {
+  const res = await api.get<TournamentCoupon[]>(`/tournaments/${tournamentId}/coupons`)
+  return res.data
+}
+
+export async function createCoupon(
+  tournamentId: string,
+  data: { code: string; amount: number; maxUses?: number | null; expiresAt?: string | null },
+): Promise<TournamentCoupon> {
+  const res = await api.post<TournamentCoupon>(`/tournaments/${tournamentId}/coupons`, data)
+  return res.data
+}
+
+export async function setCouponActive(tournamentId: string, couponId: string, active: boolean): Promise<TournamentCoupon> {
+  const res = await api.patch<TournamentCoupon>(`/tournaments/${tournamentId}/coupons/${couponId}`, { active })
+  return res.data
+}
+
+export async function deleteCoupon(tournamentId: string, couponId: string): Promise<void> {
+  await api.delete(`/tournaments/${tournamentId}/coupons/${couponId}`)
 }
