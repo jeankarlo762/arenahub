@@ -7,6 +7,8 @@ import * as arenaLogoService from '../services/arena-logo.service'
 import { setArenaLogoSchema } from '../schemas/arena-logo.schema'
 import * as courtBandService from '../services/court-band.service'
 import { setCourtBandsSchema, setSharedBandsSchema, courtIdParamSchema } from '../schemas/court-band.schema'
+import * as waMessages from '../services/whatsapp-messages.service'
+import { whatsAppMessageSchema, ownerNumberSchema, messageIdParamSchema } from '../schemas/whatsapp-message.schema'
 
 const admin = { preHandler: requireAdmin }
 
@@ -83,6 +85,28 @@ export async function settingsRoutes(app: FastifyInstance) {
 
   // Configurações Gerais: liga/desliga funções específicas por módulo
   // Apaga todas as informações da arena (Configurações > Geral > Resetar sistema)
+  // Mensagens automáticas de WhatsApp: gatilho + destinatário + texto com variáveis.
+  app.get('/whatsapp-messages', async (req: FastifyRequest, reply) => {
+    return reply.send(await waMessages.listMessages(req.user.tenantId as string))
+  })
+  app.post('/whatsapp-messages', admin, async (req: FastifyRequest, reply) => {
+    const input = whatsAppMessageSchema.parse(req.body)
+    return reply.status(201).send(await waMessages.createMessage(req.user.tenantId as string, input))
+  })
+  app.put('/whatsapp-messages/:id', admin, async (req: FastifyRequest, reply) => {
+    const { id } = messageIdParamSchema.parse(req.params)
+    return reply.send(await waMessages.updateMessage(id, whatsAppMessageSchema.parse(req.body)))
+  })
+  app.delete('/whatsapp-messages/:id', admin, async (req: FastifyRequest, reply) => {
+    const { id } = messageIdParamSchema.parse(req.params)
+    await waMessages.deleteMessage(id)
+    return reply.status(204).send()
+  })
+  app.put('/whatsapp-owner-number', admin, async (req: FastifyRequest, reply) => {
+    const { ownerNumber } = ownerNumberSchema.parse(req.body)
+    return reply.send(await waMessages.setOwnerNumber(req.user.tenantId as string, ownerNumber))
+  })
+
   app.post('/reset-system', admin, settingsController.resetSystem as RouteHandlerMethod)
 
   app.get('/feature-flags', settingsController.getFeatureFlags)

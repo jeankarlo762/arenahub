@@ -4,7 +4,7 @@ import { prisma } from '../config/database'
 import * as courtsApi from '../services/court.service'
 import * as barService from '../services/bar.service'
 import { timesOverlap, timeToMinutes, minutesToTime, closingTimeToMinutes } from '../utils/date'
-import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
+import { dispatchWhatsApp, bookingVars, money } from '../services/whatsapp-messages.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
 import { resolveBookingPricing, TimePeriodDTO } from '../services/time-period.service'
@@ -28,11 +28,6 @@ import * as landingPageService from '../services/landing-page.service'
 import * as arenaLogoService from '../services/arena-logo.service'
 import { submitSiteLead } from '../services/crm-lead-forward.service'
 import { landingSiteFilesRoutes } from './landing-site-files.routes'
-import {
-  DEFAULT_WHATSAPP_TEMPLATE,
-  DEFAULT_WHATSAPP_OWNER_TEMPLATE,
-  fillWhatsAppTemplate,
-} from '../services/settings.service'
 
 const publicBookingBodySchema = z.object({
   courtId: z.string().min(1),
@@ -233,17 +228,6 @@ async function createValidatedPublicBooking(
   }
 }
 
-function formatDatePtBR(date: Date): string {
-  const d = date.getDate().toString().padStart(2, '0')
-  const m = (date.getMonth() + 1).toString().padStart(2, '0')
-  const y = date.getFullYear()
-  return `${d}/${m}/${y}`
-}
-
-function brl(v: number): string {
-  return v.toFixed(2).replace('.', ',')
-}
-
 interface ConfirmedItem {
   customerName: string
   customerPhone: string
@@ -253,41 +237,6 @@ interface ConfirmedItem {
   endTime: string
   totalPrice: number
   premium: boolean
-}
-
-// Mensagem consolidada ao cliente, usada pela rota em lote (que pode
-// confirmar vários horários numa única chamada). O template configurável
-// pelo tenant (DEFAULT_WHATSAPP_TEMPLATE/fillWhatsAppTemplate) é pensado
-// para 1 horário só; aqui listamos todos os horários confirmados no lote
-// numa única mensagem, em vez de reaplicar o template e mandar N mensagens.
-function buildConsolidatedCustomerMessage(customerName: string, arenaName: string, items: ConfirmedItem[]): string {
-  const multiple = items.length > 1
-  const lines = items.map((i) =>
-    `🎾 *${i.courtName}* — 📅 ${formatDatePtBR(i.date)} — ⏰ ${i.startTime} às ${i.endTime}` +
-    (i.totalPrice > 0 ? ` — R$ ${brl(i.totalPrice)}` : '') +
-    (i.premium ? ' — ⭐ Horário nobre' : ''),
-  )
-  const total = items.reduce((s, i) => s + i.totalPrice, 0)
-  return (
-    `✅ *${multiple ? 'Agendamentos confirmados!' : 'Agendamento confirmado!'}*\n\n` +
-    `Olá, *${customerName}*! ${multiple ? 'Seus horários foram confirmados' : 'Seu horário foi confirmado'} na *${arenaName}*:\n\n` +
-    lines.join('\n') +
-    (multiple && total > 0 ? `\n\n💰 *Total geral:* R$ ${brl(total)}` : '') +
-    `\n\nQualquer dúvida, entre em contato com a arena. Até lá! 👋`
-  )
-}
-
-function buildConsolidatedOwnerMessage(arenaName: string, items: ConfirmedItem[]): string {
-  const multiple = items.length > 1
-  const lines = items.map((i) =>
-    `👤 *${i.customerName}* — 🎾 ${i.courtName} — 📅 ${formatDatePtBR(i.date)} — ⏰ ${i.startTime} às ${i.endTime}` +
-    (i.premium ? ' — ⭐ Horário nobre' : ''),
-  )
-  return (
-    `🔔 *${multiple ? 'Novos agendamentos!' : 'Novo agendamento!'}*\n\n` +
-    `${multiple ? `${items.length} reservas foram feitas` : 'Uma nova reserva foi feita'} pelo link de agendamento da *${arenaName}*:\n\n` +
-    lines.join('\n')
-  )
 }
 
 function round2(value: number): number {
@@ -575,9 +524,24 @@ export async function publicRoutes(app: FastifyInstance) {
   app.post('/booking/:slug/rotating', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } } }, async (request, reply) => {
     const { slug } = request.params as { slug: string }
     const body = publicRotatingBodySchema.parse(request.body)
-    const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, active: true } })
+    const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, name: true, active: true } })
     if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Não encontrado' })
     const result = await joinRotatingSession({ ...body, tenantId: tenant.id, source: 'PUBLIC' })
+    // Mensagens de WhatsApp da inscrição (cliente e/ou dono) — não bloqueia.
+    void dispatchWhatsApp(tenant.id, 'ROTATING_SIGNUP', body.customerPhone, {
+      ...bookingVars(tenant.name, [{
+        customerName: body.customerName,
+        customerPhone: body.customerPhone,
+        date: new Date(body.date + 'T00:00:00'),
+        startTime: result.band.startTime,
+        endTime: result.band.endTime,
+        totalPrice: result.total,
+        courtName: result.court.name,
+      }]),
+      pessoas: String(result.people),
+      valor_pessoa: money(result.pricePerPerson),
+      amigos: body.friends.map((f) => f.trim()).filter(Boolean).join(', ') || '—',
+    })
     return reply.status(201).send(result)
   })
 
@@ -609,36 +573,19 @@ export async function publicRoutes(app: FastifyInstance) {
       }
       const totalPrice = coupon ? coupon.totalAfter : fullPrice
 
-      // Notificação WhatsApp — fire-and-forget, não bloqueia a resposta
-      const [day, month, year] = [
-        bookingDate.getDate().toString().padStart(2, '0'),
-        (bookingDate.getMonth() + 1).toString().padStart(2, '0'),
-        bookingDate.getFullYear(),
-      ]
-
-      prisma.tenantBranding.findUnique({
-        where: { tenantId: tenant.id },
-        select: { whatsappTemplate: true, whatsappOwnerTemplate: true, whatsappOwnerNumber: true },
+      // Mensagens de WhatsApp do gatilho — fire-and-forget, não bloqueia a resposta.
+      void dispatchWhatsApp(tenant.id, 'BOOKING_CREATED_PUBLIC', body.customerPhone, {
+        ...bookingVars(tenant.name, [{
+          customerName: body.customerName,
+          customerPhone: body.customerPhone,
+          date: bookingDate,
+          startTime: body.startTime,
+          endTime: body.endTime,
+          totalPrice,
+          courtName: court.name,
+          premium: booking.premium,
+        }]),
       })
-        .then(async (branding) => {
-          const vars = {
-            nome: body.customerName,
-            arena: tenant.name,
-            quadra: court.name,
-            data: `${day}/${month}/${year}`,
-            horario: `${body.startTime} às ${body.endTime}`,
-            total: totalPrice.toFixed(2).replace('.', ','),
-          }
-          // Confirmação ao cliente
-          const confirmation = fillWhatsAppTemplate(branding?.whatsappTemplate ?? DEFAULT_WHATSAPP_TEMPLATE, vars)
-          await sendWhatsApp(tenant.id, body.customerPhone, confirmation)
-          // Aviso ao dono da arena (se configurado)
-          if (branding?.whatsappOwnerNumber) {
-            const ownerMsg = fillWhatsAppTemplate(branding.whatsappOwnerTemplate ?? DEFAULT_WHATSAPP_OWNER_TEMPLATE, vars)
-            await sendWhatsApp(tenant.id, branding.whatsappOwnerNumber, ownerMsg)
-          }
-        })
-        .catch((err) => console.error('[WhatsApp] Erro ao notificar agendamento:', err))
 
       // Notificação por e-mail (cliente + dono) — best-effort, não bloqueia.
       void notifyNewBookingEmail({
@@ -767,31 +714,18 @@ export async function publicRoutes(app: FastifyInstance) {
       }
     }
 
-    // WhatsApp consolidado — fire-and-forget, não bloqueia a resposta. Uma
-    // mensagem por cliente (agrupado por telefone) e uma única mensagem pro
-    // dono cobrindo todas as reservas confirmadas no lote.
+    // Mensagens de WhatsApp do gatilho "Novo agendamento pelo link" —
+    // fire-and-forget. Uma por cliente (agrupado por telefone), com todos os
+    // horários dele na variável {agendamentos}.
     if (confirmed.length > 0) {
-      prisma.tenantBranding.findUnique({
-        where: { tenantId: tenant.id },
-        select: { whatsappOwnerNumber: true },
-      })
-        .then(async (branding) => {
-          const byPhone = new Map<string, ConfirmedItem[]>()
-          for (const c of confirmed) {
-            const list = byPhone.get(c.customerPhone) ?? []
-            list.push(c)
-            byPhone.set(c.customerPhone, list)
-          }
-          for (const [phone, customerItems] of byPhone) {
-            const message = buildConsolidatedCustomerMessage(customerItems[0].customerName, tenant.name, customerItems)
-            await sendWhatsApp(tenant.id, phone, message)
-          }
-          if (branding?.whatsappOwnerNumber) {
-            const ownerMessage = buildConsolidatedOwnerMessage(tenant.name, confirmed)
-            await sendWhatsApp(tenant.id, branding.whatsappOwnerNumber, ownerMessage)
-          }
-        })
-        .catch((err) => console.error('[WhatsApp] Erro ao notificar agendamentos em lote:', err))
+      const byPhone = new Map<string, ConfirmedItem[]>()
+      for (const c of confirmed) byPhone.set(c.customerPhone, [...(byPhone.get(c.customerPhone) ?? []), c])
+      for (const [phone, customerItems] of byPhone) {
+        const vars = bookingVars(tenant.name, customerItems)
+        // Cupom do lote: o total da mensagem já sai com o desconto.
+        if (coupon && byPhone.size === 1) vars.total = money(coupon.totalAfter)
+        void dispatchWhatsApp(tenant.id, 'BOOKING_CREATED_PUBLIC', phone, vars)
+      }
     }
 
     return reply.status(200).send({ results, coupon, couponError })

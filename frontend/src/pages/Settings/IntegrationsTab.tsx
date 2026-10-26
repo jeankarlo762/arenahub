@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Loader2, MessageCircle, RefreshCw, XCircle, Info, Phone, ShieldCheck, Link2 } from 'lucide-react'
+import { CheckCircle2, Loader2, MessageCircle, RefreshCw, XCircle, Info, ShieldCheck, Link2 } from 'lucide-react'
 import {
   getWhatsAppStatus, connectWhatsApp, disconnectWhatsApp,
-  getWhatsAppConfig, saveWhatsAppConfig,
-  type WhatsAppInfo, type WhatsAppConfig,
+  type WhatsAppInfo,
 } from '../../api/whatsapp.api'
 import {
   getWhatsAppCloudStatus, saveWhatsAppCloudDeveloper, getEmbeddedSignupParams,
   submitEmbeddedSignupCode, disconnectWhatsAppCloud, type WhatsAppCloudStatus,
 } from '../../api/whatsapp-cloud.api'
-import { formatPhone } from '../../utils/format'
-import { errMsg, getFieldErrors } from '../../utils/apiError'
+import { errMsg } from '../../utils/apiError'
 import toast from 'react-hot-toast'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 
@@ -53,48 +51,6 @@ const STATUS_CONFIG = {
 // 3 minutos — tempo de sobra pra pegar o celular e escanear o QR.
 const FAST_POLL_WINDOW_MS = 3 * 60_000
 
-const ALL_VARS = [
-  { tag: '{nome}',    desc: 'Nome do cliente' },
-  { tag: '{arena}',   desc: 'Nome da arena' },
-  { tag: '{quadra}',  desc: 'Nome da quadra' },
-  { tag: '{data}',    desc: 'Data (DD/MM/AAAA)' },
-  { tag: '{horario}', desc: 'Horário (HH:MM às HH:MM)' },
-  { tag: '{total}',   desc: 'Valor total (ex: 80,00)' },
-]
-
-// ── Editor de uma mensagem ──────────────────────────────────────────
-function MessageBlock({
-  title, description, value, onChange,
-}: {
-  title: string
-  description: string
-  value: string
-  onChange: (v: string) => void
-}) {
-  return (
-    <div className="border border-border rounded-xl p-4 space-y-3">
-      <div>
-        <p className="text-base font-bold italic text-fg">{title}</p>
-        <p className="text-xs text-fg-muted">{description}</p>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {ALL_VARS.map(({ tag, desc }) => (
-          <button key={tag} onClick={() => onChange(value + tag)} title={desc}
-            className="px-2 py-0.5 bg-tone-blue-bg text-tone-blue-fg text-xs rounded-md font-mono hover:brightness-95 transition-colors">
-            {tag}
-          </button>
-        ))}
-      </div>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={9}
-        className="w-full px-4 py-3 text-sm font-mono border border-border rounded-xl bg-surface-hover text-fg focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none leading-relaxed"
-      />
-    </div>
-  )
-}
-
 export function IntegrationsTab() {
   const [info, setInfo] = useState<WhatsAppInfo>({ status: 'disconnected', qr: null })
   const [statusLoaded, setStatusLoaded] = useState(false)
@@ -116,10 +72,6 @@ export function IntegrationsTab() {
   const [savingDeveloper, setSavingDeveloper] = useState(false)
   const [connectingCoexistence, setConnectingCoexistence] = useState(false)
   const [disconnectingCloud, setDisconnectingCloud] = useState(false)
-
-  const [config, setConfig] = useState<WhatsAppConfig>({ confirmation: '', reminder: '', owner: '', ownerNumber: '' })
-  const [savedConfig, setSavedConfig] = useState<WhatsAppConfig>({ confirmation: '', reminder: '', owner: '', ownerNumber: '' })
-  const [savingConfig, setSavingConfig] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
@@ -162,7 +114,6 @@ export function IntegrationsTab() {
   useEffect(() => {
     refresh()
     refreshCloud()
-    getWhatsAppConfig().then((c) => { setConfig(c); setSavedConfig(c) }).catch(() => {})
   }, [refresh])
 
   async function handleSaveDeveloper() {
@@ -269,25 +220,11 @@ export function IntegrationsTab() {
     finally { setLoadingConn(false) }
   }
 
-  async function handleSaveConfig() {
-    setSavingConfig(true)
-    try {
-      const saved = await saveWhatsAppConfig(config)
-      setSavedConfig(saved); setConfig(saved)
-      toast.success('Mensagens salvas!')
-    } catch (err) {
-      const fieldErrors = getFieldErrors(err)
-      toast.error((fieldErrors && Object.values(fieldErrors)[0]) ?? errMsg(err) ?? 'Erro ao salvar')
-    }
-    finally { setSavingConfig(false) }
-  }
-
   const cfg = STATUS_CONFIG[info.status]
   const StatusIcon = cfg.icon
   // QR já foi lido e o WhatsApp está terminando o pareamento.
   const pairing = info.status === 'connecting' && !info.qr && (sawQrRef.current || !!info.restoring)
   const statusLabel = !statusLoaded ? 'Verificando…' : pairing ? 'Conectando…' : cfg.label
-  const isDirty = JSON.stringify(config) !== JSON.stringify(savedConfig)
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -464,69 +401,11 @@ export function IntegrationsTab() {
       </div>
 
       {/* ── Mensagens automáticas ── */}
-      <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
-        <div className="px-6 py-4 border-b border-border">
-          <p className="text-base font-bold italic text-fg">Mensagens automáticas</p>
-          <p className="text-xs text-fg-muted mt-0.5">Personalize os textos enviados pelo WhatsApp</p>
-        </div>
-
-        <div className="px-6 py-5 space-y-5">
-          {/* Variáveis */}
-          <div className="flex items-start gap-2 p-3 bg-tone-blue-bg border border-tone-blue-fg/20 rounded-xl">
-            <Info size={14} className="text-tone-blue-fg shrink-0 mt-0.5" />
-            <p className="text-xs text-tone-blue-fg">
-              Clique numa variável para inseri-la. Ela é trocada automaticamente pelos dados reais do agendamento.
-            </p>
-          </div>
-
-          <MessageBlock
-            title="Confirmação para o cliente"
-            description="Enviada ao cliente assim que a reserva é confirmada."
-            value={config.confirmation}
-            onChange={(v) => setConfig((c) => ({ ...c, confirmation: v }))}
-          />
-
-          <MessageBlock
-            title="Confirmação de presença (1h antes)"
-            description="Enviada ~1h antes do horário. Um link é adicionado automaticamente: se o cliente confirmar, o agendamento é mantido; se disser que não vai, ele é marcado como 'não compareceu' e o horário é liberado."
-            value={config.reminder}
-            onChange={(v) => setConfig((c) => ({ ...c, reminder: v }))}
-          />
-
-          <MessageBlock
-            title="Aviso de novo agendamento (para o dono)"
-            description="Enviado para o número abaixo sempre que alguém agenda pelo link público."
-            value={config.owner}
-            onChange={(v) => setConfig((c) => ({ ...c, owner: v }))}
-          />
-
-          {/* Número do dono */}
-          <div className="border border-border rounded-xl p-4 space-y-2">
-            <label className="text-sm font-medium text-fg-muted">Número do dono (WhatsApp)</label>
-            <div className="relative">
-              <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
-              <input
-                type="text"
-                inputMode="tel"
-                placeholder="(11) 99999-9999"
-                value={config.ownerNumber}
-                onChange={(e) => setConfig((c) => ({ ...c, ownerNumber: formatPhone(e.target.value) }))}
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-border bg-surface text-fg focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none"
-              />
-            </div>
-            <p className="text-xs text-fg-muted">Deixe em branco para não receber o aviso de novo agendamento.</p>
-          </div>
-
-          {/* Salvar */}
-          <div className="flex items-center justify-end gap-3">
-            {isDirty && <span className="text-xs text-link">Alterações não salvas</span>}
-            <button onClick={handleSaveConfig} disabled={savingConfig || !isDirty}
-              className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg transition-colors">
-              {savingConfig ? <Loader2 size={14} className="animate-spin" /> : null}
-              Salvar mensagens
-            </button>
-          </div>
-        </div>
+      <div className="flex items-start gap-2 p-4 bg-tone-blue-bg border border-tone-blue-fg/20 rounded-xl">
+        <Info size={15} className="text-tone-blue-fg shrink-0 mt-0.5" />
+        <p className="text-sm text-tone-blue-fg">
+          Os textos enviados pelo WhatsApp (confirmação, lembrete, aviso ao dono, rotativo…) ficam em <strong>Configurações › Mensagens</strong>.
+        </p>
       </div>
 
     </div>

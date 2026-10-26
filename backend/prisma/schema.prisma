@@ -91,7 +91,45 @@ model TenantBranding {
   whatsappReminderTemplate  String?  // lembrete 1h antes do agendamento
   whatsappOwnerTemplate     String?  // aviso de novo agendamento para o dono
   whatsappOwnerNumber       String?  // número do dono que recebe os avisos
+  // Quando as mensagens iniciais (WhatsAppMessage) foram criadas para a
+  // arena — não recria se o dono apagar todas depois.
+  whatsappMessagesSeededAt  DateTime?
   updatedAt                 DateTime @updatedAt
+}
+
+// Mensagens automáticas de WhatsApp criadas pela arena (Configurações >
+// Mensagens). Cada uma tem um gatilho (ex.: novo agendamento pelo link,
+// inscrição no rotativo, lembrete antes do horário), um destinatário
+// (CLIENT ou OWNER = número do dono em TenantBranding) e o texto com
+// variáveis {nome}, {quadra}... Substitui os 3 templates fixos de
+// TenantBranding, que viram as mensagens iniciais da arena.
+model WhatsAppMessage {
+  id            String   @id @default(cuid())
+  tenantId      String
+  name          String
+  trigger       String   // ver WHATSAPP_TRIGGERS em whatsapp-messages.service.ts
+  recipient     String   @default("CLIENT") // CLIENT | OWNER
+  template      String
+  active        Boolean  @default(true)
+  offsetMinutes Int?     // gatilhos de lembrete: minutos antes do horário
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([tenantId, trigger])
+}
+
+// Envio já feito de uma mensagem de lembrete para um agendamento — evita
+// mandar o mesmo lembrete duas vezes (o agendador roda a cada 5 min).
+model WhatsAppMessageSend {
+  id        String   @id @default(cuid())
+  tenantId  String
+  messageId String
+  bookingId String
+  sentAt    DateTime @default(now())
+
+  @@unique([messageId, bookingId])
+  @@index([tenantId])
 }
 
 // Horário de funcionamento do estabelecimento (por dia da semana), aplicado a
