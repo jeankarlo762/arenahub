@@ -12,6 +12,7 @@ import { getShiftsForCourt, findShiftForTime, getBufferForTime } from '../servic
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS, assertNotRotating } from '../services/booking.service'
 import { joinRotatingSession } from '../services/rotating.service'
+import * as tournamentSignup from '../services/tournament-signup.service'
 import { findOrCreateClientByPhone } from '../services/client.service'
 import { isValidBrPhone } from '../utils/phone'
 import { hasBlockingRentalConflict } from '../services/rental.service'
@@ -47,6 +48,14 @@ const publicBookingBodySchema = z.object({
   // Cupom de desconto (Marketing). No envio em lote, o cupom do primeiro item
   // vale para a soma da reserva inteira.
   couponCode: z.string().max(24).optional().nullable(),
+})
+
+const publicTournamentSignupSchema = z.object({
+  teamName: z.string().trim().max(80).optional(),
+  players: z.array(z.string().trim().max(100)).min(1, 'Informe os jogadores').max(30, 'Máximo de 30 jogadores'),
+  contactName: z.string().trim().min(1, 'Informe seu nome').max(100),
+  contactPhone: z.string().max(25).refine(isValidBrPhone, 'Telefone incompleto — informe DDD + número'),
+  couponCode: z.string().trim().max(30).optional(),
 })
 
 const publicRotatingBodySchema = z.object({
@@ -516,6 +525,22 @@ export async function publicRoutes(app: FastifyInstance) {
         })),
       })),
     )
+  })
+
+  // Torneio: página de inscrição pelo link público (sem pagamento online).
+  app.get('/tournament/:slug/:id', async (request, reply) => {
+    const { slug, id } = request.params as { slug: string; id: string }
+    return reply.send(await tournamentSignup.getPublicTournament(slug, id))
+  })
+  app.post('/tournament/:slug/:id/coupon', { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug, id } = request.params as { slug: string; id: string }
+    const { code } = z.object({ code: z.string().trim().min(1, 'Informe o cupom').max(30) }).parse(request.body)
+    return reply.send(await tournamentSignup.previewCoupon(slug, id, code))
+  })
+  app.post('/tournament/:slug/:id/signup', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug, id } = request.params as { slug: string; id: string }
+    const body = publicTournamentSignupSchema.parse(request.body)
+    return reply.status(201).send(await tournamentSignup.signup(slug, id, body))
   })
 
   // POST /api/public/booking/:slug — create a booking without auth.

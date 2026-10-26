@@ -30,6 +30,7 @@ import LandingPageEditorPage from './pages/LandingPageEditor'
 import PublicLandingPage from './pages/PublicLanding'
 import PublicBookingPage from './pages/PublicBooking'
 import ConfirmPresencePage from './pages/ConfirmPresence'
+import PublicTournamentPage from './pages/PublicTournament'
 import PrivacidadePage from './pages/Privacidade'
 import TermosPage from './pages/Termos'
 
@@ -139,6 +140,7 @@ export default function App() {
         <Route path="/booking/:slug" element={<RedirectToAgendamento />} />
         <Route path="/site/:slug" element={<PublicLandingPage />} />
         <Route path="/confirmar/:id" element={<ConfirmPresencePage />} />
+        <Route path="/torneio/:slug/:id" element={<PublicTournamentPage />} />
         <Route path="/privacidade" element={<PrivacidadePage />} />
         <Route path="/termos" element={<TermosPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

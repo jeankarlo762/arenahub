@@ -1,6 +1,10 @@
 import { FastifyInstance, RouteHandlerMethod } from 'fastify'
 import * as tournamentController from '../controllers/tournament.controller'
 import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
+import * as tournamentService from '../services/tournament.service'
+import { tournamentCouponSchema, tournamentCouponUpdateSchema } from '../schemas/tournament.schema'
+
+type CouponParams = { Params: { id: string; couponId: string } }
 
 const admin = { preHandler: requireAdmin }
 
@@ -22,4 +26,21 @@ export async function tournamentRoutes(app: FastifyInstance) {
   app.post('/:id/draw/teams', admin, tournamentController.drawTeamGroups as RouteHandlerMethod)
   app.patch('/:id/bracket', admin, tournamentController.saveBracket as RouteHandlerMethod)
   app.patch('/:id/teams/:teamId/position', admin, tournamentController.updateTeamPosition as RouteHandlerMethod)
+
+  // Cupons do torneio (desconto em R$ válido só no link de inscrição).
+  app.get<{ Params: { id: string } }>('/:id/coupons', async (request, reply) => {
+    return reply.send(await tournamentService.listCoupons(request.params.id))
+  })
+  app.post<{ Params: { id: string } }>('/:id/coupons', admin, async (request, reply) => {
+    const input = tournamentCouponSchema.parse(request.body)
+    return reply.status(201).send(await tournamentService.createCoupon(request.params.id, input))
+  })
+  app.patch<CouponParams>('/:id/coupons/:couponId', admin, async (request, reply) => {
+    const { active } = tournamentCouponUpdateSchema.parse(request.body)
+    return reply.send(await tournamentService.setCouponActive(request.params.id, request.params.couponId, active))
+  })
+  app.delete<CouponParams>('/:id/coupons/:couponId', admin, async (request, reply) => {
+    await tournamentService.deleteCoupon(request.params.id, request.params.couponId)
+    return reply.status(204).send()
+  })
 }

@@ -17,6 +17,7 @@ export type WhatsAppTrigger =
   | 'BOOKING_REMINDER'
   | 'BOOKING_CANCELLED'
   | 'ROTATING_SIGNUP'
+  | 'TOURNAMENT_SIGNUP'
 
 export type WhatsAppRecipient = 'CLIENT' | 'OWNER'
 
@@ -76,6 +77,21 @@ export const WHATSAPP_TRIGGERS: Record<WhatsAppTrigger, {
       { key: 'pessoas', desc: 'Quantidade de vagas da inscrição', sample: '3' },
       { key: 'valor_pessoa', desc: 'Valor por pessoa (ex: 20,00)', sample: '20,00' },
       { key: 'amigos', desc: 'Nomes dos amigos inscritos junto', sample: 'Pedro, Ana' },
+    ],
+  },
+  TOURNAMENT_SIGNUP: {
+    label: 'Inscrição em torneio',
+    description: 'Quando alguém se inscreve num torneio pelo link de inscrição.',
+    vars: [
+      { key: 'nome', desc: 'Nome de quem inscreveu', sample: 'João Silva' },
+      { key: 'telefone', desc: 'WhatsApp de quem inscreveu', sample: '(11) 99999-9999' },
+      { key: 'arena', desc: 'Nome da arena', sample: 'Arena Exemplo' },
+      { key: 'torneio', desc: 'Nome do torneio', sample: 'Torneio de Verão' },
+      { key: 'data', desc: 'Data de início do torneio', sample: '15/11/2026' },
+      { key: 'equipe', desc: 'Nome da equipe/dupla/participante', sample: 'João / Pedro' },
+      { key: 'jogadores', desc: 'Jogadores inscritos', sample: 'João, Pedro' },
+      { key: 'total', desc: 'Valor da inscrição a pagar na arena (ex: 80,00)', sample: '80,00' },
+      { key: 'desconto', desc: 'Desconto do cupom (ex: 20,00)', sample: '20,00' },
     ],
   },
 }
@@ -180,11 +196,32 @@ const DEFAULT_ROTATING_OWNER =
   `⏰ *Horário:* {horario}\n` +
   `💰 *Total:* R$ {total}`
 
-// Cria as mensagens iniciais da arena uma única vez, aproveitando os textos
-// que ela já tinha personalizado nos templates antigos (TenantBranding).
+const DEFAULT_TOURNAMENT_CLIENT =
+  `🏆 *Inscrição confirmada!*\n\n` +
+  `Olá, *{nome}*! Sua inscrição no *{torneio}* da *{arena}* está feita:\n\n` +
+  `👥 *Inscrição:* {equipe}\n` +
+  `📅 *Início:* {data}\n` +
+  `💰 *Valor:* R$ {total} (pago na arena)\n\n` +
+  `Boa sorte! 👋`
+
+const DEFAULT_TOURNAMENT_OWNER =
+  `🏆 *Nova inscrição no torneio!*\n\n` +
+  `🏆 *Torneio:* {torneio}\n` +
+  `👥 *Inscrição:* {equipe}\n` +
+  `🎾 *Jogadores:* {jogadores}\n` +
+  `👤 *Contato:* {nome} — {telefone}\n` +
+  `💰 *Valor:* R$ {total}`
+
+// Versão atual das mensagens iniciais: 1 = agendamento/lembrete/rotativo,
+// 2 = + inscrição em torneio.
+const MESSAGES_VERSION = 2
+
+// Cria as mensagens iniciais da arena, aproveitando os textos que ela já
+// tinha personalizado nos templates antigos (TenantBranding). Gatilhos novos
+// ganham as mensagens padrão uma única vez (pela versão).
 export async function ensureDefaultMessages(tenantId: string): Promise<void> {
   const branding = await prisma.tenantBranding.findUnique({ where: { tenantId } })
-  if (branding?.whatsappMessagesSeededAt) return
+  if (branding?.whatsappMessagesSeededAt && branding.whatsappMessagesVersion >= MESSAGES_VERSION) return
 
   const flags = await getFeatureFlags(tenantId)
   let reminder = branding?.whatsappReminderTemplate ?? DEFAULT_WHATSAPP_REMINDER_TEMPLATE
@@ -192,10 +229,11 @@ export async function ensureDefaultMessages(tenantId: string): Promise<void> {
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`wa-messages-seed:${tenantId}`}))`
-    const again = await tx.tenantBranding.findUnique({ where: { tenantId }, select: { whatsappMessagesSeededAt: true } })
-    if (again?.whatsappMessagesSeededAt) return
+    const again = await tx.tenantBranding.findUnique({ where: { tenantId }, select: { whatsappMessagesSeededAt: true, whatsappMessagesVersion: true } })
+    if (again?.whatsappMessagesSeededAt && again.whatsappMessagesVersion >= MESSAGES_VERSION) return
 
-    const rows: { name: string; trigger: WhatsAppTrigger; recipient: WhatsAppRecipient; template: string; active: boolean; offsetMinutes?: number }[] = [
+    type Row = { name: string; trigger: WhatsAppTrigger; recipient: WhatsAppRecipient; template: string; active: boolean; offsetMinutes?: number }
+    const v1: Row[] = [
       { name: 'Confirmação para o cliente', trigger: 'BOOKING_CREATED_PUBLIC', recipient: 'CLIENT', template: branding?.whatsappTemplate ?? DEFAULT_CLIENT_BOOKING, active: true },
       { name: 'Aviso de novo agendamento', trigger: 'BOOKING_CREATED_PUBLIC', recipient: 'OWNER', template: branding?.whatsappOwnerTemplate ?? DEFAULT_OWNER_BOOKING, active: true },
       { name: 'Confirmação de presença', trigger: 'BOOKING_REMINDER', recipient: 'CLIENT', template: reminder, active: flags.whatsapp_reminder, offsetMinutes: 60 },
@@ -204,11 +242,19 @@ export async function ensureDefaultMessages(tenantId: string): Promise<void> {
       { name: 'Agendamento cancelado', trigger: 'BOOKING_CANCELLED', recipient: 'CLIENT', template: DEFAULT_CANCELLED, active: false },
       { name: 'Agendamento feito pela arena', trigger: 'BOOKING_CREATED_PANEL', recipient: 'CLIENT', template: DEFAULT_CLIENT_BOOKING, active: false },
     ]
-    await tx.whatsAppMessage.createMany({ data: rows.map((r) => ({ ...r, tenantId })) })
+    const v2: Row[] = [
+      { name: 'Inscrição no torneio', trigger: 'TOURNAMENT_SIGNUP', recipient: 'CLIENT', template: DEFAULT_TOURNAMENT_CLIENT, active: true },
+      { name: 'Aviso de inscrição no torneio', trigger: 'TOURNAMENT_SIGNUP', recipient: 'OWNER', template: DEFAULT_TOURNAMENT_OWNER, active: true },
+    ]
+    // Arena que já tinha as mensagens antes da versão existir = versão 1.
+    const version = again?.whatsappMessagesSeededAt ? Math.max(1, again.whatsappMessagesVersion) : 0
+    const rows = [...(version < 1 ? v1 : []), ...(version < 2 ? v2 : [])]
+    if (rows.length > 0) await tx.whatsAppMessage.createMany({ data: rows.map((r) => ({ ...r, tenantId })) })
+    const seededAt = again?.whatsappMessagesSeededAt ?? new Date()
     await tx.tenantBranding.upsert({
       where: { tenantId },
-      create: { tenantId, whatsappMessagesSeededAt: new Date() },
-      update: { whatsappMessagesSeededAt: new Date() },
+      create: { tenantId, whatsappMessagesSeededAt: seededAt, whatsappMessagesVersion: MESSAGES_VERSION },
+      update: { whatsappMessagesSeededAt: seededAt, whatsappMessagesVersion: MESSAGES_VERSION },
     })
   })
 }

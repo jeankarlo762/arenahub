@@ -32,7 +32,7 @@ export async function getRevenueByMethod(params?: DateRange): Promise<RevenueIte
 export interface FinancialTransaction {
   id: string
   date: string
-  type: 'court' | 'bar' | 'rental'
+  type: 'court' | 'bar' | 'rental' | 'other'
   customerName: string
   description: string
   amount: number
@@ -62,4 +62,49 @@ export async function updateFixedExpense(id: string, data: Partial<FixedExpenseI
 
 export async function deleteFixedExpense(id: string): Promise<void> {
   await api.delete(`/financial/expenses/${id}`)
+}
+
+// ── Lançamentos manuais (receitas adicionais e despesas avulsas) ──
+
+export type ManualEntryType = 'INCOME' | 'EXPENSE'
+
+export interface ManualEntry {
+  id: string
+  type: ManualEntryType
+  description: string
+  amount: number
+  date: string
+  method: string | null
+}
+
+export interface ManualEntryInput {
+  type: ManualEntryType
+  description: string
+  amount: number
+  date: string
+  method: string | null
+}
+
+export interface ManualEntriesResult {
+  items: ManualEntry[]
+  totals: { income: number; expense: number; balance: number }
+}
+
+export async function listManualEntries(params: { startDate?: string; endDate?: string; type?: ManualEntryType }): Promise<ManualEntriesResult> {
+  const res = await api.get<ManualEntriesResult>('/financial/entries', { params })
+  return res.data
+}
+
+export async function createManualEntry(data: ManualEntryInput): Promise<ManualEntry> {
+  const res = await api.post<ManualEntry>('/financial/entries', data)
+  return res.data
+}
+
+export async function updateManualEntry(id: string, data: ManualEntryInput): Promise<ManualEntry> {
+  const res = await api.put<ManualEntry>(`/financial/entries/${id}`, data)
+  return res.data
+}
+
+export async function deleteManualEntry(id: string): Promise<void> {
+  await api.delete(`/financial/entries/${id}`)
 }

@@ -8,6 +8,7 @@ import {
   SetChampionInput,
   SaveBracketInput,
   TournamentFilters,
+  TournamentCouponInput,
 } from '../schemas/tournament.schema'
 
 export async function listTournaments(pagination: TournamentFilters = {}) {
@@ -64,6 +65,8 @@ export async function createTournament(input: CreateTournamentInput) {
       pointsFirst: input.pointsFirst ?? 3,
       pointsSecond: input.pointsSecond ?? 2,
       pointsThird: input.pointsThird ?? 1,
+      publicSignup: input.publicSignup ?? false,
+      entryFee: input.entryFee ?? null,
     },
   })
 }
@@ -372,4 +375,41 @@ export async function getPlayerRanking() {
   return Array.from(playerMap.values())
     .sort((a, b) => b.points - a.points)
     .map((p, i) => ({ ...p, rank: i + 1 }))
+}
+
+// ── Cupons do torneio (desconto em R$ só no link de inscrição) ──────────
+
+export async function listCoupons(tournamentId: string) {
+  await getTournament(tournamentId)
+  return prisma.tournamentCoupon.findMany({ where: { tournamentId }, orderBy: { createdAt: 'desc' } })
+}
+
+export async function createCoupon(tournamentId: string, input: TournamentCouponInput) {
+  const tournament = await getTournament(tournamentId)
+  const exists = await prisma.tournamentCoupon.findFirst({ where: { tournamentId, code: input.code } })
+  if (exists) throw Object.assign(new Error('Já existe um cupom com esse código neste torneio'), { statusCode: 409 })
+  return prisma.tournamentCoupon.create({
+    data: {
+      tournamentId,
+      ...(tournament.unitId ? { unitId: tournament.unitId } : {}),
+      code: input.code,
+      amount: input.amount,
+      maxUses: input.maxUses ?? null,
+      // Vale até o fim do dia informado (horário de Brasília).
+      expiresAt: input.expiresAt ? new Date(`${input.expiresAt}T23:59:59-03:00`) : null,
+      active: input.active,
+    },
+  })
+}
+
+export async function setCouponActive(tournamentId: string, couponId: string, active: boolean) {
+  const coupon = await prisma.tournamentCoupon.findFirst({ where: { id: couponId, tournamentId } })
+  if (!coupon) throw Object.assign(new Error('Cupom não encontrado'), { statusCode: 404 })
+  return prisma.tournamentCoupon.update({ where: { id: couponId }, data: { active } })
+}
+
+export async function deleteCoupon(tournamentId: string, couponId: string) {
+  const coupon = await prisma.tournamentCoupon.findFirst({ where: { id: couponId, tournamentId } })
+  if (!coupon) throw Object.assign(new Error('Cupom não encontrado'), { statusCode: 404 })
+  await prisma.tournamentCoupon.delete({ where: { id: couponId } })
 }

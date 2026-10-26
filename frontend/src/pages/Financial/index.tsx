@@ -21,6 +21,7 @@ import { METHOD_LABELS } from '../../constants/shared'
 import { errMsg } from '../../utils/apiError'
 import { downloadCsv } from '../../utils/csv'
 import FixedExpensesTab from './FixedExpensesTab'
+import ManualEntriesTab from './ManualEntriesTab'
 
 type Source = 'courts' | 'bar' | 'rentals' | 'all'
 type QuickPeriod = 'today' | 'week' | 'month' | 'quarter' | 'custom'
@@ -30,7 +31,7 @@ const SOURCE_LABELS: Record<Source, string> = {
 }
 
 const TYPE_LABELS: Record<string, string> = {
-  court: 'Quadra', bar: 'Bar', rental: 'Mensalista',
+  court: 'Quadra', bar: 'Bar', rental: 'Mensalista', other: 'Avulsa',
 }
 
 function getPeriodDates(period: QuickPeriod): { start: string; end: string } {
@@ -478,16 +479,18 @@ function RevenueView() {
   )
 }
 
-type FinancialTab = 'receitas' | 'despesas'
+type FinancialTab = 'receitas' | 'lancamentos' | 'despesas'
 
 const TABS: { key: FinancialTab; label: string }[] = [
   { key: 'receitas', label: 'Receitas' },
+  { key: 'lancamentos', label: 'Lançamentos' },
   { key: 'despesas', label: 'Despesas fixas' },
 ]
 
 export default function FinancialPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab: FinancialTab = searchParams.get('tab') === 'despesas' ? 'despesas' : 'receitas'
+  const tabParam = searchParams.get('tab')
+  const tab: FinancialTab = tabParam === 'despesas' || tabParam === 'lancamentos' ? tabParam : 'receitas'
 
   function selectTab(next: FinancialTab) {
     setSearchParams(next === 'receitas' ? {} : { tab: next }, { replace: true })
@@ -513,7 +516,7 @@ export default function FinancialPage() {
             </button>
           ))}
         </div>
-        {tab === 'receitas' ? <RevenueView /> : <FixedExpensesTab />}
+        {tab === 'receitas' ? <RevenueView /> : tab === 'lancamentos' ? <ManualEntriesTab /> : <FixedExpensesTab />}
       </div>
     </Layout>
   )

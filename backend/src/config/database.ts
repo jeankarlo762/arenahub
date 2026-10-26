@@ -44,6 +44,8 @@ const TENANT_MODELS = new Set<string>([
   'LandingSiteFile',
   'FixedExpense',
   'WhatsAppMessage',
+  'TournamentCoupon',
+  'ManualEntry',
 ])
 
 // Subconjunto de TENANT_MODELS que também carrega `unitId` (módulo de
@@ -70,6 +72,8 @@ const UNIT_MODELS = new Set<string>([
   'RentalPayment',
   'Player',
   'FixedExpense',
+  'TournamentCoupon',
+  'ManualEntry',
 ])
 
 function delegateFor(model: string) {

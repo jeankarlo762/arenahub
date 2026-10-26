@@ -45,6 +45,7 @@ export type WhatsAppTrigger =
   | 'BOOKING_REMINDER'
   | 'BOOKING_CANCELLED'
   | 'ROTATING_SIGNUP'
+  | 'TOURNAMENT_SIGNUP'
 
 export type WhatsAppRecipient = 'CLIENT' | 'OWNER'
 

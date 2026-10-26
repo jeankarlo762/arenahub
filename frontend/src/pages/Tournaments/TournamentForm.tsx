@@ -34,6 +34,9 @@ const schema = z.object({
   pointsFirst: z.coerce.number().int().min(0).default(3),
   pointsSecond: z.coerce.number().int().min(0).default(2),
   pointsThird: z.coerce.number().int().min(0).default(1),
+  publicSignup: z.boolean().default(false),
+  // Valor da inscrição em R$ (opcional) — texto com vírgula ou ponto.
+  entryFee: z.string().optional().refine((v) => !v?.trim() || /^\d+([.,]\d{1,2})?$/.test(v.trim()), 'Valor inválido'),
 }).refine((data) => !data.startDate || !data.endDate || data.endDate >= data.startDate, {
   message: 'Data fim deve ser igual ou posterior à data início',
   path: ['endDate'],
@@ -68,6 +71,7 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
   })
 
   const matchType = watch('matchType')
+  const publicSignup = watch('publicSignup')
   const selectedCourtId = watch('courtId')
 
   useEffect(() => {
@@ -92,8 +96,10 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
               pointsFirst: (tournament as any).pointsFirst ?? 3,
               pointsSecond: (tournament as any).pointsSecond ?? 2,
               pointsThird: (tournament as any).pointsThird ?? 1,
+              publicSignup: tournament.publicSignup ?? false,
+              entryFee: tournament.entryFee != null ? String(Number(tournament.entryFee)).replace('.', ',') : '',
             }
-          : { name: '', sport: '', startDate: '', endDate: '', matchType: 'TEAM', maxTeams: 8, courtId: null, description: '', prizeInfo: '', pointsFirst: 3, pointsSecond: 2, pointsThird: 1 },
+          : { name: '', sport: '', startDate: '', endDate: '', matchType: 'TEAM', maxTeams: 8, courtId: null, description: '', prizeInfo: '', pointsFirst: 3, pointsSecond: 2, pointsThird: 1, publicSignup: false, entryFee: '' },
       )
     }
   }, [open, tournament, reset])
@@ -114,7 +120,8 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
 
   async function onSubmit(data: FormData) {
     try {
-      const payload = { ...data, imageUrl: imagePreview || undefined }
+      const fee = data.entryFee?.trim() ? Number(data.entryFee.trim().replace(',', '.')) : null
+      const payload = { ...data, entryFee: fee, imageUrl: imagePreview || undefined }
       if (isEdit) {
         await tournamentsApi.updateTournament(tournament.id, payload)
         toast.success('Torneio atualizado')
@@ -255,6 +262,28 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
           <DatePicker label="Data fim" error={errors.endDate?.message} {...register('endDate')} />
         </div>
         <Input label={maxTeamsLabel} type="number" error={errors.maxTeams?.message} {...register('maxTeams')} />
+        <Input
+          label="Valor da inscrição (opcional)" placeholder="ex: 80,00" inputMode="decimal"
+          error={errors.entryFee?.message} {...register('entryFee')}
+        />
+
+        {/* Inscrição pelo link público */}
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
+          <div>
+            <p className="text-sm font-medium text-fg">Inscrição pelo link público</p>
+            <p className="text-xs text-fg-muted">
+              Gera um link para os jogadores se inscreverem sozinhos (com o torneio em "Inscrições abertas"). O pagamento é feito na arena.
+            </p>
+          </div>
+          <button
+            type="button" role="switch" aria-checked={!!publicSignup} aria-label="Inscrição pelo link público"
+            onClick={() => setValue('publicSignup', !publicSignup)}
+            className={`relative shrink-0 w-11 h-6 rounded-full transition-colors ${publicSignup ? 'bg-orange-500' : 'bg-border'}`}
+          >
+            <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-surface rounded-full shadow transition-transform ${publicSignup ? 'translate-x-5' : 'translate-x-0'}`} />
+          </button>
+        </div>
+
         <Textarea label="Descrição (opcional)" {...register('description')} />
         <Textarea label="Premiação (opcional)" {...register('prizeInfo')} />
 

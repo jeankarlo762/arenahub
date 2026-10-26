@@ -94,6 +94,9 @@ model TenantBranding {
   // Quando as mensagens iniciais (WhatsAppMessage) foram criadas para a
   // arena — não recria se o dono apagar todas depois.
   whatsappMessagesSeededAt  DateTime?
+  // Versão das mensagens iniciais já criadas (gatilhos novos ganham as
+  // mensagens padrão uma vez, sem mexer nas que a arena já editou).
+  whatsappMessagesVersion   Int      @default(0)
   updatedAt                 DateTime @updatedAt
 }
 
@@ -487,9 +490,33 @@ model Tournament {
   pointsSecond Int              @default(2)
   pointsThird  Int              @default(1)
   bracketData  String?
+  // Inscrição pelo link público (sem pagamento online — paga na arena).
+  publicSignup Boolean          @default(false)
+  entryFee     Decimal?         // valor da inscrição (por equipe/dupla/participante)
+  coupons      TournamentCoupon[]
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
+  @@index([tenantId])
+  @@index([unitId])
+}
+
+// Cupom de desconto em R$ válido só na inscrição pelo link do torneio.
+model TournamentCoupon {
+  id           String     @id @default(cuid())
+  tenantId     String?
+  unitId       String?
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  code         String
+  amount       Decimal    // desconto em reais
+  maxUses      Int?       // opcional = ilimitado
+  usedCount    Int        @default(0)
+  expiresAt    DateTime?  // opcional = sem validade
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+
+  @@unique([tournamentId, code])
   @@index([tenantId])
   @@index([unitId])
 }
@@ -616,6 +643,25 @@ model BarOrderItem {
 // todo mês no `dueDay` (dia 31 vale o último dia de meses mais curtos). Pausar (`active = false`) tira a despesa dos
 // totais sem apagar o histórico. Segue o padrão de tenantId/unitId: arena com mais de uma unidade lança por unidade.
 // category: RENT | UTILITIES | PAYROLL | INTERNET | ACCOUNTING | MAINTENANCE | TAXES | MARKETING | OTHER
+// Lançamento manual no Financeiro (receita adicional ou despesa avulsa),
+// sem categoria e sempre de algo que já aconteceu (data até hoje).
+model ManualEntry {
+  id          String   @id @default(cuid())
+  tenantId    String?
+  unitId      String?
+  type        String   // INCOME | EXPENSE
+  description String
+  amount      Decimal
+  date        DateTime @db.Date
+  method      String?  // forma de pagamento (opcional)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([unitId])
+  @@index([tenantId, date])
+}
+
 model FixedExpense {
   id        String   @id @default(cuid())
   tenantId  String?
@@ -746,6 +792,14 @@ model TournamentTeam {
   players       String
   groupNumber   Int?
   finalPosition Int?
+  // Inscrição: MANUAL (painel) ou PUBLIC (link do torneio), com o contato
+  // de quem inscreveu e o valor a pagar na arena (já com o cupom).
+  source        String     @default("MANUAL")
+  contactName   String?
+  contactPhone  String?
+  fee           Decimal?
+  discount      Decimal?
+  couponCode    String?
   createdAt     DateTime   @default(now())
 
   @@index([tenantId])
