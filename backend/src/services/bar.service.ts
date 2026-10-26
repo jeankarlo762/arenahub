@@ -2,6 +2,7 @@ import { prisma, Db, Prisma } from '../config/database'
 import { findOrCreateClientByPhone } from './client.service'
 import { getTenantId, getUnitId } from '../config/tenant-context'
 import { lowestFreeNumber } from '../utils/order-number'
+import { loadBarReceipts } from './bar-receipts.service'
 import { toCents, fromCents, remainingCents, closingPaymentMethod, applyAdjustment } from '../utils/order-payment'
 import {
   CreateProductInput,
@@ -352,14 +353,15 @@ export async function getBarStats(startDate: string, endDate: string) {
   const start = new Date(startDate + 'T00:00:00-03:00')
   const end = new Date(endDate + 'T23:59:59-03:00')
 
-  // Use BarTransaction for accurate per-payment stats
-  const transactions = await prisma.barTransaction.findMany({
-    where: { createdAt: { gte: start, lte: end } },
-    select: { amount: true, paymentMethod: true, createdAt: true, orderId: true },
-  })
+  // Recebimentos (BarTransaction), só a parte de PRODUTO — a vaga do
+  // rotativo lançada na comanda conta como receita de quadra, não de bar.
+  const receipts = await loadBarReceipts({ gte: start, lte: end })
+  const transactions = receipts
+    .filter((r) => r.productPart > 0)
+    .map((r) => ({ amount: r.productPart, paymentMethod: r.paymentMethod, createdAt: r.createdAt, orderId: r.orderId }))
 
   // Fall back to CLOSED orders without transactions (legacy data)
-  const ordersWithTx = new Set(transactions.map((t) => t.orderId))
+  const ordersWithTx = new Set(receipts.map((t) => t.orderId))
   const legacyOrders = await prisma.barOrder.findMany({
     where: {
       status: 'CLOSED',

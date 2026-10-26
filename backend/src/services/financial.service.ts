@@ -1,5 +1,6 @@
 import { prisma, Prisma } from '../config/database'
 import { isPaginationRequested, resolvePagination, PaginationParams } from '../utils/pagination'
+import { loadBarReceipts, loadLegacyClosedOrders } from './bar-receipts.service'
 
 interface DateRange {
   startDate?: string
@@ -31,7 +32,10 @@ async function getCourtsSummary(startDate?: string, endDate?: string) {
     where: { status: 'PENDING', ...(dateFilter ? { createdAt: dateFilter } : {}) },
     select: { amount: true },
   })
-  const receivedDec = paidPayments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0))
+  // Vagas do rotativo recebidas nas comandas contam como receita de quadra.
+  const rotating = (await loadBarReceipts(dateFilter)).filter((r) => r.servicePart > 0)
+  const rotatingDec = rotating.reduce((sum, r) => sum.plus(r.servicePart), new Prisma.Decimal(0))
+  const receivedDec = paidPayments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0)).plus(rotatingDec)
   const pendingDec = pendingPayments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0))
   const received = receivedDec.toNumber()
   const pending = pendingDec.toNumber()
@@ -39,7 +43,7 @@ async function getCourtsSummary(startDate?: string, endDate?: string) {
     total: receivedDec.plus(pendingDec).toNumber(),
     received,
     pending,
-    paymentCount: paidPayments.length + pendingPayments.length,
+    paymentCount: paidPayments.length + pendingPayments.length + rotating.length,
   }
 }
 
@@ -65,14 +69,18 @@ async function getRentalRevenueSummary(startDate?: string, endDate?: string) {
   }
 }
 
+// Bar = só o consumo de produtos, pelo que foi RECEBIDO (inclui pagamento
+// parcial de comanda ainda aberta). A vaga do rotativo fica em Quadras.
 async function getBarRevenueSummary(startDate?: string, endDate?: string) {
   const dateFilter = buildDateFilter(startDate, endDate)
-  const orders = await prisma.barOrder.findMany({
-    where: { status: 'CLOSED', ...(dateFilter ? { createdAt: dateFilter } : {}) },
-    select: { total: true },
-  })
-  const revenue = orders.reduce((sum, o) => sum.plus(o.total), new Prisma.Decimal(0)).toNumber()
-  return { total: revenue, received: revenue, pending: 0, paymentCount: orders.length }
+  const receipts = (await loadBarReceipts(dateFilter)).filter((r) => r.productPart > 0)
+  const legacy = await loadLegacyClosedOrders(dateFilter)
+  const revenue = receipts
+    .reduce((sum, r) => sum.plus(r.productPart), new Prisma.Decimal(0))
+    .plus(legacy.reduce((sum, o) => sum.plus(o.total), new Prisma.Decimal(0)))
+    .toNumber()
+  const orderCount = new Set(receipts.map((r) => r.orderId)).size + legacy.length
+  return { total: revenue, received: revenue, pending: 0, paymentCount: orderCount }
 }
 
 export async function getSummary({ startDate, endDate, source = 'courts' }: DateRange) {
@@ -137,14 +145,21 @@ export async function getDailyRevenue({ startDate, endDate, days = 30, source = 
     }
   }
 
-  if (source === 'bar' || source === 'all') {
-    const orders = await prisma.barOrder.findMany({
-      where: { status: 'CLOSED', createdAt: { gte: start, lt: endExclusive } },
-      select: { total: true, createdAt: true },
-    })
-    for (const o of orders) {
-      const key = o.createdAt.toISOString().slice(0, 10)
-      dailyMap.set(key, (dailyMap.get(key) ?? new Prisma.Decimal(0)).plus(o.total))
+  // Comandas: a vaga do rotativo soma em Quadras, o consumo em Bar.
+  if (source === 'courts' || source === 'bar' || source === 'all') {
+    const range = { gte: start, lt: endExclusive }
+    const receipts = await loadBarReceipts(range)
+    for (const r of receipts) {
+      const part = source === 'courts' ? r.servicePart : source === 'bar' ? r.productPart : r.amount
+      if (part <= 0) continue
+      const key = r.createdAt.toISOString().slice(0, 10)
+      dailyMap.set(key, (dailyMap.get(key) ?? new Prisma.Decimal(0)).plus(part))
+    }
+    if (source !== 'courts') {
+      for (const o of await loadLegacyClosedOrders(range)) {
+        const key = o.createdAt.toISOString().slice(0, 10)
+        dailyMap.set(key, (dailyMap.get(key) ?? new Prisma.Decimal(0)).plus(o.total))
+      }
     }
   }
 
@@ -176,6 +191,14 @@ export async function getRevenueByCourt({ startDate, endDate, page, pageSize }: 
     existing.revenue = existing.revenue.plus(p.amount)
     existing.count += 1
     courtMap.set(court.id, existing)
+  }
+  // Vagas do rotativo recebidas (comandas dos participantes) na quadra da sessão.
+  for (const r of await loadBarReceipts(dateFilter)) {
+    if (r.servicePart <= 0 || !r.court) continue
+    const existing = courtMap.get(r.court.id) ?? { name: r.court.name, revenue: new Prisma.Decimal(0), count: 0 }
+    existing.revenue = existing.revenue.plus(r.servicePart)
+    existing.count += 1
+    courtMap.set(r.court.id, existing)
   }
   const results = Array.from(courtMap.entries()).map(([id, data]) => ({
     id,
@@ -224,22 +247,33 @@ export async function getTransactions({ startDate, endDate, source = 'all', page
   }
 
   // Bar transactions (new model - after paidAmount feature)
-  if (source === 'bar' || source === 'all') {
-    const barTx = await prisma.barTransaction.findMany({
-      where: dateFilter ? { createdAt: dateFilter } : {},
-      include: { order: { select: { customerName: true, number: true } } },
-      orderBy: { createdAt: 'desc' },
-    })
-    for (const t of barTx) {
-      transactions.push({
-        id: t.id,
-        date: t.createdAt.toISOString().slice(0, 10),
-        type: 'bar',
-        customerName: t.order.customerName,
-        description: `Comanda #${t.order.number}`,
-        amount: Number(t.amount),
-        method: t.paymentMethod,
-      })
+  // Recebimentos de comanda: a parte da vaga do rotativo entra como Quadra,
+  // o consumo como Bar (um recebimento pode gerar as duas linhas).
+  if (source === 'courts' || source === 'bar' || source === 'all') {
+    for (const r of await loadBarReceipts(dateFilter)) {
+      const date = r.createdAt.toISOString().slice(0, 10)
+      if (r.servicePart > 0 && source !== 'bar') {
+        transactions.push({
+          id: `${r.id}:service`,
+          date,
+          type: 'court',
+          customerName: r.customerName,
+          description: `${r.serviceLabel ?? 'Rotativo'} · Comanda #${r.orderNumber}`,
+          amount: r.servicePart,
+          method: r.paymentMethod,
+        })
+      }
+      if (r.productPart > 0 && source !== 'courts') {
+        transactions.push({
+          id: r.id,
+          date,
+          type: 'bar',
+          customerName: r.customerName,
+          description: `Comanda #${r.orderNumber}`,
+          amount: r.productPart,
+          method: r.paymentMethod,
+        })
+      }
     }
   }
 
@@ -299,12 +333,12 @@ export async function getRevenueByMethod({ startDate, endDate, source = 'courts'
   }
 
   // Bar payments (per-transaction model)
-  if (source === 'bar' || source === 'all') {
-    const barTx = await prisma.barTransaction.findMany({
-      where: dateFilter ? { createdAt: dateFilter } : {},
-      select: { amount: true, paymentMethod: true },
-    })
-    for (const t of barTx) add(t.paymentMethod, t.amount)
+  // Comandas: vaga do rotativo conta em Quadras, consumo em Bar.
+  if (source === 'courts' || source === 'bar' || source === 'all') {
+    for (const r of await loadBarReceipts(dateFilter)) {
+      const part = source === 'courts' ? r.servicePart : source === 'bar' ? r.productPart : r.amount
+      if (part > 0) add(r.paymentMethod, new Prisma.Decimal(part))
+    }
   }
 
   // Rentals — only count PAID RentalPayment records, grouped by rental.paymentMethod
