@@ -207,6 +207,11 @@ model CourtBand {
   promoLabel      String?
   intervalMinutes Int?
   cleanupMinutes  Int      @default(0)
+  // Faixa ROTATIVA: a faixa inteira é UMA sessão (ex.: 18:00–21:00) em que
+  // várias pessoas se inscrevem e cada uma paga `price` (valor POR PESSOA).
+  // capacity = limite de participantes (null = sem limite); lotou = Esgotado.
+  rotating        Boolean  @default(false)
+  capacity        Int?
   sortOrder       Int      @default(0)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -362,6 +367,12 @@ model Booking {
   couponCode     String?
   discountAmount Decimal   @default(0)
   notes          String?
+  // Sessão de faixa ROTATIVA: um único agendamento ocupa a quadra na faixa
+  // inteira e as pessoas ficam em BookingParticipant (cada uma com o valor
+  // por pessoa e a própria comanda, aberta no dia). capacity = limite.
+  rotating       Boolean   @default(false)
+  capacity       Int?
+  participants   BookingParticipant[]
   payment            Payment?
   reminderSentAt     DateTime? // marca quando a mensagem de confirmação de presença foi enviada
   presenceConfirmedAt DateTime? // marca quando o cliente confirmou presença pelo link
@@ -372,6 +383,29 @@ model Booking {
   @@index([tenantId, courtId, date])
   @@index([unitId])
   @@index([rentalId])
+}
+
+// Participante de uma sessão rotativa (Booking.rotating). Quem se inscreve
+// pode levar amigos informando só o nome deles (bookedByName = quem inscreveu).
+// A comanda (orderId) é aberta automaticamente no dia do horário.
+model BookingParticipant {
+  id            String   @id @default(cuid())
+  tenantId      String?
+  unitId        String?
+  bookingId     String
+  booking       Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  name          String
+  phone         String?
+  bookedByName  String?
+  bookedByPhone String?
+  price         Decimal
+  clientId      String?
+  orderId       String?
+  createdAt     DateTime @default(now())
+
+  @@index([bookingId])
+  @@index([tenantId])
+  @@index([unitId])
 }
 
 // method: CASH | CREDIT_CARD | DEBIT_CARD | PIX | TRANSFER
@@ -480,6 +514,10 @@ model BarOrder {
   // Acréscimo (positivo) ou desconto (negativo) em R$ no valor final —
   // já incluído em `total`.
   adjustment    Decimal          @default(0)
+  // Cobrança de serviço que não é produto do bar (ex.: vaga no rotativo),
+  // já incluída em `total`. serviceLabel descreve o que é.
+  serviceAmount Decimal          @default(0)
+  serviceLabel  String?
   // Soma dos recebimentos (BarTransaction). Pode ficar abaixo de `total`
   // com a comanda ABERTA (pagamento parcial); ela só fecha com 100% pago.
   paidAmount    Decimal          @default(0)

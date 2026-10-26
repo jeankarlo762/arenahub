@@ -2,6 +2,7 @@ import { prisma, Db } from '../config/database'
 import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
+import { getShiftsForCourt, overlapsRotating } from './shift.service'
 import { slotsForWeekday, dayRevenue, normalizeRentalSlots } from '../utils/rental-schedule'
 import { syncRentalBookings, removeFutureRentalBookings } from './rental-booking.service'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
@@ -253,6 +254,12 @@ async function assertRentalFitsCalendar(
   const court = await prisma.court.findFirst({ where: { id: courtId, deletedAt: null } })
   if (!court) return
   const allWeek = new Set(weekdays).size === 7
+  // Mensalista não pode ocupar faixa rotativa (a quadra é da sessão rotativa).
+  const shifts = await getShiftsForCourt(court)
+  for (const s of slots) {
+    const band = overlapsRotating(shifts, timeToMinutes(s.startTime), closingTimeToMinutes(s.endTime))
+    if (band) throw badRequest(`O horário ${s.startTime}–${s.endTime} cai na faixa rotativa "${band.name}" (${band.startTime}–${band.endTime})`)
+  }
 
   for (const wd of [...new Set(weekdays)].sort()) {
     const hours = await getDayHours(court.tenantId, wd, court)

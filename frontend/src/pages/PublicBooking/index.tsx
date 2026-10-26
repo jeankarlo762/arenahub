@@ -10,6 +10,7 @@ import { isSlotPast, timesOverlap } from '../../utils/date'
 import { usePublicSiteDarkMode } from '../../hooks/usePublicSiteDarkMode'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 import { whatsappLink } from '../../components/landing/sections/utils'
+import { RotatingSessions } from './RotatingSessions'
 import {
   publicApi,
   createBookingBatchWithCoupon,
@@ -80,6 +81,11 @@ interface AvailabilitySlot {
   shiftName?: string | null
   shiftPromoPrice?: number | null
   shiftPromoLabel?: string | null
+  /** Sessão rotativa: faixa inteira, valor por pessoa e vagas (ver RotatingSessions). */
+  rotating?: boolean
+  capacity?: number | null
+  participants?: number
+  spotsLeft?: number | null
 }
 
 type Step = 'booking' | 'form' | 'success'
@@ -275,7 +281,10 @@ export default function PublicBookingPage() {
 
   // Horários cujo início já passou não fazem sentido pro cliente escolher —
   // somem da lista em vez de aparecer desabilitados como "Encerrado".
-  const visibleSlots = slots.filter((s) => !isSlotPast(selectedDate, s.startTime))
+  const upcomingSlots = slots.filter((s) => !isSlotPast(selectedDate, s.startTime))
+  // Sessões rotativas (valor por pessoa, vagas) têm card próprio, fora da grade.
+  const rotatingSlots = upcomingSlots.filter((s) => s.rotating)
+  const visibleSlots = upcomingSlots.filter((s) => !s.rotating)
   const chosenSlots = visibleSlots.filter((s) => selectedTimes.includes(s.startTime))
 
   const selectionItems = chosenSlots.map((s) => {
@@ -587,9 +596,21 @@ export default function PublicBookingPage() {
                 </p>
               )}
 
+              {!slotsLoading && slug && rotatingSlots.length > 0 && (
+                <RotatingSessions
+                  slug={slug}
+                  courtId={selectedCourt.id}
+                  date={selectedDate}
+                  slots={rotatingSlots}
+                  defaultName={name}
+                  defaultPhone={phone}
+                  onJoined={loadSlots}
+                />
+              )}
+
               {slotsLoading ? (
                 <div className="flex justify-center py-10"><Spinner size="lg" className="text-[var(--accent)]" /></div>
-              ) : visibleSlots.length === 0 ? (
+              ) : visibleSlots.length === 0 && rotatingSlots.length > 0 ? null : visibleSlots.length === 0 ? (
                 <div className="rounded-[10px] px-4 py-10 text-center" style={{ border: '1px dashed rgb(var(--border))' }}>
                   <p className="text-sm font-semibold" style={{ color: 'rgb(var(--fg))' }}>Nenhum horário disponível nesta data</p>
                   <p className="text-xs mt-1" style={{ color: 'rgb(var(--fg-muted))' }}>Tente outro dia na faixa acima.</p>

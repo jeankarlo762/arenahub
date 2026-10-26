@@ -1,11 +1,11 @@
 import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
-import { generateSlots, timeToMinutes } from '../utils/date'
+import { generateSlots, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { slotsForWeekday } from '../utils/rental-schedule'
 import { getDayHours } from './business-hours.service'
 import { resolveSlotPricing, TimePeriodDTO } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
-import { getShiftsForCourt, findShiftForTime, getBufferForTime, generateShiftSlots } from './shift.service'
+import { getShiftsForCourt, findShiftForTime, getBufferForTime, generateShiftSlots, overlapsRotating, rotatingSessions } from './shift.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -205,10 +205,13 @@ export async function getCourtAvailability(courtId: string, date: string, option
   // Faixas da quadra com passo próprio (Configurações → Horários) geram os
   // horários faixa a faixa; sem nenhum passo próprio, mantém a grade de
   // sempre (um passo único a partir da abertura).
-  const allSlots = shifts.some((s) => s.intervalMinutes)
+  // Faixa rotativa vira uma sessão só (montada mais abaixo) — nenhum horário
+  // normal pode invadi-la.
+  const allSlots = (shifts.some((s) => s.intervalMinutes || s.rotating)
     ? generateShiftSlots(shifts, hours.closeTime, slotMinutes, slotInterval)
     : generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
         .filter((slotStart) => findShiftForTime(shifts, slotStart) !== null)
+  ).filter((slotStart) => !overlapsRotating(shifts, timeToMinutes(slotStart), timeToMinutes(slotStart) + slotMinutes))
 
   // Faixas de horário foram removidas — preço/promoção agora só vêm dos
   // Turnos (acima). `periods` fica vazio pra não quebrar as assinaturas de
@@ -227,7 +230,10 @@ export async function getCourtAvailability(courtId: string, date: string, option
       date: new Date(date + 'T00:00:00'),
       status: { in: ['CONFIRMED', 'COMPLETED'] },
     },
-    select: { id: true, startTime: true, endTime: true, customerName: true, customerPhone: true },
+    select: {
+      id: true, startTime: true, endTime: true, customerName: true, customerPhone: true, rotating: true,
+      _count: { select: { participants: true } },
+    },
   })
 
   // Check active rentals for this date
@@ -324,13 +330,48 @@ export async function getCourtAvailability(courtId: string, date: string, option
     }
   })
 
+  // Sessões rotativas: a faixa inteira é um horário só, com valor por pessoa
+  // e vagas. Lotou (participantes = limite) → Esgotado.
+  const rotatingSlots = rotatingSessions(shifts).map((band) => {
+    const startMin = timeToMinutes(band.startTime)
+    const endMin = closingTimeToMinutes(band.endTime)
+    const session = existingBookings.find((b) => b.rotating && b.startTime === band.startTime)
+    const blockedBy = existingBookings.find(
+      (b) => !b.rotating && timeToMinutes(b.startTime) < endMin && closingTimeToMinutes(b.endTime) > startMin,
+    )
+    const taken = session?._count.participants ?? 0
+    const spotsLeft = band.capacity === null ? null : Math.max(0, band.capacity - taken)
+    const price = band.price ?? Number(court.pricePerSlot ?? 0)
+    return {
+      startTime: band.startTime,
+      endTime: band.endTime,
+      available: !blockedBy && (spotsLeft === null || spotsLeft > 0),
+      price,
+      basePrice: price,
+      premium: band.premium,
+      promo: false,
+      promoLabel: null,
+      periodLabel: band.name,
+      periodId: null,
+      shiftKey: band.key,
+      shiftName: band.name,
+      shiftPromoPrice: null,
+      shiftPromoLabel: null,
+      rotating: true,
+      capacity: band.capacity,
+      participants: taken,
+      spotsLeft,
+      ...(!options.publicMode && session ? { booking: { id: session.id, customerName: session.customerName, customerPhone: session.customerPhone } } : {}),
+    }
+  })
+
   return {
     available: true,
     court: { id: court.id, name: court.name },
     date,
     slotMinutes,
     pricePerSlot: Number(court.pricePerSlot),
-    slots: slotsWithStatus,
+    slots: [...slotsWithStatus, ...rotatingSlots].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime)),
   }
 }
 

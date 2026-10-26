@@ -105,3 +105,28 @@ export async function listPublicPromotions(slug: string, date?: string): Promise
   })
   return res.data
 }
+
+// Rotativo: inscrição numa sessão rotativa (valor por pessoa). Amigos entram
+// só com o nome; cada participante paga a própria vaga na arena.
+export interface RotatingSignup {
+  courtId: string
+  date: string
+  startTime: string
+  customerName: string
+  customerPhone: string
+  friends: string[]
+}
+
+export interface RotatingSignupResult {
+  bookingId: string
+  court: { id: string; name: string }
+  band: { name: string; startTime: string; endTime: string }
+  pricePerPerson: number
+  people: number
+  total: number
+}
+
+export async function joinRotating(slug: string, data: RotatingSignup): Promise<RotatingSignupResult> {
+  const res = await publicApi.post<RotatingSignupResult>(`/public/booking/${slug}/rotating`, data)
+  return res.data
+}

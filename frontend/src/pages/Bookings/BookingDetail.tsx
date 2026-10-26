@@ -11,6 +11,7 @@ import { PaymentForm } from './PaymentForm'
 import { RainIndicator } from '../../components/RainIndicator'
 import { useRainForecast } from '../../hooks/useRainForecast'
 import { TransferBookingModal } from './TransferBookingModal'
+import { RotatingParticipants } from './RotatingParticipants'
 import type { Booking } from '../../types/booking'
 import type { Court } from '../../types/court'
 import type { BarOrder } from '../../types/bar'
@@ -27,6 +28,8 @@ interface BookingDetailProps {
   onSuccess: () => void
   /** Quadras para a transferência (só administradores veem o ícone de transferir). */
   courts?: Court[]
+  /** Recarrega a agenda sem fechar o detalhe (ex.: participante do rotativo). */
+  onRefresh?: () => void
 }
 
 type Tone = 'blue' | 'green' | 'teal' | 'amber' | 'violet' | 'orange' | 'red'
@@ -68,7 +71,7 @@ function getBookingEndDateTime(booking: Booking): Date {
   return new Date(`${booking.date.slice(0, 10)}T${booking.endTime}:00`)
 }
 
-export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }: BookingDetailProps) {
+export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], onRefresh }: BookingDetailProps) {
   const navigate = useNavigate()
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN'
@@ -237,7 +240,9 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
             </div>
           </div>
 
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
+          {booking.rotating && <RotatingParticipants booking={booking} onChange={onRefresh ?? (() => {})} />}
+
+          {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
             <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
               {[booking.customerPhone, booking.customerEmail].filter(Boolean).join(' · ') || '—'}
@@ -245,9 +250,9 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
             {booking.notes && (
               <p className="text-xs text-gray-600 dark:text-gray-300 mt-2 italic">“{booking.notes}”</p>
             )}
-          </div>
+          </div>}
 
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-3 flex items-center justify-between gap-3 text-sm">
+          {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 flex items-center justify-between gap-3 text-sm">
             {booking.payment ? (
               <>
                 <div>
@@ -261,7 +266,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [] }
                 {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : 'Nenhum pagamento registrado'}
               </p>
             )}
-          </div>
+          </div>}
 
           <p className="text-[11px] text-gray-400 dark:text-gray-500 -mt-2">Criado em {formatDateTime(booking.createdAt)}</p>
         </div>

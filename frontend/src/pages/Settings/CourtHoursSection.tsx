@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
-import { Clock3, Flame, Plus, Trash2, Copy, RotateCcw, Info } from 'lucide-react'
+import { Clock3, Flame, Plus, Trash2, Copy, RotateCcw, Info, Users } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -33,6 +33,8 @@ interface BandDraft {
   promoLabel: string
   intervalMinutes: string
   cleanupMinutes: string
+  rotating: boolean
+  capacity: string
 }
 
 // Espelha DEFAULT_COURT_BANDS do backend (court-band.service.ts).
@@ -41,7 +43,7 @@ const DEFAULT_BANDS: BandDraft[] = [
   { name: 'Tarde', startTime: '12:00', endTime: '18:00', premium: false },
   { name: 'Horário nobre', startTime: '18:00', endTime: '21:00', premium: true },
   { name: 'Noite', startTime: '21:00', endTime: '00:00', premium: false },
-].map((b) => ({ ...b, active: true, price: '', promoPrice: '', promoLabel: '', intervalMinutes: '', cleanupMinutes: '0' }))
+].map((b) => ({ ...b, active: true, price: '', promoPrice: '', promoLabel: '', intervalMinutes: '', cleanupMinutes: '0', rotating: false, capacity: '' }))
 
 const inputClass =
   'w-full rounded-lg border border-border px-3 py-2 text-sm text-fg bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none'
@@ -63,6 +65,8 @@ function toDraft(b: CourtBand): BandDraft {
     promoLabel: b.promoLabel ?? '',
     intervalMinutes: numOrEmpty(b.intervalMinutes),
     cleanupMinutes: String(b.cleanupMinutes),
+    rotating: b.rotating,
+    capacity: numOrEmpty(b.capacity),
   }
 }
 
@@ -77,8 +81,12 @@ function toInput(d: BandDraft): CourtBandInput {
     price: Number(d.price),
     promoPrice: num(d.promoPrice),
     promoLabel: d.promoPrice.trim() === '' ? null : d.promoLabel.trim() || null,
-    intervalMinutes: num(d.intervalMinutes),
+    intervalMinutes: d.rotating ? null : num(d.intervalMinutes),
     cleanupMinutes: Number(d.cleanupMinutes || 0),
+    // Rotativo: sem promoção de 2 horários (o valor é por pessoa).
+    ...(d.rotating ? { promoPrice: null, promoLabel: null } : {}),
+    rotating: d.rotating,
+    capacity: d.rotating ? num(d.capacity) : null,
   }
 }
 
@@ -334,20 +342,30 @@ export function CourtHoursSection() {
                           <input type="time" value={b.endTime} onChange={(e) => setBandField(i, 'endTime', e.target.value)} className={inputClass} />
                         </div>
                         <div>
-                          <label className={labelClass}>Valor ({duration || '—'} min) *</label>
+                          <label className={labelClass}>{b.rotating ? 'Valor por pessoa *' : `Valor (${duration || '—'} min) *`}</label>
                           <input
                             type="number" min={0} step={0.01} placeholder="R$"
                             value={b.price} onChange={(e) => setBandField(i, 'price', e.target.value)}
                             className={cn(inputClass, !hasPrice && 'border-tone-amber-fg/50')}
                           />
                         </div>
-                        <div>
-                          <label className={labelClass} title="De quanto em quanto tempo os horários são oferecidos nesta faixa">Intervalo (min)</label>
-                          <input
-                            type="number" min={5} step={5} placeholder={duration ? String(duration) : '—'}
-                            value={b.intervalMinutes} onChange={(e) => setBandField(i, 'intervalMinutes', e.target.value)} className={inputClass}
-                          />
-                        </div>
+                        {b.rotating ? (
+                          <div>
+                            <label className={labelClass} title="Quantas pessoas podem se inscrever na sessão; vazio = sem limite">Limite de vagas</label>
+                            <input
+                              type="number" min={1} step={1} placeholder="Sem limite"
+                              value={b.capacity} onChange={(e) => setBandField(i, 'capacity', e.target.value)} className={inputClass}
+                            />
+                          </div>
+                        ) : (
+                          <div>
+                            <label className={labelClass} title="De quanto em quanto tempo os horários são oferecidos nesta faixa">Intervalo (min)</label>
+                            <input
+                              type="number" min={5} step={5} placeholder={duration ? String(duration) : '—'}
+                              value={b.intervalMinutes} onChange={(e) => setBandField(i, 'intervalMinutes', e.target.value)} className={inputClass}
+                            />
+                          </div>
+                        )}
                         <div>
                           <label className={labelClass} title="Folga entre uma reserva e a próxima (limpeza/troca)">Limpeza (min)</label>
                           <input
@@ -357,7 +375,7 @@ export function CourtHoursSection() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {!b.rotating && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className={labelClass}>Promoção: {SHIFT_PROMO_SLOT_COUNT} horários por (R$)</label>
                           <input
@@ -374,19 +392,33 @@ export function CourtHoursSection() {
                             />
                           </div>
                         )}
-                      </div>
+                      </div>}
 
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input type="checkbox" checked={b.premium} onChange={(e) => setBandField(i, 'premium', e.target.checked)} className="w-4 h-4 rounded accent-amber-500" />
-                          <span className="text-sm font-medium text-fg-muted flex items-center gap-1">
-                            <Flame size={14} className="text-tone-amber-fg" /> Horário mais desejado
-                          </span>
-                        </label>
+                        <div className="flex items-center gap-4 flex-wrap">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" checked={b.premium} onChange={(e) => setBandField(i, 'premium', e.target.checked)} className="w-4 h-4 rounded accent-amber-500" />
+                            <span className="text-sm font-medium text-fg-muted flex items-center gap-1">
+                              <Flame size={14} className="text-tone-amber-fg" /> Horário mais desejado
+                            </span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer" title="A faixa inteira vira uma sessão em que várias pessoas se inscrevem, cada uma pagando o valor por pessoa">
+                            <input type="checkbox" checked={b.rotating} onChange={(e) => setBandField(i, 'rotating', e.target.checked)} className="w-4 h-4 rounded accent-orange-500" />
+                            <span className="text-sm font-medium text-fg-muted flex items-center gap-1">
+                              <Users size={14} /> Rotativo
+                            </span>
+                          </label>
+                        </div>
                         <span className="text-xs text-fg-muted">
-                          Horários de {step || '—'} em {step || '—'} min
-                          {hasPrice && duration > 0 && step > 0 && step !== duration && (
-                            <> · adicional de {step} min = {formatCurrency((bandPrice * step) / duration)}</>
+                          {b.rotating ? (
+                            <>Uma sessão de {b.startTime} às {b.endTime}{hasPrice && <> · {formatCurrency(bandPrice)} por pessoa</>}</>
+                          ) : (
+                            <>
+                              Horários de {step || '—'} em {step || '—'} min
+                              {hasPrice && duration > 0 && step > 0 && step !== duration && (
+                                <> · adicional de {step} min = {formatCurrency((bandPrice * step) / duration)}</>
+                              )}
+                            </>
                           )}
                         </span>
                       </div>

@@ -710,3 +710,29 @@ export async function getOrdersReport(filters: OrdersReportFilters) {
     orders: rows,
   }
 }
+
+// Comanda de serviço (não é produto do bar) — ex.: a vaga de um participante
+// do rotativo, aberta no dia do horário. O valor entra como serviceAmount e
+// já compõe o total; o cliente pode consumir no bar na mesma comanda.
+export async function createServiceOrder(input: {
+  customerName: string
+  clientId?: string | null
+  serviceAmount: number
+  serviceLabel: string
+  notes?: string | null
+}) {
+  return withOrderNumber(async (tx, nextNumber) =>
+    tx.barOrder.create({
+      data: {
+        number: await nextNumber(),
+        customerName: input.customerName,
+        clientId: input.clientId ?? null,
+        serviceAmount: input.serviceAmount,
+        serviceLabel: input.serviceLabel,
+        total: input.serviceAmount,
+        notes: input.notes ?? null,
+      },
+      include: { items: { include: { product: true } } },
+    }),
+  )
+}

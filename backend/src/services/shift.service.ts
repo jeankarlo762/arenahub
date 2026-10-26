@@ -42,6 +42,10 @@ export interface ShiftDTO {
   // só existe nas faixas da quadra (CourtBand). null = usa o passo da quadra
   // (Court.slotInterval) ou, sem ele, a duração da reserva.
   intervalMinutes: number | null
+  // Faixa rotativa (só faixas da quadra): a faixa inteira é uma sessão com
+  // valor por pessoa (`price`) e limite de vagas (`capacity`, null = livre).
+  rotating: boolean
+  capacity: number | null
 }
 
 const DEFAULT_SUGGESTIONS: { key: ShiftKey; name: string; startTime: string; endTime: string; sortOrder: number }[] = [
@@ -70,6 +74,8 @@ function suggestedShift(s: (typeof DEFAULT_SUGGESTIONS)[number]): ShiftDTO {
     bufferMinutes: 0,
     sortOrder: s.sortOrder,
     intervalMinutes: null,
+    rotating: false,
+    capacity: null,
   }
 }
 
@@ -101,6 +107,8 @@ function serialize(row: ShiftRow): ShiftDTO {
     bufferMinutes: row.bufferMinutes,
     sortOrder: row.sortOrder,
     intervalMinutes: null,
+    rotating: false,
+    capacity: null,
   }
 }
 
@@ -251,6 +259,8 @@ interface CourtBandRow {
   promoLabel: string | null
   intervalMinutes: number | null
   cleanupMinutes: number
+  rotating: boolean
+  capacity: number | null
   sortOrder: number
 }
 
@@ -270,6 +280,8 @@ export function serializeBand(row: CourtBandRow): ShiftDTO {
     bufferMinutes: row.cleanupMinutes,
     sortOrder: row.sortOrder,
     intervalMinutes: row.intervalMinutes,
+    rotating: row.rotating,
+    capacity: row.capacity,
   }
 }
 
@@ -319,6 +331,7 @@ export function generateShiftSlots(
   const dayEnd = closingTimeToMinutes(closeTime)
   const starts = new Set<number>()
   for (const shift of shifts) {
+    if (shift.rotating) continue // faixa rotativa = uma sessão só (ver rotatingSessions)
     const step = shift.intervalMinutes && shift.intervalMinutes > 0 ? shift.intervalMinutes : fallbackStep
     if (step <= 0) continue
     const shiftEnd = closingTimeToMinutes(shift.endTime)
@@ -330,4 +343,19 @@ export function generateShiftSlots(
     }
   }
   return [...starts].sort((a, b) => a - b).map(minutesToTime)
+}
+
+// Sessões rotativas do dia: uma por faixa rotativa, cobrindo a faixa inteira.
+export function rotatingSessions(shifts: ShiftDTO[]): ShiftDTO[] {
+  return shifts.filter((s) => s.rotating)
+}
+
+// Um horário normal [start, start+duration) não pode invadir uma faixa
+// rotativa — nela a quadra é da sessão rotativa.
+export function overlapsRotating(shifts: ShiftDTO[], startMin: number, endMin: number): ShiftDTO | null {
+  return (
+    shifts.find(
+      (s) => s.rotating && startMin < closingTimeToMinutes(s.endTime) && endMin > timeToMinutes(s.startTime),
+    ) ?? null
+  )
 }

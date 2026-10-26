@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generateShiftSlots, nextShiftBoundaryAfter, ShiftDTO } from './shift.service'
+import { generateShiftSlots, nextShiftBoundaryAfter, overlapsRotating, ShiftDTO } from './shift.service'
 
 function band(overrides: Partial<ShiftDTO> = {}): ShiftDTO {
   return {
@@ -15,6 +15,8 @@ function band(overrides: Partial<ShiftDTO> = {}): ShiftDTO {
     bufferMinutes: 0,
     sortOrder: 0,
     intervalMinutes: null,
+    rotating: false,
+    capacity: null,
     ...overrides,
   }
 }
@@ -46,5 +48,19 @@ describe('nextShiftBoundaryAfter', () => {
 
   it('retorna null depois da última borda', () => {
     expect(nextShiftBoundaryAfter(shifts, 21 * 60)).toBeNull()
+  })
+})
+
+describe('faixa rotativa', () => {
+  const tarde = band({ key: 't', startTime: '12:00', endTime: '18:00', intervalMinutes: 60 })
+  const rot = band({ key: 'r', startTime: '18:00', endTime: '21:00', rotating: true, capacity: 20 })
+
+  it('não gera horários normais dentro da faixa rotativa', () => {
+    expect(generateShiftSlots([tarde, rot], '21:00', 60, 60)).toEqual(['12:00', '13:00', '14:00', '15:00', '16:00', '17:00'])
+  })
+
+  it('detecta horário normal que invade a faixa rotativa', () => {
+    expect(overlapsRotating([tarde, rot], 17 * 60 + 30, 18 * 60 + 30)?.key).toBe('r')
+    expect(overlapsRotating([tarde, rot], 17 * 60, 18 * 60)).toBeNull()
   })
 })

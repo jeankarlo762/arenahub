@@ -10,6 +10,7 @@ import { errorHandler } from './middlewares/errorHandler'
 import { prisma } from './config/database'
 import { tenantStore, createStore } from './config/tenant-context'
 import { startReminderScheduler } from './services/reminder.service'
+import { startRotatingOrdersScheduler } from './services/rotating.service'
 import { startTenantExpiryScheduler } from './services/tenant-expiry.service'
 import { startRentalBookingScheduler } from './services/rental-booking.service'
 import { startCrmSupportSync, stopCrmSupportSync } from './services/crm-support-sync.service'
@@ -76,6 +77,7 @@ async function start() {
     await app.listen({ port: env.PORT, host: '0.0.0.0' })
     console.log(`Server running on http://localhost:${env.PORT}`)
     startReminderScheduler()
+    startRotatingOrdersScheduler()
     startTenantExpiryScheduler()
     startRentalBookingScheduler()
     startCrmSupportSync()

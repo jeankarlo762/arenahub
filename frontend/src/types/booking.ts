@@ -37,8 +37,33 @@ export interface Booking {
   discountAmount?: number
   notes?: string
   payment?: Payment
+  /** Sessão rotativa: a faixa inteira, com participantes e limite de vagas. */
+  rotating?: boolean
+  capacity?: number | null
+  participants?: BookingParticipant[]
   createdAt: string
   updatedAt: string
+}
+
+// Participante de uma sessão rotativa. bookedByName = quem inscreveu (amigo).
+// orderId = comanda dele, aberta no dia do horário.
+export interface BookingParticipant {
+  id: string
+  name: string
+  phone?: string | null
+  bookedByName?: string | null
+  price: number
+  orderId?: string | null
+  createdAt: string
+}
+
+export interface RotatingJoinPayload {
+  courtId: string
+  date: string
+  startTime: string
+  customerName: string
+  customerPhone?: string | null
+  friends: string[]
 }
 
 export interface CreateBookingPayload {

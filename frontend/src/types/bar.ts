@@ -42,6 +42,9 @@ export interface BarOrder {
   total: number
   /** Acréscimo (+) ou desconto (−) em R$, já incluído em total. */
   adjustment?: number
+  /** Cobrança de serviço (ex.: vaga no rotativo), já incluída em total. */
+  serviceAmount?: number
+  serviceLabel?: string | null
   /** Soma dos recebimentos; abaixo de total = pagamento parcial (comanda aberta). */
   paidAmount?: number
   transactions?: BarPayment[]

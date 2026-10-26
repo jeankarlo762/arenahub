@@ -1,5 +1,5 @@
 import api from './axios'
-import type { Booking, CreateBookingPayload, PaymentMethod, PaymentStatus } from '../types/booking'
+import type { Booking, CreateBookingPayload, PaymentMethod, PaymentStatus, RotatingJoinPayload } from '../types/booking'
 
 export async function listBookings(params?: {
   date?: string
@@ -90,4 +90,15 @@ export async function updatePayment(
 // Exclusão definitiva — restrita a administradores no backend.
 export async function deleteBooking(id: string): Promise<void> {
   await api.delete(`/bookings/${id}`)
+}
+
+// Rotativo: inscreve participantes (cria a sessão se for o primeiro).
+export async function joinRotating(data: RotatingJoinPayload): Promise<Booking> {
+  const res = await api.post<Booking>('/bookings/rotating', data)
+  return res.data
+}
+
+export async function removeParticipant(bookingId: string, participantId: string): Promise<Booking> {
+  const res = await api.delete<Booking>(`/bookings/${bookingId}/participants/${participantId}`)
+  return res.data
 }
