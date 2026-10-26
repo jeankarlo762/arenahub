@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Trophy, CalendarDays, MapPin, Users, Gift, Plus, X, CheckCircle, Ticket } from 'lucide-react'
@@ -69,11 +70,12 @@ export default function PublicTournamentPage() {
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState<SignupResult | null>(null)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
       const res = await publicApi.get<PublicTournament>(`/public/tournament/${slug}/${id}`)
       setData(res.data)
     } catch {
+      if (silent) return
       setNotFound(true)
     } finally {
       setLoading(false)
@@ -81,6 +83,7 @@ export default function PublicTournamentPage() {
   }, [slug, id])
 
   useEffect(() => { load() }, [load])
+  useLiveRefresh(() => load(true), { interval: 20_000 })
 
   useEffect(() => {
     if (data) document.title = `${data.name} · Inscrição`

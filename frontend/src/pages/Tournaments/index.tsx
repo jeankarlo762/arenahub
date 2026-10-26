@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { useNavigate } from 'react-router-dom'
 import {
   Plus, Trophy, Search, Crown, Users, ChevronDown, ChevronUp, Pencil, Trash2, UserPlus,
@@ -38,17 +39,20 @@ export default function TournamentsPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const navigate = useNavigate()
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const data = await tournamentsApi.listTournaments()
       setTournaments(data)
+    } catch (err) {
+      if (!silent) throw err
     } finally {
       setLoading(false)
     }
   }, [])
 
   useEffect(() => { load() }, [load])
+  useLiveRefresh(() => load(true), { interval: 15_000, enabled: !formOpen })
 
   const countByStatus = useMemo(() => {
     const c: Record<string, number> = {}
@@ -226,7 +230,7 @@ export default function TournamentsPage() {
       <TournamentForm
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        onSuccess={load}
+        onSuccess={() => load()}
       />
     </Layout>
   )
@@ -379,15 +383,16 @@ function PlayersTab() {
   const [editing, setEditing] = useState<Player | null>(null)
   const [removing, setRemoving] = useState<Player | null>(null)
 
-  const load = useCallback(() => {
-    setLoading(true)
-    playersApi.listPlayers()
+  const load = useCallback((silent = false) => {
+    if (!silent) setLoading(true)
+    return playersApi.listPlayers()
       .then(setPlayers)
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
 
   useEffect(() => { load() }, [load])
+  useLiveRefresh(() => load(true), { interval: 30_000, enabled: !formOpen && !editing && !removing })
 
   async function handleDelete() {
     if (!removing) return
@@ -596,7 +601,7 @@ function PlayersTab() {
       <PlayerForm
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        onSuccess={load}
+        onSuccess={() => load()}
         player={editing}
       />
 
