@@ -81,6 +81,11 @@ interface AvailabilitySlot {
   shiftName?: string | null
   shiftPromoPrice?: number | null
   shiftPromoLabel?: string | null
+  /** Sessão rotativa: faixa inteira, valor por pessoa e vagas (ver RotatingSessions). */
+  rotating?: boolean
+  capacity?: number | null
+  participants?: number
+  spotsLeft?: number | null
 }
 
 type Step = 'booking' | 'form' | 'success'
