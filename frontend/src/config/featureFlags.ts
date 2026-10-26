@@ -6,6 +6,7 @@ export type FeatureFlagKey =
   | 'marketing_coupons'
   | 'whatsapp_reminder'
   | 'court_specific_bands'
+  | 'public_link_addons'
 
 export type FeatureFlags = Record<FeatureFlagKey, boolean>
 
@@ -70,7 +71,17 @@ export const SETTINGS_MODULES: SettingsModule[] = [
   { key: 'bar', label: 'Bar', flags: [] },
   { key: 'rentals', label: 'Mensalista', flags: [] },
   { key: 'tournaments', label: 'Torneios', flags: [] },
-  { key: 'publicLink', label: 'Link público', flags: [] },
+  {
+    key: 'publicLink',
+    label: 'Link público',
+    flags: [
+      {
+        key: 'public_link_addons',
+        label: 'Exibir adicionais de horários no link público',
+        description: 'O cliente pode estender o horário escolhido no intervalo da faixa (ex.: +30 min), pagando o valor proporcional.',
+      },
+    ],
+  },
   {
     key: 'marketing',
     label: 'Marketing',
@@ -91,7 +102,7 @@ export const SETTINGS_MODULES: SettingsModule[] = [
 ]
 
 // Espelha DEFAULT_OFF do backend: opções novas que nascem desligadas.
-const DEFAULT_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['court_specific_bands'])
+const DEFAULT_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['court_specific_bands', 'public_link_addons'])
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = Object.fromEntries(
   SETTINGS_MODULES.flatMap((m) => m.flags.map((f) => [f.key, !DEFAULT_OFF.has(f.key)])),

@@ -1,9 +1,10 @@
 import { prisma, Db } from '../config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
-import { generateSlots, timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { generateSlots, timeToMinutes, closingTimeToMinutes, minutesToTime } from '../utils/date'
 import { slotsForWeekday } from '../utils/rental-schedule'
 import { getDayHours } from './business-hours.service'
-import { resolveSlotPricing, TimePeriodDTO } from './time-period.service'
+import { resolveSlotPricing, resolveBookingPricing, TimePeriodDTO } from './time-period.service'
+import { getFeatureFlags } from './feature-flags.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
 import { getShiftsForCourt, findShiftForTime, getBufferForTime, generateShiftSlots, overlapsRotating, rotatingSessions } from './shift.service'
 import {
@@ -270,6 +271,57 @@ export async function getCourtAvailability(courtId: string, date: string, option
     ).map((b) => `${b.rentalId}|${b.startTime}`),
   )
 
+  // Quem ocupa um intervalo [startMin, endMin): reserva (com o tempo de
+  // limpeza da faixa DELA) ou mensalista.
+  const bookingOverlap = (startMin: number, endMin: number) =>
+    existingBookings.find((b) => {
+      const buffer = getBufferForTime(shifts, b.startTime)
+      return startMin < timeToMinutes(b.endTime) + buffer && endMin > timeToMinutes(b.startTime) - buffer
+    })
+  const rentalOverlap = (startMin: number, endMin: number) =>
+    todayRentals.find((r) => {
+      try {
+        const rSlots: { startTime: string; endTime: string; weekdays?: number[] }[] = JSON.parse(r.slots)
+        return slotsForWeekday(JSON.parse(r.weekdays), rSlots, dayOfWeek2).some(
+          (rs) =>
+            !releasedRentalSlots.has(`${r.id}|${rs.startTime}`) &&
+            startMin < timeToMinutes(rs.endTime) && endMin > timeToMinutes(rs.startTime),
+        )
+      } catch {
+        return false
+      }
+    })
+
+  // Adicionais de horário (opção "Exibir adicionais de horários no link
+  // público"): a partir do fim de um horário livre, quanto dá pra estender —
+  // no intervalo da faixa (ex.: +30 min, +1h), até 4 passos, sem invadir
+  // outra reserva, mensalista, faixa rotativa ou o fechamento — e o valor
+  // exato de cada extensão (cobrança proporcional, igual à da reserva).
+  const { public_link_addons: addonsEnabled } = await getFeatureFlags(court.tenantId)
+  const dayCloseMin = closingTimeToMinutes(hours.closeTime)
+  const addonsFor = (slotStart: string, slotPrice: number) => {
+    if (!addonsEnabled) return undefined
+    const shift = findShiftForTime(shifts, slotStart)
+    const step = shift?.intervalMinutes ?? slotInterval
+    if (!step || step <= 0 || step >= slotMinutes) return undefined
+    const startMin = timeToMinutes(slotStart)
+    const baseEnd = startMin + slotMinutes
+    const addons: { minutes: number; price: number }[] = []
+    for (let k = 1; k <= 4; k++) {
+      const extEnd = baseEnd + k * step
+      if (extEnd > dayCloseMin || extEnd >= 1440) break
+      if (overlapsRotating(shifts, baseEnd, extEnd)) break
+      if (bookingOverlap(startMin, extEnd) || rentalOverlap(startMin, extEnd)) break
+      const total = resolveBookingPricing(
+        periods, court, dayOfWeek, slotStart, minutesToTime(extEnd),
+        (p, at) => applyPromotionToSlotPrice(p, pickPromotionForSlot(courtPromotions, at)),
+        slotOverrides, shifts,
+      ).totalPrice
+      addons.push({ minutes: k * step, price: Math.round((total - slotPrice) * 100) / 100 })
+    }
+    return addons.length > 0 ? addons : undefined
+  }
+
   const slotsWithStatus = allSlots.map((slotStart) => {
     const slotStartMin = timeToMinutes(slotStart)
     const slotEndMin = slotStartMin + slotMinutes
@@ -285,25 +337,11 @@ export async function getCourtAvailability(courtId: string, date: string, option
     // O intervalo do TURNO da reserva existente (não do horário sendo
     // checado) estende a janela ocupada dela pra frente e pra trás,
     // impedindo que o próximo slot comece colado nela (tempo de limpeza/troca).
-    const occupiedBy = existingBookings.find((b) => {
-      const buffer = getBufferForTime(shifts, b.startTime)
-      return slotStartMin < timeToMinutes(b.endTime) + buffer && slotEndMin > timeToMinutes(b.startTime) - buffer
-    })
+    const occupiedBy = bookingOverlap(slotStartMin, slotEndMin)
 
     if (!occupiedBy) {
       // Check if a rental covers this slot
-      const rentedBy = todayRentals.find((r) => {
-        try {
-          const rSlots: { startTime: string; endTime: string; weekdays?: number[] }[] = JSON.parse(r.slots)
-          return slotsForWeekday(JSON.parse(r.weekdays), rSlots, dayOfWeek2).some(
-            (rs) =>
-              !releasedRentalSlots.has(`${r.id}|${rs.startTime}`) &&
-              slotStartMin < timeToMinutes(rs.endTime) && slotEndMin > timeToMinutes(rs.startTime),
-          )
-        } catch {
-          return false
-        }
-      })
+      const rentedBy = rentalOverlap(slotStartMin, slotEndMin)
       if (rentedBy) {
         return {
           startTime: slotStart,
@@ -320,6 +358,7 @@ export async function getCourtAvailability(courtId: string, date: string, option
       endTime,
       available: !occupiedBy,
       ...pricing,
+      ...(!occupiedBy ? { addons: addonsFor(slotStart, pricing.price) } : {}),
       ...(occupiedBy && !options.publicMode ? {
         booking: {
           id: occupiedBy.id,
