@@ -255,7 +255,7 @@ async function assertRentalFitsCalendar(
   const allWeek = new Set(weekdays).size === 7
 
   for (const wd of [...new Set(weekdays)].sort()) {
-    const hours = await getDayHours(court.tenantId, wd, court.enabledShiftKeys, court.enabledWeekdays)
+    const hours = await getDayHours(court.tenantId, wd, court)
     if (!hours.active) {
       if (allWeek) continue
       throw badRequest(`A quadra "${court.name}" não funciona ${wd === 0 || wd === 6 ? 'no' : 'na'} ${WEEKDAY_NAMES[wd]}`)

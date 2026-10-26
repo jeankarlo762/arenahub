@@ -148,7 +148,7 @@ export async function createBooking(input: CreateBookingInput) {
 
       // Horário desta quadra (união dos turnos que ela atende) — "00:00" no
       // fechamento é meia-noite (fim do dia), não o início.
-      const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
+      const hours = await getDayHours(court.tenantId, dayOfWeek, court)
       if (!hours.active) {
         throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
       }
@@ -175,7 +175,7 @@ export async function createBooking(input: CreateBookingInput) {
       // Aqui o operador está agendando: o intervalo entre reservas do turno só
       // vale pro link público (que esconde o horário colado) — pra quem opera,
       // 19h–20h seguido de 20h–21h é permitido, só sobreposição real conflita.
-      const shifts = await getShiftsForCourt(court.tenantId, court.enabledShiftKeys)
+      const shifts = await getShiftsForCourt(court)
       const hasConflict = conflicts.some((b) =>
         timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime),
       )
@@ -270,14 +270,14 @@ export async function updateBooking(
 
         let shifts: Awaited<ReturnType<typeof getShiftsForCourt>> = []
         if (court) {
-          const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
+          const hours = await getDayHours(court.tenantId, dayOfWeek, court)
           if (!hours.active) {
             throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
           }
           if (timeToMinutes(startTime) < timeToMinutes(hours.openTime) || timeToMinutes(endTime) > closingTimeToMinutes(hours.closeTime)) {
             throw Object.assign(new Error('Horário fora do funcionamento do estabelecimento'), { statusCode: 400 })
           }
-          shifts = await getShiftsForCourt(court.tenantId, court.enabledShiftKeys)
+          shifts = await getShiftsForCourt(court)
         }
 
         // Check conflict with active fixed rentals (same as createBooking)

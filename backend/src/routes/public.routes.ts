@@ -8,7 +8,7 @@ import { sendMessage as sendWhatsApp } from '../services/whatsapp.service'
 import { notifyNewBookingEmail } from '../services/email.service'
 import { getDayHours } from '../services/business-hours.service'
 import { resolveBookingPricing, TimePeriodDTO } from '../services/time-period.service'
-import { getActiveShifts, getShiftsForCourt, findShiftForTime, getBufferForTime } from '../services/shift.service'
+import { getShiftsForCourt, findShiftForTime, getBufferForTime } from '../services/shift.service'
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
 import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
 import { findOrCreateClientByPhone } from '../services/client.service'
@@ -134,7 +134,7 @@ async function createValidatedPublicBooking(
   const courtPromotions = await listCourtDiscountPromotions(tenant.id, court.id, body.date)
   // Turnos (Manhã/Tarde/Noite) que valem pra esta quadra — a promoção de cada
   // um só prevalece quando a reserva cobre exatamente 2 horários dentro dele.
-  const shifts = await getShiftsForCourt(tenant.id, court.enabledShiftKeys)
+  const shifts = await getShiftsForCourt({ id: court.id, tenantId: tenant.id, enabledShiftKeys: court.enabledShiftKeys })
   const pricing = resolveBookingPricing(
     periods, court, dayOfWeek, body.startTime, body.endTime,
     (slotPricing, slotStart) => applyPromotionToSlotPrice(slotPricing, pickPromotionForSlot(courtPromotions, slotStart)),
@@ -156,7 +156,7 @@ async function createValidatedPublicBooking(
   try {
     const booking = await prisma.$transaction(async (tx) => {
       // 1) Quadra aberta neste dia e slot dentro do horário dela (turnos que atende)
-      const hours = await getDayHours(tenant.id, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
+      const hours = await getDayHours(tenant.id, dayOfWeek, court)
       if (!hours.active) {
         throw Object.assign(new Error('Estabelecimento fechado neste dia'), { statusCode: 400 })
       }
@@ -667,15 +667,23 @@ export async function publicRoutes(app: FastifyInstance) {
     // Um item pode cobrir vários horários seguidos (a página junta 10:00 e
     // 11:00 numa reserva só, 10:00–12:00), então a contagem percorre cada
     // horário dentro do intervalo do item, no passo da duração da quadra.
-    const shifts = await getActiveShifts(tenant.id)
+    // Cada quadra pode ter as próprias faixas (Configurações → Horários) —
+    // a contagem usa as faixas/turnos DA quadra de cada item.
     const courtIds = [...new Set(items.map((b) => b.courtId))]
-    const courtSteps = new Map(
-      (await prisma.court.findMany({ where: { id: { in: courtIds }, tenantId: tenant.id }, select: { id: true, slotMinutes: true } }))
-        .map((c) => [c.id, c.slotMinutes > 0 ? c.slotMinutes : 60] as const),
+    const lotCourts = await prisma.court.findMany({
+      where: { id: { in: courtIds }, tenantId: tenant.id },
+      select: { id: true, slotMinutes: true, enabledShiftKeys: true },
+    })
+    const courtSteps = new Map(lotCourts.map((c) => [c.id, c.slotMinutes > 0 ? c.slotMinutes : 60] as const))
+    const courtShifts = new Map(
+      await Promise.all(
+        lotCourts.map(async (c) => [c.id, await getShiftsForCourt({ id: c.id, tenantId: tenant.id, enabledShiftKeys: c.enabledShiftKeys })] as const),
+      ),
     )
     const shiftCountByCourtDay = new Map<string, Record<string, number>>()
     for (const body of items) {
       const step = courtSteps.get(body.courtId) ?? 60
+      const shifts = courtShifts.get(body.courtId) ?? []
       const dayKey = `${body.courtId}|${body.date}`
       const counts = shiftCountByCourtDay.get(dayKey) ?? {}
       for (let t = timeToMinutes(body.startTime); t < timeToMinutes(body.endTime); t += step) {

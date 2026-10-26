@@ -244,6 +244,7 @@ export async function resetTenantData(tenantId: string): Promise<void> {
       prisma.promotion.deleteMany({ where: { tenantId } }),
       prisma.coupon.deleteMany({ where: { tenantId } }),
       prisma.courtSlotPrice.deleteMany({ where: { tenantId } }),
+      prisma.courtBand.deleteMany({ where: { tenantId } }),
       prisma.courtPhoto.deleteMany({ where: { tenantId } }),
       prisma.timePeriod.deleteMany({ where: { tenantId } }),
       prisma.schedule.deleteMany({ where: { tenantId } }),

@@ -106,6 +106,7 @@ function shift(overrides: Partial<ShiftDTO> = {}): ShiftDTO {
     promoLabel: 'Promo da noite',
     bufferMinutes: 0,
     sortOrder: 0,
+    intervalMinutes: null,
     ...overrides,
   }
 }
@@ -182,5 +183,32 @@ describe('resolveBookingPricing com turnos — a promoção só vale pra reserva
   it('shiftCountOverride como mapa: turno ausente do mapa conta 0 (preço normal)', () => {
     const pricing = resolveBookingPricing([], { ...COURT, slotMinutes: 60 }, DAY, '19:00', '21:00', undefined, undefined, [shift()], {})
     expect(pricing.totalPrice).toBe(200)
+  })
+})
+
+describe('resolveBookingPricing — cobrança proporcional (adicional de horário)', () => {
+  const HOUR_COURT = { id: 'court-1', pricePerSlot: 100, slotMinutes: 60 }
+
+  it('1h30 numa quadra de 1h a R$100 cobra R$150 (adicional de 30 min = metade)', () => {
+    const pricing = resolveBookingPricing([], HOUR_COURT, DAY, '10:00', '11:30')
+    expect(pricing.totalPrice).toBe(150)
+  })
+
+  it('2h cheias continuam cobrando 2 horários inteiros', () => {
+    const pricing = resolveBookingPricing([], HOUR_COURT, DAY, '10:00', '12:00')
+    expect(pricing.totalPrice).toBe(200)
+  })
+
+  it('reserva que atravessa a borda de faixa paga cada parte pelo preço da sua faixa', () => {
+    const tarde = shift({ key: 'tarde', name: 'Tarde', startTime: '12:00', endTime: '18:00', price: 100, promoPrice: null })
+    const nobre = shift({ key: 'nobre', name: 'Horário nobre', startTime: '18:00', endTime: '21:00', price: 140, promoPrice: null })
+    const pricing = resolveBookingPricing([], HOUR_COURT, DAY, '17:30', '18:30', undefined, undefined, [tarde, nobre])
+    expect(pricing.totalPrice).toBe(50 + 70) // 30 min da Tarde + 30 min do nobre
+  })
+
+  it('adicional dentro da faixa usa o preço da faixa, não o padrão da quadra', () => {
+    const nobre = shift({ key: 'nobre', startTime: '18:00', endTime: '21:00', price: 120, promoPrice: null })
+    const pricing = resolveBookingPricing([], HOUR_COURT, DAY, '18:00', '19:30', undefined, undefined, [nobre])
+    expect(pricing.totalPrice).toBe(180)
   })
 })

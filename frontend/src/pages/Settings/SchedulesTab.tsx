@@ -1,14 +1,14 @@
 import { BusinessDaysSection } from './BusinessDaysSection'
-import { ShiftsSection } from './ShiftsSection'
+import { CourtHoursSection } from './CourtHoursSection'
 
-// Faixas de horário foram removidas — a aba Horários tem os Dias da semana
-// (quando o estabelecimento atende, vale pra todas as quadras) e os Turnos
-// (Manhã/Tarde/Noite, que definem os horários dentro de cada dia aberto).
+// Configurações → Horários: os Dias da semana em que a arena atende (vale pra
+// todas as quadras) e, por quadra, a duração, o valor e as faixas de horário
+// (Manhã, Tarde, Horário nobre, Noite…) — tudo de horário e preço num lugar só.
 export function SchedulesTab() {
   return (
     <div className="flex flex-col gap-5">
       <BusinessDaysSection />
-      <ShiftsSection />
+      <CourtHoursSection />
     </div>
   )
 }

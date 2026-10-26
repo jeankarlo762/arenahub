@@ -146,21 +146,6 @@ export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
             {errors.slotMinutes && <p className="text-xs text-tone-red-fg mt-1">{errors.slotMinutes.message}</p>}
           </div>
         </div>
-        <div>
-          <label className="block text-sm font-medium text-fg mb-1">Intervalo entre horários (min)</label>
-          <input
-            type="number"
-            min={5}
-            step={5}
-            placeholder="Padrão: igual à duração"
-            className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none bg-surface"
-            {...register('slotInterval')}
-          />
-          {errors.slotInterval && <p className="text-xs text-tone-red-fg mt-1">{errors.slotInterval.message}</p>}
-          <p className="text-xs text-fg-muted mt-1">
-            Ex.: duração 60min + intervalo 30min mostra horários de 30 em 30 (09:00, 09:30...), cada um ocupando 1h.
-          </p>
-        </div>
         <Input
           label="Capacidade (pessoas)"
           type="number"

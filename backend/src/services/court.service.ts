@@ -5,7 +5,7 @@ import { slotsForWeekday } from '../utils/rental-schedule'
 import { getDayHours } from './business-hours.service'
 import { resolveSlotPricing, TimePeriodDTO } from './time-period.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
-import { getShiftsForCourt, findShiftForTime, getBufferForTime } from './shift.service'
+import { getShiftsForCourt, findShiftForTime, getBufferForTime, generateShiftSlots } from './shift.service'
 import {
   listCourtDiscountPromotions,
   pickPromotionForSlot,
@@ -183,14 +183,14 @@ export async function getCourtAvailability(courtId: string, date: string, option
 
   // Horário desta quadra — a união dos turnos que ela atende
   // (Court.enabledShiftKeys; "[]" = todos os turnos ativos do tenant).
-  const hours = await getDayHours(court.tenantId, dayOfWeek, court.enabledShiftKeys, court.enabledWeekdays)
+  const hours = await getDayHours(court.tenantId, dayOfWeek, court)
 
   if (!hours.active) {
     return { available: false, reason: 'Estabelecimento fechado neste dia', slots: [] }
   }
 
   // Turnos (Manhã/Tarde/Noite) que valem pra esta quadra, com preço/promoção próprios.
-  const shifts = await getShiftsForCourt(court.tenantId, court.enabledShiftKeys)
+  const shifts = await getShiftsForCourt(court)
 
   const slotMinutes = court.slotMinutes
   // Passo entre os horários mostrados — pode ser menor que a duração da
@@ -202,8 +202,13 @@ export async function getCourtAvailability(courtId: string, date: string, option
   // esse intervalo cobre o buraco entre os dois. Filtra pra só sobrar horário
   // que cai de fato dentro de algum turno ativo — sem isso, o buraco vira
   // horário "solto" (fora de qualquer turno) na grade, sem preço nem grupo.
-  const allSlots = generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
-    .filter((slotStart) => findShiftForTime(shifts, slotStart) !== null)
+  // Faixas da quadra com passo próprio (Configurações → Horários) geram os
+  // horários faixa a faixa; sem nenhum passo próprio, mantém a grade de
+  // sempre (um passo único a partir da abertura).
+  const allSlots = shifts.some((s) => s.intervalMinutes)
+    ? generateShiftSlots(shifts, hours.closeTime, slotMinutes, slotInterval)
+    : generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
+        .filter((slotStart) => findShiftForTime(shifts, slotStart) !== null)
 
   // Faixas de horário foram removidas — preço/promoção agora só vêm dos
   // Turnos (acima). `periods` fica vazio pra não quebrar as assinaturas de

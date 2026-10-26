@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
-import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { timeToMinutes, closingTimeToMinutes, minutesToTime } from '../utils/date'
 import { getFeatureFlags } from './feature-flags.service'
 
 // Turnos do dia — o tenant pode criar, editar e excluir quantos quiser, cada
@@ -38,6 +38,10 @@ export interface ShiftDTO {
   // da união dos turnos ativos).
   bufferMinutes: number
   sortOrder: number
+  // Passo dos horários dentro da faixa e unidade do adicional (minutos) —
+  // só existe nas faixas da quadra (CourtBand). null = usa o passo da quadra
+  // (Court.slotInterval) ou, sem ele, a duração da reserva.
+  intervalMinutes: number | null
 }
 
 const DEFAULT_SUGGESTIONS: { key: ShiftKey; name: string; startTime: string; endTime: string; sortOrder: number }[] = [
@@ -65,6 +69,7 @@ function suggestedShift(s: (typeof DEFAULT_SUGGESTIONS)[number]): ShiftDTO {
     promoLabel: null,
     bufferMinutes: 0,
     sortOrder: s.sortOrder,
+    intervalMinutes: null,
   }
 }
 
@@ -95,6 +100,7 @@ function serialize(row: ShiftRow): ShiftDTO {
     promoLabel: row.promoLabel,
     bufferMinutes: row.bufferMinutes,
     sortOrder: row.sortOrder,
+    intervalMinutes: null,
   }
 }
 
@@ -198,19 +204,87 @@ export function parseEnabledShiftKeys(raw: string): string[] {
   }
 }
 
-// Turnos ativos do tenant, restritos aos que esta quadra atende
-// (Court.enabledShiftKeys) — "[]" (padrão) não restringe nada, todos os
-// turnos ativos do tenant valem. Fonte usada por disponibilidade,
-// precificação e pela checagem de "estabelecimento aberto" quando uma
-// quadra específica está em jogo.
-export async function getShiftsForCourt(
-  tenantId: string | null | undefined,
-  enabledShiftKeysJson: string,
-): Promise<ShiftDTO[]> {
-  const shifts = await getActiveShifts(tenantId)
-  const allowed = parseEnabledShiftKeys(enabledShiftKeysJson)
+// Quadra em jogo pra resolver as faixas/turnos dela. `id` ausente (ou quadra
+// sem nenhuma faixa própria salva) = cai nos Turnos da arena, restritos por
+// enabledShiftKeys — o comportamento anterior às faixas por quadra.
+export interface CourtShiftScope {
+  id?: string | null
+  tenantId: string | null | undefined
+  enabledShiftKeys?: string | null
+}
+
+// Faixas/turnos que valem pra esta quadra — fonte usada por disponibilidade,
+// precificação e pela checagem de "estabelecimento aberto".
+// 1) Quadra com faixas próprias (CourtBand) salvas: só elas (as ativas).
+// 2) Senão: Turnos ativos da arena, restritos aos que a quadra atende
+//    (Court.enabledShiftKeys; "[]" não restringe nada).
+// A flag "Intervalo entre reservas" desligada zera o tempo de limpeza nos
+// dois casos. Roda sem contexto de tenant (link público), por isso filtra
+// explicitamente por courtId/tenantId.
+export async function getShiftsForCourt(court: CourtShiftScope): Promise<ShiftDTO[]> {
+  if (court.id) {
+    const bands = await prisma.courtBand.findMany({
+      where: { courtId: court.id },
+      orderBy: [{ sortOrder: 'asc' }, { startTime: 'asc' }],
+    })
+    if (bands.length > 0) {
+      const active = bands.filter((b) => b.active).map(serializeBand)
+      const { booking_buffer: bookingBufferEnabled } = await getFeatureFlags(court.tenantId ?? null)
+      return bookingBufferEnabled ? active : active.map((s) => ({ ...s, bufferMinutes: 0 }))
+    }
+  }
+  const shifts = await getActiveShifts(court.tenantId)
+  const allowed = parseEnabledShiftKeys(court.enabledShiftKeys ?? '[]')
   if (allowed.length === 0) return shifts
   return shifts.filter((s) => allowed.includes(s.key))
+}
+
+interface CourtBandRow {
+  id: string
+  name: string
+  startTime: string
+  endTime: string
+  active: boolean
+  premium: boolean
+  price: unknown
+  promoPrice: unknown
+  promoLabel: string | null
+  intervalMinutes: number | null
+  cleanupMinutes: number
+  sortOrder: number
+}
+
+// Faixa da quadra no mesmo formato de um turno — o resto do sistema
+// (disponibilidade, preço, promoção, limpeza) não precisa saber a diferença.
+export function serializeBand(row: CourtBandRow): ShiftDTO {
+  return {
+    key: row.id,
+    name: row.name,
+    startTime: row.startTime,
+    endTime: row.endTime,
+    active: row.active,
+    premium: row.premium,
+    price: toNumber(row.price),
+    promoPrice: toNumber(row.promoPrice),
+    promoLabel: row.promoLabel,
+    bufferMinutes: row.cleanupMinutes,
+    sortOrder: row.sortOrder,
+    intervalMinutes: row.intervalMinutes,
+  }
+}
+
+// Próxima borda de faixa (início ou fim) estritamente depois de `minute` —
+// usada pra cobrar proporcionalmente quando uma reserva atravessa de uma
+// faixa pra outra no meio de um horário (ex.: 17:30–18:30, metade na Tarde e
+// metade no Horário nobre). null = nenhuma borda depois.
+export function nextShiftBoundaryAfter(shifts: ShiftDTO[], minute: number): number | null {
+  let next: number | null = null
+  for (const s of shifts) {
+    for (const edge of [timeToMinutes(s.startTime), closingTimeToMinutes(s.endTime)]) {
+      if (edge > minute && (next === null || edge < next)) next = edge
+    }
+  }
+  return next
 }
 
 // Turno cujo intervalo [startTime, endTime) contém o horário de início do
@@ -228,4 +302,32 @@ export function findShiftForTime(shifts: ShiftDTO[], slotStart: string): ShiftDT
 // reserva existente (o turno DELA, não o do novo horário sendo checado).
 export function getBufferForTime(shifts: ShiftDTO[], slotStart: string): number {
   return findShiftForTime(shifts, slotStart)?.bufferMinutes ?? 0
+}
+
+// Horários de início oferecidos no dia, faixa a faixa: cada faixa usa o
+// próprio passo (intervalMinutes; sem ele, `fallbackStep` — o passo da
+// quadra) a partir do início dela, e todo horário precisa caber inteiro
+// (duração da reserva) antes do fechamento do dia. Um horário pode começar
+// no fim de uma faixa e terminar na seguinte (ex.: 17:30–18:30) — o preço
+// é dividido proporcionalmente (ver resolveBookingPricing).
+export function generateShiftSlots(
+  shifts: ShiftDTO[],
+  closeTime: string,
+  durationMinutes: number,
+  fallbackStep: number,
+): string[] {
+  const dayEnd = closingTimeToMinutes(closeTime)
+  const starts = new Set<number>()
+  for (const shift of shifts) {
+    const step = shift.intervalMinutes && shift.intervalMinutes > 0 ? shift.intervalMinutes : fallbackStep
+    if (step <= 0) continue
+    const shiftEnd = closingTimeToMinutes(shift.endTime)
+    for (let t = timeToMinutes(shift.startTime); t < shiftEnd; t += step) {
+      // Mesma regra de generateSlots: nunca termina exatamente na virada do
+      // dia ("24:00" não é um horário real pro cliente).
+      if (t + durationMinutes > dayEnd || t + durationMinutes === 1440) continue
+      starts.add(t)
+    }
+  }
+  return [...starts].sort((a, b) => a - b).map(minutesToTime)
 }
