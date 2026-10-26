@@ -1,6 +1,6 @@
 import { prisma, Db } from '../config/database'
 import { timeToMinutes, minutesToTime, closingTimeToMinutes } from '../utils/date'
-import { ShiftDTO, findShiftForTime, SHIFT_PROMO_SLOT_COUNT } from './shift.service'
+import { ShiftDTO, findShiftForTime, nextShiftBoundaryAfter, SHIFT_PROMO_SLOT_COUNT } from './shift.service'
 
 // Faixas de horário da arena: o dono define períodos livres (13:00–15:00,
 // 13:00–14:00, ...), marca quais são horário nobre (premium), dá um valor
@@ -394,11 +394,22 @@ export function resolveBookingPricing(
   let premium = false
   let periodLabel: string | null = null
 
-  for (let t = start; t < end; t += step) {
-    const slotEnd = Math.min(t + step, end)
+  // Cobrança PROPORCIONAL ao tempo: o preço de um horário vale pela duração
+  // padrão da quadra (`step`), e cada trecho paga a fração que ocupa dela —
+  // uma reserva de 1h30 numa quadra de 1h a R$100 sai R$150 (o "adicional de
+  // 30 min" = R$50), não 2 horas cheias. O trecho também é cortado na borda
+  // de faixa/turno: 17:30–18:30 paga 30 min da Tarde + 30 min do Horário
+  // nobre, cada um com o preço da sua faixa.
+  let t = start
+  while (t < end) {
     const slotStart = minutesToTime(t)
+    let segmentEnd = Math.min(t + step, end)
+    if (shifts && shifts.length > 0) {
+      const boundary = nextShiftBoundaryAfter(shifts, t)
+      if (boundary !== null && boundary < segmentEnd) segmentEnd = boundary
+    }
     const shift = shifts ? findShiftForTime(shifts, slotStart) : null
-    const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(slotEnd), slotOverrides, shift)
+    const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(Math.min(t + step, end)), slotOverrides, shift)
     const count = typeof shiftCountOverride === 'number'
       ? shiftCountOverride
       : shiftCountOverride
@@ -406,10 +417,12 @@ export function resolveBookingPricing(
         : (shift ? countByShiftKey.get(shift.key) ?? 0 : 0)
     const withShiftPromo = applyShiftPromo(base, count)
     const pricing = adjustSlot ? adjustSlot(withShiftPromo, slotStart) : withShiftPromo
-    totalPrice += pricing.price
+    totalPrice += pricing.price * ((segmentEnd - t) / step)
     if (pricing.premium) premium = true
     if (!periodLabel && pricing.periodLabel) periodLabel = pricing.periodLabel
+    t = segmentEnd
   }
+  totalPrice = Math.round(totalPrice * 100) / 100
 
   const exactPeriod = findExactPeriod(periods, court.id, dayOfWeek, startTime, endTime)
   if (exactPeriod) {

@@ -168,9 +168,50 @@ model Court {
   photos       CourtPhoto[]
   promotionItems PromotionItem[]
   slotPrices   CourtSlotPrice[]
+  bands        CourtBand[]
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
+  @@index([tenantId])
+  @@index([unitId])
+}
+
+// Faixas de horário DA QUADRA (Configurações → Horários): Manhã, Tarde,
+// Horário nobre, Noite… cada quadra tem as suas, com horário editável.
+// Quando uma quadra tem pelo menos uma faixa salva, ELA substitui os Turnos
+// da arena (Shift) para essa quadra — disponibilidade, preço, promoção e
+// tempo de limpeza passam a vir daqui. Quadra sem faixa salva continua
+// usando os Turnos (comportamento anterior), então nada muda até a arena
+// configurar.
+// - price: valor da DURAÇÃO PADRÃO da quadra (Court.slotMinutes) dentro da
+//   faixa; null = valor padrão da quadra (Court.pricePerSlot).
+// - intervalMinutes: passo dos horários oferecidos dentro da faixa E unidade
+//   do adicional (ex.: 30 → horários de 30 em 30 min, +30 min cobra metade de
+//   uma hora). NÃO é a duração do serviço. null = duração da quadra.
+// - cleanupMinutes: tempo de limpeza/troca entre duas reservas seguidas.
+// - promoPrice/promoLabel: valor TOTAL de 2 horários seguidos na faixa
+//   (ex.: "a noite ganha os dois horários") — mesma regra da promoção do turno.
+model CourtBand {
+  id              String   @id @default(cuid())
+  tenantId        String?
+  unitId          String?
+  courtId         String
+  court           Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  name            String
+  startTime       String
+  endTime         String
+  active          Boolean  @default(true)
+  premium         Boolean  @default(false)
+  price           Decimal?
+  promoPrice      Decimal?
+  promoLabel      String?
+  intervalMinutes Int?
+  cleanupMinutes  Int      @default(0)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([courtId])
   @@index([tenantId])
   @@index([unitId])
 }

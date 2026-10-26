@@ -9,13 +9,18 @@ export const FEATURE_FLAG_KEYS = [
   'marketing_promotions', // Marketing: aba de Promoções
   'marketing_coupons',    // Marketing: aba de Cupons
   'whatsapp_reminder',    // Notificações: lembrete de presença via WhatsApp
+  'court_specific_bands', // Horários: faixas de horário diferentes em cada quadra
 ] as const
 
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number]
 export type FeatureFlags = Record<FeatureFlagKey, boolean>
 
+// Flags que nascem DESLIGADAS — funções novas opcionais, que não mudam nada
+// de arenas existentes enquanto ninguém ligar.
+const DEFAULT_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['court_specific_bands'])
+
 function defaults(): FeatureFlags {
-  return Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, true])) as FeatureFlags
+  return Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, !DEFAULT_OFF.has(k)])) as FeatureFlags
 }
 
 // `tenantIdOverride` permite consultar a flag de um tenant específico fora do

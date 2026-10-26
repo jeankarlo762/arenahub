@@ -128,3 +128,61 @@ export async function setFeatureFlags(flags: Partial<FeatureFlags>): Promise<Fea
   const res = await api.put<FeatureFlags>('/settings/feature-flags', flags)
   return res.data
 }
+
+// Faixas de horário por quadra (Configurações → Horários)
+export interface CourtBand {
+  id: string | null
+  name: string
+  startTime: string
+  endTime: string
+  active: boolean
+  premium: boolean
+  price: number | null
+  promoPrice: number | null
+  promoLabel: string | null
+  intervalMinutes: number | null
+  cleanupMinutes: number
+  sortOrder: number
+}
+
+export type CourtBandInput = Omit<CourtBand, 'id' | 'sortOrder' | 'price'> & { price: number }
+
+export interface CourtBandsView {
+  courtId: string
+  // false = sugestão ainda não salva; a quadra segue usando os Turnos da arena.
+  configured: boolean
+  bands: CourtBand[]
+}
+
+export async function getCourtBands(courtId: string): Promise<CourtBandsView> {
+  const res = await api.get<CourtBandsView>(`/settings/courts/${encodeURIComponent(courtId)}/bands`)
+  return res.data
+}
+
+export async function setCourtBands(courtId: string, bands: CourtBandInput[]): Promise<CourtBandsView> {
+  const res = await api.put<CourtBandsView>(`/settings/courts/${encodeURIComponent(courtId)}/bands`, { bands })
+  return res.data
+}
+
+export async function copyCourtBandsToAll(courtId: string): Promise<{ courts: number }> {
+  const res = await api.post<{ courts: number }>(`/settings/courts/${encodeURIComponent(courtId)}/bands/copy-to-all`)
+  return res.data
+}
+
+// Mesmas faixas para todas as quadras (opção "Definir faixas individualmente
+// por quadra" desligada): uma duração e um conjunto de faixas para todas.
+export interface SharedBandsView {
+  slotMinutes: number
+  configured: boolean
+  bands: CourtBand[]
+}
+
+export async function getSharedBands(): Promise<SharedBandsView> {
+  const res = await api.get<SharedBandsView>('/settings/bands')
+  return res.data
+}
+
+export async function setSharedBands(slotMinutes: number, bands: CourtBandInput[]): Promise<SharedBandsView> {
+  const res = await api.put<SharedBandsView>('/settings/bands', { slotMinutes, bands })
+  return res.data
+}

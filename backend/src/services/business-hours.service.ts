@@ -1,7 +1,7 @@
 import { prisma, Prisma } from '../config/database'
 import { getTenantId } from '../config/tenant-context'
 import { timeToMinutes, closingTimeToMinutes, minutesToTime } from '../utils/date'
-import { getShiftsForCourt } from './shift.service'
+import { getShiftsForCourt, CourtShiftScope } from './shift.service'
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6]
 const DEFAULT = { openTime: '08:00', closeTime: '22:00', active: true, bufferMinutes: 0 }
@@ -20,9 +20,10 @@ export interface DayHours {
   bufferMinutes: number
 }
 
-// O estabelecimento (ou uma quadra específica, quando `enabledShiftKeys`/
-// `enabledWeekdays` são informados) fica aberto dentro da união dos turnos
-// que valem pra ela (Configurações → Horários → Turnos), nos dias da semana
+// O estabelecimento (ou uma quadra específica, quando `court` é informada)
+// fica aberto dentro da união das faixas/turnos que valem pra ela (faixas da
+// quadra em Configurações → Horários; sem faixa salva, os Turnos da arena —
+// ver getShiftsForCourt), nos dias da semana
 // que ela atende (Configurações da quadra — "[]" = todos os dias) E que o
 // estabelecimento como um todo atende (Configurações → Horários → Dias da
 // semana, BusinessHours.active). Sem nenhum turno ativo, fora dos dias
@@ -30,13 +31,12 @@ export interface DayHours {
 export async function getDayHours(
   tenantId: string | null | undefined,
   dayOfWeek: number,
-  enabledShiftKeys = '[]',
-  enabledWeekdays = '[]',
+  court?: Omit<CourtShiftScope, 'tenantId'> & { enabledWeekdays?: string | null },
 ): Promise<{ openTime: string; closeTime: string; active: boolean; bufferMinutes: number }> {
   if (!tenantId) return DEFAULT
-  if (!isWeekdayEnabled(dayOfWeek, enabledWeekdays)) return CLOSED
+  if (!isWeekdayEnabled(dayOfWeek, court?.enabledWeekdays ?? '[]')) return CLOSED
   if (!(await isEstablishmentOpenOnDay(tenantId, dayOfWeek))) return CLOSED
-  const shifts = await getShiftsForCourt(tenantId, enabledShiftKeys)
+  const shifts = await getShiftsForCourt({ id: court?.id, tenantId, enabledShiftKeys: court?.enabledShiftKeys })
   if (shifts.length === 0) return CLOSED
 
   let minStart = Infinity
