@@ -43,6 +43,7 @@ const TENANT_MODELS = new Set<string>([
   'LandingPageAsset',
   'LandingSiteFile',
   'FixedExpense',
+  'WhatsAppMessage',
 ])
 
 // Subconjunto de TENANT_MODELS que também carrega `unitId` (módulo de

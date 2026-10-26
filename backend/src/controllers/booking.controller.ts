@@ -1,5 +1,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import * as bookingService from '../services/booking.service'
+import { dispatchBookingMessage } from '../services/whatsapp-messages.service'
 import {
   createBookingSchema,
   updateBookingSchema,
@@ -34,7 +35,10 @@ export async function getById(
 
 export async function create(request: FastifyRequest, reply: FastifyReply) {
   const input = createBookingSchema.parse(request.body)
-  return reply.status(201).send(await bookingService.createBooking(input))
+  const booking = await bookingService.createBooking(input)
+  // Mensagens de WhatsApp do gatilho "Novo agendamento pelo painel" — não bloqueia.
+  void dispatchBookingMessage('BOOKING_CREATED_PANEL', booking)
+  return reply.status(201).send(booking)
 }
 
 export async function update(
@@ -58,7 +62,9 @@ export async function updateStatus(
   reply: FastifyReply,
 ) {
   const { status } = bookingStatusSchema.parse(request.body)
-  return reply.send(await bookingService.updateBookingStatus(request.params.id, status))
+  const booking = await bookingService.updateBookingStatus(request.params.id, status)
+  if (status === 'CANCELLED') void dispatchBookingMessage('BOOKING_CANCELLED', booking)
+  return reply.send(booking)
 }
 
 export async function createPayment(

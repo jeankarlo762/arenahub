@@ -206,6 +206,8 @@ export async function deleteTenantCompletely(tenantId: string): Promise<void> {
     prisma.fixedExpense.deleteMany({ where: { tenantId } }),
     prisma.pipelineLead.deleteMany({ where: { tenantId } }),
     prisma.user.deleteMany({ where: { tenantId } }),
+    prisma.whatsAppMessageSend.deleteMany({ where: { tenantId } }),
+    prisma.whatsAppMessage.deleteMany({ where: { tenantId } }),
     prisma.tenantBranding.deleteMany({ where: { tenantId } }),
     prisma.tenant.delete({ where: { id: tenantId } }),
   ])
@@ -230,6 +232,7 @@ export async function resetTenantData(tenantId: string): Promise<void> {
       prisma.couponRedemption.deleteMany({ where: { tenantId } }),
       prisma.promotionItem.deleteMany({ where: { tenantId } }),
       prisma.payment.deleteMany({ where: { tenantId } }),
+      prisma.whatsAppMessageSend.deleteMany({ where: { tenantId } }),
       prisma.bookingParticipant.deleteMany({ where: { tenantId } }),
       prisma.booking.deleteMany({ where: { tenantId } }),
       prisma.rentalPayment.deleteMany({ where: { tenantId } }),

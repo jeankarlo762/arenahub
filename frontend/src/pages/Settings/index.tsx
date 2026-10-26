@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { MapPin, DollarSign, Users, Plug, AlertTriangle, Clock3, Sliders } from 'lucide-react'
+import { MapPin, DollarSign, Users, Plug, AlertTriangle, Clock3, Sliders, MessageCircle } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { UsersTab } from './UsersTab'
 import { CourtsConfigTab } from './CourtsConfigTab'
@@ -10,6 +10,7 @@ import { IntegrationsTab } from './IntegrationsTab'
 import { SchedulesTab } from './SchedulesTab'
 import { AlertsTab } from './AlertsTab'
 import { GeneralTab } from './GeneralTab'
+import { MessagesTab } from './MessagesTab'
 import * as alertsApi from '../../api/alerts.api'
 
 // A rota /settings já é RequireAdmin (ver App.tsx), então todas as abas
@@ -22,6 +23,7 @@ const ALL_TABS = [
   { key: 'schedules', label: 'Horários', icon: Clock3 },
   { key: 'financial', label: 'Financeiro', icon: DollarSign },
   { key: 'users', label: 'Usuários', icon: Users },
+  { key: 'messages', label: 'Mensagens', icon: MessageCircle },
   { key: 'integrations', label: 'Integrações', icon: Plug },
   { key: 'alerts', label: 'Alertas', icon: AlertTriangle },
 ] as const
@@ -79,6 +81,7 @@ export default function SettingsPage() {
         {activeTab === 'schedules' && <SchedulesTab />}
         {activeTab === 'financial' && <PaymentFeesTab />}
         {activeTab === 'users' && <UsersTab />}
+        {activeTab === 'messages' && <MessagesTab />}
         {activeTab === 'integrations' && <IntegrationsTab />}
         {activeTab === 'alerts' && <AlertsTab />}
         </div>

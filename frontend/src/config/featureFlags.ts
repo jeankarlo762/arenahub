@@ -39,17 +39,7 @@ export interface SettingsModule {
 }
 
 export const SETTINGS_MODULES: SettingsModule[] = [
-  {
-    key: 'general',
-    label: 'Geral',
-    flags: [
-      {
-        key: 'whatsapp_reminder',
-        label: 'Lembrete de presença (WhatsApp)',
-        description: 'Envia lembrete pelo WhatsApp antes do horário agendado, pedindo confirmação de presença.',
-      },
-    ],
-  },
+  { key: 'general', label: 'Geral', flags: [] },
   { key: 'courts', label: 'Quadras', flags: [] },
   {
     key: 'schedules',
