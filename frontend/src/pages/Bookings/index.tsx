@@ -799,6 +799,7 @@ export default function BookingsPage() {
           onClose={() => setDetailOpen(false)}
           booking={selected}
           onSuccess={() => { load(); loadHistory(); setDetailOpen(false) }}
+          onRefresh={() => { load(); loadHistory() }}
           courts={courts}
         />
       )}

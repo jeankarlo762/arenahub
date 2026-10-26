@@ -64,6 +64,12 @@ export interface AvailabilitySlot {
   shiftPromoLabel?: string | null
   booking?: SlotBookingInfo
   rental?: { clientName: string }
+  /** Sessão rotativa: a faixa inteira é um horário só, com valor por pessoa
+   *  (`price`) e vagas. capacity null = sem limite; spotsLeft 0 = Esgotado. */
+  rotating?: boolean
+  capacity?: number | null
+  participants?: number
+  spotsLeft?: number | null
 }
 
 export interface CourtAvailability {

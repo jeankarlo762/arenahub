@@ -2,7 +2,8 @@ import { prisma } from '../config/database'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getDayHours } from './business-hours.service'
 import { resolveBookingPricing, TimePeriodDTO } from './time-period.service'
-import { getShiftsForCourt } from './shift.service'
+import { getShiftsForCourt, overlapsRotating, ShiftDTO } from './shift.service'
+
 import { notifyNewBookingEmail } from './email.service'
 import { findOrCreateClientByPhone } from './client.service'
 import { hasBlockingRentalConflict } from './rental.service'
@@ -15,6 +16,18 @@ import {
   UpdatePaymentInput,
   BookingReportFilters,
 } from '../schemas/booking.schema'
+
+// Agendamento normal não pode cair numa faixa rotativa — ali a quadra é da
+// sessão rotativa (inscrições pelo link público ou pela agenda).
+export function assertNotRotating(shifts: ShiftDTO[], startTime: string, endTime: string) {
+  const band = overlapsRotating(shifts, timeToMinutes(startTime), closingTimeToMinutes(endTime))
+  if (band) {
+    throw Object.assign(
+      new Error(`${band.startTime}–${band.endTime} é horário rotativo (${band.name}): adicione participantes na sessão rotativa`),
+      { statusCode: 409 },
+    )
+  }
+}
 
 export async function getRecentBookings(tenantId: string | null) {
   const since = new Date()
@@ -116,6 +129,8 @@ export async function getBooking(id: string) {
     include: {
       court: { select: { id: true, name: true, type: true } },
       payment: true,
+      // Sessão rotativa: quem está inscrito (vazio nos agendamentos normais).
+      participants: { orderBy: { createdAt: 'asc' } },
     },
   })
 
@@ -176,6 +191,7 @@ export async function createBooking(input: CreateBookingInput) {
       // vale pro link público (que esconde o horário colado) — pra quem opera,
       // 19h–20h seguido de 20h–21h é permitido, só sobreposição real conflita.
       const shifts = await getShiftsForCourt(court)
+      assertNotRotating(shifts, input.startTime, input.endTime)
       const hasConflict = conflicts.some((b) =>
         timesOverlap(input.startTime, input.endTime, b.startTime, b.endTime),
       )
@@ -278,6 +294,7 @@ export async function updateBooking(
             throw Object.assign(new Error('Horário fora do funcionamento do estabelecimento'), { statusCode: 400 })
           }
           shifts = await getShiftsForCourt(court)
+          if (!existing.rotating) assertNotRotating(shifts, startTime, endTime)
         }
 
         // Check conflict with active fixed rentals (same as createBooking)

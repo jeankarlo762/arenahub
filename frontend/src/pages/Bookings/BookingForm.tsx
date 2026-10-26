@@ -109,10 +109,17 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
 
   function toggleSlot(startTime: string) {
     setSlotsError('')
-    setSelectedTimes((prev) =>
-      prev.includes(startTime) ? prev.filter((t) => t !== startTime) : [...prev, startTime],
-    )
+    const clicked = slots.find((s) => s.startTime === startTime)
+    setSelectedTimes((prev) => {
+      if (prev.includes(startTime)) return prev.filter((t) => t !== startTime)
+      // Sessão rotativa é escolhida sozinha (inscreve um participante nela);
+      // escolher um horário normal tira a sessão rotativa da seleção.
+      if (clicked?.rotating) return [startTime]
+      return [...prev.filter((t) => !slots.find((s) => s.startTime === t)?.rotating), startTime]
+    })
   }
+
+  const rotatingChoice = slots.find((s) => s.rotating && selectedTimes.includes(s.startTime)) ?? null
 
   const chosenSlotsSorted = slots
     .filter((s) => selectedTimes.includes(s.startTime))
@@ -131,6 +138,25 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
   async function onSubmit(data: FormData) {
     if (selectionCount === 0) {
       setSlotsError('Selecione ao menos um horário')
+      return
+    }
+
+    // Rotativo: inscreve o cliente como participante da sessão.
+    if (rotatingChoice) {
+      try {
+        await bookingsApi.joinRotating({
+          courtId: data.courtId,
+          date: data.date,
+          startTime: rotatingChoice.startTime,
+          customerName: data.customerName,
+          customerPhone: data.customerPhone || null,
+          friends: [],
+        })
+        toast.success(`${data.customerName} inscrito no rotativo`)
+        onSuccess()
+      } catch (err) {
+        toast.error((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Erro ao inscrever no rotativo')
+      }
       return
     }
 
@@ -293,6 +319,11 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
                               {premium && <Flame size={10} className={`shrink-0 ${isSelected ? 'text-white' : 'text-amber-500'}`} />}
                               {slot.startTime} - {slot.endTime}
                             </span>
+                            {slot.rotating && (
+                              <span className="block text-[10px] leading-tight font-semibold">
+                                Rotativo · {slot.spotsLeft == null ? 'vagas livres' : slot.spotsLeft === 0 ? 'Esgotado' : `${slot.spotsLeft} vagas`}
+                              </span>
+                            )}
                             {isAvailable && displayPrice > 0 && (
                               <span className="block text-[10px] leading-tight">
                                 {(slot.promo || showsShiftPromo) && (

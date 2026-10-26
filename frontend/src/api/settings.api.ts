@@ -142,6 +142,10 @@ export interface CourtBand {
   promoLabel: string | null
   intervalMinutes: number | null
   cleanupMinutes: number
+  /** Faixa rotativa: a faixa inteira é uma sessão; price = valor por pessoa. */
+  rotating: boolean
+  /** Limite de participantes do rotativo (null = sem limite). */
+  capacity: number | null
   sortOrder: number
 }
 

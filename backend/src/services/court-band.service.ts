@@ -18,6 +18,8 @@ export interface CourtBandDTO {
   promoLabel: string | null
   intervalMinutes: number | null
   cleanupMinutes: number
+  rotating: boolean
+  capacity: number | null
   sortOrder: number
 }
 
@@ -32,10 +34,10 @@ export interface CourtBandsView {
 
 // Faixas padrão para uma quadra sem turnos de origem — editáveis.
 export const DEFAULT_COURT_BANDS: Omit<CourtBandDTO, 'id' | 'intervalMinutes'>[] = [
-  { name: 'Manhã', startTime: '06:00', endTime: '12:00', active: true, premium: false, price: null, promoPrice: null, promoLabel: null, cleanupMinutes: 0, sortOrder: 0 },
-  { name: 'Tarde', startTime: '12:00', endTime: '18:00', active: true, premium: false, price: null, promoPrice: null, promoLabel: null, cleanupMinutes: 0, sortOrder: 1 },
-  { name: 'Horário nobre', startTime: '18:00', endTime: '21:00', active: true, premium: true, price: null, promoPrice: null, promoLabel: null, cleanupMinutes: 0, sortOrder: 2 },
-  { name: 'Noite', startTime: '21:00', endTime: '00:00', active: true, premium: false, price: null, promoPrice: null, promoLabel: null, cleanupMinutes: 0, sortOrder: 3 },
+  { name: 'Manhã', startTime: '06:00', endTime: '12:00', active: true, premium: false, price: null, promoPrice: null, promoLabel: null, cleanupMinutes: 0, rotating: false, capacity: null, sortOrder: 0 },
+  { name: 'Tarde', startTime: '12:00', endTime: '18:00', active: true, premium: false, price: null, promoPrice: null, promoLabel: null, cleanupMinutes: 0, rotating: false, capacity: null, sortOrder: 1 },
+  { name: 'Horário nobre', startTime: '18:00', endTime: '21:00', active: true, premium: true, price: null, promoPrice: null, promoLabel: null, cleanupMinutes: 0, rotating: false, capacity: null, sortOrder: 2 },
+  { name: 'Noite', startTime: '21:00', endTime: '00:00', active: true, premium: false, price: null, promoPrice: null, promoLabel: null, cleanupMinutes: 0, rotating: false, capacity: null, sortOrder: 3 },
 ]
 
 function toNumber(value: unknown): number | null {
@@ -73,6 +75,8 @@ export async function getCourtBands(courtId: string): Promise<CourtBandsView> {
         promoLabel: r.promoLabel,
         intervalMinutes: r.intervalMinutes,
         cleanupMinutes: r.cleanupMinutes,
+        rotating: r.rotating,
+        capacity: r.capacity,
         sortOrder: r.sortOrder,
       })),
     }
@@ -100,6 +104,8 @@ export async function getCourtBands(courtId: string): Promise<CourtBandsView> {
         promoLabel: s.promoLabel,
         intervalMinutes: interval,
         cleanupMinutes: s.bufferMinutes,
+        rotating: false,
+        capacity: null,
         sortOrder: i,
       }))
     : DEFAULT_COURT_BANDS.map((b) => ({ ...b, id: null, intervalMinutes: interval, price: courtPrice || null }))
@@ -131,6 +137,8 @@ function toInput(b: CourtBandDTO): CourtBandInput {
     promoLabel: b.promoLabel,
     intervalMinutes: b.intervalMinutes,
     cleanupMinutes: b.cleanupMinutes,
+    rotating: b.rotating,
+    capacity: b.capacity,
   }
 }
 
@@ -143,9 +151,39 @@ function assertValid(bands: CourtBandInput[]) {
 
 // Substitui todas as faixas da quadra pela lista enviada (a tela salva a
 // quadra inteira de uma vez). Lista vazia = volta a usar os Turnos da arena.
+// Não dá pra transformar em rotativa uma faixa em que a quadra já tem
+// agendamento normal marcado (de hoje em diante) no mesmo horário — a
+// sessão rotativa ocupa a quadra inteira na faixa.
+async function assertRotatingFree(courtId: string, courtName: string, bands: CourtBandInput[]) {
+  const rotating = bands.filter((b) => b.active && b.rotating)
+  if (rotating.length === 0) return
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const bookings = await prisma.booking.findMany({
+    where: { courtId, rotating: false, status: { in: ['CONFIRMED'] }, date: { gte: today } },
+    select: { date: true, startTime: true, endTime: true, customerName: true },
+    orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+  })
+  for (const band of rotating) {
+    const start = timeToMinutes(band.startTime)
+    const end = closingTimeToMinutes(band.endTime)
+    const hit = bookings.find((b) => timeToMinutes(b.startTime) < end && closingTimeToMinutes(b.endTime) > start)
+    if (hit) {
+      const day = hit.date.toISOString().slice(0, 10).split('-').reverse().join('/')
+      throw Object.assign(
+        new Error(
+          `Não dá para tornar "${band.name}" rotativa em ${courtName}: já existe agendamento de ${hit.customerName} em ${day} às ${hit.startTime}. Cancele ou mude o agendamento antes.`,
+        ),
+        { statusCode: 409 },
+      )
+    }
+  }
+}
+
 export async function setCourtBands(courtId: string, bands: CourtBandInput[]): Promise<CourtBandsView> {
-  await getCourtOrThrow(courtId)
+  const court = await getCourtOrThrow(courtId)
   assertValid(bands)
+  await assertRotatingFree(courtId, court.name, bands)
   await prisma.$transaction(async (tx) => {
     await tx.courtBand.deleteMany({ where: { courtId } })
     for (const [i, b] of bands.entries()) {

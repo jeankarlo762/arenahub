@@ -16,6 +16,9 @@ export const courtBandSchema = z.object({
   promoLabel: z.string().max(60).nullable().optional().transform((v) => (v?.trim() ? v.trim() : null)),
   intervalMinutes: z.number().int().min(5, 'Intervalo mínimo de 5 min').max(240).nullable().optional().transform((v) => v ?? null),
   cleanupMinutes: z.number().int().min(0).max(120).default(0),
+  // Faixa rotativa: a faixa inteira é uma sessão; price = valor POR PESSOA.
+  rotating: z.boolean().default(false),
+  capacity: z.number().int().min(1, 'Limite mínimo de 1 pessoa').max(500).nullable().optional().transform((v) => v ?? null),
 }).refine((b) => timeToMinutes(b.startTime) < closingTimeToMinutes(b.endTime), {
   message: 'Horário final deve ser depois do inicial',
   path: ['endTime'],

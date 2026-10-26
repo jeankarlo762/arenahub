@@ -107,6 +107,8 @@ function shift(overrides: Partial<ShiftDTO> = {}): ShiftDTO {
     bufferMinutes: 0,
     sortOrder: 0,
     intervalMinutes: null,
+    rotating: false,
+    capacity: null,
     ...overrides,
   }
 }

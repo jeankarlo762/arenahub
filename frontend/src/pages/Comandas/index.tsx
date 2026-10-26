@@ -428,7 +428,13 @@ export default function ComandasPage() {
                     </div>
 
                     <div className="flex-1 overflow-y-auto px-4 py-2 min-h-[120px]">
-                      {ticket.items.length === 0 ? (
+                      {Number(ticket.serviceAmount ?? 0) > 0 && (
+                        <div className="py-2.5 flex items-center gap-2 border-b border-divider">
+                          <p className="flex-1 min-w-0 text-sm font-medium text-fg truncate">{ticket.serviceLabel ?? 'Serviço'}</p>
+                          <span className="w-20 text-right text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(ticket.serviceAmount))}</span>
+                        </div>
+                      )}
+                      {ticket.items.length === 0 && Number(ticket.serviceAmount ?? 0) > 0 ? null : ticket.items.length === 0 ? (
                         <p className="text-sm text-fg-muted text-center py-8">Nenhum item lançado</p>
                       ) : (
                         <ul className="divide-y divide-divider">
@@ -472,7 +478,7 @@ export default function ComandasPage() {
                       {ticketAdjustment !== 0 && (
                         <div className="flex flex-col gap-0.5 text-xs text-fg-muted">
                           <div className="flex justify-between">
-                            <span>Itens</span>
+                            <span>Itens{Number(ticket.serviceAmount ?? 0) > 0 ? ' e serviço' : ''}</span>
                             <span>{formatCurrency(ticketTotal - ticketAdjustment)}</span>
                           </div>
                           <div className="flex justify-between">
@@ -589,7 +595,7 @@ export default function ComandasPage() {
                             />
                             <p className="text-[11px] text-fg-muted mt-1">Deixe vazio para receber o restante. Valor menor deixa a comanda aberta com o saldo.</p>
                           </div>
-                          <Button size="lg" onClick={receive} loading={paying} disabled={ticket.items.length === 0 || ticketRemaining <= 0}>
+                          <Button size="lg" onClick={receive} loading={paying} disabled={ticketRemaining <= 0}>
                             <CheckCircle size={16} />
                             {receiveIsFull
                               ? `Receber e fechar ${formatCurrency(ticketRemaining)}`

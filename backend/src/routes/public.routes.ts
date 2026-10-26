@@ -10,7 +10,8 @@ import { getDayHours } from '../services/business-hours.service'
 import { resolveBookingPricing, TimePeriodDTO } from '../services/time-period.service'
 import { getShiftsForCourt, findShiftForTime, getBufferForTime } from '../services/shift.service'
 import { getCourtSlotPriceMap } from '../services/court-slot-price.service'
-import { VALID_STATUS_TRANSITIONS } from '../services/booking.service'
+import { VALID_STATUS_TRANSITIONS, assertNotRotating } from '../services/booking.service'
+import { joinRotatingSession } from '../services/rotating.service'
 import { findOrCreateClientByPhone } from '../services/client.service'
 import { isValidBrPhone } from '../utils/phone'
 import { hasBlockingRentalConflict } from '../services/rental.service'
@@ -51,6 +52,15 @@ const publicBookingBodySchema = z.object({
   // Cupom de desconto (Marketing). No envio em lote, o cupom do primeiro item
   // vale para a soma da reserva inteira.
   couponCode: z.string().max(24).optional().nullable(),
+})
+
+const publicRotatingBodySchema = z.object({
+  courtId: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/),
+  customerName: z.string().trim().min(1).max(100),
+  customerPhone: z.string().max(25).refine(isValidBrPhone, 'Telefone incompleto — informe DDD + número'),
+  friends: z.array(z.string().trim().min(1, 'Informe o nome do amigo').max(100)).max(19, 'Máximo de 19 amigos por inscrição').default([]),
 })
 
 // Lote: mesmo payload de uma reserva, repetido — usado pela página pública
@@ -135,6 +145,7 @@ async function createValidatedPublicBooking(
   // Turnos (Manhã/Tarde/Noite) que valem pra esta quadra — a promoção de cada
   // um só prevalece quando a reserva cobre exatamente 2 horários dentro dele.
   const shifts = await getShiftsForCourt({ id: court.id, tenantId: tenant.id, enabledShiftKeys: court.enabledShiftKeys })
+  assertNotRotating(shifts, body.startTime, body.endTime)
   const pricing = resolveBookingPricing(
     periods, court, dayOfWeek, body.startTime, body.endTime,
     (slotPricing, slotStart) => applyPromotionToSlotPrice(slotPricing, pickPromotionForSlot(courtPromotions, slotStart)),
@@ -559,6 +570,17 @@ export async function publicRoutes(app: FastifyInstance) {
   })
 
   // POST /api/public/booking/:slug — create a booking without auth.
+  // Rotativo: inscrição numa sessão rotativa (valor por pessoa, limite de
+  // vagas). Quem se inscreve pode levar amigos informando só o nome.
+  app.post('/booking/:slug/rotating', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug } = request.params as { slug: string }
+    const body = publicRotatingBodySchema.parse(request.body)
+    const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, active: true } })
+    if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Não encontrado' })
+    const result = await joinRotatingSession({ ...body, tenantId: tenant.id, source: 'PUBLIC' })
+    return reply.status(201).send(result)
+  })
+
   // Rate limit rígido: evita spam de reservas (e de mensagens WhatsApp).
   app.post('/booking/:slug', { config: { rateLimit: { max: 8, timeWindow: '1 minute' } } }, async (request, reply) => {
     const { slug } = request.params as { slug: string }

@@ -1,6 +1,19 @@
 import { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import * as bookingController from '../controllers/booking.controller'
+import * as rotatingService from '../services/rotating.service'
+import { getBooking } from '../services/booking.service'
 import { authenticate, requireTenant, requireAdmin } from '../middlewares/auth'
+
+// Inscrição no rotativo pela agenda (operador): mesma regra do link público.
+const rotatingJoinSchema = z.object({
+  courtId: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/),
+  customerName: z.string().trim().min(1, 'Informe o nome').max(100),
+  customerPhone: z.string().max(25).optional().nullable(),
+  friends: z.array(z.string().trim().min(1).max(100)).max(49).default([]),
+})
 
 export async function bookingRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
@@ -10,6 +23,21 @@ export async function bookingRoutes(app: FastifyInstance) {
   app.get('/stats', bookingController.getStats)
   app.get('/', bookingController.list)
   app.post('/', bookingController.create)
+  // Rotativo: inscrever participantes (cria a sessão se for o primeiro) e remover.
+  app.post('/rotating', async (request, reply) => {
+    const body = rotatingJoinSchema.parse(request.body)
+    const result = await rotatingService.joinRotatingSession({
+      ...body,
+      tenantId: request.user.tenantId as string,
+      source: 'MANUAL',
+    })
+    return reply.status(201).send(await getBooking(result.bookingId))
+  })
+  app.delete<{ Params: { id: string; participantId: string } }>('/:id/participants/:participantId', async (request, reply) => {
+    await getBooking(request.params.id)
+    await rotatingService.removeParticipant(request.params.id, request.params.participantId)
+    return reply.send(await getBooking(request.params.id))
+  })
   app.get('/:id', bookingController.getById)
   app.put('/:id', bookingController.update)
   app.patch<{ Params: { id: string } }>('/:id/transfer', { preHandler: requireAdmin }, bookingController.transfer)
