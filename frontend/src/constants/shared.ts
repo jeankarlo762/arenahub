@@ -12,6 +12,7 @@ export const METHOD_LABELS: Record<string, string> = {
   DEBIT_CARD: 'Débito',
   PIX: 'PIX',
   TRANSFER: 'Transferência',
+  MIXED: 'Misto',
 }
 
 export const CHART_COLORS = ['#B80000', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444']

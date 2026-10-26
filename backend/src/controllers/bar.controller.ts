@@ -12,6 +12,9 @@ import {
   orderFiltersSchema,
   barStatsFiltersSchema,
   reopenOrderSchema,
+  addPaymentSchema,
+  orderAdjustmentSchema,
+  ordersReportFiltersSchema,
 } from '../schemas/bar.schema'
 
 const createCategorySchema = z.object({
@@ -198,4 +201,33 @@ export async function removeItem(
   reply: FastifyReply,
 ) {
   return sendOrder(request, reply, await barService.removeItem(request.params.id, request.params.itemId))
+}
+
+// Recebimento parcial ou total — a comanda só fecha quando o saldo zera.
+export async function addPayment(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const { amount, paymentMethod } = addPaymentSchema.parse(request.body)
+  return sendOrder(request, reply, await barService.addPayment(request.params.id, amount, paymentMethod))
+}
+
+export async function removePayment(
+  request: FastifyRequest<{ Params: { id: string; transactionId: string } }>,
+  reply: FastifyReply,
+) {
+  return sendOrder(request, reply, await barService.removePayment(request.params.id, request.params.transactionId))
+}
+
+export async function setAdjustment(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const { adjustment } = orderAdjustmentSchema.parse(request.body)
+  return sendOrder(request, reply, await barService.setAdjustment(request.params.id, adjustment))
+}
+
+export async function getOrdersReport(request: FastifyRequest, reply: FastifyReply) {
+  const filters = ordersReportFiltersSchema.parse(request.query)
+  return reply.send(await barService.getOrdersReport(filters))
 }
