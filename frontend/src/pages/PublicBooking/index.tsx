@@ -86,6 +86,9 @@ interface AvailabilitySlot {
   capacity?: number | null
   participants?: number
   spotsLeft?: number | null
+  /** Adicionais de horário (opção da arena): extensões possíveis a partir do
+   *  fim deste horário, com o valor exato de cada uma. */
+  addons?: { minutes: number; price: number }[]
 }
 
 type Step = 'booking' | 'form' | 'success'
@@ -102,6 +105,15 @@ function blockMinutes({ startTime, endTime }: { startTime: string; endTime: stri
   const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
   const diff = toMin(endTime) - toMin(startTime)
   return diff > 0 ? diff : diff + 24 * 60
+}
+
+function timeToMin(t: string): number {
+  const [h, m] = t.split(':').map(Number)
+  return h * 60 + m
+}
+
+function minToTime(min: number): string {
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 }
 
 function brl(v: number): string {
@@ -183,6 +195,8 @@ export default function PublicBookingPage() {
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedTimes, setSelectedTimes] = useState<string[]>([])
+  // Adicional de horário por bloco escolhido (minutos), ex.: { '18:00': 30 }.
+  const [addonByBlock, setAddonByBlock] = useState<Record<string, number>>({})
 
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -323,7 +337,24 @@ export default function PublicBookingPage() {
     return blocks
   }, [])
 
-  const totalPrice = selectionItems.reduce((sum, s) => sum + s.price, 0)
+  // Adicional de horário escolhido por bloco (chave = início do bloco). Só é
+  // oferecido o que cabe antes do próximo bloco escolhido.
+  const blocksWithAddons = bookingBlocks.map((block, i) => {
+    const last = chosenSlots.find((s) => s.endTime === block.endTime)
+    const nextStart = bookingBlocks[i + 1]?.startTime
+    const options = (last?.addons ?? []).filter((a) => !nextStart || timeToMin(block.endTime) + a.minutes <= timeToMin(nextStart))
+    const chosen = options.find((a) => a.minutes === addonByBlock[block.startTime]) ?? null
+    return {
+      ...block,
+      endTime: chosen ? minToTime(timeToMin(block.endTime) + chosen.minutes) : block.endTime,
+      price: block.price + (chosen?.price ?? 0),
+      addonOptions: options,
+      addonMinutes: chosen?.minutes ?? 0,
+      baseEndTime: block.endTime,
+    }
+  })
+
+  const totalPrice = blocksWithAddons.reduce((sum, b) => sum + b.price, 0)
   const couponDiscount = coupon ? Math.min(coupon.discountAmount, totalPrice) : 0
   const totalWithCoupon = Math.max(0, totalPrice - couponDiscount)
   const promoSavings = selectionItems.reduce((sum, s) => sum + (s.promo ? s.basePrice - s.price : 0), 0)
@@ -341,7 +372,14 @@ export default function PublicBookingPage() {
   useEffect(() => {
     setCoupon(null)
     setCouponError(null)
+    setAddonByBlock({})
   }, [selectedTimes, selectedCourt, selectedDate])
+
+  // O total mudou com o adicional: revalida o cupom também.
+  useEffect(() => {
+    setCoupon(null)
+    setCouponError(null)
+  }, [addonByBlock])
 
   async function handleApplyCoupon() {
     const code = couponInput.trim().toUpperCase()
@@ -386,7 +424,7 @@ export default function PublicBookingPage() {
 
   async function handleSubmit() {
     if (!validateForm()) return
-    if (bookingBlocks.length === 0 || !selectedCourt || !slug) return
+    if (blocksWithAddons.length === 0 || !selectedCourt || !slug) return
     setSubmitting(true)
     try {
       // Uma única chamada cobrindo todos os horários selecionados — cada
@@ -394,7 +432,7 @@ export default function PublicBookingPage() {
       // backend valida/cria cada um e manda uma notificação consolidada.
       const { results, couponError: batchCouponError } = await createBookingBatchWithCoupon(
         slug,
-        bookingBlocks.map((item, index) => ({
+        blocksWithAddons.map((item, index) => ({
           courtId: selectedCourt.id,
           date: selectedDate,
           startTime: item.startTime,
@@ -491,7 +529,7 @@ export default function PublicBookingPage() {
   const showBookingBar = step === 'booking' && selectionItems.length > 0
   const showFormBar = step === 'form' && selectionItems.length > 0
 
-  const submitLabel = `Confirmar ${bookingBlocks.length > 1 ? `${bookingBlocks.length} horários` : 'reserva'}`
+  const submitLabel = `Confirmar ${blocksWithAddons.length > 1 ? `${blocksWithAddons.length} horários` : 'reserva'}`
 
   return (
     <div
@@ -651,6 +689,38 @@ export default function PublicBookingPage() {
                   ))}
                 </div>
               )}
+
+              {blocksWithAddons.some((b) => b.addonOptions.length > 0) && (
+                <div className="flex flex-col gap-3 rounded-xl p-4" style={{ border: '1px solid rgb(var(--border))', background: 'rgb(var(--surface))' }}>
+                  <p className="text-sm font-bold italic" style={{ color: 'rgb(var(--fg))' }}>Quer mais tempo?</p>
+                  {blocksWithAddons.filter((b) => b.addonOptions.length > 0).map((b) => (
+                    <div key={b.startTime} className="flex flex-col gap-2">
+                      <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>
+                        {b.startTime} às {b.baseEndTime}{b.addonMinutes > 0 ? ` → até ${b.endTime}` : ''}
+                      </p>
+                      <div className="flex gap-2 flex-wrap">
+                        {b.addonOptions.map((a) => {
+                          const active = b.addonMinutes === a.minutes
+                          return (
+                            <button
+                              key={a.minutes}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setAddonByBlock((prev) => ({ ...prev, [b.startTime]: active ? 0 : a.minutes }))}
+                              className="h-9 px-3 rounded-full text-[13px] font-semibold italic border transition-colors"
+                              style={active
+                                ? { background: 'var(--accent)', color: 'var(--accent-fg)', borderColor: 'var(--accent)' }
+                                : { background: 'rgb(var(--surface))', color: 'rgb(var(--fg))', borderColor: 'rgb(var(--border))' }}
+                            >
+                              +{formatDuration(a.minutes)} · {brl(a.price)}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Section>
           </div>
         )}
@@ -736,10 +806,10 @@ export default function PublicBookingPage() {
                 <InfoTile icon={<CalendarDays size={14} />} label="Data" value={shortDateLabel(selectedDate)} sub={fullDateLabel(selectedDate)} />
                 <InfoTile
                   icon={<Clock size={14} />}
-                  label={bookingBlocks.length > 1 ? 'Horários' : 'Horário'}
-                  value={bookingBlocks.length === 1 ? `${bookingBlocks[0].startTime} – ${bookingBlocks[0].endTime}` : `${bookingBlocks.length} horários`}
-                  sub={bookingBlocks.length === 1
-                    ? `${formatDuration(blockMinutes(bookingBlocks[0]))} de jogo`
+                  label={blocksWithAddons.length > 1 ? 'Horários' : 'Horário'}
+                  value={blocksWithAddons.length === 1 ? `${blocksWithAddons[0].startTime} – ${blocksWithAddons[0].endTime}` : `${blocksWithAddons.length} horários`}
+                  sub={blocksWithAddons.length === 1
+                    ? `${formatDuration(blockMinutes(blocksWithAddons[0]))} de jogo`
                     : `${formatDuration(selectedCourt.slotMinutes)} por horário`}
                 />
               </div>
@@ -748,7 +818,7 @@ export default function PublicBookingPage() {
 
               <div className="p-5 flex flex-col gap-4">
                 <div className="flex flex-col gap-2 text-sm">
-                  {bookingBlocks.map((s) => (
+                  {blocksWithAddons.map((s) => (
                     <div key={s.startTime} className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5 tabular-nums" style={{ color: 'rgb(var(--fg-muted))' }}>
                         {s.premium && <Flame size={12} className="text-tone-amber-solid" />}
@@ -946,9 +1016,9 @@ export default function PublicBookingPage() {
           <div className="flex-1 min-w-0">
             <p className="text-xs truncate" style={{ color: 'rgb(var(--fg-muted))' }}>
               {shortDateLabel(selectedDate)} ·{' '}
-              {bookingBlocks.length === 1
-                ? `${bookingBlocks[0].startTime} – ${bookingBlocks[0].endTime}`
-                : `${bookingBlocks.length} horários (${bookingBlocks.map((s) => `${s.startTime}–${s.endTime}`).join(', ')})`}
+              {blocksWithAddons.length === 1
+                ? `${blocksWithAddons[0].startTime} – ${blocksWithAddons[0].endTime}`
+                : `${blocksWithAddons.length} horários (${blocksWithAddons.map((s) => `${s.startTime}–${s.endTime}`).join(', ')})`}
             </p>
             <p className="text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{brl(totalPrice)}</p>
           </div>
