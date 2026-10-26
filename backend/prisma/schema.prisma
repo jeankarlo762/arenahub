@@ -727,6 +727,8 @@ model Rental {
   paymentMethod    String?
   paymentDay       Int?
   paymentFrequency String?
+  // Plano personalizado: valor mensal fixo (null = ocorrências × valor do horário).
+  monthlyPrice     Decimal?
   notes            String?
   active           Boolean         @default(true)
   // Libera qualquer horário do dia (00:00–24:00), mesmo fora do funcionamento

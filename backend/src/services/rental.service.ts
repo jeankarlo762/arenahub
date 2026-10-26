@@ -73,6 +73,13 @@ export interface RentalPaymentInput {
   endDate?: string
   paymentDay?: number | null
   paymentFrequency?: string | null
+  // Plano com valor mensal fixo: cada mês cheio cobra este valor, não importa
+  // se o mês tem 4 ou 5 ocorrências. Mês incompleto cobra pelas ocorrências,
+  // limitado ao valor fixo.
+  monthlyPrice?: number | null
+  // Já pago até esta data (YYYY-MM-DD): ao refazer as cobranças, o período
+  // coberto por parcelas pagas não é cobrado de novo.
+  coveredUntil?: string | null
 }
 
 export interface PlannedRentalPayment {
@@ -82,16 +89,50 @@ export interface PlannedRentalPayment {
   periodEnd: Date
 }
 
-// Cobranças que o cadastro do mensalista gera (uma por mês, ou uma por dia de
-// uso no plano diário). A soma dos valores bate com o "Valor total" do
-// cadastro (ocorrências × valor do horário) — é o que alimenta o Financeiro.
+function addDays(d: Date, days: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days)
+}
+
+// Mesmo dia do mês, N meses depois (31/01 + 1 mês = 28 ou 29/02).
+export function addMonthsClamped(d: Date, months: number): Date {
+  const target = new Date(d.getFullYear(), d.getMonth() + months, 1)
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate()
+  return new Date(target.getFullYear(), target.getMonth(), Math.min(d.getDate(), lastDay))
+}
+
+// Vencimento dentro do ciclo: o primeiro "dia X" a partir do início do ciclo.
+function dueDateInCycle(cycleStart: Date, cycleEnd: Date, paymentDay: number | null | undefined): Date {
+  if (!paymentDay) return cycleStart
+  for (let m = 0; m < 2; m++) {
+    const base = new Date(cycleStart.getFullYear(), cycleStart.getMonth() + m, 1)
+    const lastDay = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate()
+    const candidate = new Date(base.getFullYear(), base.getMonth(), Math.min(paymentDay, lastDay))
+    if (candidate >= cycleStart) return candidate <= cycleEnd ? candidate : cycleStart
+  }
+  return cycleStart
+}
+
+function occurrenceValue(input: RentalPaymentInput, from: Date, to: Date): number {
+  let total = 0
+  for (const wd of input.weekdays) {
+    total += countWeekdayOccurrences(wd, from, to) * dayRevenue(input.weekdays, input.slots, wd)
+  }
+  return Math.round(total * 100) / 100
+}
+
+// Cobranças que o cadastro do mensalista gera: uma por ciclo mensal contado a
+// partir da data de início (plano de 1 mês = 1 cobrança), ou uma por dia de
+// uso no plano diário. Sem valor fixo, cada ciclo cobra ocorrências × valor
+// do horário; com valor fixo, cada ciclo cheio cobra o valor fixo.
 export function computeRentalPayments(input: RentalPaymentInput): PlannedRentalPayment[] {
   if (input.weekdays.length === 0) return []
 
   const startDate = new Date(input.startDate + 'T00:00:00')
+  // Sem término: gera um ano de cobranças (o término é exclusivo do 12º mês).
   const endDate = input.endDate
     ? new Date(input.endDate + 'T00:00:00')
-    : new Date(startDate.getFullYear() + 1, startDate.getMonth(), startDate.getDate())
+    : addDays(addMonthsClamped(startDate, 12), -1)
+  const coveredUntil = input.coveredUntil ? new Date(input.coveredUntil + 'T00:00:00') : null
 
   const frequency = input.paymentFrequency ?? 'MONTHLY'
   // periodStart/periodEnd: intervalo de ocorrências que aquela cobrança
@@ -103,40 +144,53 @@ export function computeRentalPayments(input: RentalPaymentInput): PlannedRentalP
   if (frequency === 'DAILY') {
     const cur = new Date(startDate)
     while (cur <= endDate) {
-      if (slotsForWeekday(input.weekdays, input.slots, cur.getDay()).length > 0) {
+      if ((!coveredUntil || cur > coveredUntil) && slotsForWeekday(input.weekdays, input.slots, cur.getDay()).length > 0) {
         payments.push({ dueDate: new Date(cur), amount: dayRevenue(input.weekdays, input.slots, cur.getDay()), periodStart: new Date(cur), periodEnd: new Date(cur) })
       }
       cur.setDate(cur.getDate() + 1)
     }
-  } else {
-    // MONTHLY — uma cobrança por mês do calendário
-    const cur = new Date(startDate.getFullYear(), startDate.getMonth(), 1)
-    while (cur <= endDate) {
-      const monthEnd = new Date(cur.getFullYear(), cur.getMonth() + 1, 0)
-      const effectiveStart = cur > startDate ? cur : startDate
-      const effectiveEnd = monthEnd < endDate ? monthEnd : endDate
+    return payments
+  }
 
-      let monthAmount = 0
-      for (const wd of input.weekdays) {
-        monthAmount += countWeekdayOccurrences(wd, effectiveStart, effectiveEnd) * dayRevenue(input.weekdays, input.slots, wd)
-      }
+  // MONTHLY — ciclos a partir do dia de início (26/10 → 25/11, 26/11 → 25/12…)
+  const fixed = input.monthlyPrice != null && input.monthlyPrice > 0 ? input.monthlyPrice : null
+  for (let i = 0; ; i++) {
+    const cycleStart = addMonthsClamped(startDate, i)
+    if (cycleStart > endDate) break
+    const fullEnd = addDays(addMonthsClamped(startDate, i + 1), -1)
+    const cycleEnd = fullEnd < endDate ? fullEnd : endDate
+    if (coveredUntil && cycleEnd <= coveredUntil) continue
 
-      const dueDay = input.paymentDay ?? 1
-      const cappedDay = Math.min(dueDay, monthEnd.getDate())
-      let dueDate = new Date(cur.getFullYear(), cur.getMonth(), cappedDay)
+    const effectiveStart = coveredUntil && coveredUntil >= cycleStart ? addDays(coveredUntil, 1) : cycleStart
+    const isFullCycle = effectiveStart.getTime() === cycleStart.getTime() && cycleEnd.getTime() === fullEnd.getTime()
+    const byOccurrence = occurrenceValue(input, effectiveStart, cycleEnd)
+    const amount = fixed !== null ? (isFullCycle ? fixed : Math.min(fixed, byOccurrence)) : byOccurrence
 
-      // Primeiro mês parcial: se o dia de pagamento já passou antes do início,
-      // a cobrança vence no próprio dia de início — antes ela era descartada e
-      // o mês inicial nunca entrava no Financeiro.
-      if (dueDate < startDate) dueDate = new Date(startDate)
-
-      payments.push({ dueDate, amount: monthAmount, periodStart: effectiveStart, periodEnd: effectiveEnd })
-
-      cur.setMonth(cur.getMonth() + 1)
-    }
+    payments.push({
+      dueDate: dueDateInCycle(effectiveStart, cycleEnd, input.paymentDay),
+      amount,
+      periodStart: effectiveStart,
+      periodEnd: cycleEnd,
+    })
   }
 
   return payments
+}
+
+// Dados de cobrança a partir do cadastro salvo.
+function rentalPaymentInput(r: {
+  weekdays: string; slots: string; startDate: Date; endDate: Date | null
+  paymentDay: number | null; paymentFrequency: string | null; monthlyPrice: unknown
+}): RentalPaymentInput {
+  return {
+    weekdays: JSON.parse(r.weekdays),
+    slots: JSON.parse(r.slots),
+    startDate: r.startDate.toISOString().slice(0, 10),
+    endDate: r.endDate?.toISOString().slice(0, 10),
+    paymentDay: r.paymentDay,
+    paymentFrequency: r.paymentFrequency,
+    monthlyPrice: r.monthlyPrice != null ? Number(r.monthlyPrice) : null,
+  }
 }
 
 async function generateRentalPayments(rentalId: string, input: RentalPaymentInput, db: Db = prisma) {
@@ -366,6 +420,7 @@ export async function createRental(input: CreateRentalInput) {
         paymentMethod: input.paymentMethod ?? null,
         paymentDay: input.paymentDay ?? null,
         paymentFrequency: input.paymentFrequency ?? 'MONTHLY',
+        monthlyPrice: input.paymentFrequency === 'DAILY' ? null : (input.monthlyPrice ?? null),
         notes: input.notes,
         allowAnyTime: input.allowAnyTime ?? false,
       },
@@ -444,6 +499,7 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
       ...(input.paymentMethod !== undefined && { paymentMethod: input.paymentMethod ?? null }),
       ...(input.paymentDay !== undefined && { paymentDay: input.paymentDay ?? null }),
       ...(input.paymentFrequency !== undefined && { paymentFrequency: input.paymentFrequency ?? null }),
+      ...(input.monthlyPrice !== undefined && { monthlyPrice: input.paymentFrequency === 'DAILY' ? null : (input.monthlyPrice ?? null) }),
       ...(input.notes !== undefined && { notes: input.notes }),
       ...(input.active !== undefined && { active: input.active }),
       ...(input.allowAnyTime !== undefined && { allowAnyTime: input.allowAnyTime }),
@@ -456,20 +512,23 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
 
   // Regenerate payments when financial structure changes
   const needsRegen = input.weekdays || input.slots || input.startDate || input.endDate !== undefined
-    || input.paymentFrequency !== undefined || input.paymentDay !== undefined
+    || input.paymentFrequency !== undefined || input.paymentDay !== undefined || input.monthlyPrice !== undefined
   if (needsRegen) {
     await prisma.$transaction(async (tx) => {
       // Only delete PENDING payments — PAID payments represent real money received and must be preserved
       await tx.rentalPayment.deleteMany({ where: { rentalId: id, status: 'PENDING' } })
       const full = await tx.rental.findFirst({ where: { id } })
       if (full) {
+        // O período já coberto por parcelas pagas não é cobrado de novo
+        // (antes, editar o mensalista gerava outra cobrança para meses pagos).
+        const lastPaid = await tx.rentalPayment.findFirst({
+          where: { rentalId: id, status: 'PAID' },
+          orderBy: [{ periodEnd: 'desc' }, { dueDate: 'desc' }],
+          select: { periodEnd: true, dueDate: true },
+        })
         await generateRentalPayments(id, {
-          weekdays: JSON.parse(full.weekdays),
-          slots: JSON.parse(full.slots),
-          startDate: full.startDate.toISOString().slice(0, 10),
-          endDate: full.endDate?.toISOString().slice(0, 10),
-          paymentDay: full.paymentDay,
-          paymentFrequency: full.paymentFrequency,
+          ...rentalPaymentInput(full),
+          coveredUntil: lastPaid ? (lastPaid.periodEnd ?? lastPaid.dueDate).toISOString().slice(0, 10) : null,
         }, tx)
       }
     })
@@ -503,14 +562,7 @@ export async function listRentalPayments(rentalId: string) {
   if (existing.length === 0) {
     const rental = await prisma.rental.findFirst({ where: { id: rentalId } })
     if (rental) {
-      await generateRentalPayments(rentalId, {
-        weekdays: JSON.parse(rental.weekdays),
-        slots: JSON.parse(rental.slots),
-        startDate: rental.startDate.toISOString().slice(0, 10),
-        endDate: rental.endDate?.toISOString().slice(0, 10),
-        paymentDay: rental.paymentDay,
-        paymentFrequency: rental.paymentFrequency,
-      })
+      await generateRentalPayments(rentalId, rentalPaymentInput(rental))
       return prisma.rentalPayment.findMany({ where: { rentalId }, orderBy: { dueDate: 'asc' } })
     }
   }
@@ -569,8 +621,20 @@ export async function getRentalReport(startDate?: string, endDate?: string) {
   const periodStart = startDate ? new Date(startDate + 'T00:00:00') : new Date(new Date().getFullYear(), new Date().getMonth(), 1)
   const periodEnd = endDate ? new Date(endDate + 'T23:59:59') : new Date()
 
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const payments = await prisma.rentalPayment.findMany({
+    where: { rentalId: { in: allRentals.map((r) => r.id) } },
+    select: { rentalId: true, amount: true, status: true, dueDate: true, paidAt: true },
+    orderBy: { dueDate: 'asc' },
+  })
+  const inPeriodOf = (rentalId: string) =>
+    payments.filter((p) => p.rentalId === rentalId && p.dueDate >= periodStart && p.dueDate <= periodEnd)
+
   let totalEstimatedRevenue = 0
-  const courtMap = new Map<string, { name: string; count: number; revenue: number }>()
+  // Por quadra: quantos mensalistas e a receita estimada no período.
+  const courtMap = new Map<string, { name: string; rentals: number; revenue: number }>()
+  // Por dia da semana: quantos mensalistas jogam naquele dia.
   const weekdayCount: number[] = Array(7).fill(0)
 
   for (const rental of allRentals) {
@@ -582,22 +646,20 @@ export async function getRentalReport(startDate?: string, endDate?: string) {
     const weekdays: number[] = JSON.parse(rental.weekdays)
     const slots: { startTime: string; endTime: string; price: number; weekdays?: number[] }[] = JSON.parse(rental.slots)
 
-    const existing = rental.courtId && rental.court
-      ? courtMap.get(rental.courtId) ?? { name: rental.court.name, count: 0, revenue: 0 }
-      : null
-
+    // Receita prevista = cobranças com vencimento no período (bate com o
+    // valor fixo, quando houver); sem cobranças geradas, estima pelos horários.
+    const hasPayments = payments.some((p) => p.rentalId === rental.id)
+    let revenue = hasPayments ? inPeriodOf(rental.id).reduce((sum, p) => sum + Number(p.amount), 0) : 0
     for (const wd of weekdays) {
-      const slotRevenue = dayRevenue(weekdays, slots, wd)
-      const occurrences = countWeekdayOccurrences(wd, rentalStart, rentalEnd)
-      totalEstimatedRevenue += occurrences * slotRevenue
-      weekdayCount[wd] += occurrences
-      if (existing) {
-        existing.count += occurrences
-        existing.revenue += occurrences * slotRevenue
-      }
+      if (!hasPayments) revenue += countWeekdayOccurrences(wd, rentalStart, rentalEnd) * dayRevenue(weekdays, slots, wd)
+      weekdayCount[wd] += 1
     }
+    totalEstimatedRevenue += revenue
 
-    if (rental.courtId && existing) {
+    if (rental.courtId && rental.court) {
+      const existing = courtMap.get(rental.courtId) ?? { name: rental.court.name, rentals: 0, revenue: 0 }
+      existing.rentals += 1
+      existing.revenue += revenue
       courtMap.set(rental.courtId, existing)
     }
   }
@@ -605,16 +667,55 @@ export async function getRentalReport(startDate?: string, endDate?: string) {
   const activeCount = allRentals.filter(r => r.active).length
   const inactiveCount = allRentals.filter(r => !r.active).length
 
+  // Relatório por mensalista: cobranças com vencimento no período (pago,
+  // pendente e vencido) + próximo vencimento em aberto.
+  const rows = allRentals.map((rental) => {
+    const own = payments.filter((p) => p.rentalId === rental.id)
+    const inPeriod = inPeriodOf(rental.id)
+    const sum = (list: typeof own) => Math.round(list.reduce((s, p) => s + Number(p.amount), 0) * 100) / 100
+    const paid = inPeriod.filter((p) => p.status === 'PAID')
+    const pending = inPeriod.filter((p) => p.status !== 'PAID')
+    const overdueAll = own.filter((p) => p.status !== 'PAID' && p.dueDate < today)
+    const next = own.find((p) => p.status !== 'PAID' && p.dueDate >= today) ?? null
+    const weekdays: number[] = JSON.parse(rental.weekdays)
+    const slots: { startTime: string; endTime: string; price: number; weekdays?: number[] }[] = JSON.parse(rental.slots)
+    return {
+      id: rental.id,
+      clientName: rental.clientName,
+      clientPhone: rental.clientPhone,
+      court: rental.court?.name ?? null,
+      weekdays,
+      slots,
+      plan: rental.plan,
+      paymentFrequency: rental.paymentFrequency,
+      monthlyPrice: rental.monthlyPrice != null ? Number(rental.monthlyPrice) : null,
+      active: rental.active,
+      startDate: rental.startDate.toISOString().slice(0, 10),
+      endDate: rental.endDate ? rental.endDate.toISOString().slice(0, 10) : null,
+      paidInPeriod: sum(paid),
+      pendingInPeriod: sum(pending),
+      overdue: sum(overdueAll),
+      overdueCount: overdueAll.length,
+      nextDue: next ? { date: next.dueDate.toISOString().slice(0, 10), amount: Number(next.amount) } : null,
+    }
+  })
+  const round = (v: number) => Math.round(v * 100) / 100
+
   return {
     activeCount,
     inactiveCount,
     totalCount: allRentals.length,
-    estimatedRevenue: totalEstimatedRevenue,
+    estimatedRevenue: Math.round(totalEstimatedRevenue * 100) / 100,
+    paidInPeriod: round(rows.reduce((s, r) => s + r.paidInPeriod, 0)),
+    pendingInPeriod: round(rows.reduce((s, r) => s + r.pendingInPeriod, 0)),
+    overdueTotal: round(rows.reduce((s, r) => s + r.overdue, 0)),
+    rentals: rows,
+    // Formato esperado pela tela (Mensalistas › Relatório e Relatórios).
     topCourts: Array.from(courtMap.entries())
-      .map(([id, d]) => ({ id, ...d }))
-      .sort((a, b) => b.count - a.count)
+      .map(([id, d]) => ({ id, courtName: d.name, rentalCount: d.rentals, estimatedRevenue: Math.round(d.revenue * 100) / 100 }))
+      .sort((a, b) => b.rentalCount - a.rentalCount || b.estimatedRevenue - a.estimatedRevenue)
       .slice(0, 5),
-    weekdayActivity: weekdayCount.map((count, day) => ({ day, count })),
+    weekdayActivity: weekdayCount.map((rentalCount, weekday) => ({ weekday, rentalCount })),
   }
 }
 
