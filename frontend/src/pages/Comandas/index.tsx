@@ -18,8 +18,6 @@ import { METHOD_LABELS } from '../../constants/shared'
 import { OrderDetail } from '../Bar/OrderDetail'
 import { OrderForm } from '../Bar/OrderForm'
 
-const MIN_CELLS = 20
-const MAX_CELLS = 300
 const PAYMENT_METHODS = ['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER']
 
 export default function ComandasPage() {
@@ -29,7 +27,6 @@ export default function ComandasPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [formOpen, setFormOpen] = useState(false)
-  const [presetNumber, setPresetNumber] = useState<number | undefined>(undefined)
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
@@ -41,7 +38,6 @@ export default function ComandasPage() {
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [payMethod, setPayMethod] = useState('CASH')
   const [paying, setPaying] = useState(false)
-  const [showNumbers, setShowNumbers] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
 
   // `silent`: atualização em segundo plano, sem spinner por cima da tela.
@@ -89,8 +85,7 @@ export default function ComandasPage() {
     setDetailOpen(true)
   }
 
-  function openNewWithNumber(num?: number) {
-    setPresetNumber(num)
+  function openNew() {
     setFormOpen(true)
   }
 
@@ -188,12 +183,6 @@ export default function ComandasPage() {
   }
 
   // ── Derivados ──
-  const ordersByNumber = new Map<number, BarOrder>()
-  for (const o of openOrders) ordersByNumber.set(o.number, o)
-
-  const highestNumber = openOrders.reduce((max, o) => Math.max(max, o.number), 0)
-  const cellCount = Math.min(MAX_CELLS, Math.max(MIN_CELLS, highestNumber))
-  const freeNumbers = Array.from({ length: cellCount }, (_, i) => i + 1).filter((n) => !ordersByNumber.has(n))
 
   const searchNum = search.trim().toLowerCase()
   function matchesSearch(o: BarOrder): boolean {
@@ -233,7 +222,7 @@ export default function ComandasPage() {
               <Trash2 size={16} /> Remover todas
             </Button>
           )}
-          <Button onClick={() => openNewWithNumber(undefined)}>
+          <Button onClick={openNew}>
             <Plus size={16} /> Nova comanda
           </Button>
         </div>
@@ -278,28 +267,6 @@ export default function ComandasPage() {
                         <span className="text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(o.total))}</span>
                       </button>
                     ))
-                  )}
-                </div>
-                <div className="border-t border-border p-2">
-                  <button
-                    onClick={() => setShowNumbers((v) => !v)}
-                    className="w-full text-xs font-semibold italic text-fg-muted hover:text-fg py-1.5 transition-colors"
-                  >
-                    {showNumbers ? 'Ocultar números livres' : `Abrir por número (${freeNumbers.length} livres)`}
-                  </button>
-                  {showNumbers && (
-                    <div className="grid grid-cols-5 gap-1.5 max-h-40 overflow-y-auto pt-1.5">
-                      {freeNumbers.map((n) => (
-                        <button
-                          key={n}
-                          onClick={() => openNewWithNumber(n)}
-                          title={`Abrir comanda ${n}`}
-                          className="h-8 rounded-lg bg-tone-green-bg text-tone-green-fg text-xs font-bold italic hover:brightness-95 transition-colors"
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
                   )}
                 </div>
               </section>
@@ -514,7 +481,6 @@ export default function ComandasPage() {
       <OrderForm
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        presetNumber={presetNumber}
         onSuccess={(order) => {
           setFormOpen(false)
           load()

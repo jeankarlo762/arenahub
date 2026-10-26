@@ -371,7 +371,10 @@ export function resolveBookingPricing(
   // usado pelo envio em lote do link público, onde cada horário vira uma
   // reserva independente (uma chamada por item) mas a contagem precisa
   // considerar TODOS os horários do mesmo envio, não só o desta chamada.
-  shiftCountOverride?: number,
+  // Pode ser um número (vale pra todos os horários desta reserva) ou um mapa
+  // por chave de turno — o lote usa o mapa porque um item pode juntar
+  // horários seguidos (ex.: 10:00–12:00) que caem em turnos diferentes.
+  shiftCountOverride?: number | Record<string, number>,
 ): { totalPrice: number; premium: boolean; periodLabel: string | null } {
   const start = timeToMinutes(startTime)
   const end = timeToMinutes(endTime)
@@ -396,7 +399,11 @@ export function resolveBookingPricing(
     const slotStart = minutesToTime(t)
     const shift = shifts ? findShiftForTime(shifts, slotStart) : null
     const base = resolveSlotPricing(periods, court, dayOfWeek, slotStart, minutesToTime(slotEnd), slotOverrides, shift)
-    const count = shiftCountOverride ?? (shift ? countByShiftKey.get(shift.key) ?? 0 : 0)
+    const count = typeof shiftCountOverride === 'number'
+      ? shiftCountOverride
+      : shiftCountOverride
+        ? (shift ? shiftCountOverride[shift.key] ?? 0 : 0)
+        : (shift ? countByShiftKey.get(shift.key) ?? 0 : 0)
     const withShiftPromo = applyShiftPromo(base, count)
     const pricing = adjustSlot ? adjustSlot(withShiftPromo, slotStart) : withShiftPromo
     totalPrice += pricing.price
