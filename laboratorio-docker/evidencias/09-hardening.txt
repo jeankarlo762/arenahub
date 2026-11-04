@@ -1,0 +1,23 @@
+++ set -x
+++ docker compose -f ../compose.yaml exec app id
+uid=1000(node) gid=1000(node) groups=1000(node)
+++ docker inspect laboratorio-app-1 --format 'ReadonlyRootfs={{.HostConfig.ReadonlyRootfs}} CapDrop={{.HostConfig.CapDrop}} SecOpt={{.HostConfig.SecurityOpt}} Mem={{.HostConfig.Memory}} Tmpfs={{.HostConfig.Tmpfs}}'
+ReadonlyRootfs=true CapDrop=[ALL] SecOpt=[no-new-privileges:true] Mem=268435456 Tmpfs=map[/tmp:]
+++ docker compose -f ../compose.yaml exec app sh -c 'touch /app/x'
+touch: /app/x: Read-only file system
+++ docker compose -f ../compose.yaml exec app sh -c 'touch /tmp/x && echo "/tmp gravavel (tmpfs)"'
+/tmp gravavel (tmpfs)
+++ docker compose -f ../compose.yaml exec app sh -c 'grep Cap /proc/1/status'
+CapInh:	0000000000000000
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	0000000000000000
+CapAmb:	0000000000000000
+++ sed -n '1p;$p'
+++ curl -s -i http://localhost:8080/health
+HTTP/1.1 200 OK
+OK++ echo
+
+++ docker stats --no-stream laboratorio-app-1
+CONTAINER ID   NAME                CPU %     MEM USAGE / LIMIT   MEM %     NET I/O          BLOCK I/O   PIDS
+f32e1b54f43f   laboratorio-app-1   0.03%     9.953MiB / 256MiB   3.89%     1.67kB / 1.5kB   0B / 0B     7

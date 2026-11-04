@@ -1,0 +1,32 @@
+++ tail -3
+++ docker pull nginx:alpine
+Digest: sha256:785835ea65db4bba6f021acc0f3be91b0fef76a53fe41f8588c6698d2aed0606
+Status: Image is up to date for nginx:alpine
+docker.io/library/nginx:alpine
+++ docker ps -a --filter name=web-lab
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+++ docker run -d --name web-lab -p 8080:80 nginx:alpine
+55a923319c6f1ff82c7152a5015cae7807b654eef6c4979b47a84f3954b89368
+++ docker ps --filter name=web-lab
+CONTAINER ID   IMAGE          COMMAND                  CREATED        STATUS                  PORTS                  NAMES
+55a923319c6f   nginx:alpine   "/docker-entrypoint.…"   1 second ago   Up Less than a second   0.0.0.0:8080->80/tcp   web-lab
+++ tail -5
+++ docker logs web-lab
+2026/11/04 22:15:29 [notice] 1#1: start worker processes
+2026/11/04 22:15:29 [notice] 1#1: start worker process 20
+2026/11/04 22:15:29 [notice] 1#1: start worker process 21
+2026/11/04 22:15:29 [notice] 1#1: start worker process 22
+2026/11/04 22:15:29 [notice] 1#1: start worker process 23
+++ docker stop web-lab
+web-lab
+++ docker ps -a --filter name=web-lab --format 'table {{.Names}}\t{{.Status}}'
+NAMES     STATUS
+web-lab   Exited (0) Less than a second ago
+++ docker start web-lab
+web-lab
+++ docker ps --filter name=web-lab --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+NAMES     STATUS                  PORTS
+web-lab   Up Less than a second   0.0.0.0:8080->80/tcp
+++ head -1
+++ curl -sI http://localhost:8080
+HTTP/1.1 200 OK
