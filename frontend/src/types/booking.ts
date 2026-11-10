@@ -41,11 +41,13 @@ export interface Booking {
   rotating?: boolean
   capacity?: number | null
   participants?: BookingParticipant[]
+  /** Agendamento comum: comanda que cobra o valor da quadra (aberta no dia). */
+  orderId?: string | null
   createdAt: string
   updatedAt: string
 }
 
-// Participante de uma sessão rotativa. bookedByName = quem inscreveu (amigo).
+// Participante de uma sessão rotativa ou pessoa do rateio do valor da quadra. bookedByName = quem inscreveu (amigo).
 // orderId = comanda dele, aberta no dia do horário.
 export interface BookingParticipant {
   id: string
@@ -76,4 +78,9 @@ export interface CreateBookingPayload {
   endTime: string
   totalPrice: number
   notes?: string
+}
+
+export interface BookingSplitPerson {
+  name: string
+  phone?: string | null
 }

@@ -413,6 +413,10 @@ model Booking {
   // por pessoa e a própria comanda, aberta no dia). capacity = limite.
   rotating       Boolean   @default(false)
   capacity       Int?
+  // Agendamento comum: a comanda (BarOrder) que cobra o valor da quadra, aberta
+  // no dia do horário. Se o valor foi DIVIDIDO, não há orderId aqui — cada
+  // pessoa fica em BookingParticipant (valor da parte + comanda própria).
+  orderId        String?
   participants   BookingParticipant[]
   payment            Payment?
   reminderSentAt     DateTime? // marca quando a mensagem de confirmação de presença foi enviada
@@ -426,7 +430,8 @@ model Booking {
   @@index([rentalId])
 }
 
-// Participante de uma sessão rotativa (Booking.rotating). Quem se inscreve
+// Participante de uma sessão rotativa (Booking.rotating) OU pessoa de um
+// agendamento comum com o valor da quadra dividido (rotating = false). Quem se inscreve
 // pode levar amigos informando só o nome deles (bookedByName = quem inscreveu).
 // A comanda (orderId) é aberta automaticamente no dia do horário.
 model BookingParticipant {

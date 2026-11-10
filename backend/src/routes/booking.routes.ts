@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import * as bookingController from '../controllers/booking.controller'
 import * as rotatingService from '../services/rotating.service'
+import * as bookingOrderService from '../services/booking-order.service'
 import { getBooking } from '../services/booking.service'
 import { authenticate, requireTenant, requireAdmin } from '../middlewares/auth'
 
@@ -13,6 +14,14 @@ const rotatingJoinSchema = z.object({
   customerName: z.string().trim().min(1, 'Informe o nome').max(100),
   customerPhone: z.string().max(25).optional().nullable(),
   friends: z.array(z.string().trim().min(1).max(100)).max(49).default([]),
+})
+
+// Rateio do valor da quadra entre pessoas (cada uma ganha a própria comanda).
+const splitSchema = z.object({
+  people: z.array(z.object({
+    name: z.string().trim().min(1, 'Informe o nome').max(100),
+    phone: z.string().max(25).optional().nullable(),
+  })).min(2, 'Informe ao menos 2 pessoas').max(50),
 })
 
 export async function bookingRoutes(app: FastifyInstance) {
@@ -36,6 +45,18 @@ export async function bookingRoutes(app: FastifyInstance) {
   app.delete<{ Params: { id: string; participantId: string } }>('/:id/participants/:participantId', async (request, reply) => {
     await getBooking(request.params.id)
     await rotatingService.removeParticipant(request.params.id, request.params.participantId)
+    return reply.send(await getBooking(request.params.id))
+  })
+  // Dividir o valor da quadra (e desfazer a divisão) — só antes das comandas abrirem.
+  app.put<{ Params: { id: string } }>('/:id/split', async (request, reply) => {
+    const { people } = splitSchema.parse(request.body)
+    await getBooking(request.params.id)
+    await bookingOrderService.setBookingSplit(request.params.id, people)
+    return reply.send(await getBooking(request.params.id))
+  })
+  app.delete<{ Params: { id: string } }>('/:id/split', async (request, reply) => {
+    await getBooking(request.params.id)
+    await bookingOrderService.clearBookingSplit(request.params.id)
     return reply.send(await getBooking(request.params.id))
   })
   app.get('/:id', bookingController.getById)

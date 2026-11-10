@@ -11,6 +11,7 @@ import { prisma } from './config/database'
 import { tenantStore, createStore } from './config/tenant-context'
 import { startReminderScheduler } from './services/reminder.service'
 import { startRotatingOrdersScheduler } from './services/rotating.service'
+import { startBookingOrdersScheduler } from './services/booking-order.service'
 import { startTenantExpiryScheduler } from './services/tenant-expiry.service'
 import { startRentalBookingScheduler } from './services/rental-booking.service'
 import { startCrmSupportSync, stopCrmSupportSync } from './services/crm-support-sync.service'
@@ -78,6 +79,7 @@ async function start() {
     console.log(`Server running on http://localhost:${env.PORT}`)
     startReminderScheduler()
     startRotatingOrdersScheduler()
+    startBookingOrdersScheduler()
     startTenantExpiryScheduler()
     startRentalBookingScheduler()
     startCrmSupportSync()

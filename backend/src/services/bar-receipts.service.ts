@@ -3,7 +3,7 @@ import { prisma } from '../config/database'
 // Recebimentos de comanda divididos entre SERVIÇO e PRODUTO.
 //
 // Uma comanda pode ter uma cobrança de serviço (BarOrder.serviceAmount — ex.:
-// a vaga de um participante do rotativo) além dos produtos do bar. No
+// a vaga de um participante do rotativo ou o valor da quadra) além dos produtos do bar. No
 // Financeiro, a parte do serviço conta como receita de QUADRA (agendamento) e
 // só o consumo de produtos conta como BAR. Cada recebimento (BarTransaction)
 // paga primeiro o serviço e depois os produtos, na ordem em que foi recebido.
@@ -59,6 +59,12 @@ export async function loadBarReceipts(dateFilter?: Record<string, Date>): Promis
       select: { orderId: true, booking: { select: { court: { select: { id: true, name: true } } } } },
     })
     for (const p of participants) if (p.orderId) courtByOrder.set(p.orderId, p.booking.court)
+    // Agendamento comum com comanda única (sem rateio).
+    const bookings = await prisma.booking.findMany({
+      where: { orderId: { in: serviceOrderIds } },
+      select: { orderId: true, court: { select: { id: true, name: true } } },
+    })
+    for (const b of bookings) if (b.orderId) courtByOrder.set(b.orderId, b.court)
   }
 
   return txs.map((t) => {

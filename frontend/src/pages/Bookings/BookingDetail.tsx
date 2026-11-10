@@ -1,4 +1,4 @@
-﻿import { useState, type ReactNode } from 'react'
+﻿import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { ClipboardList, Globe, Flame, Trash2, Ticket, ArrowRightLeft, Wallet, CheckCircle2, UserX, XCircle } from 'lucide-react'
@@ -12,6 +12,7 @@ import { RainIndicator } from '../../components/RainIndicator'
 import { useRainForecast } from '../../hooks/useRainForecast'
 import { TransferBookingModal } from './TransferBookingModal'
 import { RotatingParticipants } from './RotatingParticipants'
+import { BookingOrderSection } from './BookingOrderSection'
 import type { Booking } from '../../types/booking'
 import type { Court } from '../../types/court'
 import type { BarOrder } from '../../types/bar'
@@ -84,6 +85,9 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [transferOpen, setTransferOpen] = useState(false)
+  // Agendamento completo (participantes do rateio + comanda) e comanda aberta pelo detalhe.
+  const [fresh, setFresh] = useState<Booking | null>(null)
+  const [viewOrderId, setViewOrderId] = useState<string | null>(null)
   const rainForecast = useRainForecast()
 
   async function handleDelete() {
@@ -114,6 +118,22 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
     }
   }
 
+  // Quadra cobrada pela comanda: agendamento comum (não mensalista nem rotativo)
+  // sem pagamento avulso registrado.
+  const billsByOrder = !booking.rotating && booking.source !== 'RENTAL' && !booking.payment
+  const loadFresh = useCallback(async () => {
+    try {
+      setFresh(await bookingsApi.getBooking(booking.id))
+    } catch {
+      setFresh(null)
+    }
+  }, [booking.id])
+  useEffect(() => {
+    if (open && billsByOrder) loadFresh()
+  }, [open, billsByOrder, loadFresh])
+
+  const billedByOrder = billsByOrder && !!fresh && (!!fresh.orderId || (fresh.participants?.length ?? 0) > 0)
+
   function handleComandaCreated(order: BarOrder) {
     setComandaFormOpen(false)
     setCreatedOrderId(order.id)
@@ -123,13 +143,14 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
   const canCancel = booking.status === 'CONFIRMED'
   const isRentalBooking = booking.source === 'RENTAL'
   // Mensalista é cobrado pela mensalidade (Mensalistas), não por ocorrência.
-  const canRegisterPayment = booking.status === 'CONFIRMED' && !isRentalBooking
+  const canRegisterPayment = booking.status === 'CONFIRMED' && !isRentalBooking && !billedByOrder
   const canNoShow = booking.status === 'CONFIRMED'
   const canFinish = booking.status === 'CONFIRMED'
   const bookingEnded = new Date() >= getBookingEndDateTime(booking)
   const canTransfer = isAdmin && booking.status === 'CONFIRMED'
   const canDelete = isAdmin && !(isRentalBooking && booking.rentalId)
-  const canCreateComanda = !booking.payment && booking.status !== 'CANCELLED'
+  // Comanda avulsa só onde a quadra não gera comanda sozinha (mensalista e rotativo).
+  const canCreateComanda = !billsByOrder && !booking.payment && booking.status !== 'CANCELLED'
   const isConfirmed = booking.status === 'CONFIRMED'
 
   const headerActions = (
@@ -181,7 +202,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
   return (
     <>
       <Modal
-        open={open && !comandaFormOpen && !comandaDetailOpen && !transferOpen}
+        open={open && !comandaFormOpen && !comandaDetailOpen && !transferOpen && !viewOrderId}
         onClose={onClose}
         title="Detalhes do Agendamento"
         size="md"
@@ -252,6 +273,14 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
             )}
           </div>}
 
+          {billsByOrder && booking.status !== 'CANCELLED' && fresh && (
+            <BookingOrderSection
+              booking={fresh}
+              onChange={(updated) => { setFresh(updated); onRefresh?.() }}
+              onOpenOrder={setViewOrderId}
+            />
+          )}
+
           {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 flex items-center justify-between gap-3 text-sm">
             {booking.payment ? (
               <>
@@ -263,7 +292,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
               </>
             ) : (
               <p className="text-gray-500 dark:text-gray-400">
-                {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : 'Nenhum pagamento registrado'}
+                {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : billedByOrder ? 'Cobrado na comanda' : 'Nenhum pagamento registrado'}
               </p>
             )}
           </div>}
@@ -306,6 +335,16 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
         confirmLabel="Excluir"
         loading={deleting}
       />
+
+      {/* Comanda da quadra (aberta no dia) vista pelo detalhe do agendamento */}
+      {viewOrderId && (
+        <OrderDetail
+          open
+          onClose={() => { setViewOrderId(null); loadFresh(); onSuccess() }}
+          orderId={viewOrderId}
+          onRefresh={onSuccess}
+        />
+      )}
 
       {/* Step 1: Define número e cliente da comanda */}
       <OrderForm
