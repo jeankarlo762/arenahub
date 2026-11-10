@@ -59,9 +59,9 @@ export function ClientSearchInput({ value, onChange, error, label = 'Cliente *' 
   }
 
   async function handleCreateNew() {
-    if (!newFirst.trim() || !newLast.trim()) { toast.error('Nome e sobrenome obrigatórios'); return }
+    if (!newFirst.trim()) { toast.error('Nome obrigatório'); return }
     try {
-      const client = await clientsApi.createClient({ firstName: newFirst, lastName: newLast, phone: newPhone || undefined })
+      const client = await clientsApi.createClient({ firstName: newFirst.trim(), lastName: newLast.trim(), phone: newPhone || undefined })
       selectClient(client)
       setNewFirst(''); setNewLast(''); setNewPhone('')
       toast.success('Cliente cadastrado')
@@ -91,7 +91,7 @@ export function ClientSearchInput({ value, onChange, error, label = 'Cliente *' 
               <button key={c.id} type="button" onClick={() => selectClient(c)}
                 className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-orange-50 text-left transition-colors">
                 <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center shrink-0">
-                  <span className="text-xs font-bold text-orange-700">{c.firstName[0]}{c.lastName[0]}</span>
+                  <span className="text-xs font-bold text-orange-700">{c.firstName[0]}{c.lastName?.[0] ?? ''}</span>
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-900 truncate">{c.firstName} {c.lastName}</p>
@@ -133,7 +133,7 @@ export function ClientSearchInput({ value, onChange, error, label = 'Cliente *' 
           <div className="grid grid-cols-2 gap-2">
             <input value={newFirst} onChange={e => setNewFirst(e.target.value)} placeholder="Nome *"
               className="text-sm border border-gray-300 rounded-lg px-2 py-1.5 outline-none focus:border-orange-400 bg-white" />
-            <input value={newLast} onChange={e => setNewLast(e.target.value)} placeholder="Sobrenome *"
+            <input value={newLast} onChange={e => setNewLast(e.target.value)} placeholder="Sobrenome (opcional)"
               className="text-sm border border-gray-300 rounded-lg px-2 py-1.5 outline-none focus:border-orange-400 bg-white" />
           </div>
           <input value={newPhone} onChange={e => setNewPhone(formatPhone(e.target.value))} placeholder="(11) 99999-9999"

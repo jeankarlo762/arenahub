@@ -142,7 +142,7 @@ async function assertPhoneNotInUse(phone: string | undefined, excludeId?: string
 
 export async function createClient(input: CreateClientInput) {
   await assertPhoneNotInUse(input.phone)
-  return prisma.client.create({ data: input })
+  return prisma.client.create({ data: { ...input, lastName: input.lastName?.trim() ?? '' } })
 }
 
 export async function updateClient(id: string, input: UpdateClientInput) {

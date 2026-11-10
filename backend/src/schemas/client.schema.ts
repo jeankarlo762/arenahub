@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const createClientSchema = z.object({
   firstName: z.string().min(1, 'Nome obrigatório'),
-  lastName: z.string().min(1, 'Sobrenome obrigatório'),
+  lastName: z.string().optional(),
   phone: z.string().max(20, 'Telefone muito longo').optional(),
 })
 
