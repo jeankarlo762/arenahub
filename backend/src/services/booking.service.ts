@@ -7,6 +7,8 @@ import { getShiftsForCourt, overlapsRotating, ShiftDTO } from './shift.service'
 import { notifyNewBookingEmail } from './email.service'
 import { findOrCreateClientByPhone } from './client.service'
 import { hasBlockingRentalConflict } from './rental.service'
+import { assertPriceEditable, resyncShares, cancelUntouchedOrders, openOrdersForBooking } from './booking-order.service'
+import { todayInBrazil } from './rotating.service'
 import { getTenantId } from '../config/tenant-context'
 import { isPaginationRequested, resolvePagination } from '../utils/pagination'
 import {
@@ -268,8 +270,12 @@ export async function updateBooking(
     )
   }
 
+  // Valor da quadra já lançado numa comanda não muda por aqui.
+  const priceChanged = input.totalPrice !== undefined && Number(input.totalPrice) !== Number(existing.totalPrice)
+  if (priceChanged && !existing.rotating) assertPriceEditable(existing)
+
   try {
-    return await prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(async (tx) => {
       let premiumUpdate: { premium: boolean; periodLabel: string | null } | undefined
       if (input.startTime !== undefined || input.endTime !== undefined || input.courtId !== undefined || input.date !== undefined) {
         const courtId = input.courtId ?? existing.courtId
@@ -327,6 +333,8 @@ export async function updateBooking(
 
       return tx.booking.update({ where: { id }, data: { ...input, ...premiumUpdate } })
     }, { isolationLevel: 'Serializable' })
+    if (priceChanged && !existing.rotating) await resyncShares(id)
+    return updated
   } catch (err: unknown) {
     const e = err as { code?: string; statusCode?: number }
     if (e.code === 'P2034') {
@@ -374,7 +382,7 @@ export async function updateBookingStatus(id: string, status: string) {
   }
 
   try {
-    return await prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(async (tx) => {
       // Reactivating a booking (e.g. NO_SHOW → CONFIRMED) must recheck for
       // conflicts, since the slot may have been taken while it was inactive.
       if (status === 'CONFIRMED') {
@@ -393,6 +401,11 @@ export async function updateBookingStatus(id: string, status: string) {
       }
       return tx.booking.update({ where: { id }, data: { status: status as never } })
     }, { isolationLevel: 'Serializable' })
+    // Cancelou / não compareceu: some a comanda sem consumo. Reativou no próprio
+    // dia: a comanda volta a ser gerada agora (nos outros dias, o agendador cuida).
+    if (status === 'CANCELLED' || status === 'NO_SHOW') await cancelUntouchedOrders(id)
+    else if (status === 'CONFIRMED' && booking.date.toISOString().slice(0, 10) === todayInBrazil()) await openOrdersForBooking(id)
+    return updated
   } catch (err: unknown) {
     const e = err as { code?: string; statusCode?: number }
     if (e.code === 'P2034') {
@@ -414,6 +427,13 @@ export async function createPayment(bookingId: string, input: CreatePaymentInput
 
   if (booking.payment) {
     throw Object.assign(new Error('Pagamento já registrado para este agendamento'), { statusCode: 409 })
+  }
+
+  if (booking.orderId || booking.participants.length > 0) {
+    throw Object.assign(
+      new Error('O valor da quadra é cobrado na comanda: registre o recebimento lá'),
+      { statusCode: 409 },
+    )
   }
 
   return prisma.payment.create({
@@ -540,6 +560,7 @@ export async function deleteBooking(id: string) {
       { statusCode: 409 },
     )
   }
+  await cancelUntouchedOrders(id)
   return prisma.$transaction(async (tx) => {
     await tx.payment.deleteMany({ where: { bookingId: id } })
     await tx.booking.delete({ where: { id } })
