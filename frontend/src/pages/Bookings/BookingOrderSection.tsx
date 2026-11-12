@@ -27,11 +27,14 @@ interface Props {
   booking: Booking
   onChange: (updated: Booking) => void
   onOpenOrder: (orderId: string) => void
+  /** Abre a comanda agora (sem esperar o dia do horário). */
+  onOpenNow: () => void
+  openingNow?: boolean
 }
 
 interface Row { name: string; phone: string }
 
-export function BookingOrderSection({ booking, onChange, onOpenOrder }: Props) {
+export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow, openingNow }: Props) {
   const participants = booking.participants ?? []
   const split = participants.length > 0
   const total = Number(booking.totalPrice)
@@ -180,9 +183,15 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder }: Props) {
         <p className="text-sm text-fg-muted">Nenhuma comanda aberta ainda.</p>
       )}
 
+      {!editing && booking.status === 'CONFIRMED' && (split ? participants.some((p) => !p.orderId) : !booking.orderId) && (
+        <Button size="sm" className="self-start" onClick={onOpenNow} loading={openingNow}>
+          <Receipt size={14} /> {split ? 'Abrir comandas agora' : 'Abrir comanda agora'}
+        </Button>
+      )}
+
       {!ordersOpened && booking.status === 'CONFIRMED' && (
         <p className="text-[11px] text-fg-muted">
-          {split ? 'A comanda de cada pessoa abre' : 'A comanda abre'} sozinha no dia do horário, com o valor da quadra já lançado — o consumo do bar entra na mesma comanda.
+          {split ? 'A comanda de cada pessoa abre' : 'A comanda abre'} sozinha no dia do horário, com o valor da quadra já lançado. Se o cliente já tiver uma comanda aberta no bar, a quadra entra nela.
         </p>
       )}
     </div>

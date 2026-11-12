@@ -9,7 +9,8 @@ import { formatCurrency, formatPhone } from '../../utils/format'
 import { errMsg } from '../../utils/apiError'
 
 // Sessão rotativa na agenda: lista de inscritos, vagas, adicionar e remover.
-// Cada participante tem a própria comanda, aberta automaticamente no dia.
+// Cada participante tem a própria comanda com a vaga lançada (abre sozinha no dia,
+// ou na hora pelo botão). Quem já tem comanda aberta no bar recebe a vaga nela.
 
 const inputClass =
   'w-full h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-primary-500'
@@ -17,9 +18,13 @@ const inputClass =
 interface Props {
   booking: Booking
   onChange: () => void
+  /** Mostra a comanda de um participante. */
+  onOpenOrder: (orderId: string) => void
+  /** Muda quando as comandas foram abertas por fora (botão do cabeçalho): recarrega a lista. */
+  refreshKey?: number
 }
 
-export function RotatingParticipants({ booking, onChange }: Props) {
+export function RotatingParticipants({ booking, onChange, onOpenOrder, refreshKey = 0 }: Props) {
   const [session, setSession] = useState<Booking | null>(null)
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -38,7 +43,7 @@ export function RotatingParticipants({ booking, onChange }: Props) {
     }
   }, [booking.id])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshKey])
 
   const participants = session?.participants ?? []
   const capacity = session?.capacity ?? null
@@ -108,7 +113,11 @@ export function RotatingParticipants({ booking, onChange }: Props) {
                   {[p.phone, p.bookedByName ? `amigo de ${p.bookedByName}` : null].filter(Boolean).join(' · ') || '—'}
                 </p>
               </div>
-              {p.orderId && <span title="Comanda aberta"><Receipt size={13} className="text-fg-muted shrink-0" /></span>}
+              {p.orderId && (
+                <button onClick={() => onOpenOrder(p.orderId as string)} title="Abrir comanda" className="text-link shrink-0">
+                  <Receipt size={14} />
+                </button>
+              )}
               <span className="text-xs text-fg shrink-0">{formatCurrency(Number(p.price))}</span>
               {open && (
                 <button
@@ -144,7 +153,7 @@ export function RotatingParticipants({ booking, onChange }: Props) {
           </button>
         )
       )}
-      <p className="text-[11px] text-fg-muted">A comanda de cada participante abre sozinha no dia do horário, com a vaga já lançada.</p>
+      <p className="text-[11px] text-fg-muted">A comanda de cada participante abre sozinha no dia do horário, com a vaga já lançada. Quem já tem comanda aberta no bar recebe a vaga nela.</p>
     </div>
   )
 }

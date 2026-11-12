@@ -1,8 +1,8 @@
 import { prisma } from '../config/database'
 import { tenantStore } from '../config/tenant-context'
 import { findOrCreateClientByPhone } from './client.service'
-import { createServiceOrder } from './bar.service'
-import { todayInBrazil } from './rotating.service'
+import { openOrdersForSession, rotatingLabel, todayInBrazil } from './rotating.service'
+import { chargeIntoOrder, releaseCharge } from './order-charge.service'
 
 // ─── Comanda do agendamento ──────────────────────────────────────────────────
 // Todo agendamento comum (manual ou pelo link público) gera sozinho UMA comanda
@@ -13,9 +13,13 @@ import { todayInBrazil } from './rotating.service'
 // pessoa vira um BookingParticipant com a parte dela e a própria comanda; o
 // agendamento deixa de ter comanda única (Booking.orderId fica vazio).
 //
-// Não entra aqui: mensalista (cobrado pela mensalidade), rotativo (já tem o
-// próprio fluxo) e agendamento que já tem pagamento registrado (Payment) —
-// senão a quadra seria cobrada duas vezes.
+// Não entra aqui: mensalista (cobrado pela mensalidade), rotativo (abre a comanda
+// de cada pessoa em rotating.service, com a mesma regra) e agendamento que já tem
+// pagamento registrado (Payment) — senão a quadra seria cobrada duas vezes.
+//
+// Comanda unificada (order-charge.service): se o cliente já tem uma comanda ABERTA
+// (ex.: consumindo no bar), o valor da quadra entra NELA em vez de abrir outra. Se
+// o agendamento for cancelado depois, o valor da quadra sai dessa comanda.
 
 function err(message: string, statusCode: number) {
   return Object.assign(new Error(message), { statusCode })
@@ -144,53 +148,70 @@ export async function openOrdersForBooking(bookingId: string) {
 
   await tenantStore.run({ tenantId: booking.tenantId, unitId: booking.unitId, user: null }, async () => {
     if (booking.participants.length > 0) {
+      // Rateio: a parte de cada pessoa entra na comanda aberta dela, ou numa nova.
       for (const p of booking.participants.filter((x) => !x.orderId)) {
-        const order = await createServiceOrder({
-          customerName: p.name,
+        await chargeIntoOrder({
           clientId: p.clientId,
-          serviceAmount: Number(p.price),
-          serviceLabel: label,
+          customerName: p.name,
+          amount: Number(p.price),
+          label,
           notes: `Rateio da quadra — agendado por ${booking.customerName}`,
+          claim: (tx, orderId) => tx.bookingParticipant.updateMany({ where: { id: p.id, orderId: null }, data: { orderId } }),
         })
-        // Se outra execução abriu a comanda dela antes, descarta a duplicada.
-        const claimed = await prisma.bookingParticipant.updateMany({ where: { id: p.id, orderId: null }, data: { orderId: order.id } })
-        if (claimed.count === 0) await prisma.barOrder.update({ where: { id: order.id }, data: { status: 'CANCELLED' } })
       }
       return
     }
     if (booking.orderId || Number(booking.totalPrice) <= 0) return
-    const order = await createServiceOrder({
-      customerName: booking.customerName,
+    // Cliente com comanda aberta (ex.: já consumindo no bar): a quadra entra nela.
+    await chargeIntoOrder({
       clientId: booking.clientId,
-      serviceAmount: Number(booking.totalPrice),
-      serviceLabel: label,
-      notes: null,
+      customerName: booking.customerName,
+      amount: Number(booking.totalPrice),
+      label,
+      claim: (tx, orderId) => tx.booking.updateMany({ where: { id: booking.id, orderId: null }, data: { orderId } }),
     })
-    const claimed = await prisma.booking.updateMany({ where: { id: booking.id, orderId: null }, data: { orderId: order.id } })
-    if (claimed.count === 0) await prisma.barOrder.update({ where: { id: order.id }, data: { status: 'CANCELLED' } })
   })
 }
 
-// Agendamento cancelado / não compareceu / excluído: cancela as comandas que
-// ninguém mexeu (abertas, sem consumo nem recebimento). As com consumo ou
-// pagamento ficam para o dono resolver na comanda.
+// Abre a comanda agora (botão do detalhe do agendamento), sem esperar o dia do
+// horário: entra na comanda aberta do cliente, se houver, ou abre uma nova.
+// No rotativo, abre a de cada pessoa inscrita.
+export async function openBookingOrderNow(bookingId: string) {
+  const booking = await loadBooking(bookingId)
+  if (!booking) throw err('Agendamento não encontrado', 404)
+  if (booking.source === 'RENTAL') throw err('Mensalista é cobrado pela mensalidade', 409)
+  if (booking.status !== 'CONFIRMED') throw err('Só é possível abrir a comanda de um agendamento confirmado', 409)
+  if (booking.payment) throw err('Este agendamento já tem pagamento registrado', 409)
+  if (booking.rotating) {
+    if (booking.participants.length === 0) throw err('Ninguém inscrito neste rotativo ainda', 409)
+    await openOrdersForSession(bookingId)
+    return
+  }
+  if (Number(booking.totalPrice) <= 0) throw err('Agendamento sem valor para lançar na comanda', 409)
+  await openOrdersForBooking(bookingId)
+}
+
+// Agendamento (comum, rateio ou rotativo) cancelado / não compareceu / excluído:
+// a cobrança da quadra sai de cada comanda. Comanda que só tinha a quadra e não
+// recebeu nada é cancelada; comanda com consumo (ex.: a do bar do cliente) perde
+// só o valor da quadra; se já recebeu mais do que sobraria, fica para o dono.
 export async function cancelUntouchedOrders(bookingId: string) {
   const booking = await loadBooking(bookingId)
-  if (!booking || booking.rotating) return
-  const ids = [booking.orderId, ...booking.participants.map((p) => p.orderId)].filter((x): x is string => !!x)
-  if (ids.length === 0) return
-  const orders = await prisma.barOrder.findMany({
-    where: { id: { in: ids }, status: 'OPEN' },
-    select: { id: true, paidAmount: true, _count: { select: { items: true } } },
-  })
-  const untouched = orders.filter((o) => Number(o.paidAmount) === 0 && o._count.items === 0).map((o) => o.id)
-  if (untouched.length === 0) return
-  await prisma.$transaction([
-    prisma.barOrder.updateMany({ where: { id: { in: untouched } }, data: { status: 'CANCELLED' } }),
-    // Solta o vínculo: se o agendamento for reativado, a comanda é gerada de novo.
-    prisma.booking.updateMany({ where: { id: bookingId, orderId: { in: untouched } }, data: { orderId: null } }),
-    prisma.bookingParticipant.updateMany({ where: { bookingId, orderId: { in: untouched } }, data: { orderId: null } }),
-  ])
+  if (!booking) return
+  const label = booking.rotating ? rotatingLabel(booking) : `Quadra · ${booking.court.name} · ${booking.startTime}–${booking.endTime}`
+
+  if (booking.orderId && booking.participants.length === 0) {
+    // Solta o vínculo: se o agendamento for reativado, a quadra é lançada de novo.
+    if (await releaseCharge(booking.orderId, Number(booking.totalPrice), label)) {
+      await prisma.booking.updateMany({ where: { id: bookingId, orderId: booking.orderId }, data: { orderId: null } })
+    }
+    return
+  }
+  for (const p of booking.participants) {
+    if (p.orderId && await releaseCharge(p.orderId, Number(p.price), label)) {
+      await prisma.bookingParticipant.updateMany({ where: { id: p.id, orderId: p.orderId }, data: { orderId: null } })
+    }
+  }
 }
 
 // Agendador: no dia do horário, abre as comandas dos agendamentos comuns.

@@ -83,7 +83,7 @@ function avatarColor(name: string): string {
 
 const schema = z.object({
   firstName: z.string().min(1, 'Nome obrigatório'),
-  lastName: z.string().min(1, 'Sobrenome obrigatório'),
+  lastName: z.string(), // opcional
   phone: z.string().optional(),
 })
 type FormData = z.infer<typeof schema>
@@ -350,7 +350,7 @@ export default function ClientsPage() {
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
             <Input label="Nome *" placeholder="João" error={errors.firstName?.message} {...register('firstName')} />
-            <Input label="Sobrenome *" placeholder="Silva" error={errors.lastName?.message} {...register('lastName')} />
+            <Input label="Sobrenome" placeholder="Silva (opcional)" error={errors.lastName?.message} {...register('lastName')} />
           </div>
           <Input label="Telefone" placeholder="(11) 99999-9999" inputMode="tel"
             {...register('phone')} onChange={(e) => setValue('phone', formatPhone(e.target.value))} />

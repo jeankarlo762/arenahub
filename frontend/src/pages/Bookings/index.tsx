@@ -1,5 +1,5 @@
-﻿import { useState, useEffect, useCallback, useRef } from 'react'
-import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy, Flame, Ticket, ArrowRightLeft } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy, Flame, Ticket, ArrowRightLeft, MoreVertical, Eye, Receipt, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { Layout } from '../../components/layout/Layout'
@@ -17,6 +17,9 @@ import { AdHocBookingForm } from './AdHocBookingForm'
 import { BookingDetail } from './BookingDetail'
 import { BookingsCalendar } from './BookingsCalendar'
 import { TransferBookingModal } from './TransferBookingModal'
+import { OrderDetail } from '../Bar/OrderDetail'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { errMsg } from '../../utils/apiError'
 import { RainIndicator } from '../../components/RainIndicator'
 import { useRainForecast } from '../../hooks/useRainForecast'
 import type { Booking } from '../../types/booking'
@@ -84,7 +87,13 @@ export default function BookingsPage() {
   // '' = todos · '__any__' = qualquer cupom · '__none__' = sem cupom · outro = código exato
   const [filterCoupon, setFilterCoupon] = useState('')
   const [coupons, setCoupons] = useState<Coupon[]>([])
-  const [sort, setSort] = useState<'recent' | 'asc' | 'desc'>('recent')
+  // Lista sempre pela data do agendamento, da mais recente para a mais distante.
+  const sort = 'desc' as const
+  // Menu de ações (⋮) da linha: posição fixa, para não ser cortado pela rolagem da tabela.
+  const [menu, setMenu] = useState<{ booking: Booking; top: number; right: number } | null>(null)
+  const [viewOrderId, setViewOrderId] = useState<string | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<Booking | null>(null)
+  const [actionBusy, setActionBusy] = useState(false)
   const filterCustomerDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // History filters
@@ -193,6 +202,38 @@ export default function BookingsPage() {
     setDetailOpen(true)
   }
 
+  // Ações do menu ⋮ — as mesmas regras do detalhe do agendamento.
+  const billsByOrder = (b: Booking) => b.status === 'CONFIRMED' && b.source !== 'RENTAL' && !b.payment
+  async function openComanda(b: Booking) {
+    setMenu(null)
+    if (!b.rotating && b.orderId) { setViewOrderId(b.orderId); return }
+    setActionBusy(true)
+    try {
+      const updated = await bookingsApi.openBookingOrder(b.id)
+      load(true)
+      if (updated.orderId) setViewOrderId(updated.orderId)
+      else toast.success(b.rotating ? 'Comandas abertas: a vaga de cada pessoa foi lançada' : 'Comandas abertas para cada pessoa da divisão')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao abrir a comanda')
+    } finally {
+      setActionBusy(false)
+    }
+  }
+  async function confirmCancel() {
+    if (!cancelTarget) return
+    setActionBusy(true)
+    try {
+      await bookingsApi.updateBookingStatus(cancelTarget.id, 'CANCELLED')
+      toast.success('Agendamento cancelado')
+      setCancelTarget(null)
+      load(true)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao cancelar')
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
   const statusOptions = [
     { value: '', label: 'Todos os status' },
     { value: 'CONFIRMED', label: 'Confirmado' },
@@ -297,7 +338,7 @@ export default function BookingsPage() {
   const activeFilterChips = [
     filterCourt ? courts.find((c) => c.id === filterCourt)?.name ?? '' : 'Todas as quadras',
     filterStatus ? statusOptions.find((s) => s.value === filterStatus)?.label ?? '' : 'Todos os status',
-    sort === 'recent' ? 'Ordenado por data de criação' : sort === 'asc' ? 'Data crescente' : 'Data decrescente',
+    'Mais recentes primeiro',
   ].filter(Boolean)
 
 
@@ -380,17 +421,6 @@ export default function BookingsPage() {
                 </div>
               </div>
               <DatePicker label="Data do feito em" value={filterCreatedDate} onChange={(e) => setFilterCreatedDate(e.target.value)} className="w-44 h-10" />
-              <Select
-                label="Ordenar por"
-                options={[
-                  { value: 'recent', label: 'Data de criação' },
-                  { value: 'asc', label: 'Crescente' },
-                  { value: 'desc', label: 'Decrescente' },
-                ]}
-                value={sort}
-                onChange={(e) => setSort(e.target.value as 'recent' | 'asc' | 'desc')}
-                className="w-48 h-10"
-              />
             </div>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4">
               <Select
@@ -548,22 +578,26 @@ export default function BookingsPage() {
                           <div role="cell"><Badge label={BOOKING_STATUS_LABELS[b.status]} status={b.status} /></div>
                           <div role="cell">
                             <Badge
-                              label={b.payment ? (b.payment.status === 'PAID' ? 'Pago' : 'Pendente') : '—'}
+                              label={b.payment ? (b.payment.status === 'PAID' ? 'Pago' : 'Pendente') : b.orderId ? 'Na comanda' : '—'}
                               status={b.payment?.status ?? 'gray'}
                             />
                           </div>
                           <div role="cell">
-                            {isAdmin && b.status === 'CONFIRMED' && (
-                              <button
-                                type="button"
-                                title="Transferir para outra quadra"
-                                aria-label="Transferir para outra quadra"
-                                onClick={(e) => { e.stopPropagation(); setTransferTarget(b) }}
-                                className="inline-flex items-center justify-center w-11 h-11 rounded-lg text-fg-muted hover:bg-primary-soft hover:text-primary-soft-fg transition-colors"
-                              >
-                                <ArrowRightLeft size={18} />
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              title="Ações"
+                              aria-label={`Ações do agendamento de ${b.customerName}`}
+                              aria-haspopup="menu"
+                              aria-expanded={menu?.booking.id === b.id}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                const r = e.currentTarget.getBoundingClientRect()
+                                setMenu((m) => (m?.booking.id === b.id ? null : { booking: b, top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) }))
+                              }}
+                              className="inline-flex items-center justify-center w-11 h-11 rounded-lg text-fg-muted hover:bg-primary-soft hover:text-primary-soft-fg transition-colors"
+                            >
+                              <MoreVertical size={18} />
+                            </button>
                           </div>
                         </div>
                       ))
@@ -781,6 +815,61 @@ export default function BookingsPage() {
       <BookingForm open={formOpen} onClose={() => setFormOpen(false)} onSuccess={load} courts={courts} />
       {isAdmin && (
         <AdHocBookingForm open={adHocOpen} onClose={() => setAdHocOpen(false)} onSuccess={load} courts={courts} />
+      )}
+
+      {/* Menu ⋮ da linha (posição fixa; clicar fora fecha) */}
+      {menu && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} aria-hidden />
+          <div
+            role="menu"
+            style={{ top: menu.top, right: menu.right }}
+            className="fixed z-50 w-60 rounded-xl border border-border bg-surface shadow-lg py-1.5 text-sm"
+            onKeyDown={(e) => { if (e.key === 'Escape') setMenu(null) }}
+          >
+            {(() => {
+              const b = menu.booking
+              const item = 'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-fg hover:bg-surface-hover disabled:opacity-50'
+              return (
+                <>
+                  <button role="menuitem" className={item} onClick={() => { setMenu(null); openDetail(b) }}>
+                    <Eye size={16} className="text-fg-muted" /> Ver detalhes
+                  </button>
+                  {billsByOrder(b) && (
+                    <button role="menuitem" className={item} disabled={actionBusy} onClick={() => openComanda(b)}>
+                      <Receipt size={16} className="text-tone-green-fg" />
+                      {b.rotating ? 'Abrir comandas dos participantes' : b.orderId ? 'Abrir comanda' : 'Abrir comanda (quadra + bar)'}
+                    </button>
+                  )}
+                  {isAdmin && b.status === 'CONFIRMED' && (
+                    <button role="menuitem" className={item} onClick={() => { setMenu(null); setTransferTarget(b) }}>
+                      <ArrowRightLeft size={16} className="text-fg-muted" /> Transferir para outra quadra
+                    </button>
+                  )}
+                  {b.status === 'CONFIRMED' && (
+                    <button role="menuitem" className={`${item} text-tone-red-fg`} onClick={() => { setMenu(null); setCancelTarget(b) }}>
+                      <XCircle size={16} /> Cancelar agendamento
+                    </button>
+                  )}
+                </>
+              )
+            })()}
+          </div>
+        </>
+      )}
+
+      <ConfirmDialog
+        open={!!cancelTarget}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={confirmCancel}
+        title="Cancelar agendamento"
+        message={cancelTarget ? `Cancelar o agendamento de ${cancelTarget.customerName} em ${formatDate(cancelTarget.date)}, ${cancelTarget.startTime}? Se a quadra estiver numa comanda, o valor dela sai da comanda.` : ''}
+        confirmLabel="Cancelar agendamento"
+        loading={actionBusy}
+      />
+
+      {viewOrderId && (
+        <OrderDetail open onClose={() => { setViewOrderId(null); load(true) }} orderId={viewOrderId} onRefresh={() => load(true)} />
       )}
 
       {isAdmin && (
