@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 
 const dateFieldSchema = z
   .string()

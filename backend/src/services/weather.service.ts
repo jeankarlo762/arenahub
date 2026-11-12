@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { getTenantId } from '../config/tenant-context'
+import { prisma } from '../shared/config/database'
+import { getTenantId } from '../shared/config/tenant-context'
 
 // Previsão de chuva por hora via Open-Meteo (gratuita, sem chave). Usada só como
 // informação para o administrador: probabilidade de chuva ao lado do horário dos

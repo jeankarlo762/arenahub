@@ -1,5 +1,5 @@
-import { prisma, Db } from '../config/database'
-import { timesOverlap } from '../utils/date'
+import { prisma, Db } from '../shared/config/database'
+import { timesOverlap } from '../shared/lib/date'
 import { slotsForWeekday } from '../utils/rental-schedule'
 
 // Cada ocorrência de um mensalista (dia da semana × horário, dentro do período

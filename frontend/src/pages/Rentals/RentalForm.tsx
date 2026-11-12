@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -182,7 +182,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
         clientPhone: rental.clientPhone ?? '',
         plan: rentalPlan,
         weekdays: wds,
-        slots: rental.slots.map(s => ({ ...s, price: Number(s.price) ?? 0 })),
+        slots: rental.slots.map(s => ({ ...s, price: Number(s.price) || 0 })),
         startDate: rental.startDate.slice(0, 10),
         endDate: rental.endDate?.slice(0, 10) ?? '',
         paymentMethod: rental.paymentMethod ?? '',

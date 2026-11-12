@@ -2,8 +2,8 @@ import { FastifyInstance } from 'fastify'
 import multipart from '@fastify/multipart'
 import * as landingPageController from '../controllers/landing-page.controller'
 import { MAX_UPLOAD_BYTES } from '../services/landing-site-import.service'
-import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
-import { requireModule } from '../middlewares/module'
+import { authenticate, requireAdmin, requireTenant } from '../shared/http/auth'
+import { requireModule } from '../shared/http/module'
 
 export async function landingPageRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)

@@ -61,18 +61,21 @@ A aplicação abre em `http://localhost:5173`.
 
 ## Estrutura de pastas
 
+O padrão de arquitetura (camadas, regras e como o lint as garante) está em [ARCHITECTURE.md](ARCHITECTURE.md).
+O código está migrando, área por área, para `modules/` (backend) e `features/` (frontend).
+
 ```
 arenamk/
 ├── backend/
 │   ├── prisma/          # Schema e migrations do banco
 │   ├── src/
-│   │   ├── config/      # Env, JWT, Prisma client
-│   │   ├── controllers/ # Handlers HTTP por domínio
-│   │   ├── middlewares/ # Auth, error handler
-│   │   ├── routes/      # Registro de rotas
-│   │   ├── schemas/     # Validação Zod
-│   │   ├── services/    # Lógica de negócio
-│   │   ├── utils/       # Helpers (password, token, date)
+│   │   ├── modules/     # Padrão novo: uma pasta por área (routes, schema, service, jobs)
+│   │   ├── shared/      # Config, tenant-context, auth, erros, segurança, datas/telefone
+│   │   ├── controllers/ # Handlers HTTP por domínio (código ainda não migrado)
+│   │   ├── routes/      # Registro de rotas (código ainda não migrado)
+│   │   ├── schemas/     # Validação Zod (código ainda não migrado)
+│   │   ├── services/    # Lógica de negócio (código ainda não migrado)
+│   │   ├── utils/       # Helpers de domínio ainda não migrados
 │   │   └── server.ts    # Entry point
 │   └── package.json
 │

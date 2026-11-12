@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { dispatchWhatsApp, money } from './whatsapp-messages.service'
 
 // Inscrição em torneio pelo link público (/torneio/:slug/:id). Sem pagamento

@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 
 // Recebimentos de comanda divididos entre SERVIÇO e PRODUTO.
 //

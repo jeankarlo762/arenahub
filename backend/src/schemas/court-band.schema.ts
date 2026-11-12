@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
 import { SHIFT_PROMO_SLOT_COUNT } from '../services/shift.service'
 
 const time = z.string().regex(/^\d{2}:\d{2}$/, 'Horário inválido (HH:MM)')

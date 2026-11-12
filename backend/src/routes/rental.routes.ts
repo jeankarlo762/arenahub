@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import * as rentalController from '../controllers/rental.controller'
-import { authenticate, requireTenant } from '../middlewares/auth'
+import { authenticate, requireTenant } from '../shared/http/auth'
 
 export async function rentalRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)

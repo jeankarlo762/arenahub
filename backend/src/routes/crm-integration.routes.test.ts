@@ -7,11 +7,11 @@ const db = vi.hoisted(() => ({
   user: { findMany: vi.fn() },
   tenant: { findUnique: vi.fn() },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 vi.mock('../services/tenant-provisioning.service', async (orig) => ({ ...(await orig<typeof import('../services/tenant-provisioning.service')>()), provisionTenantCore: core.provisionTenantCore }))
 vi.mock('../services/tenant.service', () => tenants)
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { crmIntegrationRoutes } from './crm-integration.routes'
 
 const KEY = 'k'.repeat(40)

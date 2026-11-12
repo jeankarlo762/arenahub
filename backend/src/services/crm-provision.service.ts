@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import * as tenantService from './tenant.service'
 import { provisionSchema } from '../schemas/provision.schema'
 import { buildProvisionInput, provisionTenantCore, GeneratedUserPassword } from './tenant-provisioning.service'

@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify'
-import { requireCrmApiKey } from '../middlewares/crm-api-key'
+import { requireCrmApiKey } from '../shared/http/crm-api-key'
 import { crmProvisionBodySchema, provisionFromCrm, zodMessage } from '../services/crm-provision.service'
 
 /**

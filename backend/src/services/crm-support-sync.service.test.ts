@@ -4,9 +4,9 @@ const db = vi.hoisted(() => ({
   supportTicket: { findUnique: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
   supportTicketMessage: { upsert: vi.fn(), findMany: vi.fn() },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { syncTicket, pushTicket, syncOpenTickets } from './crm-support-sync.service'
 
 const KEY = 'k'.repeat(40)

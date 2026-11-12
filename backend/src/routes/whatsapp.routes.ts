@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { authenticate, requireAdmin } from '../middlewares/auth'
+import { authenticate, requireAdmin } from '../shared/http/auth'
 import * as baileys from '../services/baileys.service'
 import * as settings from '../services/settings.service'
 import * as whatsappCloud from '../services/whatsapp-cloud.service'

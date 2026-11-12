@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { encryptSecret, decryptSecret } from '../utils/crypto'
+import { prisma } from '../shared/config/database'
+import { encryptSecret, decryptSecret } from '../shared/security/crypto'
 import { createSystemAlert } from './system-alert.service'
 
 // Integração com a API oficial do WhatsApp (Meta Cloud API), como alternativa

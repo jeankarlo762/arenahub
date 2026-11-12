@@ -10,7 +10,7 @@ const db = vi.hoisted(() => ({
   landingPage: { findUnique: vi.fn() },
   landingSiteFile: { findUnique: vi.fn(), findMany: vi.fn() },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 
 import {
   parseSiteUpload, resolveRequestedPath, rewriteRootRelativeUrls, buildSiteResponse,

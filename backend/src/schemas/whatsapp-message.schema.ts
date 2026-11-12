@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { TRIGGER_KEYS, type WhatsAppTrigger } from '../services/whatsapp-messages.service'
-import { isValidBrPhone } from '../utils/phone'
+import { isValidBrPhone } from '../shared/lib/phone'
 
 export const whatsAppMessageSchema = z.object({
   name: z.string().trim().min(1, 'Dê um nome à mensagem').max(80),

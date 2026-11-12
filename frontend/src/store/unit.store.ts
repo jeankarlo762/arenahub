@@ -15,7 +15,7 @@ interface UnitState {
 export const useUnitStore = create<UnitState>((set) => ({
   unitId: read(),
   setUnitId: (id) => {
-    try { id ? localStorage.setItem(KEY, id) : localStorage.removeItem(KEY) } catch { /* sem localStorage */ }
+    try { if (id) localStorage.setItem(KEY, id); else localStorage.removeItem(KEY) } catch { /* sem localStorage */ }
     set({ unitId: id })
   },
 }))

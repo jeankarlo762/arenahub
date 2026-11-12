@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { CreateUnitInput, UpdateUnitInput } from '../schemas/unit.schema'
 
 export async function listUnits() {

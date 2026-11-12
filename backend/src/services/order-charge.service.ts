@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { createServiceOrder } from './bar.service'
 
 // ─── Cobrança de quadra na comanda ───────────────────────────────────────────

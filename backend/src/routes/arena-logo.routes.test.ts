@@ -6,10 +6,10 @@ const db = vi.hoisted(() => ({
   tenantLogo: { findUnique: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
   $transaction: vi.fn(),
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 
 const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'OPERATOR' }))
-vi.mock('../middlewares/auth', () => ({
+vi.mock('../shared/http/auth', () => ({
   authenticate: async (req: { user?: unknown }) => { req.user = { id: 'u1', email: 'a@a.com', role: auth.role, tenantId: 't1' } },
   requireAdmin: async (req: { user: { role: string } }, reply: { status: (n: number) => { send: (b: unknown) => void } }) => {
     if (req.user.role !== 'ADMIN') return reply.status(403).send({ message: 'Acesso restrito' })
@@ -17,7 +17,7 @@ vi.mock('../middlewares/auth', () => ({
 }))
 
 import { settingsRoutes } from './settings.routes'
-import { errorHandler } from '../middlewares/errorHandler'
+import { errorHandler } from '../shared/http/error-handler'
 import { detectImageMime, getLogoRaw, MAX_LOGO_BYTES } from '../services/arena-logo.service'
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)])

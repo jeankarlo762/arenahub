@@ -4,7 +4,7 @@ import * as bookingController from '../controllers/booking.controller'
 import * as rotatingService from '../services/rotating.service'
 import * as bookingOrderService from '../services/booking-order.service'
 import { getBooking } from '../services/booking.service'
-import { authenticate, requireTenant, requireAdmin } from '../middlewares/auth'
+import { authenticate, requireTenant, requireAdmin } from '../shared/http/auth'
 
 // Inscrição no rotativo pela agenda (operador): mesma regra do link público.
 const rotatingJoinSchema = z.object({

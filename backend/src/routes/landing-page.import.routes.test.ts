@@ -8,17 +8,17 @@ const db = vi.hoisted(() => ({
   tenant: { findUnique: vi.fn() },
   $transaction: vi.fn(),
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
-vi.mock('../config/tenant-context', async (importOriginal) => ({ ...(await importOriginal<object>()), getTenantId: () => 't1' }))
-vi.mock('../middlewares/auth', () => ({
+vi.mock('../shared/config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/tenant-context', async (importOriginal) => ({ ...(await importOriginal<object>()), getTenantId: () => 't1' }))
+vi.mock('../shared/http/auth', () => ({
   authenticate: async (req: { user?: unknown }) => { req.user = { id: 'u1', email: 'a@a.com', role: 'ADMIN', tenantId: 't1' } },
   requireAdmin: async () => {},
   requireTenant: async () => {},
 }))
-vi.mock('../middlewares/module', () => ({ requireModule: () => async () => {} }))
+vi.mock('../shared/http/module', () => ({ requireModule: () => async () => {} }))
 
 import { landingPageRoutes } from './landing-page.routes'
-import { errorHandler } from '../middlewares/errorHandler'
+import { errorHandler } from '../shared/http/error-handler'
 import { MAX_UPLOAD_BYTES } from '../services/landing-site-import.service'
 
 const BOUNDARY = '----arenahubtest'

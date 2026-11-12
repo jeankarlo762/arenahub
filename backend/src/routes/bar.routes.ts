@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import * as barController from '../controllers/bar.controller'
-import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
+import { authenticate, requireAdmin, requireTenant } from '../shared/http/auth'
 
 export async function barRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)

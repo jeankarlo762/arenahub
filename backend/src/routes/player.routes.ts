@@ -1,6 +1,6 @@
 import { FastifyInstance, RouteHandlerMethod } from 'fastify'
 import * as playerController from '../controllers/player.controller'
-import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
+import { authenticate, requireAdmin, requireTenant } from '../shared/http/auth'
 
 const admin = { preHandler: requireAdmin }
 

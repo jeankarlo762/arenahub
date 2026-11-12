@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client'
-import { prisma, Db } from '../config/database'
+import { prisma, Db } from '../shared/config/database'
 import {
   CreateCouponInput,
   UpdateCouponInput,

@@ -1,5 +1,5 @@
-import { prisma, Db } from '../config/database'
-import { timeToMinutes, minutesToTime, closingTimeToMinutes } from '../utils/date'
+import { prisma, Db } from '../shared/config/database'
+import { timeToMinutes, minutesToTime, closingTimeToMinutes } from '../shared/lib/date'
 import { ShiftDTO, findShiftForTime, nextShiftBoundaryAfter, SHIFT_PROMO_SLOT_COUNT } from './shift.service'
 
 // Faixas de horário da arena: o dono define períodos livres (13:00–15:00,

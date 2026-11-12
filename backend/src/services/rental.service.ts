@@ -1,11 +1,11 @@
-import { prisma, Db } from '../config/database'
+import { prisma, Db } from '../shared/config/database'
 import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
-import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
 import { getDayHours } from './business-hours.service'
 import { getShiftsForCourt, overlapsRotating } from './shift.service'
 import { slotsForWeekday, dayRevenue, normalizeRentalSlots } from '../utils/rental-schedule'
 import { syncRentalBookings, removeFutureRentalBookings } from './rental-booking.service'
-import { isPaginationRequested, resolvePagination } from '../utils/pagination'
+import { isPaginationRequested, resolvePagination } from '../shared/http/pagination'
 
 export async function listRentals(filters: {
   courtId?: string
@@ -326,7 +326,7 @@ async function assertRentalFitsCalendar(
     for (const s of slotsForWeekday(weekdays, slots, wd)) {
       if (timeToMinutes(s.startTime) < open || closingTimeToMinutes(s.endTime) > close) {
         throw badRequest(
-          `O horário ${s.startTime}–${s.endTime} fica fora do funcionamento da quadra \"${court.name}\" (${WEEKDAY_NAMES[wd]}: ${hours.openTime}–${hours.closeTime})`,
+          `O horário ${s.startTime}–${s.endTime} fica fora do funcionamento da quadra "${court.name}" (${WEEKDAY_NAMES[wd]}: ${hours.openTime}–${hours.closeTime})`,
         )
       }
     }
