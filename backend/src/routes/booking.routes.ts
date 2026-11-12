@@ -59,6 +59,13 @@ export async function bookingRoutes(app: FastifyInstance) {
     await bookingOrderService.clearBookingSplit(request.params.id)
     return reply.send(await getBooking(request.params.id))
   })
+  // Abrir a comanda do agendamento agora: o valor da quadra entra na comanda aberta
+  // do cliente (unifica com o consumo do bar) ou numa comanda nova.
+  app.post<{ Params: { id: string } }>('/:id/order', async (request, reply) => {
+    await getBooking(request.params.id)
+    await bookingOrderService.openBookingOrderNow(request.params.id)
+    return reply.send(await getBooking(request.params.id))
+  })
   app.get('/:id', bookingController.getById)
   app.put('/:id', bookingController.update)
   app.patch<{ Params: { id: string } }>('/:id/transfer', { preHandler: requireAdmin }, bookingController.transfer)

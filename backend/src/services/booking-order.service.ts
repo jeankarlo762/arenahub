@@ -16,6 +16,10 @@ import { todayInBrazil } from './rotating.service'
 // Não entra aqui: mensalista (cobrado pela mensalidade), rotativo (já tem o
 // próprio fluxo) e agendamento que já tem pagamento registrado (Payment) —
 // senão a quadra seria cobrada duas vezes.
+//
+// Comanda unificada: se o cliente do agendamento já tem uma comanda ABERTA (ex.:
+// consumindo no bar), o valor da quadra entra NELA em vez de abrir outra. Se o
+// agendamento for cancelado depois, o valor da quadra sai dessa comanda.
 
 function err(message: string, statusCode: number) {
   return Object.assign(new Error(message), { statusCode })
@@ -31,6 +35,68 @@ export function splitShares(totalCents: number, people: number): number[] {
 }
 
 const toCents = (v: number) => Math.round(v * 100)
+
+// Uma comanda pode cobrar mais de uma quadra (o cliente agendou dois horários):
+// os rótulos ficam juntos, separados por " + ".
+const LABEL_SEP = ' + '
+export function joinServiceLabel(current: string | null, label: string): string {
+  return current ? `${current}${LABEL_SEP}${label}` : label
+}
+export function removeServiceLabel(current: string | null, label: string): string | null {
+  const parts = (current ?? '').split(LABEL_SEP).filter(Boolean)
+  const i = parts.indexOf(label)
+  if (i >= 0) parts.splice(i, 1)
+  return parts.length ? parts.join(LABEL_SEP) : null
+}
+
+// O que fazer com a comanda quando o agendamento cancela/não comparece/é excluído:
+//  - 'cancel': só tinha a quadra e nada foi pago → cancela a comanda;
+//  - 'remove': tem consumo ou outra cobrança → tira só o valor da quadra (se o que já foi pago couber no que sobra);
+//  - 'keep':   já recebeu mais do que sobraria → fica para o dono resolver na comanda.
+export function courtChargeRemoval(
+  order: { serviceCents: number; totalCents: number; paidCents: number; itemCount: number },
+  priceCents: number,
+): 'cancel' | 'remove' | 'keep' {
+  if (order.serviceCents < priceCents) return 'keep' // a quadra não está (inteira) nesta comanda
+  // Só a quadra, nada recebido (com ou sem acréscimo/desconto): como antes, cancela a comanda.
+  if (order.itemCount === 0 && order.serviceCents === priceCents && order.paidCents === 0) return 'cancel'
+  return order.paidCents <= order.totalCents - priceCents ? 'remove' : 'keep'
+}
+
+// Comanda ABERTA mais recente do cliente, na arena/unidade do contexto atual.
+async function clientOpenOrder(clientId: string | null) {
+  if (!clientId) return null
+  return prisma.barOrder.findFirst({
+    where: { clientId, status: 'OPEN' },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, serviceLabel: true },
+  })
+}
+
+// Lança o valor da quadra na comanda aberta do cliente e grava o vínculo (claim).
+// Devolve false se a comanda fechou nesse meio tempo ou se o vínculo já existia.
+async function chargeOnClientOrder(
+  order: { id: string; serviceLabel: string | null },
+  amount: number,
+  label: string,
+  claim: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<{ count: number }>,
+): Promise<boolean> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const claimed = await claim(tx)
+      if (claimed.count === 0) return false
+      const upd = await tx.barOrder.updateMany({
+        where: { id: order.id, status: 'OPEN' },
+        data: { serviceAmount: { increment: amount }, total: { increment: amount }, serviceLabel: joinServiceLabel(order.serviceLabel, label) },
+      })
+      if (upd.count === 0) throw new Error('ORDER_NOT_OPEN') // desfaz o vínculo: abre comanda nova
+      return true
+    })
+  } catch (e) {
+    if (e instanceof Error && e.message === 'ORDER_NOT_OPEN') return false
+    throw e
+  }
+}
 
 export interface SplitPerson {
   name: string
@@ -145,6 +211,10 @@ export async function openOrdersForBooking(bookingId: string) {
   await tenantStore.run({ tenantId: booking.tenantId, unitId: booking.unitId, user: null }, async () => {
     if (booking.participants.length > 0) {
       for (const p of booking.participants.filter((x) => !x.orderId)) {
+        // Pessoa do rateio que já tem comanda aberta: a parte dela entra nessa comanda.
+        const existing = await clientOpenOrder(p.clientId)
+        if (existing && await chargeOnClientOrder(existing, Number(p.price), label, (tx) =>
+          tx.bookingParticipant.updateMany({ where: { id: p.id, orderId: null }, data: { orderId: existing.id } }))) continue
         const order = await createServiceOrder({
           customerName: p.name,
           clientId: p.clientId,
@@ -159,6 +229,10 @@ export async function openOrdersForBooking(bookingId: string) {
       return
     }
     if (booking.orderId || Number(booking.totalPrice) <= 0) return
+    // Cliente com comanda aberta (ex.: já consumindo no bar): a quadra entra nela.
+    const existing = await clientOpenOrder(booking.clientId)
+    if (existing && await chargeOnClientOrder(existing, Number(booking.totalPrice), label, (tx) =>
+      tx.booking.updateMany({ where: { id: booking.id, orderId: null }, data: { orderId: existing.id } }))) return
     const order = await createServiceOrder({
       customerName: booking.customerName,
       clientId: booking.clientId,
@@ -171,13 +245,55 @@ export async function openOrdersForBooking(bookingId: string) {
   })
 }
 
-// Agendamento cancelado / não compareceu / excluído: cancela as comandas que
-// ninguém mexeu (abertas, sem consumo nem recebimento). As com consumo ou
-// pagamento ficam para o dono resolver na comanda.
+// Abre a comanda agora (botão do detalhe do agendamento), sem esperar o dia do
+// horário: entra na comanda aberta do cliente, se houver, ou abre uma nova.
+export async function openBookingOrderNow(bookingId: string) {
+  const booking = await loadBooking(bookingId)
+  if (!booking) throw err('Agendamento não encontrado', 404)
+  if (booking.rotating) throw err('Rotativo já tem a comanda de cada pessoa', 409)
+  if (booking.source === 'RENTAL') throw err('Mensalista é cobrado pela mensalidade', 409)
+  if (booking.status !== 'CONFIRMED') throw err('Só é possível abrir a comanda de um agendamento confirmado', 409)
+  if (booking.payment) throw err('Este agendamento já tem pagamento registrado', 409)
+  if (Number(booking.totalPrice) <= 0) throw err('Agendamento sem valor para lançar na comanda', 409)
+  await openOrdersForBooking(bookingId)
+}
+
+// Agendamento cancelado / não compareceu / excluído. Comanda que só tinha a
+// quadra e não recebeu nada é cancelada. Comanda com consumo (ex.: a quadra
+// entrou na comanda do bar do cliente) perde só o valor da quadra. Se já recebeu
+// mais do que sobraria, fica para o dono resolver na comanda.
 export async function cancelUntouchedOrders(bookingId: string) {
   const booking = await loadBooking(bookingId)
   if (!booking || booking.rotating) return
-  const ids = [booking.orderId, ...booking.participants.map((p) => p.orderId)].filter((x): x is string => !!x)
+
+  // Comanda principal: tira a quadra (pode ser a comanda do bar do cliente).
+  if (booking.orderId && booking.participants.length === 0) {
+    const order = await prisma.barOrder.findFirst({
+      where: { id: booking.orderId, status: 'OPEN' },
+      select: { id: true, serviceAmount: true, serviceLabel: true, total: true, paidAmount: true, _count: { select: { items: true } } },
+    })
+    if (order) {
+      const price = toCents(Number(booking.totalPrice))
+      const action = courtChargeRemoval({ serviceCents: toCents(Number(order.serviceAmount)), totalCents: toCents(Number(order.total)), paidCents: toCents(Number(order.paidAmount)), itemCount: order._count.items }, price)
+      const label = `Quadra · ${booking.court.name} · ${booking.startTime}–${booking.endTime}`
+      if (action !== 'keep') {
+        await prisma.$transaction([
+          action === 'cancel'
+            ? prisma.barOrder.updateMany({ where: { id: order.id, status: 'OPEN' }, data: { status: 'CANCELLED' } })
+            : prisma.barOrder.updateMany({
+                where: { id: order.id, status: 'OPEN' },
+                data: { serviceAmount: { decrement: price / 100 }, total: { decrement: price / 100 }, serviceLabel: removeServiceLabel(order.serviceLabel, label) },
+              }),
+          // Solta o vínculo: se o agendamento for reativado, a quadra é lançada de novo.
+          prisma.booking.updateMany({ where: { id: bookingId, orderId: order.id }, data: { orderId: null } }),
+        ])
+      }
+    }
+    return
+  }
+
+  // Rateio: cada pessoa tem a própria comanda; cancela as que ninguém mexeu.
+  const ids = booking.participants.map((p) => p.orderId).filter((x): x is string => !!x)
   if (ids.length === 0) return
   const orders = await prisma.barOrder.findMany({
     where: { id: { in: ids }, status: 'OPEN' },

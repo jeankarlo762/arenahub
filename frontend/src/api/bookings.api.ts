@@ -113,3 +113,10 @@ export async function clearBookingSplit(bookingId: string): Promise<Booking> {
   const res = await api.delete<Booking>(`/bookings/${bookingId}/split`)
   return res.data
 }
+
+// Abre a comanda do agendamento agora: o valor da quadra entra na comanda aberta
+// do cliente (junto do consumo do bar) ou numa comanda nova.
+export async function openBookingOrder(bookingId: string): Promise<Booking> {
+  const res = await api.post<Booking>(`/bookings/${bookingId}/order`)
+  return res.data
+}
