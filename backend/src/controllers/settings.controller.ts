@@ -7,7 +7,7 @@ import { FEATURE_FLAG_KEYS } from '../services/feature-flags.service'
 import * as shiftService from '../services/shift.service'
 import { SHIFT_PROMO_SLOT_COUNT } from '../services/shift.service'
 import { timePeriodSchema, timePeriodIdParamSchema } from '../schemas/time-period.schema'
-import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
 import { z } from 'zod'
 import { resetTenantData } from '../services/tenant.service'
 

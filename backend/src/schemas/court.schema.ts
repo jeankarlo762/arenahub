@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { paginationParamsSchema } from '../utils/pagination'
-import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { paginationParamsSchema } from '../shared/http/pagination'
+import { timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
 
 export const createCourtSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),

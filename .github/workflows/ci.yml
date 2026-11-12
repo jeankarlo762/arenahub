@@ -27,6 +27,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci 2>&1 | tee ../frontend-ci.log; exit ${PIPESTATUS[0]}
         shell: bash
+      # Lint com trava: erros sempre falham; avisos (dívida do código antigo) não podem passar do
+      # limite em lint:ci (package.json). Quem reduzir avisos baixa o limite. Ver ARCHITECTURE.md.
+      - run: npm run lint:ci 2>&1 | tee ../frontend-ci.log; exit ${PIPESTATUS[0]}
+        shell: bash
       - run: npm run build 2>&1 | tee ../frontend-ci.log; exit ${PIPESTATUS[0]}
         shell: bash
       - run: npm test -- --passWithNoTests 2>&1 | tee ../frontend-ci.log; exit ${PIPESTATUS[0]}
@@ -54,4 +58,5 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npx tsc --noEmit
+      - run: npm run lint:ci
       - run: npm test

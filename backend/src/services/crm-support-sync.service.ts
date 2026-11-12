@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { env } from '../config/env'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
 
 /**
  * Suporte das arenas atendido no CRM MK. Os tickets continuam nascendo aqui

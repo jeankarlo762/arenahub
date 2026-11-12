@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 
 // Preço individual por horário de início — sobrescreve court.pricePerSlot
 // apenas para aquele horário específico. A UI de criar/editar isso foi

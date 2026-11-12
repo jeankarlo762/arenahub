@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { getTenantId } from '../config/tenant-context'
+import { prisma } from '../shared/config/database'
+import { getTenantId } from '../shared/config/tenant-context'
 import { UpdateLandingPageInput, AddLandingPageAssetInput } from '../schemas/landing-page.schema'
 import { getActiveShifts } from './shift.service'
 

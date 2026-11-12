@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { tenantStore } from '../config/tenant-context'
+import { prisma } from '../shared/config/database'
+import { tenantStore } from '../shared/config/tenant-context'
 import { findOrCreateClientByPhone } from './client.service'
 import { openOrdersForSession, rotatingLabel, todayInBrazil } from './rotating.service'
 import { chargeIntoOrder, releaseCharge } from './order-charge.service'

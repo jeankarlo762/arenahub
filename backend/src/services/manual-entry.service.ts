@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import type { ManualEntryInput, ManualEntryFilters } from '../schemas/manual-entry.schema'
 
 // Lançamentos manuais do Financeiro: receitas adicionais e despesas avulsas,

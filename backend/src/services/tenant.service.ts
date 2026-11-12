@@ -1,6 +1,6 @@
-import { prisma, Db } from '../config/database'
-import { hashPassword } from '../utils/password'
-import { tenantStore, getUser } from '../config/tenant-context'
+import { prisma, Db } from '../shared/config/database'
+import { hashPassword } from '../shared/security/password'
+import { tenantStore, getUser } from '../shared/config/tenant-context'
 
 export interface CreateOrReactivateTenantInput {
   name: string

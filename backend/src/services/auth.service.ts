@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
-import { prisma } from '../config/database'
-import { comparePassword, hashPassword } from '../utils/password'
-import { signAccessToken, signRefreshToken, verifyRefreshToken, verifyAccessToken, hashToken, refreshTokenExpiry, TokenPayload } from '../utils/token'
+import { prisma } from '../shared/config/database'
+import { comparePassword, hashPassword } from '../shared/security/password'
+import { signAccessToken, signRefreshToken, verifyRefreshToken, verifyAccessToken, hashToken, refreshTokenExpiry, TokenPayload } from '../shared/security/token'
 import { LoginInput } from '../schemas/auth.schema'
 import { sendSms } from './sms.service'
 

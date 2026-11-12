@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('../config/database', () => ({ prisma: {} }))
+vi.mock('../shared/config/database', () => ({ prisma: {} }))
 
 import { assertNotFuture, manualDateFilter, todayInBrazil } from './manual-entry.service'
 

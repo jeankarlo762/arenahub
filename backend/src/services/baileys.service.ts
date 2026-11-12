@@ -12,7 +12,7 @@ import makeWASocket, {
 import { Boom } from '@hapi/boom'
 import QRCode from 'qrcode'
 import pino from 'pino'
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { createSystemAlert } from './system-alert.service'
 
 type Status = 'disconnected' | 'connecting' | 'connected'

@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { prisma } from '../shared/config/database'
+import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
 import { getDayHours } from './business-hours.service'
 import { resolveBookingPricing, TimePeriodDTO } from './time-period.service'
 import { getShiftsForCourt, overlapsRotating, ShiftDTO } from './shift.service'
@@ -9,8 +9,8 @@ import { findOrCreateClientByPhone } from './client.service'
 import { hasBlockingRentalConflict } from './rental.service'
 import { assertPriceEditable, resyncShares, cancelUntouchedOrders, openOrdersForBooking } from './booking-order.service'
 import { todayInBrazil } from './rotating.service'
-import { getTenantId } from '../config/tenant-context'
-import { isPaginationRequested, resolvePagination } from '../utils/pagination'
+import { getTenantId } from '../shared/config/tenant-context'
+import { isPaginationRequested, resolvePagination } from '../shared/http/pagination'
 import {
   CreateBookingInput,
   UpdateBookingInput,

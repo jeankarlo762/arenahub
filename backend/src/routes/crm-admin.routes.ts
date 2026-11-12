@@ -1,14 +1,14 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
-import { prisma } from '../config/database'
-import { requireCrmApiKey, crmActor } from '../middlewares/crm-api-key'
-import { hashPassword } from '../utils/password'
+import { prisma } from '../shared/config/database'
+import { requireCrmApiKey, crmActor } from '../shared/http/crm-api-key'
+import { hashPassword } from '../shared/security/password'
 import * as emailService from '../services/email.service'
 import * as whatsappCloudService from '../services/whatsapp-cloud.service'
 import * as tenantService from '../services/tenant.service'
 import { queryAuditLogs, type AuditQueryFilters } from '../services/audit.service'
-import { env } from '../config/env'
-import { setUser } from '../config/tenant-context'
+import { env } from '../shared/config/env'
+import { setUser } from '../shared/config/tenant-context'
 
 /**
  * Administração das arenas pelo módulo "ArenaHub" do CRM MK (antigo painel

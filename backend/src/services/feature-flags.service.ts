@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { getTenantId } from '../config/tenant-context'
+import { prisma } from '../shared/config/database'
+import { getTenantId } from '../shared/config/tenant-context'
 
 // Chaves conhecidas de feature flags (Configurações Gerais). Uma chave nova
 // aqui nasce ligada (default true) pra não desabilitar nada de arenas já

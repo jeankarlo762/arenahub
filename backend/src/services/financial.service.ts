@@ -1,5 +1,5 @@
-import { prisma, Prisma } from '../config/database'
-import { isPaginationRequested, resolvePagination, PaginationParams } from '../utils/pagination'
+import { prisma, Prisma } from '../shared/config/database'
+import { isPaginationRequested, resolvePagination, PaginationParams } from '../shared/http/pagination'
 import { loadBarReceipts, loadLegacyClosedOrders } from './bar-receipts.service'
 import { loadManualIncome } from './manual-entry.service'
 

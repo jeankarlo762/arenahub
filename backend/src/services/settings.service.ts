@@ -1,5 +1,5 @@
-import { prisma, Db } from '../config/database'
-import { getTenantId } from '../config/tenant-context'
+import { prisma, Db } from '../shared/config/database'
+import { getTenantId } from '../shared/config/tenant-context'
 import { randomBytes } from 'crypto'
 
 export const DEFAULT_WHATSAPP_TEMPLATE =

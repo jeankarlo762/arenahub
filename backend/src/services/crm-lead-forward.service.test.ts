@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const db = vi.hoisted(() => ({ pipelineLead: { create: vi.fn(), findMany: vi.fn(), update: vi.fn() } }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { submitSiteLead, retryPendingSiteLeads, SITE_LEAD_PENDING, SITE_LEAD_SENT } from './crm-lead-forward.service'
 
 const KEY = 'k'.repeat(40)

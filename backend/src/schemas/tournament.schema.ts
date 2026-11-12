@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { paginationParamsSchema } from '../utils/pagination'
+import { paginationParamsSchema } from '../shared/http/pagination'
 
 const createTournamentBase = z.object({
   name: z.string().min(1, 'Nome obrigatório'),

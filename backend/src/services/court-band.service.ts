@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { prisma } from '../shared/config/database'
+import { timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
 import { getActiveShifts, parseEnabledShiftKeys } from './shift.service'
 import type { CourtBandInput } from '../schemas/court-band.schema'
 

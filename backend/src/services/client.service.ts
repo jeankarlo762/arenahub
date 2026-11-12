@@ -1,6 +1,6 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { CreateClientInput, UpdateClientInput } from '../schemas/client.schema'
-import { brPhoneKey, samePhone } from '../utils/phone'
+import { brPhoneKey, samePhone } from '../shared/lib/phone'
 
 // Normaliza telefone para dígitos apenas — mesmo padrão usado em
 // auth.controller.ts (User.phone) pra ter uma forma "canônica" independente

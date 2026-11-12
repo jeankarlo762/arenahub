@@ -15,13 +15,13 @@ const db = vi.hoisted(() => ({
   systemAlert: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   $transaction: vi.fn(),
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 vi.mock('../services/tenant.service', () => tenants)
 vi.mock('../services/email.service', () => ({}))
 vi.mock('../services/whatsapp-cloud.service', () => ({}))
 vi.mock('../services/audit.service', () => ({ queryAuditLogs: vi.fn() }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { crmAdminRoutes } from './crm-admin.routes'
 
 const KEY = 'k'.repeat(40)

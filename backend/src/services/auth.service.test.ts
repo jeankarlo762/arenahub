@@ -7,12 +7,12 @@ const db = vi.hoisted(() => ({
   masterKey: { findFirst: vi.fn() },
   auditLog: { create: vi.fn() },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 vi.mock('./sms.service', () => ({ sendSms: vi.fn() }))
 
 import { refresh, logout, verifyResetCode, login, loginWithMasterKey } from './auth.service'
-import { signRefreshToken, hashToken } from '../utils/token'
-import { hashPassword } from '../utils/password'
+import { signRefreshToken, hashToken } from '../shared/security/token'
+import { hashPassword } from '../shared/security/password'
 
 const payload = { sub: 'u1', email: 'a@a.com', role: 'ADMIN' }
 const activeUser = { id: 'u1', email: 'a@a.com', role: 'ADMIN', active: true, tenantId: 't1', tenant: { active: true } }

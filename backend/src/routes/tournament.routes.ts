@@ -1,6 +1,6 @@
 import { FastifyInstance, RouteHandlerMethod } from 'fastify'
 import * as tournamentController from '../controllers/tournament.controller'
-import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
+import { authenticate, requireAdmin, requireTenant } from '../shared/http/auth'
 import * as tournamentService from '../services/tournament.service'
 import { tournamentCouponSchema, tournamentCouponUpdateSchema } from '../schemas/tournament.schema'
 

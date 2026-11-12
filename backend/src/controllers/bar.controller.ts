@@ -39,7 +39,7 @@ function redactOrderCost<T extends OrderWithItems | null | undefined>(order: T):
     ...order,
     items: order.items?.map((item) => {
       if (!item.product) return item
-      const { costPrice, ...productRest } = item.product
+      const { costPrice: _costPrice, ...productRest } = item.product // custo só para admin
       return { ...item, product: productRest }
     }),
   } as T
@@ -55,7 +55,7 @@ export async function listProducts(request: FastifyRequest, reply: FastifyReply)
   const activeOnly = active === 'true' ? true : active === 'false' ? false : undefined
   const products = await barService.listProducts(activeOnly)
   if (isAdminRole(request)) return reply.send(products)
-  return reply.send(products.map(({ costPrice, ...rest }) => rest))
+  return reply.send(products.map(({ costPrice: _costPrice, ...rest }) => rest))
 }
 
 export async function createProduct(request: FastifyRequest, reply: FastifyReply) {

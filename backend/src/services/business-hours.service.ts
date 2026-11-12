@@ -1,6 +1,6 @@
-import { prisma, Prisma } from '../config/database'
-import { getTenantId } from '../config/tenant-context'
-import { timeToMinutes, closingTimeToMinutes, minutesToTime } from '../utils/date'
+import { prisma, Prisma } from '../shared/config/database'
+import { getTenantId } from '../shared/config/tenant-context'
+import { timeToMinutes, closingTimeToMinutes, minutesToTime } from '../shared/lib/date'
 import { getShiftsForCourt, CourtShiftScope } from './shift.service'
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6]

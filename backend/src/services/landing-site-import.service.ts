@@ -1,10 +1,10 @@
 import path from 'node:path'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { unzipSync } from 'fflate'
-import { prisma } from '../config/database'
-import { env } from '../config/env'
-import { jwtConfig } from '../config/jwt'
-import { getTenantId } from '../config/tenant-context'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
+import { jwtConfig } from '../shared/config/jwt'
+import { getTenantId } from '../shared/config/tenant-context'
 import { getOrCreateLandingPage, getLandingPageForAdmin, PUBLIC_SITE_PREVIEW_PATH } from './landing-page.service'
 
 // Importação de um site estático pronto (feito em outra ferramenta) para ser a
@@ -98,6 +98,7 @@ function isSilentlySkipped(p: string): boolean {
 /** Motivo pelo qual um arquivo não é importado (aparece no resumo para o admin); `null` = pode importar. */
 function ignoreReason(p: string): string | null {
   if (p.length > MAX_PATH_LENGTH) return 'caminho longo demais'
+  // eslint-disable-next-line no-control-regex -- recusa de propósito nomes com caracteres de controle
   if (/[?#\u0000-\u001f]/.test(p)) return 'nome de arquivo inválido'
   if (!mimeFor(p)) return extOf(p) ? `tipo não suportado (.${extOf(p)})` : 'arquivo sem extensão'
   return null

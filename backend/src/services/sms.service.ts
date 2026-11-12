@@ -1,4 +1,4 @@
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 
 export async function sendSms(to: string, message: string): Promise<void> {
   if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM_NUMBER) {

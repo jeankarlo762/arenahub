@@ -1,6 +1,6 @@
-import { prisma, Db } from '../config/database'
+import { prisma, Db } from '../shared/config/database'
 import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../schemas/court.schema'
-import { generateSlots, timeToMinutes, closingTimeToMinutes, minutesToTime } from '../utils/date'
+import { generateSlots, timeToMinutes, closingTimeToMinutes, minutesToTime } from '../shared/lib/date'
 import { slotsForWeekday } from '../utils/rental-schedule'
 import { getDayHours } from './business-hours.service'
 import { resolveSlotPricing, resolveBookingPricing, TimePeriodDTO } from './time-period.service'
@@ -12,7 +12,7 @@ import {
   pickPromotionForSlot,
   applyPromotionToSlotPrice,
 } from './marketing.service'
-import { isPaginationRequested, resolvePagination } from '../utils/pagination'
+import { isPaginationRequested, resolvePagination } from '../shared/http/pagination'
 
 export async function listCourts(filters: { active?: string; type?: string; page?: number; pageSize?: number }) {
   // Quadra "excluída" nunca aparece em nenhuma listagem — diferente de

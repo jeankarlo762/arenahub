@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { paginationParamsSchema } from '../utils/pagination'
+import { paginationParamsSchema } from '../shared/http/pagination'
 
 export const rentalSlotSchema = z.object({
   startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),

@@ -4,15 +4,15 @@ import Fastify from 'fastify'
 const db = vi.hoisted(() => ({
   fixedExpense: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
-vi.mock('../middlewares/auth', () => ({
+vi.mock('../shared/config/database', () => ({ prisma: db }))
+vi.mock('../shared/http/auth', () => ({
   authenticate: async (req: { user?: unknown }) => { req.user = { id: 'u1', email: 'a@a.com', role: 'ADMIN', tenantId: 't1' } },
   requireAdmin: async () => {},
   requireTenant: async () => {},
 }))
 
 import { financialRoutes } from './financial.routes'
-import { errorHandler } from '../middlewares/errorHandler'
+import { errorHandler } from '../shared/http/error-handler'
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: 'e1', tenantId: 't1', unitId: null, name: 'Aluguel', category: 'RENT', amount: '3500.5', dueDay: 5,

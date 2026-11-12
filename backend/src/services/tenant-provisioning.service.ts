@@ -1,13 +1,13 @@
 import { randomBytes } from 'crypto'
-import { prisma } from '../config/database'
-import { tenantStore, getUser } from '../config/tenant-context'
+import { prisma } from '../shared/config/database'
+import { tenantStore, getUser } from '../shared/config/tenant-context'
 import * as courtService from './court.service'
 import * as businessHoursService from './business-hours.service'
 import * as settingsService from './settings.service'
 import * as barService from './bar.service'
 import * as timePeriodService from './time-period.service'
 import * as marketingService from './marketing.service'
-import { hashPassword } from '../utils/password'
+import { hashPassword } from '../shared/security/password'
 import { ProvisionInput } from '../schemas/provision.schema'
 
 /**

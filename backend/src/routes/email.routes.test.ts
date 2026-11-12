@@ -4,7 +4,7 @@ import Fastify from 'fastify'
 const email = vi.hoisted(() => ({ handleGoogleCallback: vi.fn() }))
 vi.mock('../services/email.service', () => email)
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { emailRoutes } from './email.routes'
 
 const call = async (qs: string) => {
