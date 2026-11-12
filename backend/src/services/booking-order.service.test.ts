@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { splitShares, joinServiceLabel, removeServiceLabel, courtChargeRemoval } from './booking-order.service'
+import { splitShares } from './booking-order.service'
+import { joinServiceLabel, removeServiceLabel, courtChargeRemoval } from './order-charge.service'
 
 describe('rótulo da cobrança de quadra na comanda', () => {
   it('junta horários na mesma comanda e remove só o do agendamento cancelado', () => {

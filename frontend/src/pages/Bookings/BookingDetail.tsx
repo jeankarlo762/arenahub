@@ -128,9 +128,12 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
       setFresh(null)
     }
   }, [booking.id])
+  // Rotativo segue a mesma cobrança: cada pessoa tem a vaga lançada numa comanda
+  // (a dela no bar, se já tiver uma aberta). Sem pagamento avulso.
+  const rotatingBills = booking.rotating && !booking.payment
   useEffect(() => {
-    if (open && billsByOrder) loadFresh()
-  }, [open, billsByOrder, loadFresh])
+    if (open && (billsByOrder || rotatingBills)) loadFresh()
+  }, [open, billsByOrder, rotatingBills, loadFresh])
 
   const billedByOrder = billsByOrder && !!fresh && (!!fresh.orderId || (fresh.participants?.length ?? 0) > 0)
 
@@ -154,6 +157,22 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
     }
   }
   const participantsOrdersOpen = (fresh?.participants?.length ?? 0) > 0 && fresh!.participants!.every((p) => !!p.orderId)
+  // Rotativo: inscritos que ainda estão sem comanda (o botão some quando todos têm).
+  const rotatingPending = (fresh?.participants ?? []).filter((p) => !p.orderId).length
+  const [rotatingRefresh, setRotatingRefresh] = useState(0)
+  async function openRotatingOrders() {
+    setOpeningOrder(true)
+    try {
+      setFresh(await bookingsApi.openBookingOrder(booking.id))
+      setRotatingRefresh((k) => k + 1)
+      onRefresh?.()
+      toast.success('Comandas abertas: a vaga de cada pessoa foi lançada')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao abrir as comandas')
+    } finally {
+      setOpeningOrder(false)
+    }
+  }
 
   function handleComandaCreated(order: BarOrder) {
     setComandaFormOpen(false)
@@ -186,7 +205,12 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
           <Receipt size={18} />
         </IconAction>
       )}
-      {isConfirmed && canRegisterPayment && !billsByOrder && (
+      {isConfirmed && rotatingBills && rotatingPending > 0 && (
+        <IconAction label={`Abrir comandas dos participantes (${rotatingPending} sem comanda)`} tone="green" disabled={openingOrder} onClick={openRotatingOrders}>
+          <Receipt size={18} />
+        </IconAction>
+      )}
+      {isConfirmed && canRegisterPayment && !billsByOrder && !booking.rotating && (
         <IconAction label="Registrar pagamento" tone="green" onClick={() => setPaymentFormOpen(true)}>
           <Wallet size={18} />
         </IconAction>
@@ -287,7 +311,14 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
             </div>
           </div>
 
-          {booking.rotating && <RotatingParticipants booking={booking} onChange={onRefresh ?? (() => {})} />}
+          {booking.rotating && (
+            <RotatingParticipants
+              booking={booking}
+              onChange={() => { loadFresh(); onRefresh?.() }}
+              onOpenOrder={setViewOrderId}
+              refreshKey={rotatingRefresh}
+            />
+          )}
 
           {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
             <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>

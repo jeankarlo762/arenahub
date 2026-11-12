@@ -146,6 +146,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
 
   const isOpen = order?.status === 'OPEN'
   const canEdit = isOpen
+  const serviceAmount = Number(order?.serviceAmount ?? 0)
   const isClosed = order?.status === 'CLOSED'
 
   return (
@@ -279,7 +280,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
 
             {/* Items list */}
             <div className="flex flex-col gap-0 divide-y divide-divider">
-              {order.items.length === 0 ? (
+              {order.items.length === 0 && serviceAmount === 0 ? (
                 <p className="text-sm text-fg-muted text-center py-6">Nenhum item adicionado ainda</p>
               ) : (
                 <>
@@ -293,6 +294,21 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                     <span className="text-right whitespace-nowrap">Total</span>
                     <span />
                   </div>
+                  {/* Cobrança da quadra / vaga do rotativo (não é produto do bar), já incluída no total. */}
+                  {serviceAmount > 0 && (
+                    <div className="col-span-full grid grid-cols-subgrid items-center py-3">
+                      <div className="min-w-0">
+                        {(order.serviceLabel ?? 'Serviço').split(' + ').map((l, i) => (
+                          <p key={i} className="text-sm font-medium text-fg break-words">{l}</p>
+                        ))}
+                        <p className="text-xs text-fg-muted">Agendamento</p>
+                      </div>
+                      <p className="text-sm text-center text-fg">—</p>
+                      <p className="text-sm text-right text-fg hidden sm:block">—</p>
+                      <p className="text-sm font-semibold text-right text-fg whitespace-nowrap">{formatCurrency(serviceAmount)}</p>
+                      <span />
+                    </div>
+                  )}
                   {order.items.map((item) => (
                     <div
                       key={item.id}

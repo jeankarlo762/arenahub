@@ -4,7 +4,7 @@ import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
 import { getShiftsForCourt, ShiftDTO } from './shift.service'
 import { getDayHours } from './business-hours.service'
 import { findOrCreateClientByPhone } from './client.service'
-import { createServiceOrder } from './bar.service'
+import { chargeIntoOrder, releaseCharge } from './order-charge.service'
 
 // ─── Rotativo ────────────────────────────────────────────────────────────────
 // Faixa rotativa (CourtBand.rotating): a faixa inteira é UMA sessão, com valor
@@ -145,44 +145,49 @@ export async function joinRotatingSession(input: JoinRotatingInput) {
   }
 }
 
-// Remove um participante (agenda). A comanda dele, se já aberta e sem nada
-// recebido, é cancelada junto.
+// Rótulo da cobrança da vaga na comanda (o mesmo na abertura e na retirada).
+export function rotatingLabel(session: { court: { name: string }; startTime: string; endTime: string }): string {
+  return `Rotativo · ${session.court.name} · ${session.startTime}–${session.endTime}`
+}
+
+// Remove um participante (agenda). A cobrança da vaga sai da comanda dele: a
+// comanda que só tinha a vaga e nada recebido é cancelada; com consumo do bar,
+// sai só o valor da vaga (mesma regra do agendamento comum, order-charge.service).
 export async function removeParticipant(bookingId: string, participantId: string) {
-  const participant = await prisma.bookingParticipant.findFirst({ where: { id: participantId, bookingId } })
+  const participant = await prisma.bookingParticipant.findFirst({
+    where: { id: participantId, bookingId },
+    include: { booking: { select: { startTime: true, endTime: true, court: { select: { name: true } } } } },
+  })
   if (!participant) throw err('Participante não encontrado', 404)
+  if (participant.orderId) await releaseCharge(participant.orderId, Number(participant.price), rotatingLabel(participant.booking))
   await prisma.$transaction(async (tx) => {
     await tx.bookingParticipant.delete({ where: { id: participantId } })
     const total = await tx.bookingParticipant.aggregate({ where: { bookingId }, _sum: { price: true } })
     await tx.booking.update({ where: { id: bookingId }, data: { totalPrice: total._sum.price ?? 0 } })
-    if (participant.orderId) {
-      const order = await tx.barOrder.findFirst({ where: { id: participant.orderId } })
-      if (order && order.status === 'OPEN' && Number(order.paidAmount) === 0) {
-        await tx.barOrder.update({ where: { id: order.id }, data: { status: 'CANCELLED' } })
-      }
-    }
   })
 }
 
-// Abre a comanda de cada participante da sessão que ainda não tem uma.
-// Roda dentro do contexto da arena/unidade da sessão (tenantStore), então a
-// numeração automática e o filtro por arena funcionam como numa requisição.
+// Abre a comanda de cada participante da sessão que ainda não tem uma. Quem já
+// tem comanda aberta (ex.: consumindo no bar) recebe a vaga nela. Roda dentro do
+// contexto da arena/unidade da sessão (tenantStore), então a numeração automática
+// e o filtro por arena funcionam como numa requisição.
 export async function openOrdersForSession(bookingId: string) {
   const session = await prisma.booking.findUnique({
     where: { id: bookingId },
     include: { court: { select: { name: true } }, participants: { where: { orderId: null }, orderBy: { createdAt: 'asc' } } },
   })
   if (!session || !session.rotating || session.status !== 'CONFIRMED' || session.participants.length === 0) return
-  const label = `Rotativo · ${session.court.name} · ${session.startTime}–${session.endTime}`
+  const label = rotatingLabel(session)
   await tenantStore.run({ tenantId: session.tenantId, unitId: session.unitId, user: null }, async () => {
     for (const p of session.participants) {
-      const order = await createServiceOrder({
-        customerName: p.name,
+      await chargeIntoOrder({
         clientId: p.clientId,
-        serviceAmount: Number(p.price),
-        serviceLabel: label,
+        customerName: p.name,
+        amount: Number(p.price),
+        label,
         notes: p.bookedByName ? `Inscrito por ${p.bookedByName}` : null,
+        claim: (tx, orderId) => tx.bookingParticipant.updateMany({ where: { id: p.id, orderId: null }, data: { orderId } }),
       })
-      await prisma.bookingParticipant.update({ where: { id: p.id }, data: { orderId: order.id } })
     }
   })
 }
