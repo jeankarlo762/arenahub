@@ -127,6 +127,13 @@ const envSchema = z.object({
     (v) => (typeof v === 'string' && v.trim() !== '' ? v : undefined),
     z.string().min(32).optional(),
   ),
+  // WhatsApp oficial (Meta Cloud API): número ÚNICO da plataforma que notifica dono e cliente de todas as arenas.
+  // Alternativa ao cadastro pelo painel (PUT /api/integrations/crm/admin/integrations/whatsapp-cloud); o painel tem prioridade.
+  WHATSAPP_CLOUD_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_CLOUD_ACCESS_TOKEN: z.string().optional(),
+  // Template aprovado (1 variável no corpo) para quando a janela de 24h do cliente está fechada.
+  WHATSAPP_CLOUD_FALLBACK_TEMPLATE: z.string().optional(),
+  WHATSAPP_CLOUD_FALLBACK_LANG: z.string().default('pt_BR'),
   // Painel do CRM (frontend): destino do navegador ao fim do OAuth do Gmail global.
   CRM_FRONTEND_URL: z.preprocess((v) => (typeof v === 'string' && v.trim() !== '' ? v : undefined), z.string().url().optional()),
 })

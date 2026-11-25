@@ -412,16 +412,18 @@ export async function crmAdminRoutes(app: FastifyInstance) {
     return reply.send({ ok: true })
   })
 
-  // ---------- WhatsApp Cloud API (App global usado no cadastro das arenas) ----------
+  // ---------- WhatsApp oficial (número único da plataforma que notifica todas as arenas) ----------
   app.get('/integrations/whatsapp-cloud', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await whatsappCloudService.getGlobalConfig())
   })
 
   app.put('/integrations/whatsapp-cloud', async (req: FastifyRequest, reply: FastifyReply) => {
     const input = z.object({
-      appId: z.string().max(60).optional(),
-      appSecret: z.string().max(200).optional(),
-      embeddedSignupConfigId: z.string().max(60).optional(),
+      wabaId: z.string().max(60).optional(),
+      phoneNumberId: z.string().max(60).optional(),
+      accessToken: z.string().max(600).optional(),
+      fallbackTemplateName: z.string().max(100).optional(),
+      fallbackTemplateLang: z.string().max(10).optional(),
       webhookVerifyToken: z.string().max(200).optional(),
       active: z.boolean().optional(),
     }).parse(req.body)

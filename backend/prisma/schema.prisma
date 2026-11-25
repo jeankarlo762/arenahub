@@ -992,21 +992,33 @@ model AsaasConfig {
   updatedAt DateTime @updatedAt
 }
 
-// Config GLOBAL da API oficial do WhatsApp (Meta Cloud API), usada só pelo
-// método Coexistência: o Embedded Signup roda sob o App da MK (modelo "Tech
-// Provider" — um App só, usado por todas as arenas pra elas conectarem os
-// próprios números). O método Developer não usa nada daqui — cada arena usa
-// o App/token dela mesma, colado direto em TenantWhatsAppCloud.
+// Config GLOBAL da API oficial do WhatsApp (Meta Cloud API): o número ÚNICO da
+// plataforma (MK) que envia as notificações de TODAS as arenas — confirmação e
+// lembrete ao cliente, aviso ao dono. A arena não conecta nada. Ver
+// whatsapp-cloud.service.ts. phoneNumberId/accessTokenEnc também podem vir das
+// env vars WHATSAPP_CLOUD_PHONE_NUMBER_ID / WHATSAPP_CLOUD_ACCESS_TOKEN.
+// appId/appSecretEnc/embeddedSignupConfigId são resquício do fluxo antigo por
+// arena (Coexistência) e não são mais usados.
 model WhatsAppCloudConfig {
   id                     String   @id @default("default")
+  wabaId                 String?
+  phoneNumberId          String?
+  accessTokenEnc         String? // token de usuário do sistema, criptografado
+  displayPhone           String?
+  // Template aprovado usado quando a janela de 24h do cliente está fechada
+  // (a Meta só aceita texto livre dentro dela). Uma variável {{1}} no corpo.
+  fallbackTemplateName   String?
+  fallbackTemplateLang   String?
   appId                  String?
-  appSecretEnc           String? // criptografado
-  embeddedSignupConfigId String? // Embedded Signup Configuration ID (Meta App Dashboard)
+  appSecretEnc           String?
+  embeddedSignupConfigId String?
   webhookVerifyToken     String? // usado no handshake GET do webhook (hub.challenge)
   active                 Boolean  @default(true)
   updatedAt              DateTime @updatedAt
 }
 
+// DESCONTINUADO: o envio não usa mais credenciais por arena (ver
+// WhatsAppCloudConfig). Tabela mantida só para não perder dados.
 // Credenciais da API oficial do WhatsApp por arena. method: DEVELOPER (token
 // colado manualmente, App/WABA da própria arena) | COEXISTENCE (Embedded
 // Signup, usando o App global da MK acima — mantém o WhatsApp Business App
