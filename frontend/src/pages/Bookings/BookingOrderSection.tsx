@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Receipt, Users, Plus, X } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
@@ -39,11 +39,17 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow,
   const split = participants.length > 0
   const total = Number(booking.totalPrice)
   const ordersOpened = !!booking.orderId || participants.some((p) => p.orderId)
-  const canEdit = booking.status === 'CONFIRMED' && !ordersOpened
+  // A comanda já nasce aberta: dá para dividir com ela aberta. O servidor só
+  // recusa se alguma comanda do agendamento já tiver pagamento ou estiver fechada.
+  const canEdit = booking.status === 'CONFIRMED' && !booking.payment
 
   const [editing, setEditing] = useState(false)
   const [rows, setRows] = useState<Row[]>([])
   const [saving, setSaving] = useState(false)
+  // Trava síncrona contra clique duplo: o `disabled` do botão só vale depois do
+  // próximo render, e dois cliques rápidos mandavam a divisão duas vezes (o 2º
+  // falhava e o erro aparecia em dobro).
+  const busy = useRef(false)
 
   function startEdit() {
     const initial: Row[] = split
@@ -65,7 +71,9 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow,
   }
 
   async function save() {
+    if (busy.current) return
     if (rows.some((r) => !r.name.trim())) { toast.error('Informe o nome de cada pessoa'); return }
+    busy.current = true
     setSaving(true)
     try {
       const updated = await bookingsApi.setBookingSplit(
@@ -76,19 +84,23 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow,
       setEditing(false)
       toast.success('Valor dividido')
     } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao dividir o valor')
+      toast.error(errMsg(err) ?? 'Erro ao dividir o valor', { id: 'booking-split' })
     } finally {
+      busy.current = false
       setSaving(false)
     }
   }
 
   async function undo() {
+    if (busy.current) return
+    busy.current = true
     setSaving(true)
     try {
       onChange(await bookingsApi.clearBookingSplit(booking.id))
     } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao desfazer a divisão')
+      toast.error(errMsg(err) ?? 'Erro ao desfazer a divisão', { id: 'booking-split' })
     } finally {
+      busy.current = false
       setSaving(false)
     }
   }

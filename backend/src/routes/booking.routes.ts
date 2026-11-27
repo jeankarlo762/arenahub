@@ -47,7 +47,7 @@ export async function bookingRoutes(app: FastifyInstance) {
     await rotatingService.removeParticipant(request.params.id, request.params.participantId)
     return reply.send(await getBooking(request.params.id))
   })
-  // Dividir o valor da quadra (e desfazer a divisão) — só antes das comandas abrirem.
+  // Dividir o valor da quadra (e desfazer a divisão) — enquanto nenhuma comanda dele foi paga ou fechada.
   app.put<{ Params: { id: string } }>('/:id/split', async (request, reply) => {
     const { people } = splitSchema.parse(request.body)
     await getBooking(request.params.id)
