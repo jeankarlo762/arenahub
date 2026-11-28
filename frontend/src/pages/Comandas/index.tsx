@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { Plus, Search, History, Trash2, Minus, CheckCircle, Receipt, ExternalLink, Package, X, BarChart3 } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
@@ -12,6 +12,7 @@ import { formatCurrency } from '../../utils/format'
 import { formatDate } from '../../utils/date'
 import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
+import { filterProducts, includesText } from '../../utils/search'
 import toast from 'react-hot-toast'
 import { METHOD_LABELS } from '../../constants/shared'
 
@@ -37,6 +38,9 @@ export default function ComandasPage() {
   // Caixa
   const [ticket, setTicket] = useState<BarOrder | null>(null)
   const [category, setCategory] = useState('Todos')
+  // Busca de produto do painel Produtos (separada da busca de comandas do topo).
+  const [productQuery, setProductQuery] = useState('')
+  const productSearchRef = useRef<HTMLInputElement>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [payMethod, setPayMethod] = useState('CASH')
   const [paying, setPaying] = useState(false)
@@ -139,17 +143,31 @@ export default function ComandasPage() {
     setAdjustOpen(false)
   }, [ticket?.id])
 
-  async function addProduct(product: BarProduct, qty = 1) {
-    if (!ticket || !ticketOpen) { toast.error('Selecione uma comanda aberta'); return }
+  async function addProduct(product: BarProduct, qty = 1): Promise<boolean> {
+    if (!ticket || !ticketOpen) { toast.error('Selecione uma comanda aberta'); return false }
     setBusyKey(`p:${product.id}`)
     try {
       const updated = await barApi.addItem(ticket.id, { productId: product.id, quantity: qty })
       setTicket(updated)
       refreshList()
+      return true
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao adicionar item')
+      return false
     } finally {
       setBusyKey(null)
+    }
+  }
+
+  // Enter na busca de produto com 1 só resultado: lança na comanda, limpa e volta o foco.
+  async function addFromSearch() {
+    if (!productQuery.trim() || busyKey) return
+    if (visibleProducts.length !== 1) return
+    const [only] = visibleProducts
+    if (only.stockQuantity === 0) { toast.error(`${only.name} está esgotado`); return }
+    if (await addProduct(only)) {
+      setProductQuery('')
+      productSearchRef.current?.focus()
     }
   }
 
@@ -252,9 +270,10 @@ export default function ComandasPage() {
   const searchNum = search.trim().toLowerCase()
   function matchesSearch(o: BarOrder): boolean {
     if (!searchNum) return true
-    return o.customerName.toLowerCase().includes(searchNum) || String(o.number).includes(searchNum)
+    return includesText(o.customerName, searchNum) || String(o.number).includes(searchNum)
   }
-  const filteredOpen = openOrders.filter(matchesSearch)
+  // A comanda selecionada continua na lista mesmo se não bater com a busca.
+  const filteredOpen = openOrders.filter((o) => o.id === selectedOrderId || matchesSearch(o))
   const filteredClosed = closedOrders.filter(matchesSearch)
 
   const categories = useMemo(() => {
@@ -262,7 +281,7 @@ export default function ComandasPage() {
     for (const p of products) set.add(p.category || 'Sem categoria')
     return ['Todos', ...Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'))]
   }, [products])
-  const visibleProducts = products.filter((p) => category === 'Todos' || (p.category || 'Sem categoria') === category)
+  const visibleProducts = filterProducts(products, category, productQuery)
 
   const qtyByProduct = new Map<string, number>()
   for (const it of ticket?.items ?? []) qtyByProduct.set(it.productId, (qtyByProduct.get(it.productId) ?? 0) + it.quantity)
@@ -276,7 +295,7 @@ export default function ComandasPage() {
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
             <input
               type="text"
-              placeholder="Buscar por nome ou número..."
+              placeholder="Buscar comanda por nome ou número..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none"
@@ -351,6 +370,35 @@ export default function ComandasPage() {
                     <h2 className="text-base font-bold italic text-fg shrink-0">Produtos</h2>
                     {!ticket && <span className="text-xs text-fg-muted text-right min-w-0">Selecione uma comanda para lançar itens</span>}
                   </div>
+                  <div className="relative">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
+                    <input
+                      ref={productSearchRef}
+                      type="search"
+                      inputMode="search"
+                      enterKeyHint="done"
+                      autoComplete="off"
+                      aria-label="Buscar produto"
+                      placeholder="Buscar produto..."
+                      value={productQuery}
+                      onChange={(e) => setProductQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') { e.preventDefault(); addFromSearch() }
+                        if (e.key === 'Escape') setProductQuery('')
+                      }}
+                      className="w-full pl-8 pr-8 h-[38px] text-sm not-italic rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none [&::-webkit-search-cancel-button]:hidden"
+                    />
+                    {productQuery && (
+                      <button
+                        type="button"
+                        aria-label="Limpar busca de produto"
+                        onClick={() => { setProductQuery(''); productSearchRef.current?.focus() }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-fg-muted hover:text-fg"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
                   <div className="flex gap-1.5 flex-wrap">
                     {categories.map((c) => (
                       <button
@@ -372,7 +420,9 @@ export default function ComandasPage() {
                   {visibleProducts.length === 0 ? (
                     <div className="text-center py-12 text-fg-muted">
                       <Package size={40} className="mx-auto mb-2 opacity-40" />
-                      <p className="text-sm">Nenhum produto</p>
+                      <p className="text-sm">
+                        {productQuery.trim() ? `Nenhum produto encontrado para "${productQuery.trim()}"` : 'Nenhum produto'}
+                      </p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5">
