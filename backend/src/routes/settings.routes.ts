@@ -7,6 +7,8 @@ import * as arenaLogoService from '../services/arena-logo.service'
 import { setArenaLogoSchema } from '../schemas/arena-logo.schema'
 import * as courtBandService from '../services/court-band.service'
 import { setCourtBandsSchema, setSharedBandsSchema, courtIdParamSchema } from '../schemas/court-band.schema'
+import * as settingsService from '../services/settings.service'
+import { z } from 'zod'
 import * as waMessages from '../services/whatsapp-messages.service'
 import { whatsAppMessageSchema, ownerNumberSchema, messageIdParamSchema } from '../schemas/whatsapp-message.schema'
 
@@ -38,6 +40,12 @@ export async function settingsRoutes(app: FastifyInstance) {
 
   app.get('/booking-slug', settingsController.getBookingSlug)
   app.put('/booking-slug', admin, settingsController.setBookingSlug as RouteHandlerMethod)
+  // Pix copia e cola da arena (Configurações > Financeiro). Só ADMIN altera.
+  app.get('/pix', async (_req, reply) => reply.send(await settingsService.getPixConfig()))
+  app.put('/pix', admin, async (req: FastifyRequest, reply) => {
+    const { pixCopyPaste } = z.object({ pixCopyPaste: z.string().max(1000) }).parse(req.body)
+    return reply.send(await settingsService.setPixConfig(pixCopyPaste))
+  })
   app.get('/payment-fees', settingsController.getPaymentFees)
   app.put('/payment-fees/:method', admin, settingsController.upsertPaymentFee as RouteHandlerMethod)
 

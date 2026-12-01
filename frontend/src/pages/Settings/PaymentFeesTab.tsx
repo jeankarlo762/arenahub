@@ -5,6 +5,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import * as settingsApi from '../../api/settings.api'
 import type { PaymentFee } from '../../api/settings.api'
+import { PixSection } from './PixSection'
 
 const METHOD_LABELS: Record<string, string> = {
   CASH: 'Dinheiro',
@@ -66,7 +67,9 @@ export function PaymentFeesTab() {
   if (loading) return <div className="flex justify-center py-12"><Spinner size="lg" className="text-link" /></div>
 
   return (
-    <div className="flex flex-col gap-4 max-w-lg">
+    <div className="flex flex-col gap-4 max-w-2xl">
+      <PixSection />
+
       {hasDirty && (
         <div className="flex items-center justify-between flex-wrap gap-3 px-3 py-2 bg-tone-amber-bg border border-tone-amber-fg/30 rounded-xl text-sm text-tone-amber-fg">
           <div className="flex items-center gap-2">
@@ -79,7 +82,7 @@ export function PaymentFeesTab() {
         </div>
       )}
 
-      <p className="text-sm text-fg-muted">Configure a taxa (%) cobrada em cada forma de pagamento. Esse percentual é aplicado nas análises financeiras.</p>
+      <p className="text-sm text-fg-muted max-w-lg">Configure a taxa (%) cobrada em cada forma de pagamento. Esse percentual é aplicado nas análises financeiras.</p>
 
       {fees.map((fee) => {
         const isDirty = dirty[fee.method]

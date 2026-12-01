@@ -1,6 +1,7 @@
 import { prisma, Db } from '../shared/config/database'
 import { getTenantId } from '../shared/config/tenant-context'
 import { randomBytes } from 'crypto'
+import { validatePixCopyPaste } from '../utils/pix'
 
 export const DEFAULT_WHATSAPP_TEMPLATE =
   `✅ *Agendamento confirmado!*\n\n` +
@@ -138,4 +139,34 @@ export async function upsertPaymentFee(method: string, feePercent: number, clien
     create: { tenantId, method, feePercent },
     update: { feePercent },
   })
+}
+
+// ── Pix copia e cola da arena ─────────────────────────────────────────
+
+export async function getPixConfig() {
+  const tenantId = getTenantId()
+  const b = tenantId
+    ? await prisma.tenantBranding.findUnique({ where: { tenantId }, select: { pixCopyPaste: true } })
+    : null
+  if (!b?.pixCopyPaste) return { pixCopyPaste: null, info: null }
+  const v = validatePixCopyPaste(b.pixCopyPaste)
+  return { pixCopyPaste: b.pixCopyPaste, info: v.ok ? v.info : null }
+}
+
+// Texto vazio remove o Pix. Valida o código (formato + CRC) antes de gravar.
+export async function setPixConfig(raw: string) {
+  const tenantId = getTenantId()
+  if (!tenantId) throw Object.assign(new Error('Arena não identificada'), { statusCode: 403 })
+  let value: string | null = null
+  if (raw.trim() !== '') {
+    const v = validatePixCopyPaste(raw)
+    if (!v.ok) throw Object.assign(new Error(v.error), { statusCode: 400 })
+    value = v.code
+  }
+  await prisma.tenantBranding.upsert({
+    where: { tenantId },
+    create: { tenantId, pixCopyPaste: value },
+    update: { pixCopyPaste: value },
+  })
+  return getPixConfig()
 }

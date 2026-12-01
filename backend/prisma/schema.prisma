@@ -91,6 +91,8 @@ model TenantBranding {
   whatsappReminderTemplate  String?  // lembrete 1h antes do agendamento
   whatsappOwnerTemplate     String?  // aviso de novo agendamento para o dono
   whatsappOwnerNumber       String?  // número do dono que recebe os avisos
+  // Pix "copia e cola" (BR Code) da arena — o cliente paga direto pra ela.
+  pixCopyPaste              String?
   // Quando as mensagens iniciais (WhatsAppMessage) foram criadas para a
   // arena — não recria se o dono apagar todas depois.
   whatsappMessagesSeededAt  DateTime?

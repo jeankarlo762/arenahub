@@ -190,3 +190,27 @@ export async function setSharedBands(slotMinutes: number, bands: CourtBandInput[
   const res = await api.put<SharedBandsView>('/settings/bands', { slotMinutes, bands })
   return res.data
 }
+
+export interface PixInfo {
+  key: string | null
+  recipientName: string | null
+  city: string | null
+  /** Valor fixo embutido no código, se houver. */
+  amount: string | null
+}
+
+export interface PixConfig {
+  pixCopyPaste: string | null
+  info: PixInfo | null
+}
+
+export async function getPixConfig(): Promise<PixConfig> {
+  const res = await api.get<PixConfig>('/settings/pix')
+  return res.data
+}
+
+// Texto vazio remove o Pix da arena.
+export async function savePixConfig(pixCopyPaste: string): Promise<PixConfig> {
+  const res = await api.put<PixConfig>('/settings/pix', { pixCopyPaste })
+  return res.data
+}

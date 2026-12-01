@@ -1,0 +1,1 @@
+ALTER TABLE "TenantBranding" ADD COLUMN IF NOT EXISTS "pixCopyPaste" TEXT;
