@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { crc16, validatePixCopyPaste } from './pix'
+import { crc16, validatePixCopyPaste, pixWithAmount, depositCents } from './pix'
 
 function tlv(id: string, value: string) {
   return `${id}${String(value.length).padStart(2, '0')}${value}`
@@ -41,5 +41,28 @@ describe('validatePixCopyPaste', () => {
   })
   it('rejeita Pix dinâmico', () => {
     expect(validatePixCopyPaste(build({ dynamic: true })).ok).toBe(false)
+  })
+})
+
+describe('pixWithAmount', () => {
+  it('embute o valor, mantém a chave e gera CRC válido', () => {
+    const out = pixWithAmount(build(), 4000)
+    const r = validatePixCopyPaste(out)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.info).toMatchObject({ key: '12345678901', amount: '40.00', recipientName: 'ARENA TESTE' })
+  })
+  it('substitui um valor que já existia', () => {
+    const r = validatePixCopyPaste(pixWithAmount(build({ amount: '50.00' }), 1234))
+    expect(r.ok && r.info.amount).toBe('12.34')
+  })
+  it('recusa valor inválido', () => {
+    expect(() => pixWithAmount(build(), 0)).toThrow()
+  })
+})
+
+describe('depositCents', () => {
+  it('calcula 1/3 arredondado', () => {
+    expect(depositCents(12000, 100 / 3)).toBe(4000)
+    expect(depositCents(10000, 100 / 3)).toBe(3333)
   })
 })

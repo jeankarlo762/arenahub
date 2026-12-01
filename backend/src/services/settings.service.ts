@@ -1,7 +1,7 @@
 import { prisma, Db } from '../shared/config/database'
 import { getTenantId } from '../shared/config/tenant-context'
 import { randomBytes } from 'crypto'
-import { validatePixCopyPaste } from '../utils/pix'
+import { validatePixCopyPaste, pixWithAmount, depositCents } from '../utils/pix'
 
 export const DEFAULT_WHATSAPP_TEMPLATE =
   `✅ *Agendamento confirmado!*\n\n` +
@@ -146,27 +146,38 @@ export async function upsertPaymentFee(method: string, feePercent: number, clien
 export async function getPixConfig() {
   const tenantId = getTenantId()
   const b = tenantId
-    ? await prisma.tenantBranding.findUnique({ where: { tenantId }, select: { pixCopyPaste: true } })
+    ? await prisma.tenantBranding.findUnique({ where: { tenantId }, select: { pixCopyPaste: true, pixDepositPercent: true } })
     : null
-  if (!b?.pixCopyPaste) return { pixCopyPaste: null, info: null }
+  const depositPercent = b?.pixDepositPercent ?? 33.33
+  if (!b?.pixCopyPaste) return { pixCopyPaste: null, info: null, depositPercent }
   const v = validatePixCopyPaste(b.pixCopyPaste)
-  return { pixCopyPaste: b.pixCopyPaste, info: v.ok ? v.info : null }
+  return { pixCopyPaste: b.pixCopyPaste, info: v.ok ? v.info : null, depositPercent }
 }
 
 // Texto vazio remove o Pix. Valida o código (formato + CRC) antes de gravar.
-export async function setPixConfig(raw: string) {
+export async function setPixConfig(data: { pixCopyPaste?: string; depositPercent?: number }) {
   const tenantId = getTenantId()
   if (!tenantId) throw Object.assign(new Error('Arena não identificada'), { statusCode: 403 })
-  let value: string | null = null
-  if (raw.trim() !== '') {
-    const v = validatePixCopyPaste(raw)
-    if (!v.ok) throw Object.assign(new Error(v.error), { statusCode: 400 })
-    value = v.code
+  const update: { pixCopyPaste?: string | null; pixDepositPercent?: number } = {}
+  if (data.pixCopyPaste !== undefined) {
+    if (data.pixCopyPaste.trim() === '') {
+      update.pixCopyPaste = null
+    } else {
+      const v = validatePixCopyPaste(data.pixCopyPaste)
+      if (!v.ok) throw Object.assign(new Error(v.error), { statusCode: 400 })
+      update.pixCopyPaste = v.code
+    }
   }
-  await prisma.tenantBranding.upsert({
-    where: { tenantId },
-    create: { tenantId, pixCopyPaste: value },
-    update: { pixCopyPaste: value },
-  })
+  if (data.depositPercent !== undefined) update.pixDepositPercent = data.depositPercent
+  await prisma.tenantBranding.upsert({ where: { tenantId }, create: { tenantId, ...update }, update })
   return getPixConfig()
+}
+
+// Cobrança do sinal de um agendamento: % do total (configurável, padrão 1/3)
+// já embutido num Pix com a chave da arena. null = arena sem Pix cadastrado.
+export async function buildPixCharge(tenantId: string, totalCents: number) {
+  const b = await prisma.tenantBranding.findUnique({ where: { tenantId }, select: { pixCopyPaste: true, pixDepositPercent: true } })
+  if (!b?.pixCopyPaste) return null
+  const amountCents = Math.max(1, depositCents(totalCents, b.pixDepositPercent))
+  return { amountCents, totalCents, depositPercent: b.pixDepositPercent, code: pixWithAmount(b.pixCopyPaste, amountCents) }
 }

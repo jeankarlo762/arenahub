@@ -83,3 +83,45 @@ export function validatePixCopyPaste(raw: string): PixValidation {
     },
   }
 }
+
+function parseTlvList(payload: string): Array<[string, string]> | null {
+  const out: Array<[string, string]> = []
+  let i = 0
+  while (i < payload.length) {
+    if (i + 4 > payload.length) return null
+    const id = payload.slice(i, i + 2)
+    const lenStr = payload.slice(i + 2, i + 4)
+    const len = Number(lenStr)
+    if (!/^\d{2}$/.test(id) || !/^\d{2}$/.test(lenStr)) return null
+    const value = payload.slice(i + 4, i + 4 + len)
+    if (value.length !== len) return null
+    out.push([id, value])
+    i += 4 + len
+  }
+  return out
+}
+
+/** Valor do sinal em centavos: percentual do total, arredondado. */
+export function depositCents(totalCents: number, percent: number): number {
+  return Math.round((totalCents * percent) / 100)
+}
+
+/**
+ * Gera, a partir do Pix copia e cola da arena (a chave dela), um Pix com o
+ * VALOR embutido (campo 54) e o CRC recalculado. Nos apps de banco o valor
+ * vem travado, então o cliente não consegue pagar menos que o sinal.
+ */
+export function pixWithAmount(storedCode: string, amountCents: number): string {
+  if (!Number.isInteger(amountCents) || amountCents <= 0) throw new Error('Valor do Pix inválido')
+  const v = validatePixCopyPaste(storedCode)
+  if (!v.ok) throw new Error(v.error)
+  const fields = parseTlvList(v.code)
+  if (!fields) throw new Error('Código Pix com formato inválido')
+  const amount = (amountCents / 100).toFixed(2)
+  const kept = fields.filter(([id]) => id !== '54' && id !== '63')
+  const at = kept.findIndex(([id]) => Number(id) > 54)
+  const withAmount: Array<[string, string]> = [...kept]
+  withAmount.splice(at === -1 ? kept.length : at, 0, ['54', amount])
+  const body = withAmount.map(([id, val]) => `${id}${String(val.length).padStart(2, '0')}${val}`).join('') + '6304'
+  return body + crc16(body)
+}

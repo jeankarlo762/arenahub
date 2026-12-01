@@ -202,6 +202,8 @@ export interface PixInfo {
 export interface PixConfig {
   pixCopyPaste: string | null
   info: PixInfo | null
+  /** Sinal cobrado, em % do valor do agendamento. */
+  depositPercent: number
 }
 
 export async function getPixConfig(): Promise<PixConfig> {
@@ -209,8 +211,21 @@ export async function getPixConfig(): Promise<PixConfig> {
   return res.data
 }
 
-// Texto vazio remove o Pix da arena.
-export async function savePixConfig(pixCopyPaste: string): Promise<PixConfig> {
-  const res = await api.put<PixConfig>('/settings/pix', { pixCopyPaste })
+// pixCopyPaste vazio remove o Pix da arena.
+export async function savePixConfig(data: { pixCopyPaste?: string; depositPercent?: number }): Promise<PixConfig> {
+  const res = await api.put<PixConfig>('/settings/pix', data)
+  return res.data
+}
+
+export interface PixCharge {
+  amountCents: number
+  totalCents: number
+  depositPercent: number
+  /** Pix copia e cola já com o valor do sinal embutido. */
+  code: string
+}
+
+export async function getPixCharge(totalCents: number): Promise<PixCharge> {
+  const res = await api.post<PixCharge>('/settings/pix/charge', { totalCents })
   return res.data
 }

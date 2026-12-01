@@ -5,7 +5,7 @@ import { QrCode, Trash2, Copy } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
 import * as settingsApi from '../../api/settings.api'
-import type { PixConfig } from '../../api/settings.api'
+import type { PixConfig, PixCharge } from '../../api/settings.api'
 import { errMsg } from '../../utils/apiError'
 
 const STEPS = [
@@ -22,10 +22,14 @@ export function PixSection() {
   const [code, setCode] = useState('')
   const [saving, setSaving] = useState(false)
   const [qr, setQr] = useState<string | null>(null)
+  const [percent, setPercent] = useState('33.33')
+  const [sampleTotal, setSampleTotal] = useState('120')
+  const [charge, setCharge] = useState<PixCharge | null>(null)
+  const [chargeQr, setChargeQr] = useState<string | null>(null)
 
   useEffect(() => {
     settingsApi.getPixConfig()
-      .then((c) => { setSaved(c); setCode(c.pixCopyPaste ?? '') })
+      .then((c) => { setSaved(c); setCode(c.pixCopyPaste ?? ''); setPercent(String(c.depositPercent)) })
       .catch(() => toast.error('Erro ao carregar o Pix'))
       .finally(() => setLoading(false))
   }, [])
@@ -40,10 +44,41 @@ export function PixSection() {
     return () => { cancelled = true }
   }, [saved?.pixCopyPaste])
 
+  // Prévia: Pix do sinal para um agendamento de exemplo (valor já embutido).
+  useEffect(() => {
+    const total = Math.round(parseFloat(sampleTotal.replace(',', '.')) * 100)
+    if (!saved?.pixCopyPaste || !Number.isFinite(total) || total <= 0) { setCharge(null); setChargeQr(null); return }
+    let cancelled = false
+    const t = setTimeout(() => {
+      settingsApi.getPixCharge(total)
+        .then(async (c) => {
+          const url = await QRCode.toDataURL(c.code, { width: 260, margin: 2, errorCorrectionLevel: 'M' })
+          if (!cancelled) { setCharge(c); setChargeQr(url) }
+        })
+        .catch(() => { if (!cancelled) { setCharge(null); setChargeQr(null) } })
+    }, 400)
+    return () => { cancelled = true; clearTimeout(t) }
+  }, [saved?.pixCopyPaste, saved?.depositPercent, sampleTotal])
+
+  async function handleSavePercent() {
+    const n = parseFloat(percent.replace(',', '.'))
+    if (!Number.isFinite(n) || n < 1 || n > 100) { toast.error('O sinal deve ficar entre 1% e 100%'); return }
+    setSaving(true)
+    try {
+      const c = await settingsApi.savePixConfig({ depositPercent: n })
+      setSaved(c); setPercent(String(c.depositPercent))
+      toast.success('Sinal atualizado')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao salvar o sinal')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function handleSave() {
     setSaving(true)
     try {
-      const c = await settingsApi.savePixConfig(code)
+      const c = await settingsApi.savePixConfig({ pixCopyPaste: code })
       setSaved(c)
       setCode(c.pixCopyPaste ?? '')
       toast.success(c.pixCopyPaste ? 'Pix salvo!' : 'Pix removido')
@@ -57,7 +92,7 @@ export function PixSection() {
   async function handleRemove() {
     setSaving(true)
     try {
-      const c = await settingsApi.savePixConfig('')
+      const c = await settingsApi.savePixConfig({ pixCopyPaste: '' })
       setSaved(c)
       setCode('')
       toast.success('Pix removido')
@@ -149,6 +184,54 @@ export function PixSection() {
               <Button size="sm" variant="secondary" onClick={handleCopy}>
                 <Copy size={14} /> Copiar código
               </Button>
+            </div>
+          </div>
+        )}
+
+        {saved?.pixCopyPaste && (
+          <div className="space-y-3 pt-1 border-t border-border">
+            <div className="pt-4">
+              <p className="text-sm font-semibold text-fg">Sinal cobrado no Pix</p>
+              <p className="text-xs text-fg-muted">
+                O código acima não tem valor, então o cliente poderia digitar qualquer quantia. Por isso o sistema gera, para cada agendamento,
+                um Pix com o valor do sinal já travado, usando a chave da arena.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="relative">
+                <input
+                  type="number" min="1" max="100" step="0.01" value={percent}
+                  onChange={(e) => setPercent(e.target.value)}
+                  aria-label="Sinal em porcentagem"
+                  className="w-28 pr-7 py-2 pl-3 text-sm rounded-lg border border-border bg-surface text-fg text-right focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 outline-none"
+                />
+                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-fg-muted pointer-events-none">%</span>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => setPercent('33.33')}>1/3 do valor</Button>
+              <Button size="sm" variant="secondary" onClick={() => setPercent('50')}>Metade</Button>
+              <Button size="sm" onClick={handleSavePercent} loading={saving} disabled={parseFloat(percent) === saved.depositPercent}>Salvar sinal</Button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start p-4 bg-surface-hover rounded-xl">
+              {chargeQr
+                ? <img src={chargeQr} alt="QR Code de exemplo com o valor do sinal" className="w-44 h-44 rounded-lg p-1 shrink-0" style={{ background: '#fff' }} />
+                : <div className="w-44 h-44 flex items-center justify-center shrink-0"><Spinner size="lg" className="text-link" /></div>}
+              <div className="space-y-2 text-sm">
+                <p className="font-semibold text-fg">Exemplo de cobrança</p>
+                <label className="flex items-center gap-2 text-fg-muted">
+                  Agendamento de R$
+                  <input
+                    value={sampleTotal} onChange={(e) => setSampleTotal(e.target.value)} inputMode="decimal"
+                    className="w-24 py-1.5 px-2 text-sm rounded-lg border border-border bg-surface text-fg text-right outline-none focus:border-primary-500"
+                  />
+                </label>
+                {charge && (
+                  <p className="text-fg-muted">
+                    O cliente paga <strong className="text-fg">R$ {(charge.amountCents / 100).toFixed(2).replace('.', ',')}</strong> de sinal
+                    {' '}({charge.depositPercent.toFixed(2).replace('.', ',')}%). Na maioria dos bancos o valor vem travado no app.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         )}

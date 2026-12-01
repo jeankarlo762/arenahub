@@ -93,6 +93,8 @@ model TenantBranding {
   whatsappOwnerNumber       String?  // número do dono que recebe os avisos
   // Pix "copia e cola" (BR Code) da arena — o cliente paga direto pra ela.
   pixCopyPaste              String?
+  // Sinal cobrado no Pix, em % do valor do agendamento (padrão 1/3).
+  pixDepositPercent         Float    @default(33.33)
   // Quando as mensagens iniciais (WhatsAppMessage) foram criadas para a
   // arena — não recria se o dono apagar todas depois.
   whatsappMessagesSeededAt  DateTime?

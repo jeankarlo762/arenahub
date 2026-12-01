@@ -43,8 +43,18 @@ export async function settingsRoutes(app: FastifyInstance) {
   // Pix copia e cola da arena (Configurações > Financeiro). Só ADMIN altera.
   app.get('/pix', async (_req, reply) => reply.send(await settingsService.getPixConfig()))
   app.put('/pix', admin, async (req: FastifyRequest, reply) => {
-    const { pixCopyPaste } = z.object({ pixCopyPaste: z.string().max(1000) }).parse(req.body)
-    return reply.send(await settingsService.setPixConfig(pixCopyPaste))
+    const body = z.object({
+      pixCopyPaste: z.string().max(1000).optional(),
+      depositPercent: z.number().min(1).max(100).optional(),
+    }).parse(req.body)
+    return reply.send(await settingsService.setPixConfig(body))
+  })
+  // Pix do sinal para um valor total (centavos). Usado na prévia das configurações e nos agendamentos.
+  app.post('/pix/charge', async (req: FastifyRequest, reply) => {
+    const { totalCents } = z.object({ totalCents: z.number().int().positive().max(100_000_000) }).parse(req.body)
+    const charge = await settingsService.buildPixCharge(req.user.tenantId as string, totalCents)
+    if (!charge) return reply.status(404).send({ error: true, message: 'Arena sem Pix cadastrado' })
+    return reply.send(charge)
   })
   app.get('/payment-fees', settingsController.getPaymentFees)
   app.put('/payment-fees/:method', admin, settingsController.upsertPaymentFee as RouteHandlerMethod)
