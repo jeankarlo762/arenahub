@@ -18,8 +18,8 @@ export interface PixCharge {
 
 /** Cobrança via Pix configurada pela arena (null quando o link não cobra no Pix). */
 export interface PublicPaymentSettings {
+  /** % do valor cobrada no Pix ao reservar (100 = valor total). */
   depositPercent: number
-  allowPayAtVenue: boolean
 }
 
 export interface PublicBookingItem {
@@ -33,8 +33,6 @@ export interface PublicBookingItem {
   totalPrice: number
   /** Cupom de desconto — enviado no primeiro item, vale para o lote inteiro. */
   couponCode?: string
-  /** Cliente escolheu pagar no local (só vale se a arena permitir) — enviado no primeiro item. */
-  payAtVenue?: boolean
 }
 
 // Per-item outcome of a batch booking submission — mirrors what the backend

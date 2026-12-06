@@ -50,9 +50,6 @@ const publicBookingBodySchema = z.object({
   // Cupom de desconto (Marketing). No envio em lote, o cupom do primeiro item
   // vale para a soma da reserva inteira.
   couponCode: z.string().max(24).optional().nullable(),
-  // Cliente escolheu pagar no local (só vale se a arena permitir; senão o Pix do sinal é gerado igual).
-  // No envio em lote, vale o do primeiro item.
-  payAtVenue: z.boolean().optional(),
 })
 
 const publicTournamentSignupSchema = z.object({
@@ -70,7 +67,6 @@ const publicRotatingBodySchema = z.object({
   customerName: z.string().trim().min(1).max(100),
   customerPhone: z.string().max(25).refine(isValidBrPhone, 'Telefone incompleto — informe DDD + número'),
   friends: z.array(z.string().trim().min(1, 'Informe o nome do amigo').max(100)).max(19, 'Máximo de 19 amigos por inscrição').default([]),
-  payAtVenue: z.boolean().optional(),
 })
 
 // Lote: mesmo payload de uma reserva, repetido — usado pela página pública
@@ -497,9 +493,9 @@ async function createPublicBatch(
 // Pix da arena (copia e cola + QR Code) da inscrição no rotativo, que é criada antes do pagamento (a
 // reserva normal usa o checkout com prazo de 2 minutos). Só existe com "Realizar pagamentos pelo link
 // público" ligado e chave cadastrada. Uma falha aqui nunca derruba a inscrição já criada.
-async function pixForBooking(tenantId: string, total: number, reference: string, payAtVenue?: boolean): Promise<PixCharge | null> {
+async function pixForBooking(tenantId: string, total: number, reference: string): Promise<PixCharge | null> {
   try {
-    return await buildPixCharge(tenantId, total, reference, { payAtVenue })
+    return await buildPixCharge(tenantId, total, reference)
   } catch (err) {
     console.error('[public] falha ao gerar o Pix da reserva', { tenantId, reference, err })
     return null
@@ -761,7 +757,7 @@ export async function publicRoutes(app: FastifyInstance) {
       valor_pessoa: money(result.pricePerPerson),
       amigos: body.friends.map((f) => f.trim()).filter(Boolean).join(', ') || '—',
     })
-    const pix = await pixForBooking(tenant.id, result.total, result.bookingId, body.payAtVenue)
+    const pix = await pixForBooking(tenant.id, result.total, result.bookingId)
     return reply.status(201).send({ ...result, pix })
   })
 
@@ -775,7 +771,7 @@ export async function publicRoutes(app: FastifyInstance) {
 
     // Com pagamento pelo link público, a reserva passa pelo checkout do Pix (ver /checkout abaixo).
     const payment = await getPublicPixSettings(tenant.id).catch(() => null)
-    if (payment && !(payment.allowPayAtVenue && body.payAtVenue)) {
+    if (payment) {
       return reply.status(409).send({ message: 'Esta arena pede o pagamento via Pix para reservar. Atualize a página e tente de novo.' })
     }
 
@@ -847,9 +843,9 @@ export async function publicRoutes(app: FastifyInstance) {
     if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Não encontrado' })
 
     // Pagamento no link público com Pix: o caminho é o checkout (abaixo), em que a reserva só nasce
-    // depois do "Pagamento realizado". O lote direto vale para "pagar no local" ou sem pagamento.
+    // depois do "Pagamento realizado". O lote direto vale só para arenas sem pagamento no link.
     const payment = await getPublicPixSettings(tenant.id).catch(() => null)
-    if (payment && !(payment.allowPayAtVenue && items[0]?.payAtVenue)) {
+    if (payment) {
       return reply.status(409).send({ message: 'Esta arena pede o pagamento via Pix para reservar. Atualize a página e tente de novo.' })
     }
 

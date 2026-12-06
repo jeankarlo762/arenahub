@@ -24,7 +24,7 @@ function maskKey(type: PixKeyType, value: string): string {
   return value
 }
 
-const EMPTY: PixConfig = { keyType: 'PHONE', key: '', receiverName: '', city: '', depositPercent: 100, allowPayAtVenue: false }
+const EMPTY: PixConfig = { keyType: 'PHONE', key: '', receiverName: '', city: '', depositPercent: 100 }
 
 // Chave Pix em que a arena recebe as reservas do link público. Com a opção "Cobrar via Pix no link
 // público" ligada (Configurações → Geral → Link público), o cliente recebe o Pix copia e cola e o QR
@@ -160,22 +160,8 @@ export function PixReceiverCard() {
             <p className="text-sm text-fg-muted pb-2">% do valor da reserva</p>
           </div>
           <p className="text-xs text-fg-muted">
-            Ex.: 30 cobra 30% no Pix ao reservar e o restante fica para o local. 100 cobra o valor total.
+            Ex.: 30 cobra 30% no Pix para reservar e o restante fica para o local. 100 cobra o valor total.
           </p>
-          <label className="flex items-start gap-2 text-sm text-fg cursor-pointer">
-            <input
-              type="checkbox"
-              checked={form.allowPayAtVenue}
-              onChange={(e) => update('allowPayAtVenue', e.target.checked)}
-              className="mt-0.5 accent-orange-500"
-            />
-            <span>
-              Deixar o cliente escolher pagar no local
-              <span className="block text-xs text-fg-muted">
-                Desmarcado, o Pix é obrigatório para reservar. Marcado, o cliente escolhe entre pagar agora ou no local.
-              </span>
-            </span>
-          </label>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">

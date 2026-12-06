@@ -24,7 +24,7 @@ import {
   type BatchBookingResponse,
   startPixCheckout,
 } from '../../api/public.api'
-import { PaymentChoice } from './PaymentChoice'
+import { DepositSummary, depositAmount } from './PaymentChoice'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -200,8 +200,6 @@ export default function PublicBookingPage() {
   const [checkout, setCheckout] = useState<PixCheckout | null>(null)
   // Valor do Pix que o cliente informou ter pago (para a mensagem de sucesso).
   const [paidAmount, setPaidAmount] = useState<number | null>(null)
-  // Cliente escolheu pagar no local (só aparece quando a arena permite).
-  const [payAtVenue, setPayAtVenue] = useState(false)
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
   const [selectedDate, setSelectedDate] = useState('')
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
@@ -472,17 +470,16 @@ export default function PublicBookingPage() {
           totalPrice: item.price,
           // O cupom vale para o lote inteiro — vai só no primeiro item.
           ...(index === 0 && coupon ? { couponCode: coupon.code } : {}),
-          ...(index === 0 && tenant?.payment?.allowPayAtVenue && payAtVenue ? { payAtVenue: true } : {}),
         }))
 
       // Pagamento pelo link público: abre o Pix com prazo; a reserva só é criada no "Pagamento realizado".
-      const paysNow = !!tenant?.payment && !(tenant.payment.allowPayAtVenue && payAtVenue) && totalWithCoupon > 0
+      const paysNow = !!tenant?.payment && totalWithCoupon > 0
       if (paysNow) {
         setCheckout(await startPixCheckout(slug, items))
         return
       }
 
-      // Sem pagamento (ou "pagar no local"): uma chamada cobrindo todos os horários; o backend
+      // Sem pagamento no link: uma chamada cobrindo todos os horários; o backend
       // valida/cria cada um e manda uma notificação consolidada.
       showBookingResult(await createBookingBatchWithCoupon(slug, items))
     } catch (err) {
@@ -553,7 +550,12 @@ export default function PublicBookingPage() {
   const showBookingBar = step === 'booking' && selectionItems.length > 0
   const showFormBar = step === 'form' && selectionItems.length > 0
 
-  const submitLabel = blocksWithAddons.length > 1 ? `Reservar ${blocksWithAddons.length} horários` : 'Reservar horário'
+  // Com pagamento pelo link: "Pagar e Reservar" (abre o Pix do valor da reserva).
+  const paymentActive = !!tenant.payment && totalWithCoupon > 0
+  const reservationAmount = paymentActive && tenant.payment ? depositAmount(totalWithCoupon, tenant.payment.depositPercent) : totalWithCoupon
+  const submitLabel = paymentActive
+    ? 'Pagar e Reservar'
+    : blocksWithAddons.length > 1 ? `Reservar ${blocksWithAddons.length} horários` : 'Reservar horário'
 
   return (
     <div
@@ -940,7 +942,7 @@ export default function PublicBookingPage() {
                 )}
 
                 {tenant.payment && totalWithCoupon > 0 && (
-                  <PaymentChoice payment={tenant.payment} total={totalWithCoupon} payAtVenue={payAtVenue} onChange={setPayAtVenue} />
+                  <DepositSummary payment={tenant.payment} total={totalWithCoupon} />
                 )}
 
                 <div className="hidden lg:flex flex-col gap-2">
@@ -969,9 +971,7 @@ export default function PublicBookingPage() {
               <p className="text-sm max-w-sm mx-auto" style={{ color: 'rgb(var(--fg-muted))' }}>
                 {paidAmount !== null
                   ? `Seu horário está reservado. Pagamento via Pix de ${formatCurrency(paidAmount)} informado — a arena confere no extrato.`
-                  : tenant.payment && payAtVenue
-                    ? 'Seu horário foi reservado. O pagamento é feito no local, no dia.'
-                    : 'Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.'}
+                  : 'Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.'}
               </p>
             </div>
             {selectedCourt && (
@@ -1078,8 +1078,14 @@ export default function PublicBookingPage() {
       {showFormBar && (
         <BottomBar className="lg:hidden">
           <div className="flex-1 min-w-0">
-            <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>{canSubmit ? 'Total' : 'Preencha nome, WhatsApp e aceite a política'}</p>
-            <p className={`text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{formatCurrency(totalWithCoupon)}</p>
+            <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>
+              {!canSubmit
+                ? 'Preencha nome, WhatsApp e aceite a política'
+                : paymentActive && tenant.payment && tenant.payment.depositPercent < 100
+                  ? `Valor da reserva (${tenant.payment.depositPercent}%)`
+                  : paymentActive ? 'Valor da reserva' : 'Total'}
+            </p>
+            <p className={`text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{formatCurrency(reservationAmount)}</p>
           </div>
           <PrimaryButton onClick={handleSubmit} disabled={!canSubmit} loading={submitting} className="h-[52px] px-4 min-[400px]:px-5 text-base">
             {submitLabel}

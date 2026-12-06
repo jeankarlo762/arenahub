@@ -13,13 +13,11 @@ export interface PixConfigView {
   receiverName: string
   city: string
   depositPercent: number
-  allowPayAtVenue: boolean
 }
 
 /** O que o link público precisa saber antes da reserva para mostrar a cobrança. */
 export interface PublicPixSettings {
   depositPercent: number
-  allowPayAtVenue: boolean
 }
 
 /** Cobrança Pix mostrada ao cliente no fim da reserva pelo link público. */
@@ -43,7 +41,7 @@ function currentTenantId(): string {
 }
 
 type PixConfigRow = {
-  keyType: string; pixKey: string; receiverName: string; city: string; depositPercent: number; allowPayAtVenue: boolean
+  keyType: string; pixKey: string; receiverName: string; city: string; depositPercent: number
 }
 
 function toView(row: PixConfigRow): PixConfigView {
@@ -53,7 +51,6 @@ function toView(row: PixConfigRow): PixConfigView {
     receiverName: row.receiverName,
     city: row.city,
     depositPercent: row.depositPercent,
-    allowPayAtVenue: row.allowPayAtVenue,
   }
 }
 
@@ -68,7 +65,7 @@ async function activeConfig(tenantId: string): Promise<PixConfigRow | null> {
 
 export async function getPublicPixSettings(tenantId: string): Promise<PublicPixSettings | null> {
   const config = await activeConfig(tenantId)
-  return config ? { depositPercent: config.depositPercent, allowPayAtVenue: config.allowPayAtVenue } : null
+  return config ? { depositPercent: config.depositPercent } : null
 }
 
 export async function getPixConfig(): Promise<PixConfigView | null> {
@@ -87,7 +84,6 @@ export async function savePixConfig(input: PixConfigInput): Promise<PixConfigVie
     receiverName: input.receiverName,
     city: input.city,
     depositPercent: input.depositPercent,
-    allowPayAtVenue: input.allowPayAtVenue,
   }
   // Gera um código de teste antes de salvar: se nome ou cidade não couberem no padrão, o erro aparece aqui.
   try {
@@ -111,21 +107,19 @@ export async function deletePixConfig(): Promise<void> {
 /**
  * Monta o Pix (copia e cola + QR Code) do sinal da reserva — a porcentagem configurada pela arena sobre
  * o valor total —, direto para a chave da arena. Devolve null quando a arena não usa Pix no link público
- * (opção desligada ou sem chave), quando não há valor a cobrar, ou quando o cliente escolheu pagar no
- * local e a arena permite. Chamado pelo link público, sem usuário logado: recebe o tenantId.
+ * (opção desligada ou sem chave) ou quando não há valor a cobrar. Chamado pelo link público, sem usuário
+ * logado: recebe o tenantId.
  */
 export async function buildPixCharge(
   tenantId: string,
   total: number,
   reference: string,
-  opts: { payAtVenue?: boolean } = {},
 ): Promise<PixCharge | null> {
   const bookingTotal = round2(total)
   if (!(bookingTotal > 0)) return null
 
   const config = await activeConfig(tenantId)
   if (!config) return null
-  if (opts.payAtVenue && config.allowPayAtVenue) return null
 
   const value = round2((bookingTotal * config.depositPercent) / 100)
   if (!(value > 0)) return null
