@@ -4,6 +4,7 @@ import { whatsappLink } from './utils'
 import { DEEP_SHADE } from './HeroSection'
 import { TriIcon } from './TriIcon'
 import type { LandingShiftPreview, LandingSectionsContent } from './types'
+import { displayPhone } from '../../../utils/format'
 
 // Turnos — a arena fica aberta todos os dias da semana, dentro desses
 // horários (ver shift.service.ts no backend).
@@ -14,9 +15,9 @@ function groupShiftHours(shifts: LandingShiftPreview[]): { label: string; value:
 export function ContactSection({ content }: { content: LandingSectionsContent }) {
   const accent = content.themeColor || '#f97316'
   const rows = [
-    content.whatsapp && { icon: MessageCircle, label: content.whatsapp, href: whatsappLink(content.whatsapp) },
+    content.whatsapp && { icon: MessageCircle, label: displayPhone(content.whatsapp), href: whatsappLink(content.whatsapp) },
     content.address && { icon: MapPin, label: content.address },
-    content.contactPhone && { icon: Phone, label: content.contactPhone },
+    content.contactPhone && { icon: Phone, label: displayPhone(content.contactPhone) },
     content.contactEmail && { icon: Mail, label: content.contactEmail },
     content.instagram && { icon: Instagram, label: content.instagram, href: `https://instagram.com/${content.instagram.replace('@', '')}` },
   ].filter(Boolean) as { icon: typeof MapPin; label: string; href?: string }[]

@@ -2,8 +2,7 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { Check, Copy } from 'lucide-react'
 import type { PixCharge } from '../../api/public.api'
-
-const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+import { formatCurrency } from '../../utils/format'
 
 // Pix da reserva no fim do link público: QR Code e copia e cola com o valor já preenchido. O dinheiro
 // vai direto para a chave Pix da arena (o nome dela aparece no app do banco antes de confirmar).
@@ -28,8 +27,15 @@ export function PixPaymentCard({ pix }: { pix: PixCharge }) {
     >
       <div className="p-5 flex flex-col items-center gap-4 text-center">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'rgb(var(--fg-muted))' }}>Pague com Pix</p>
-          <p className="text-3xl font-black mt-1" style={{ color: 'rgb(var(--fg))' }}>{brl(pix.amount)}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'rgb(var(--fg-muted))' }}>
+            {pix.percent < 100 ? `Sinal de ${pix.percent}% · pague com Pix` : 'Pague com Pix'}
+          </p>
+          <p className="text-3xl font-black mt-1" style={{ color: 'rgb(var(--fg))' }}>{formatCurrency(pix.amount)}</p>
+          {pix.percent < 100 && (
+            <p className="text-xs mt-1" style={{ color: 'rgb(var(--fg-muted))' }}>
+              de {formatCurrency(pix.total)} · restante de {formatCurrency(pix.total - pix.amount)} no local
+            </p>
+          )}
           <p className="text-xs mt-1" style={{ color: 'rgb(var(--fg-muted))' }}>
             Recebedor: <span className="font-semibold">{pix.receiverName}</span>
           </p>
@@ -38,7 +44,7 @@ export function PixPaymentCard({ pix }: { pix: PixCharge }) {
         {/* QR Code em fundo branco nos dois temas: leitores de QR falham com fundo escuro. */}
         <img
           src={pix.qrCode}
-          alt={`QR Code Pix de ${brl(pix.amount)}`}
+          alt={`QR Code Pix de ${formatCurrency(pix.amount)}`}
           width={220}
           height={220}
           className="rounded-lg p-2 bg-white"

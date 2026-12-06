@@ -74,7 +74,7 @@ export const SETTINGS_MODULES: SettingsModule[] = [
       {
         key: 'public_link_pix',
         label: 'Cobrar via Pix no link público',
-        description: 'Ao confirmar a reserva, o cliente recebe o Pix copia e cola e o QR Code com o valor, que cai direto na chave Pix da arena (sem taxa). Cadastre a chave em Configurações → Financeiro.',
+        description: 'Ao reservar, o cliente recebe o Pix copia e cola e o QR Code do sinal (a % definida em Configurações → Financeiro), que cai direto na chave Pix da arena, sem taxa. A chave, a % e a opção de pagar no local ficam em Configurações → Financeiro.',
       },
     ],
   },

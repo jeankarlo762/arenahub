@@ -13,7 +13,7 @@ import type { Tournament, TournamentStatus } from '../../types/tournament'
 import { parsePlayers } from '../../types/tournament'
 import * as tournamentsApi from '../../api/tournaments.api'
 import { formatDate } from '../../utils/date'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, displayPhone } from '../../utils/format'
 import { cn } from '../../utils/cn'
 import {
   MATCH_TYPE_LABELS, STATUS_STEPS, STATUS_STYLE, AVATAR_COLORS, initial, countdownLabel,
@@ -462,7 +462,7 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
                       <p className="text-[11px] text-fg-muted -mt-1">
                         {team.source === 'PUBLIC' && <span className="font-semibold text-link">Pelo link · </span>}
                         {team.contactName ? `${team.contactName}` : ''}
-                        {team.contactPhone ? ` · ${team.contactPhone}` : ''}
+                        {team.contactPhone ? ` · ${displayPhone(team.contactPhone)}` : ''}
                         {team.fee != null ? ` · ${formatCurrency(Number(team.fee))} a pagar` : ''}
                         {team.couponCode ? ` (cupom ${team.couponCode})` : ''}
                       </p>

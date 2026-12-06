@@ -7,7 +7,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Spinner } from '../../components/ui/Spinner'
 import type { Client } from '../../types/client'
 import * as clientsApi from '../../api/clients.api'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, displayPhone } from '../../utils/format'
 import { formatDate } from '../../utils/date'
 
 interface ClientHistory {
@@ -70,7 +70,7 @@ export function ClientProfile({ client, onEdit, onDelete }: Props) {
         <div className="min-w-0 flex-1">
           <p className="text-base font-extrabold italic text-fg truncate">{client.firstName} {client.lastName}</p>
           {client.phone && (
-            <p className="flex items-center gap-1 text-sm text-fg-muted"><Phone size={12} />{client.phone}</p>
+            <p className="flex items-center gap-1 text-sm text-fg-muted"><Phone size={12} />{displayPhone(client.phone)}</p>
           )}
           <p className="text-xs text-fg-muted">Cliente desde {formatDate(client.createdAt)}</p>
         </div>

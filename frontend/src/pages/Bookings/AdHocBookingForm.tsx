@@ -14,6 +14,7 @@ import * as bookingsApi from '../../api/bookings.api'
 import { formatCurrency, formatPhone } from '../../utils/format'
 import { toInputDate } from '../../utils/date'
 import { errMsg } from '../../utils/apiError'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const schema = z.object({
   courtIds: z.array(z.string()).min(1, 'Selecione ao menos uma quadra'),
@@ -208,12 +209,11 @@ export function AdHocBookingForm({ open, onClose, onSuccess, courts }: AdHocBook
 
         {/* Valor negociado — dividido entre as quadras selecionadas */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Valor total negociado (R$) *</label>
-          <input
-            type="number"
-            min={0}
-            step={0.01}
-            {...register('totalPrice')}
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Valor total negociado *</label>
+          <MoneyInput
+            bare
+            value={totalPrice}
+            onValueChange={(v) => setValue('totalPrice', v ?? 0, { shouldDirty: true, shouldValidate: !!errors.totalPrice })}
             className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-200 bg-white dark:bg-gray-800 dark:text-gray-100"
           />
           {errors.totalPrice && <p className="text-xs text-red-500 mt-1">{errors.totalPrice.message}</p>}

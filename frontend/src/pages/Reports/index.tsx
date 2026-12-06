@@ -5,7 +5,7 @@ import { Card } from '../../components/ui/Card'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, formatCurrencyAxis } from '../../utils/format'
 import * as financialApi from '../../api/financial.api'
 import * as barApi from '../../api/bar.api'
 import * as rentalsApi from '../../api/rentals.api'
@@ -122,7 +122,7 @@ export default function ReportsPage() {
                   <LineChart data={daily}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgb(var(--border))" />
                     <XAxis dataKey="date" tickFormatter={(d) => formatDate(d, 'dd/MM')} tick={{ fontSize: 11 }} />
-                    <YAxis tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11 }} width={55} />
+                    <YAxis tickFormatter={(v: number) => formatCurrencyAxis(v)} tick={{ fontSize: 11 }} width={55} />
                     <Tooltip formatter={(v) => [formatCurrency(Number(v)), 'Receita']} labelFormatter={(l) => formatDate(l as string)} />
                     <Line type="monotone" dataKey="revenue" stroke="rgb(var(--primary))" strokeWidth={2} dot={false} />
                   </LineChart>

@@ -17,6 +17,7 @@
     "db:repair-rental-payments": "tsx prisma/repair-rental-payments.ts",
     "db:clear-tenants": "tsx prisma/clear-tenants.ts",
     "db:backfill-units": "tsx prisma/backfill-units.ts",
+    "db:normalize-names": "tsx prisma/normalize-person-names.ts",
     "db:studio": "prisma studio",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

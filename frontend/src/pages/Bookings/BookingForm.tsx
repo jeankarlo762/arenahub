@@ -14,7 +14,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import type { Court, AvailabilitySlot } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 import * as bookingsApi from '../../api/bookings.api'
-import { formatCurrency, formatPhone } from '../../utils/format'
+import { formatCurrency, formatPhone, formatPersonName } from '../../utils/format'
 import { toInputDate } from '../../utils/date'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 
@@ -354,7 +354,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
         <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
           <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">Dados do Cliente</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input label="Nome" placeholder="Nome do cliente" error={errors.customerName?.message} {...register('customerName')} />
+            <Input label="Nome" placeholder="Nome do cliente" error={errors.customerName?.message} {...register('customerName', { onBlur: (e) => setValue('customerName', formatPersonName(e.target.value)) })} />
             <Input
               label="Telefone"
               placeholder="(11) 99999-9999"

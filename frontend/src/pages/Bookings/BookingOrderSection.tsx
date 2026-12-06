@@ -4,7 +4,7 @@ import { Receipt, Users, Plus, X } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import type { Booking } from '../../types/booking'
 import * as bookingsApi from '../../api/bookings.api'
-import { formatCurrency, formatPhone } from '../../utils/format'
+import { formatCurrency, formatPhone, formatPersonName } from '../../utils/format'
 import { errMsg } from '../../utils/apiError'
 
 // Cobrança da quadra na comanda: todo agendamento gera uma comanda com o valor
@@ -123,7 +123,7 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow,
             {rows.map((r, i) => (
               <li key={i} className="flex items-center gap-2">
                 <span className="w-5 text-xs text-fg-muted shrink-0">{i + 1}.</span>
-                <input value={r.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Nome" className={inputClass} />
+                <input value={r.name} onChange={(e) => patch(i, { name: e.target.value })} onBlur={(e) => patch(i, { name: formatPersonName(e.target.value) })} placeholder="Nome" className={inputClass} />
                 <input
                   value={r.phone} inputMode="tel" placeholder="WhatsApp (opcional)"
                   onChange={(e) => patch(i, { phone: formatPhone(e.target.value) })} className={`${inputClass} hidden sm:block`}

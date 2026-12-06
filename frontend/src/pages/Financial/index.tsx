@@ -15,7 +15,7 @@ import * as financialApi from '../../api/financial.api'
 import * as barApi from '../../api/bar.api'
 import type { BarStats } from '../../api/bar.api'
 import type { FinancialSummary, DailyRevenue, RevenueItem } from '../../types/financial'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, formatCurrencyAxis } from '../../utils/format'
 import { formatDate } from '../../utils/date'
 import { METHOD_LABELS } from '../../constants/shared'
 import { errMsg } from '../../utils/apiError'
@@ -333,7 +333,7 @@ function RevenueView() {
                   <BarChart data={stacked}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgb(var(--border))" />
                     <XAxis dataKey="date" tickFormatter={(d) => formatDate(d, 'dd/MM')} tick={{ fontSize: 11 }} />
-                    <YAxis tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11 }} width={55} />
+                    <YAxis tickFormatter={(v: number) => formatCurrencyAxis(v)} tick={{ fontSize: 11 }} width={55} />
                     <Tooltip
                       formatter={(v, n) => [formatCurrency(Number(v)), n]}
                       labelFormatter={(l) => formatDate(l as string)}
@@ -348,7 +348,7 @@ function RevenueView() {
                   <BarChart data={daily}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgb(var(--border))" />
                     <XAxis dataKey="date" tickFormatter={(d) => formatDate(d, 'dd/MM')} tick={{ fontSize: 11 }} />
-                    <YAxis tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11 }} width={55} />
+                    <YAxis tickFormatter={(v: number) => formatCurrencyAxis(v)} tick={{ fontSize: 11 }} width={55} />
                     <Tooltip formatter={(v) => [formatCurrency(Number(v)), 'Receita']} labelFormatter={(l) => formatDate(l as string)} />
                     <Bar
                       dataKey="revenue"
@@ -370,7 +370,7 @@ function RevenueView() {
                     <ResponsiveContainer width="100%" height={200}>
                       <BarChart data={byCourt} layout="vertical">
                         <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgb(var(--border))" />
-                        <XAxis type="number" tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11 }} />
+                        <XAxis type="number" tickFormatter={(v: number) => formatCurrencyAxis(v)} tick={{ fontSize: 11 }} />
                         <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={120} />
                         <Tooltip formatter={(v) => [formatCurrency(Number(v)), 'Receita']} />
                         <Bar dataKey="revenue" fill="rgb(var(--primary))" radius={[0, 4, 4, 0]} />

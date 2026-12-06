@@ -11,6 +11,15 @@ export interface PixCharge {
   /** Imagem do QR Code (data URL PNG). */
   qrCode: string
   receiverName: string
+  /** Valor total da reserva e a porcentagem cobrada agora (amount = total × percent / 100). */
+  total: number
+  percent: number
+}
+
+/** Cobrança via Pix configurada pela arena (null quando o link não cobra no Pix). */
+export interface PublicPaymentSettings {
+  depositPercent: number
+  allowPayAtVenue: boolean
 }
 
 export interface PublicBookingItem {
@@ -24,6 +33,8 @@ export interface PublicBookingItem {
   totalPrice: number
   /** Cupom de desconto — enviado no primeiro item, vale para o lote inteiro. */
   couponCode?: string
+  /** Cliente escolheu pagar no local (só vale se a arena permitir) — enviado no primeiro item. */
+  payAtVenue?: boolean
 }
 
 // Per-item outcome of a batch booking submission — mirrors what the backend

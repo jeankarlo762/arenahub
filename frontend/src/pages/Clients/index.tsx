@@ -10,7 +10,7 @@ import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
-import { formatCurrency, formatPhone } from '../../utils/format'
+import { formatCurrency, formatPhone, displayPhone, formatPersonName } from '../../utils/format'
 import { LG_MEDIA_QUERY } from '../../utils/breakpoints'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Spinner } from '../../components/ui/Spinner'
@@ -204,7 +204,7 @@ export default function ClientsPage() {
     downloadCsv(
       [
         ['Nome', 'Sobrenome', 'Telefone', 'Agendamentos', 'Comandas', 'Total gasto'],
-        ...visibleClients.map((c) => [c.firstName, c.lastName, c.phone ?? '', c.totalBookings ?? 0, c.totalOrders ?? 0, (c.totalSpent ?? 0).toFixed(2)]),
+        ...visibleClients.map((c) => [c.firstName, c.lastName, displayPhone(c.phone), c.totalBookings ?? 0, c.totalOrders ?? 0, formatCurrency(c.totalSpent ?? 0)]),
       ],
       'clientes.csv',
     )
@@ -302,7 +302,7 @@ export default function ClientsPage() {
                             <span className="text-sm font-semibold text-fg">{c.firstName} {c.lastName}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-sm text-fg-muted whitespace-nowrap">{c.phone || '—'}</td>
+                        <td className="px-4 py-3 text-sm text-fg-muted whitespace-nowrap">{displayPhone(c.phone) || '—'}</td>
                         <td className="px-4 py-3 text-sm text-fg text-right">{c.totalBookings ?? 0}</td>
                         <td className="px-4 py-3 text-sm text-fg text-right">{c.totalOrders ?? 0}</td>
                         <td className="px-4 py-3 text-sm font-bold italic text-fg text-right whitespace-nowrap">{formatCurrency(c.totalSpent ?? 0)}</td>
@@ -349,8 +349,8 @@ export default function ClientsPage() {
       >
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Nome *" placeholder="João" error={errors.firstName?.message} {...register('firstName')} />
-            <Input label="Sobrenome" placeholder="Silva (opcional)" error={errors.lastName?.message} {...register('lastName')} />
+            <Input label="Nome *" placeholder="João" error={errors.firstName?.message} {...register('firstName', { onBlur: (e) => setValue('firstName', formatPersonName(e.target.value)) })} />
+            <Input label="Sobrenome" placeholder="Silva (opcional)" error={errors.lastName?.message} {...register('lastName', { onBlur: (e) => setValue('lastName', formatPersonName(e.target.value, { surname: true })) })} />
           </div>
           <Input label="Telefone" placeholder="(11) 99999-9999" inputMode="tel"
             {...register('phone')} onChange={(e) => setValue('phone', formatPhone(e.target.value))} />

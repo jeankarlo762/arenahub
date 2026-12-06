@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { Plus, Search, Pencil, Trash2, CalendarRange, Power, PowerOff, MapPin, ChevronRight, Check, MessageCircle } from 'lucide-react'
 import { RentalDetailModal } from './RentalDetailModal'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, displayPhone } from '../../utils/format'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
 import { Button } from '../../components/ui/Button'
@@ -634,7 +634,7 @@ function RentalReportTable({ rows }: { rows: RentalReportRow[] }) {
                 <tr key={r.id} className={`border-b border-divider last:border-0 align-top ${r.active ? '' : 'opacity-60'}`}>
                   <td className="py-3 pr-4">
                     <p className="font-medium text-fg">{r.clientName}</p>
-                    <p className="text-xs text-fg-muted">{[r.court, r.clientPhone].filter(Boolean).join(' · ') || '—'}</p>
+                    <p className="text-xs text-fg-muted">{[r.court, displayPhone(r.clientPhone)].filter(Boolean).join(' · ') || '—'}</p>
                   </td>
                   <td className="py-3 pr-4 text-xs text-fg-muted">
                     {scheduleGroups(r.weekdays, r.slots).map((g, i) => (

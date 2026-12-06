@@ -15,7 +15,7 @@ import { ProductForm } from './ProductForm'
 import type { BarProduct } from '../../types/bar'
 import type { BarStats, BarCategory } from '../../api/bar.api'
 import * as barApi from '../../api/bar.api'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, formatCurrencyAxis } from '../../utils/format'
 import { formatDate } from '../../utils/date'
 import { errMsg } from '../../utils/apiError'
 import { downloadCsv } from '../../utils/csv'
@@ -36,18 +36,18 @@ function getPeriodDates(period: StatsPeriod): { start: string; end: string } {
 
 function exportCSV(stats: BarStats, startDate: string, endDate: string) {
   const rows: (string | number)[][] = [
-    ['Data', 'Faturamento (R$)', 'Comandas'],
-    ...stats.daily.map((d) => [d.date, d.revenue.toFixed(2), String(d.count)]),
+    ['Data', 'Faturamento', 'Comandas'],
+    ...stats.daily.map((d) => [d.date, formatCurrency(d.revenue), String(d.count)]),
     [],
     ['Período', `${startDate} - ${endDate}`],
-    ['Faturamento Total', stats.revenue.toFixed(2)],
+    ['Faturamento Total', formatCurrency(stats.revenue)],
     ['Comandas pagas', String(stats.orderCount)],
     ['Itens vendidos', String(stats.itemCount)],
-    ['Ticket médio', stats.avgTicket.toFixed(2)],
+    ['Ticket médio', formatCurrency(stats.avgTicket)],
     [],
     ['Ranking de produtos'],
-    ['#', 'Produto', 'Quantidade', 'Receita (R$)'],
-    ...stats.topProducts.map((p, i) => [String(i + 1), p.name, String(p.quantity), p.revenue.toFixed(2)]),
+    ['#', 'Produto', 'Quantidade', 'Receita'],
+    ...stats.topProducts.map((p, i) => [String(i + 1), p.name, String(p.quantity), formatCurrency(p.revenue)]),
   ]
   downloadCsv(rows, `relatorio-bar-${startDate}-${endDate}.csv`)
 }
@@ -435,7 +435,7 @@ export default function BarPage() {
                       <BarChart data={stats.daily}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgb(var(--border))" />
                         <XAxis dataKey="date" tickFormatter={(d) => formatDate(d, 'dd/MM')} tick={{ fontSize: 11 }} />
-                        <YAxis tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11 }} width={55} />
+                        <YAxis tickFormatter={(v: number) => formatCurrencyAxis(v)} tick={{ fontSize: 11 }} width={55} />
                         <Tooltip formatter={(v, _n, p) => [formatCurrency(Number(v)), `${p.payload?.count ?? 0} comanda(s)`]} labelFormatter={(l) => formatDate(l as string)} />
                         <Bar dataKey="revenue" fill="#B80000" radius={[4, 4, 0, 0]} />
                       </BarChart>

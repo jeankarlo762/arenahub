@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import { Button } from '../../components/ui/Button'
 import { formatCurrency } from '../../utils/format'
 import { cn } from '../../utils/cn'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const QUICK_PERCENTS = [5, 10, 15, 20]
 
@@ -64,14 +65,25 @@ export function AdjustmentEditor({ base, paid, current, busy, onApply, onCancel 
           <button onClick={() => setMode('value')} className={cn(seg(mode === 'value'), 'w-10 flex-none')}>R$</button>
           <button onClick={() => setMode('percent')} className={cn(seg(mode === 'percent'), 'w-10 flex-none')}>%</button>
         </div>
-        <input
-          type="number" min={0} step={0.01} autoFocus
-          placeholder={mode === 'percent' ? 'Percentual' : 'Valor em R$'}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') apply() }}
-          className="flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500"
-        />
+        {mode === 'value' ? (
+          <MoneyInput
+            bare optional autoFocus
+            placeholder="R$ 0,00"
+            value={input}
+            onValueChange={(v) => setInput(v === null ? '' : String(v))}
+            onKeyDown={(e) => { if (e.key === 'Enter') apply() }}
+            className="flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500"
+          />
+        ) : (
+          <input
+            type="number" min={0} step={0.01} autoFocus
+            placeholder="Percentual"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') apply() }}
+            className="flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500"
+          />
+        )}
       </div>
 
       <div className="flex gap-1.5 flex-wrap">

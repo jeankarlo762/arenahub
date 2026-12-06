@@ -5,7 +5,7 @@ import { Layout } from '../../components/layout/Layout'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
-import { formatPhone } from '../../utils/format'
+import { formatPhone, formatPersonName } from '../../utils/format'
 import { useAuthStore } from '../../store/auth.store'
 import { useUIStore } from '../../store/ui.store'
 import * as authApi from '../../api/auth.api'
@@ -90,12 +90,14 @@ export default function AccountPage() {
                   icon={<UserIcon size={15} />}
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
+                  onBlur={(e) => setFirstName(formatPersonName(e.target.value))}
                 />
                 <Input
                   label="Sobrenome (opcional)"
                   placeholder="Silva"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
+                  onBlur={(e) => setLastName(formatPersonName(e.target.value, { surname: true }))}
                 />
               </div>
 

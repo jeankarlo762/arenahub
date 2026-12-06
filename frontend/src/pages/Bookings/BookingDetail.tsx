@@ -18,7 +18,7 @@ import type { Court } from '../../types/court'
 import type { BarOrder } from '../../types/bar'
 import * as bookingsApi from '../../api/bookings.api'
 import { useAuthStore } from '../../store/auth.store'
-import { formatCurrency, BOOKING_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '../../utils/format'
+import { formatCurrency, BOOKING_STATUS_LABELS, PAYMENT_METHOD_LABELS, displayPhone } from '../../utils/format'
 import { formatDate, formatDateTime } from '../../utils/date'
 import { errMsg } from '../../utils/apiError'
 
@@ -323,7 +323,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
           {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
             <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              {[booking.customerPhone, booking.customerEmail].filter(Boolean).join(' · ') || '—'}
+              {[displayPhone(booking.customerPhone), booking.customerEmail].filter(Boolean).join(' · ') || '—'}
             </p>
             {booking.notes && (
               <p className="text-xs text-gray-600 dark:text-gray-300 mt-2 italic">“{booking.notes}”</p>

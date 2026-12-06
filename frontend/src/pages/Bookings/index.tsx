@@ -29,9 +29,10 @@ import type { BookingStats } from '../../api/bookings.api'
 import * as courtsApi from '../../api/courts.api'
 import * as marketingApi from '../../api/marketing.api'
 import type { Coupon } from '../../types/marketing'
-import { formatCurrency, BOOKING_STATUS_LABELS } from '../../utils/format'
+import { formatCurrency, BOOKING_STATUS_LABELS, displayPhone } from '../../utils/format'
 import { formatDate, toInputDate } from '../../utils/date'
 import { useAuthStore } from '../../store/auth.store'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 type ViewMode = 'list' | 'calendar' | 'history' | 'report'
 
@@ -46,10 +47,10 @@ function exportHistoryCSV(bookings: Booking[]) {
       b.date,
       b.court?.name ?? '',
       b.customerName,
-      b.customerPhone ?? '',
+      displayPhone(b.customerPhone),
       b.startTime,
       b.endTime,
-      Number(b.totalPrice).toFixed(2),
+      formatCurrency(b.totalPrice),
       b.payment?.status === 'PAID' ? 'Pago' : 'Pendente',
     ]),
   ]
@@ -282,7 +283,7 @@ export default function BookingsPage() {
               </span>
             )}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{b.customerPhone}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">{displayPhone(b.customerPhone)}</p>
         </div>
       ),
     },
@@ -571,7 +572,7 @@ export default function BookingsPage() {
                                   </span>
                                 )}
                               </p>
-                              {b.customerPhone && <p className="text-xs text-fg-muted">{b.customerPhone}</p>}
+                              {b.customerPhone && <p className="text-xs text-fg-muted">{displayPhone(b.customerPhone)}</p>}
                             </div>
                           </div>
                           <div role="cell" className="font-semibold text-fg">{formatCurrency(Number(b.totalPrice))}</div>
@@ -697,20 +698,20 @@ export default function BookingsPage() {
               <DatePicker label="Até" value={reportEndDate} onChange={(e) => setReportEndDate(e.target.value)} className="w-36" />
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor mín.</label>
-                <input
-                  type="number" min={0} step="0.01" placeholder="0,00"
+                <MoneyInput
+                  bare optional placeholder="R$ 0,00"
                   value={reportMinValue}
-                  onChange={(e) => setReportMinValue(e.target.value)}
-                  className="w-28 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  onValueChange={(v) => setReportMinValue(v === null ? '' : String(v))}
+                  className="w-32 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor máx.</label>
-                <input
-                  type="number" min={0} step="0.01" placeholder="0,00"
+                <MoneyInput
+                  bare optional placeholder="R$ 0,00"
                   value={reportMaxValue}
-                  onChange={(e) => setReportMaxValue(e.target.value)}
-                  className="w-28 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  onValueChange={(v) => setReportMaxValue(v === null ? '' : String(v))}
+                  className="w-32 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                 />
               </div>
               <Select

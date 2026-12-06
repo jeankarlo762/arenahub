@@ -19,6 +19,7 @@ import { DifferentialsField } from './DifferentialsField'
 import { TestimonialsField } from './TestimonialsField'
 import type { LandingDifferential, LandingPageAdmin, LandingTestimonial, UpdateLandingPageInput } from '../../types/landingPage'
 import type { LandingCourtPreview, LandingSectionsContent } from '../../components/landing/sections/types'
+import { formatPhone } from '../../utils/format'
 
 const SHIFT_NAMES: Record<Shift['key'], string> = { MANHA: 'Manhã', TARDE: 'Tarde', NOITE: 'Noite' }
 
@@ -326,9 +327,9 @@ export default function LandingPageEditorPage() {
             <p className="text-base font-bold italic text-fg">Contato</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input label="Endereço" value={form.address ?? ''} onChange={(e) => update('address', e.target.value)} />
-              <Input label="Telefone" value={form.contactPhone ?? ''} onChange={(e) => update('contactPhone', e.target.value)} />
+              <Input label="Telefone" inputMode="tel" placeholder="(48) 3333-4444" value={formatPhone(form.contactPhone)} onChange={(e) => update('contactPhone', formatPhone(e.target.value))} />
               <Input label="E-mail" type="email" value={form.contactEmail ?? ''} onChange={(e) => update('contactEmail', e.target.value)} error={fieldErrors.contactEmail} />
-              <Input label="WhatsApp" value={form.whatsapp ?? ''} onChange={(e) => update('whatsapp', e.target.value)} placeholder="5511999999999" />
+              <Input label="WhatsApp" inputMode="tel" value={formatPhone(form.whatsapp)} onChange={(e) => update('whatsapp', formatPhone(e.target.value))} placeholder="(48) 99999-9999" />
               <Input label="Instagram" value={form.instagram ?? ''} onChange={(e) => update('instagram', e.target.value)} placeholder="@minhaarena" />
             </div>
           </div>

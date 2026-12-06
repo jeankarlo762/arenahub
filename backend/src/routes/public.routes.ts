@@ -29,7 +29,7 @@ import * as landingPageService from '../services/landing-page.service'
 import * as arenaLogoService from '../services/arena-logo.service'
 import { submitSiteLead } from '../services/crm-lead-forward.service'
 import { landingSiteFilesRoutes } from './landing-site-files.routes'
-import { buildPixCharge, type PixCharge } from '../modules/pix'
+import { buildPixCharge, getPublicPixSettings, type PixCharge } from '../modules/pix'
 
 const publicBookingBodySchema = z.object({
   courtId: z.string().min(1),
@@ -49,6 +49,9 @@ const publicBookingBodySchema = z.object({
   // Cupom de desconto (Marketing). No envio em lote, o cupom do primeiro item
   // vale para a soma da reserva inteira.
   couponCode: z.string().max(24).optional().nullable(),
+  // Cliente escolheu pagar no local (só vale se a arena permitir; senão o Pix do sinal é gerado igual).
+  // No envio em lote, vale o do primeiro item.
+  payAtVenue: z.boolean().optional(),
 })
 
 const publicTournamentSignupSchema = z.object({
@@ -66,6 +69,7 @@ const publicRotatingBodySchema = z.object({
   customerName: z.string().trim().min(1).max(100),
   customerPhone: z.string().max(25).refine(isValidBrPhone, 'Telefone incompleto — informe DDD + número'),
   friends: z.array(z.string().trim().min(1, 'Informe o nome do amigo').max(100)).max(19, 'Máximo de 19 amigos por inscrição').default([]),
+  payAtVenue: z.boolean().optional(),
 })
 
 // Lote: mesmo payload de uma reserva, repetido — usado pela página pública
@@ -318,9 +322,9 @@ async function applyCouponToBookings(
 // Pix da arena (copia e cola + QR Code) com o valor que o cliente deve pela reserva. Só existe quando a
 // arena ligou "Cobrar via Pix no link público" e cadastrou a chave. Uma falha aqui nunca derruba a
 // reserva, que já foi criada: o cliente só fica sem o Pix na tela.
-async function pixForBooking(tenantId: string, amount: number, reference: string): Promise<PixCharge | null> {
+async function pixForBooking(tenantId: string, total: number, reference: string, payAtVenue?: boolean): Promise<PixCharge | null> {
   try {
-    return await buildPixCharge(tenantId, amount, reference)
+    return await buildPixCharge(tenantId, total, reference, { payAtVenue })
   } catch (err) {
     console.error('[public] falha ao gerar o Pix da reserva', { tenantId, reference, err })
     return null
@@ -370,6 +374,8 @@ export async function publicRoutes(app: FastifyInstance) {
         // endereço e um botão de WhatsApp quando a arena preencheu.
         whatsapp: landingPage?.whatsapp ?? null,
         address: landingPage?.address ?? null,
+        // Cobrança via Pix na reserva (sinal em % e se pode pagar no local); null = sem Pix no link.
+        payment: await getPublicPixSettings(tenant.id).catch(() => null),
       },
       courts,
     })
@@ -580,7 +586,7 @@ export async function publicRoutes(app: FastifyInstance) {
       valor_pessoa: money(result.pricePerPerson),
       amigos: body.friends.map((f) => f.trim()).filter(Boolean).join(', ') || '—',
     })
-    const pix = await pixForBooking(tenant.id, result.total, result.bookingId)
+    const pix = await pixForBooking(tenant.id, result.total, result.bookingId, body.payAtVenue)
     return reply.status(201).send({ ...result, pix })
   })
 
@@ -638,7 +644,7 @@ export async function publicRoutes(app: FastifyInstance) {
         totalPrice,
       })
 
-      const pix = await pixForBooking(tenant.id, totalPrice, booking.id)
+      const pix = await pixForBooking(tenant.id, totalPrice, booking.id, body.payAtVenue)
       return reply.status(201).send({ ...booking, totalPrice, coupon, couponError, pix })
     } catch (err: unknown) {
       const e = err as { statusCode?: number; message?: string }
@@ -770,7 +776,9 @@ export async function publicRoutes(app: FastifyInstance) {
 
     // Um Pix só para o lote: soma das reservas confirmadas (já com o cupom, se valeu).
     const batchTotal = coupon ? coupon.totalAfter : createdBookings.reduce((sum, b) => sum + b.totalPrice, 0)
-    const pix = createdBookings.length > 0 ? await pixForBooking(tenant.id, batchTotal, createdBookings[0].id) : null
+    const pix = createdBookings.length > 0
+      ? await pixForBooking(tenant.id, batchTotal, createdBookings[0].id, items[0]?.payAtVenue)
+      : null
 
     return reply.status(200).send({ results, coupon, couponError, pix })
   })

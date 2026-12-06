@@ -3,7 +3,7 @@ import { Users, Plus, X, Check } from 'lucide-react'
 import toast from 'react-hot-toast'
 import type { AvailabilitySlot } from '../../types/court'
 import { joinRotating, type RotatingSignupResult } from '../../api/public.api'
-import { formatPhone } from '../../utils/format'
+import { formatPhone, formatCurrency, formatPersonName } from '../../utils/format'
 import { PixPaymentCard } from './PixPaymentCard'
 
 // Sessões rotativas no link público: a faixa inteira é um horário só, com
@@ -14,9 +14,6 @@ const mix = (pct: number) => `color-mix(in srgb, var(--accent) ${pct}%, transpar
 const CARD: CSSProperties = { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--border))', boxShadow: 'var(--shadow)' }
 const INPUT: CSSProperties = { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--border))', color: 'rgb(var(--fg))' }
 
-function brl(v: number): string {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
 
 function phoneDigits(v: string): number {
   return v.replace(/\D/g, '').length
@@ -104,7 +101,7 @@ function RotatingCard({
             Rotativo · {slot.startTime} às {slot.endTime}
           </p>
           <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fg-muted))' }}>
-            {brl(price)} por pessoa
+            {formatCurrency(price)} por pessoa
             {' · '}
             {soldOut
               ? 'Esgotado'
@@ -133,8 +130,8 @@ function RotatingCard({
         <div className="mx-4 mb-4 rounded-xl px-3 py-2.5 flex items-start gap-2 text-sm bg-tone-green-bg text-tone-green-fg">
           <Check size={16} className="shrink-0 mt-0.5" />
           <span>
-            Inscrição confirmada: {done.people} {done.people === 1 ? 'vaga' : 'vagas'} · {brl(done.total)} no total
-            ({brl(done.pricePerPerson)} por pessoa, {done.pix ? 'pague pelo Pix abaixo' : 'pago na arena'}).
+            Inscrição confirmada: {done.people} {done.people === 1 ? 'vaga' : 'vagas'} · {formatCurrency(done.total)} no total
+            ({formatCurrency(done.pricePerPerson)} por pessoa, {done.pix ? 'pague pelo Pix abaixo' : 'pago na arena'}).
           </span>
         </div>
       )}
@@ -149,7 +146,7 @@ function RotatingCard({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
             <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: 'rgb(var(--fg-muted))' }}>
               Seu nome
-              <input value={name} onChange={(e) => setName(e.target.value)} className="h-11 rounded-xl px-3 text-sm outline-none" style={INPUT} />
+              <input value={name} onChange={(e) => setName(e.target.value)} onBlur={(e) => setName(formatPersonName(e.target.value))} className="h-11 rounded-xl px-3 text-sm outline-none" style={INPUT} />
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: 'rgb(var(--fg-muted))' }}>
               Seu WhatsApp
@@ -166,6 +163,7 @@ function RotatingCard({
               <input
                 value={f} placeholder={`Nome do amigo ${i + 1}`}
                 onChange={(e) => setFriends((prev) => prev.map((x, idx) => (idx === i ? e.target.value : x)))}
+                onBlur={(e) => setFriends((prev) => prev.map((x, idx) => (idx === i ? formatPersonName(e.target.value) : x)))}
                 className="flex-1 min-w-0 h-11 rounded-xl px-3 text-sm outline-none" style={INPUT}
               />
               <button
@@ -190,7 +188,7 @@ function RotatingCard({
 
           <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
             <p className="text-sm" style={{ color: 'rgb(var(--fg))' }}>
-              {people} {people === 1 ? 'vaga' : 'vagas'} · <strong>{brl(price * people)}</strong>
+              {people} {people === 1 ? 'vaga' : 'vagas'} · <strong>{formatCurrency(price * people)}</strong>
               {tooMany && <span className="text-tone-red-fg"> — restam {spotsLeft}</span>}
             </p>
             <div className="flex gap-2">

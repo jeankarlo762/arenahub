@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import toast, { Toaster } from 'react-hot-toast'
-import { formatPhone, formatDuration } from '../../utils/format'
+import { formatPhone, formatDuration, formatCurrency, formatPersonName } from '../../utils/format'
 import { isSlotPast, timesOverlap } from '../../utils/date'
 import { usePublicSiteDarkMode } from '../../hooks/usePublicSiteDarkMode'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
@@ -20,7 +20,9 @@ import {
   type PublicCouponResult,
   type PublicPromotion,
   type PixCharge,
+  type PublicPaymentSettings,
 } from '../../api/public.api'
+import { PaymentChoice } from './PaymentChoice'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -57,6 +59,8 @@ interface TenantInfo {
   /** Contato preenchido na Landing Page (opcional) — mostrado no cabeçalho. */
   whatsapp?: string | null
   address?: string | null
+  /** Cobrança via Pix na reserva (sinal em %, pagar no local); null = o link não cobra. */
+  payment?: PublicPaymentSettings | null
 }
 
 // Vermelho da marca ArenaHub — usado enquanto a arena não escolheu uma cor
@@ -118,9 +122,6 @@ function minToTime(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 }
 
-function brl(v: number): string {
-  return `R$ ${Number(v).toFixed(2).replace('.', ',')}`
-}
 
 /** "Sáb, 10 out" a partir de "2026-10-10". */
 function shortDateLabel(iso: string): string {
@@ -194,6 +195,8 @@ export default function PublicBookingPage() {
   const [step, setStep] = useState<Step>('booking')
   // Pix da reserva (copia e cola + QR Code), quando a arena cobra via Pix no link público.
   const [pixCharge, setPixCharge] = useState<PixCharge | null>(null)
+  // Cliente escolheu pagar no local (só aparece quando a arena permite).
+  const [payAtVenue, setPayAtVenue] = useState(false)
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
   const [selectedDate, setSelectedDate] = useState('')
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
@@ -447,6 +450,7 @@ export default function PublicBookingPage() {
           totalPrice: item.price,
           // O cupom vale para o lote inteiro — vai só no primeiro item.
           ...(index === 0 && coupon ? { couponCode: coupon.code } : {}),
+          ...(index === 0 && tenant?.payment?.allowPayAtVenue && payAtVenue ? { payAtVenue: true } : {}),
         })),
       )
       // O cupom pode ter expirado/esgotado entre a conferência e o envio: a
@@ -534,7 +538,7 @@ export default function PublicBookingPage() {
   const showBookingBar = step === 'booking' && selectionItems.length > 0
   const showFormBar = step === 'form' && selectionItems.length > 0
 
-  const submitLabel = `Confirmar ${blocksWithAddons.length > 1 ? `${blocksWithAddons.length} horários` : 'reserva'}`
+  const submitLabel = blocksWithAddons.length > 1 ? `Reservar ${blocksWithAddons.length} horários` : 'Reservar horário'
 
   return (
     <div
@@ -717,7 +721,7 @@ export default function PublicBookingPage() {
                                 ? { background: 'var(--accent)', color: 'var(--accent-fg)', borderColor: 'var(--accent)' }
                                 : { background: 'rgb(var(--surface))', color: 'rgb(var(--fg))', borderColor: 'rgb(var(--border))' }}
                             >
-                              +{formatDuration(a.minutes)} · {brl(a.price)}
+                              +{formatDuration(a.minutes)} · {formatCurrency(a.price)}
                             </button>
                           )
                         })}
@@ -745,6 +749,7 @@ export default function PublicBookingPage() {
                     id="pb-name"
                     value={name}
                     onChange={(e) => { setName(e.target.value); setFormErrors((prev) => ({ ...prev, name: undefined })) }}
+                    onBlur={(e) => setName(formatPersonName(e.target.value))}
                     placeholder="Ex.: João da Silva"
                     autoComplete="name"
                     maxLength={100}
@@ -832,22 +837,22 @@ export default function PublicBookingPage() {
                       </span>
                       <span className="tabular-nums font-medium" style={{ color: 'rgb(var(--fg))' }}>
                         {s.promo && s.basePrice > s.price && (
-                          <span className="mr-1.5 text-xs line-through" style={{ color: 'rgb(var(--fg-muted))' }}>{brl(s.basePrice)}</span>
+                          <span className="mr-1.5 text-xs line-through" style={{ color: 'rgb(var(--fg-muted))' }}>{formatCurrency(s.basePrice)}</span>
                         )}
-                        {brl(s.price)}
+                        {formatCurrency(s.price)}
                       </span>
                     </div>
                   ))}
                   {promoSavings > 0 && (
                     <div className="flex justify-between">
                       <span style={{ color: 'rgb(var(--fg-muted))' }}>Economia</span>
-                      <span className="font-medium text-tone-green-fg tabular-nums">{brl(promoSavings)}</span>
+                      <span className="font-medium text-tone-green-fg tabular-nums">{formatCurrency(promoSavings)}</span>
                     </div>
                   )}
                   {coupon && (
                     <div className="flex justify-between">
                       <span style={{ color: 'rgb(var(--fg-muted))' }}>Cupom {coupon.code} ({coupon.discountPercent}%)</span>
-                      <span className="font-medium text-tone-green-fg tabular-nums">− {brl(couponDiscount)}</span>
+                      <span className="font-medium text-tone-green-fg tabular-nums">− {formatCurrency(couponDiscount)}</span>
                     </div>
                   )}
                 </div>
@@ -859,7 +864,7 @@ export default function PublicBookingPage() {
                       <div className="min-w-0">
                         <p className="font-mono font-bold tracking-wide text-tone-green-fg">{coupon.code}</p>
                         <p className="text-xs text-tone-green-fg">
-                          {coupon.discountPercent}% de desconto · você economiza {brl(couponDiscount)}
+                          {coupon.discountPercent}% de desconto · você economiza {formatCurrency(couponDiscount)}
                         </p>
                       </div>
                       <button type="button" onClick={clearCoupon} className="h-11 px-1 text-xs font-semibold hover:text-tone-red-solid" style={{ color: 'rgb(var(--fg-muted))' }}>
@@ -912,11 +917,15 @@ export default function PublicBookingPage() {
                     <span className="text-base font-semibold pb-1" style={{ color: 'rgb(var(--fg-muted))' }}>Total</span>
                     <span className="text-right">
                       {coupon && couponDiscount > 0 && (
-                        <span className="block text-sm line-through tabular-nums" style={{ color: 'rgb(var(--fg-muted))' }}>{brl(totalPrice)}</span>
+                        <span className="block text-sm line-through tabular-nums" style={{ color: 'rgb(var(--fg-muted))' }}>{formatCurrency(totalPrice)}</span>
                       )}
-                      <span className={`text-[40px] leading-none tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{brl(totalWithCoupon)}</span>
+                      <span className={`text-[40px] leading-none tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{formatCurrency(totalWithCoupon)}</span>
                     </span>
                   </div>
+                )}
+
+                {tenant.payment && totalWithCoupon > 0 && (
+                  <PaymentChoice payment={tenant.payment} total={totalWithCoupon} payAtVenue={payAtVenue} onChange={setPayAtVenue} />
                 )}
 
                 <div className="hidden lg:flex flex-col gap-2">
@@ -944,8 +953,12 @@ export default function PublicBookingPage() {
               </h2>
               <p className="text-sm max-w-sm mx-auto" style={{ color: 'rgb(var(--fg-muted))' }}>
                 {pixCharge
-                  ? 'Seu horário foi reservado. Para garantir, faça o Pix abaixo com o valor da reserva.'
-                  : 'Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.'}
+                  ? pixCharge.percent < 100
+                    ? `Seu horário foi reservado. Para garantir, pague o sinal de ${pixCharge.percent}% pelo Pix abaixo; o restante é pago no local.`
+                    : 'Seu horário foi reservado. Para garantir, pague pelo Pix abaixo.'
+                  : tenant.payment && payAtVenue
+                    ? 'Seu horário foi reservado. O pagamento é feito no local, no dia.'
+                    : 'Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.'}
               </p>
             </div>
             {pixCharge && <PixPaymentCard pix={pixCharge} />}
@@ -1028,7 +1041,7 @@ export default function PublicBookingPage() {
                 ? `${blocksWithAddons[0].startTime} – ${blocksWithAddons[0].endTime}`
                 : `${blocksWithAddons.length} horários (${blocksWithAddons.map((s) => `${s.startTime}–${s.endTime}`).join(', ')})`}
             </p>
-            <p className="text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{brl(totalPrice)}</p>
+            <p className="text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{formatCurrency(totalPrice)}</p>
           </div>
           <PrimaryButton onClick={() => setStep('form')} className="h-[52px] px-5 min-[400px]:px-6 text-base">
             Continuar <ArrowRight size={18} />
@@ -1041,7 +1054,7 @@ export default function PublicBookingPage() {
         <BottomBar className="lg:hidden">
           <div className="flex-1 min-w-0">
             <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>{canSubmit ? 'Total' : 'Preencha nome, WhatsApp e aceite a política'}</p>
-            <p className={`text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{brl(totalWithCoupon)}</p>
+            <p className={`text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{formatCurrency(totalWithCoupon)}</p>
           </div>
           <PrimaryButton onClick={handleSubmit} disabled={!canSubmit} loading={submitting} className="h-[52px] px-4 min-[400px]:px-5 text-base">
             {submitLabel}
@@ -1239,7 +1252,7 @@ function SlotButton({
           {slot.startTime} – {slot.endTime}
         </span>
         {displayPrice > 0 && (
-          <span className="text-[11px] font-semibold mt-1.5 opacity-90 tabular-nums">{brl(displayPrice)}</span>
+          <span className="text-[11px] font-semibold mt-1.5 opacity-90 tabular-nums">{formatCurrency(displayPrice)}</span>
         )}
         {promoLabel && <span className="absolute -top-2 right-1.5 max-w-[72%] truncate text-[9px] font-bold uppercase text-white bg-tone-green-solid px-1.5 py-0.5 rounded-full italic">{promoLabel}</span>}
       </button>
@@ -1263,8 +1276,8 @@ function SlotButton({
       </span>
       {displayPrice > 0 && (
         <span className="text-[11px] mt-1 tabular-nums px-1 text-center leading-tight">
-          {promoLabel && <span className="line-through mr-1" style={{ color: 'rgb(var(--fg-muted))' }}>{brl(Number(slot.basePrice ?? slot.price))}</span>}
-          <span className={promoLabel ? 'font-bold text-tone-green-fg' : ''} style={!promoLabel ? { color: 'rgb(var(--fg-muted))' } : undefined}>{brl(displayPrice)}</span>
+          {promoLabel && <span className="line-through mr-1" style={{ color: 'rgb(var(--fg-muted))' }}>{formatCurrency(Number(slot.basePrice ?? slot.price))}</span>}
+          <span className={promoLabel ? 'font-bold text-tone-green-fg' : ''} style={!promoLabel ? { color: 'rgb(var(--fg-muted))' } : undefined}>{formatCurrency(displayPrice)}</span>
         </span>
       )}
       {promoLabel && <span className="absolute -top-2 right-1.5 max-w-[90%] truncate text-[9px] font-bold uppercase text-white bg-tone-green-solid px-1.5 py-0.5 rounded-full italic">{promoLabel}</span>}
@@ -1389,7 +1402,7 @@ function PromotionsBanner({ promotions }: { promotions: PublicPromotion[] }) {
 
   const benefit = (p: PublicPromotion) => {
     if (p.type === 'DISCOUNT') return `${p.discountPercent}% de desconto`
-    if (p.type === 'BUNDLE') return `Combo por ${brl(Number(p.bundlePrice ?? 0))}`
+    if (p.type === 'BUNDLE') return `Combo por ${formatCurrency(Number(p.bundlePrice ?? 0))}`
     return `Compre ${p.buyQuantity} leve ${p.getQuantity}`
   }
 
@@ -1457,7 +1470,7 @@ function CourtSwitcher({
               <span className="block text-sm font-semibold leading-tight line-clamp-2">{court.name}</span>
               {Number(court.pricePerSlot) > 0 && (
                 <span className="block text-xs mt-0.5" style={{ color: 'rgb(var(--fg-muted))' }}>
-                  {brl(Number(court.pricePerSlot))} / {formatDuration(court.slotMinutes)}
+                  {formatCurrency(Number(court.pricePerSlot))} / {formatDuration(court.slotMinutes)}
                 </span>
               )}
             </span>

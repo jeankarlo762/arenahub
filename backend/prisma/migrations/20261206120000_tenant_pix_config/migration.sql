@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS "TenantPixConfig" (
     "pixKey" TEXT NOT NULL,
     "receiverName" TEXT NOT NULL,
     "city" TEXT NOT NULL,
+    "depositPercent" INTEGER NOT NULL DEFAULT 100,
+    "allowPayAtVenue" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

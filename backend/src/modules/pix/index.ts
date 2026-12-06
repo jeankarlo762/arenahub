@@ -1,2 +1,2 @@
 export { pixRoutes } from './pix.routes'
-export { buildPixCharge, type PixCharge } from './pix.service'
+export { buildPixCharge, getPublicPixSettings, type PixCharge, type PublicPixSettings } from './pix.service'

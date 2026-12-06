@@ -13,6 +13,7 @@ import { SHIFT_PROMO_SLOT_COUNT } from '../../utils/shifts'
 import { formatCurrency } from '../../utils/format'
 import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 // Configurações → Horários: duração e faixas de horário (Manhã, Tarde, Horário
 // nobre, Noite…). O PREÇO vem só da faixa — não existe valor padrão da quadra.
@@ -343,9 +344,9 @@ export function CourtHoursSection() {
                         </div>
                         <div>
                           <label className={labelClass}>{b.rotating ? 'Valor por pessoa *' : `Valor (${duration || '—'} min) *`}</label>
-                          <input
-                            type="number" min={0} step={0.01} placeholder="R$"
-                            value={b.price} onChange={(e) => setBandField(i, 'price', e.target.value)}
+                          <MoneyInput
+                            bare optional placeholder="R$ 0,00"
+                            value={b.price} onValueChange={(v) => setBandField(i, 'price', v === null ? '' : String(v))}
                             className={cn(inputClass, !hasPrice && 'border-tone-amber-fg/50')}
                           />
                         </div>
@@ -377,10 +378,10 @@ export function CourtHoursSection() {
 
                       {!b.rotating && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className={labelClass}>Promoção: {SHIFT_PROMO_SLOT_COUNT} horários por (R$)</label>
-                          <input
-                            type="number" min={0} step={0.01} placeholder="Sem promoção"
-                            value={b.promoPrice} onChange={(e) => setBandField(i, 'promoPrice', e.target.value)} className={inputClass}
+                          <label className={labelClass}>Promoção: {SHIFT_PROMO_SLOT_COUNT} horários por</label>
+                          <MoneyInput
+                            bare optional placeholder="Sem promoção"
+                            value={b.promoPrice} onValueChange={(v) => setBandField(i, 'promoPrice', v === null ? '' : String(v))} className={inputClass}
                           />
                         </div>
                         {b.promoPrice.trim() !== '' && (

@@ -19,6 +19,7 @@ import { OrderDetail } from '../Bar/OrderDetail'
 import { OrderForm } from '../Bar/OrderForm'
 import { OrdersReportModal } from './OrdersReportModal'
 import { AdjustmentEditor } from './AdjustmentEditor'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const PAYMENT_METHODS = ['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER']
 
@@ -568,11 +569,11 @@ export default function ComandasPage() {
                           </div>
                           <div>
                             <label className="text-xs font-medium text-fg-muted block mb-1">Valor recebido agora</label>
-                            <input
-                              type="number" min={0} step={0.01}
+                            <MoneyInput
+                              bare optional
                               placeholder={formatCurrency(ticketRemaining)}
                               value={receiveAmount}
-                              onChange={(e) => setReceiveAmount(e.target.value)}
+                              onValueChange={(v) => setReceiveAmount(v === null ? '' : String(v))}
                               className="w-full h-10 rounded-lg border border-border px-3 text-sm bg-surface text-fg outline-none focus:border-orange-500"
                             />
                             <p className="text-[11px] text-fg-muted mt-1">Deixe vazio para receber o restante. Valor menor deixa a comanda aberta com o saldo.</p>

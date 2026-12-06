@@ -1,6 +1,7 @@
 import { EyebrowLabel } from './EyebrowLabel'
 import type { LandingSectionsContent } from './types'
 import aboutFallback from '../../../assets/landing/about-fallback.jpg'
+import { formatCurrency } from '../../../utils/format'
 
 // Layout de 2 colunas (texto | foto com tira de stat sobreposta), inspirado
 // na referência visual da Arena Tribo. Usa a foto dedicada da seção (campo
@@ -22,7 +23,7 @@ export function AboutSection({ content }: { content: LandingSectionsContent }) {
   // campo no modelo). A tira aceita de 1 a 2 blocos, sem depender de 3 fixos.
   const stats: { value: string; label: string }[] = []
   if (sportsCount > 0) stats.push({ value: String(sportsCount), label: sportsCount === 1 ? 'Modalidade' : 'Modalidades' })
-  if (minPrice != null) stats.push({ value: `R$ ${minPrice % 1 === 0 ? minPrice : minPrice.toFixed(2).replace('.', ',')}`, label: 'Por hora' })
+  if (minPrice != null) stats.push({ value: formatCurrency(minPrice), label: 'Por hora' })
 
   return (
     <section className="w-full" style={{ background: 'var(--lp-creme)' }}>

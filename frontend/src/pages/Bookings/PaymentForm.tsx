@@ -14,6 +14,7 @@ import * as bookingsApi from '../../api/bookings.api'
 import { formatCurrency } from '../../utils/format'
 import { toInputDate } from '../../utils/date'
 import { PAYMENT_METHOD_LABELS } from '../../utils/format'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const schema = z.object({
   amount: z.coerce.number().positive('Valor obrigatório'),
@@ -37,6 +38,7 @@ export function PaymentForm({ open, onClose, onSuccess, booking }: PaymentFormPr
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -109,12 +111,11 @@ export function PaymentForm({ open, onClose, onSuccess, booking }: PaymentFormPr
           )}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input
-            label="Valor pago (R$)"
-            type="number"
-            step="0.01"
+          <MoneyInput
+            label="Valor pago"
             error={errors.amount?.message}
-            {...register('amount')}
+            value={watch('amount')}
+            onValueChange={(v) => setValue('amount', v ?? 0, { shouldDirty: true, shouldValidate: !!errors.amount })}
           />
           <Input
             label="Pagantes"
