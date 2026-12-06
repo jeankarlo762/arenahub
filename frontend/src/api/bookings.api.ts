@@ -1,5 +1,5 @@
 import api from './axios'
-import type { Booking, CreateBookingPayload, PaymentMethod, PaymentStatus, RotatingJoinPayload } from '../types/booking'
+import type { Booking, BookingSplitPerson, CreateBookingPayload, PaymentMethod, PaymentStatus, RotatingJoinPayload } from '../types/booking'
 
 export async function listBookings(params?: {
   date?: string
@@ -100,5 +100,23 @@ export async function joinRotating(data: RotatingJoinPayload): Promise<Booking> 
 
 export async function removeParticipant(bookingId: string, participantId: string): Promise<Booking> {
   const res = await api.delete<Booking>(`/bookings/${bookingId}/participants/${participantId}`)
+  return res.data
+}
+
+// Divide o valor da quadra entre pessoas (cada uma ganha a própria comanda no dia).
+export async function setBookingSplit(bookingId: string, people: BookingSplitPerson[]): Promise<Booking> {
+  const res = await api.put<Booking>(`/bookings/${bookingId}/split`, { people })
+  return res.data
+}
+
+export async function clearBookingSplit(bookingId: string): Promise<Booking> {
+  const res = await api.delete<Booking>(`/bookings/${bookingId}/split`)
+  return res.data
+}
+
+// Abre a comanda do agendamento agora: o valor da quadra entra na comanda aberta
+// do cliente (junto do consumo do bar) ou numa comanda nova.
+export async function openBookingOrder(bookingId: string): Promise<Booking> {
+  const res = await api.post<Booking>(`/bookings/${bookingId}/order`)
   return res.data
 }

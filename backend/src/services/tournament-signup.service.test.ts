@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('../config/database', () => ({ prisma: {} }))
+vi.mock('../shared/config/database', () => ({ prisma: {} }))
 vi.mock('./whatsapp.service', () => ({ sendMessage: vi.fn() }))
 
 import { couponDiscount, signupEntry } from './tournament-signup.service'

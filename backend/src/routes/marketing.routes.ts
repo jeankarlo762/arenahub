@@ -1,6 +1,6 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
-import { authenticate, requireTenant } from '../middlewares/auth'
+import { authenticate, requireTenant } from '../shared/http/auth'
 import * as marketingService from '../services/marketing.service'
 import {
   createCouponSchema,

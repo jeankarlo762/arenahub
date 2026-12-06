@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { paginationParamsSchema } from '../utils/pagination'
-import { isValidBrPhone } from '../utils/phone'
+import { paginationParamsSchema } from '../shared/http/pagination'
+import { isValidBrPhone } from '../shared/lib/phone'
 
 const createBookingBase = z.object({
   courtId: z.string().min(1, 'Quadra obrigatória'),

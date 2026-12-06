@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import * as authController from '../controllers/auth.controller'
-import { authenticate } from '../middlewares/auth'
+import { authenticate } from '../shared/http/auth'
 
 // Limite rígido para endpoints sensíveis a força bruta (login/OTP).
 const strictLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }

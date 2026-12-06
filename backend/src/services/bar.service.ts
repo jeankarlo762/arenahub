@@ -1,6 +1,6 @@
-import { prisma, Db, Prisma } from '../config/database'
+import { prisma, Db, Prisma } from '../shared/config/database'
 import { findOrCreateClientByPhone } from './client.service'
-import { getTenantId, getUnitId } from '../config/tenant-context'
+import { getTenantId, getUnitId } from '../shared/config/tenant-context'
 import { lowestFreeNumber } from '../utils/order-number'
 import { loadBarReceipts } from './bar-receipts.service'
 import { toCents, fromCents, remainingCents, closingPaymentMethod, applyAdjustment } from '../utils/order-payment'

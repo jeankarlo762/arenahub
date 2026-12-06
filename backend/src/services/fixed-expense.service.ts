@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import type { CreateFixedExpenseInput, UpdateFixedExpenseInput } from '../schemas/fixed-expense.schema'
 
 // Despesas fixas da arena (Financeiro > Despesas fixas). O isolamento por arena/unidade é automático (middleware do

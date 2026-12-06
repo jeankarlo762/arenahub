@@ -12,7 +12,7 @@
 // Seguro rodar mais de uma vez: só cria períodos que ainda não existem, e
 // nunca altera ou apaga cobranças existentes (pagas ou pendentes).
 import 'dotenv/config'
-import { prisma } from '../src/config/database'
+import { prisma } from '../src/shared/config/database'
 import { computeRentalPayments } from '../src/services/rental.service'
 
 const apply = process.argv.includes('--apply')

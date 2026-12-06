@@ -3,9 +3,9 @@ import path from 'node:path'
 import os from 'node:os'
 import archiver from 'archiver'
 import git from 'isomorphic-git'
-import { prisma } from '../config/database'
-import { getTenantId } from '../config/tenant-context'
-import { env } from '../config/env'
+import { prisma } from '../shared/config/database'
+import { getTenantId } from '../shared/config/tenant-context'
+import { env } from '../shared/config/env'
 
 function currentTenantId(): string {
   const tenantId = getTenantId()

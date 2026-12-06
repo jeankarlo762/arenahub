@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { Plus, Trash2, CheckCircle, XCircle, Minus, RotateCcw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Modal } from '../../components/ui/Modal'
@@ -37,6 +37,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
   const [order, setOrder] = useState<BarOrder | null>(null)
   const [products, setProducts] = useState<BarProduct[]>([])
   const [loading, setLoading] = useState(true)
+  const [reloadKey, setReloadKey] = useState(0)
   const [selectedProductId, setSelectedProductId] = useState('')
   const [quantity, setQuantity] = useState(1)
   const [addingItem, setAddingItem] = useState(false)
@@ -50,24 +51,20 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
   const isAdmin = user?.role === 'ADMIN'
   const [selectedPayMethod, setSelectedPayMethod] = useState('CASH')
 
-  const loadOrder = useCallback(async () => {
-    try {
-      const o = await barApi.getOrder(orderId)
-      setOrder(o)
-    } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao carregar comanda')
-    } finally {
-      setLoading(false)
-    }
-  }, [orderId])
-
+  // Limpa a comanda anterior a cada abertura: sem isso, a janela podia mostrar (e
+  // oferecer excluir) com dados vazios ou de outra comanda enquanto a nova carregava.
   useEffect(() => {
-    if (open) {
-      setLoading(true)
-      loadOrder()
-      barApi.listProducts(true).then(setProducts).catch(() => toast.error('Erro ao carregar produtos'))
-    }
-  }, [open, loadOrder])
+    if (!open) return
+    let active = true
+    setOrder(null)
+    setLoading(true)
+    barApi.getOrder(orderId)
+      .then((o) => { if (active) setOrder(o) })
+      .catch((err) => { if (active) toast.error(errMsg(err) ?? 'Erro ao carregar comanda') })
+      .finally(() => { if (active) setLoading(false) })
+    barApi.listProducts(true).then(setProducts).catch(() => toast.error('Erro ao carregar produtos'))
+    return () => { active = false }
+  }, [open, orderId, reloadKey])
 
   async function handleAddItem() {
     if (!selectedProductId) { toast.error('Selecione um produto'); return }
@@ -146,6 +143,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
 
   const isOpen = order?.status === 'OPEN'
   const canEdit = isOpen
+  const serviceAmount = Number(order?.serviceAmount ?? 0)
   const isClosed = order?.status === 'CLOSED'
 
   return (
@@ -156,7 +154,10 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
         title={order ? `Comanda #${order.number}` : 'Comanda'}
         size="lg"
         footer={
-          order?.status === 'CANCELLED' ? (
+          !order ? (
+            // Sem a comanda carregada não há número nem cliente para confirmar: só fechar.
+            <Button variant="secondary" onClick={onClose}>Fechar janela</Button>
+          ) : order.status === 'CANCELLED' ? (
             <div className="flex flex-wrap gap-2 w-full justify-between">
               <Button variant="secondary" onClick={onClose}>Fechar</Button>
               {deleteButton}
@@ -197,9 +198,16 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
           )
         }
       >
-        {loading || !order ? (
+        {loading ? (
           <div className="flex justify-center py-12">
             <Spinner size="lg" className="text-orange-500" />
+          </div>
+        ) : !order ? (
+          <div className="flex flex-col items-center gap-3 py-12 text-center">
+            <p className="text-sm text-fg-muted">Não foi possível carregar a comanda. Verifique a conexão.</p>
+            <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+              <RotateCcw size={15} /> Tentar novamente
+            </Button>
           </div>
         ) : (
           <div className="flex flex-col gap-5">
@@ -279,7 +287,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
 
             {/* Items list */}
             <div className="flex flex-col gap-0 divide-y divide-divider">
-              {order.items.length === 0 ? (
+              {order.items.length === 0 && serviceAmount === 0 ? (
                 <p className="text-sm text-fg-muted text-center py-6">Nenhum item adicionado ainda</p>
               ) : (
                 <>
@@ -293,6 +301,21 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                     <span className="text-right whitespace-nowrap">Total</span>
                     <span />
                   </div>
+                  {/* Cobrança da quadra / vaga do rotativo (não é produto do bar), já incluída no total. */}
+                  {serviceAmount > 0 && (
+                    <div className="col-span-full grid grid-cols-subgrid items-center py-3">
+                      <div className="min-w-0">
+                        {(order.serviceLabel ?? 'Serviço').split(' + ').map((l, i) => (
+                          <p key={i} className="text-sm font-medium text-fg break-words">{l}</p>
+                        ))}
+                        <p className="text-xs text-fg-muted">Agendamento</p>
+                      </div>
+                      <p className="text-sm text-center text-fg">—</p>
+                      <p className="text-sm text-right text-fg hidden sm:block">—</p>
+                      <p className="text-sm font-semibold text-right text-fg whitespace-nowrap">{formatCurrency(serviceAmount)}</p>
+                      <span />
+                    </div>
+                  )}
                   {order.items.map((item) => (
                     <div
                       key={item.id}
@@ -382,7 +405,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
       </Modal>
 
       <ConfirmDialog
-        open={confirmDelete}
+        open={confirmDelete && !!order}
         onClose={() => setConfirmDelete(false)}
         onConfirm={handleDelete}
         loading={deleting}
@@ -396,7 +419,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
       />
 
       <ConfirmDialog
-        open={confirmCancel}
+        open={confirmCancel && !!order}
         onClose={() => setConfirmCancel(false)}
         onConfirm={() => handleChangeStatus('CANCELLED')}
         title="Cancelar comanda"

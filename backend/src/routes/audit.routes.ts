@@ -1,6 +1,6 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
-import { prisma } from '../config/database'
-import { authenticate, requireAdmin } from '../middlewares/auth'
+import { prisma } from '../shared/config/database'
+import { authenticate, requireAdmin } from '../shared/http/auth'
 import { queryAuditLogs, type AuditQueryFilters } from '../services/audit.service'
 
 export async function auditRoutes(app: FastifyInstance) {

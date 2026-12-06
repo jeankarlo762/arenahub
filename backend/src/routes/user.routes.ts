@@ -1,8 +1,8 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
-import { prisma } from '../config/database'
-import { hashPassword } from '../utils/password'
-import { authenticate, requireAdmin } from '../middlewares/auth'
+import { prisma } from '../shared/config/database'
+import { hashPassword } from '../shared/security/password'
+import { authenticate, requireAdmin } from '../shared/http/auth'
 
 const createUserSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),

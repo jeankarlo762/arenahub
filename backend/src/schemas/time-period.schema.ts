@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { timeToMinutes, closingTimeToMinutes } from '../utils/date'
+import { timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
 
 const timeString = z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM')
 

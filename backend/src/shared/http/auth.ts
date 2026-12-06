@@ -1,5 +1,5 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
-import { verifyAccessToken } from '../utils/token'
+import { verifyAccessToken } from '../security/token'
 import { prisma } from '../config/database'
 import { setTenant, setUnit, setUser } from '../config/tenant-context'
 

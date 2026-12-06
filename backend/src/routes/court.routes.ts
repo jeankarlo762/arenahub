@@ -1,6 +1,6 @@
 import { FastifyInstance, RouteHandlerMethod } from 'fastify'
 import * as courtController from '../controllers/court.controller'
-import { authenticate, requireAdmin, requireTenant } from '../middlewares/auth'
+import { authenticate, requireAdmin, requireTenant } from '../shared/http/auth'
 
 export async function courtRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)

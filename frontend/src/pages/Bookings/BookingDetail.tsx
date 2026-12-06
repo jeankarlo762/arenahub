@@ -1,7 +1,7 @@
-﻿import { useState, type ReactNode } from 'react'
+﻿import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ClipboardList, Globe, Flame, Trash2, Ticket, ArrowRightLeft, Wallet, CheckCircle2, UserX, XCircle } from 'lucide-react'
+import { ClipboardList, Globe, Flame, Trash2, Ticket, ArrowRightLeft, Wallet, CheckCircle2, UserX, XCircle, Receipt } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Badge } from '../../components/ui/Badge'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -12,6 +12,7 @@ import { RainIndicator } from '../../components/RainIndicator'
 import { useRainForecast } from '../../hooks/useRainForecast'
 import { TransferBookingModal } from './TransferBookingModal'
 import { RotatingParticipants } from './RotatingParticipants'
+import { BookingOrderSection } from './BookingOrderSection'
 import type { Booking } from '../../types/booking'
 import type { Court } from '../../types/court'
 import type { BarOrder } from '../../types/bar'
@@ -84,6 +85,9 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [transferOpen, setTransferOpen] = useState(false)
+  // Agendamento completo (participantes do rateio + comanda) e comanda aberta pelo detalhe.
+  const [fresh, setFresh] = useState<Booking | null>(null)
+  const [viewOrderId, setViewOrderId] = useState<string | null>(null)
   const rainForecast = useRainForecast()
 
   async function handleDelete() {
@@ -114,6 +118,62 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
     }
   }
 
+  // Quadra cobrada pela comanda: agendamento comum (não mensalista nem rotativo)
+  // sem pagamento avulso registrado.
+  const billsByOrder = !booking.rotating && booking.source !== 'RENTAL' && !booking.payment
+  const loadFresh = useCallback(async () => {
+    try {
+      setFresh(await bookingsApi.getBooking(booking.id))
+    } catch {
+      setFresh(null)
+    }
+  }, [booking.id])
+  // Rotativo segue a mesma cobrança: cada pessoa tem a vaga lançada numa comanda
+  // (a dela no bar, se já tiver uma aberta). Sem pagamento avulso.
+  const rotatingBills = booking.rotating && !booking.payment
+  useEffect(() => {
+    if (open && (billsByOrder || rotatingBills)) loadFresh()
+  }, [open, billsByOrder, rotatingBills, loadFresh])
+
+  const billedByOrder = billsByOrder && !!fresh && (!!fresh.orderId || (fresh.participants?.length ?? 0) > 0)
+
+  // Cobrança da quadra pela comanda: em vez de registrar um pagamento avulso, abre
+  // a comanda com o valor da quadra (na comanda aberta do cliente, se ele já tiver
+  // uma — unifica com o consumo do bar). Comanda já aberta: só mostra.
+  const [openingOrder, setOpeningOrder] = useState(false)
+  async function openComanda() {
+    if (fresh?.orderId) { setViewOrderId(fresh.orderId); return }
+    setOpeningOrder(true)
+    try {
+      const updated = await bookingsApi.openBookingOrder(booking.id)
+      setFresh(updated)
+      onRefresh?.()
+      if (updated.orderId) setViewOrderId(updated.orderId)
+      else toast.success('Comandas abertas para cada pessoa da divisão')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao abrir a comanda')
+    } finally {
+      setOpeningOrder(false)
+    }
+  }
+  const participantsOrdersOpen = (fresh?.participants?.length ?? 0) > 0 && fresh!.participants!.every((p) => !!p.orderId)
+  // Rotativo: inscritos que ainda estão sem comanda (o botão some quando todos têm).
+  const rotatingPending = (fresh?.participants ?? []).filter((p) => !p.orderId).length
+  const [rotatingRefresh, setRotatingRefresh] = useState(0)
+  async function openRotatingOrders() {
+    setOpeningOrder(true)
+    try {
+      setFresh(await bookingsApi.openBookingOrder(booking.id))
+      setRotatingRefresh((k) => k + 1)
+      onRefresh?.()
+      toast.success('Comandas abertas: a vaga de cada pessoa foi lançada')
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao abrir as comandas')
+    } finally {
+      setOpeningOrder(false)
+    }
+  }
+
   function handleComandaCreated(order: BarOrder) {
     setComandaFormOpen(false)
     setCreatedOrderId(order.id)
@@ -123,13 +183,14 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
   const canCancel = booking.status === 'CONFIRMED'
   const isRentalBooking = booking.source === 'RENTAL'
   // Mensalista é cobrado pela mensalidade (Mensalistas), não por ocorrência.
-  const canRegisterPayment = booking.status === 'CONFIRMED' && !isRentalBooking
+  const canRegisterPayment = booking.status === 'CONFIRMED' && !isRentalBooking && !billedByOrder
   const canNoShow = booking.status === 'CONFIRMED'
   const canFinish = booking.status === 'CONFIRMED'
   const bookingEnded = new Date() >= getBookingEndDateTime(booking)
   const canTransfer = isAdmin && booking.status === 'CONFIRMED'
   const canDelete = isAdmin && !(isRentalBooking && booking.rentalId)
-  const canCreateComanda = !booking.payment && booking.status !== 'CANCELLED'
+  // Comanda avulsa só onde a quadra não gera comanda sozinha (mensalista e rotativo).
+  const canCreateComanda = !billsByOrder && !booking.payment && booking.status !== 'CANCELLED'
   const isConfirmed = booking.status === 'CONFIRMED'
 
   const headerActions = (
@@ -139,7 +200,17 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
           <ClipboardList size={18} />
         </IconAction>
       )}
-      {isConfirmed && canRegisterPayment && (
+      {isConfirmed && billsByOrder && !participantsOrdersOpen && (
+        <IconAction label={fresh?.orderId ? 'Abrir comanda' : 'Abrir comanda (valor da quadra + consumo do bar)'} tone="green" disabled={openingOrder || !fresh} onClick={openComanda}>
+          <Receipt size={18} />
+        </IconAction>
+      )}
+      {isConfirmed && rotatingBills && rotatingPending > 0 && (
+        <IconAction label={`Abrir comandas dos participantes (${rotatingPending} sem comanda)`} tone="green" disabled={openingOrder} onClick={openRotatingOrders}>
+          <Receipt size={18} />
+        </IconAction>
+      )}
+      {isConfirmed && canRegisterPayment && !billsByOrder && !booking.rotating && (
         <IconAction label="Registrar pagamento" tone="green" onClick={() => setPaymentFormOpen(true)}>
           <Wallet size={18} />
         </IconAction>
@@ -181,7 +252,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
   return (
     <>
       <Modal
-        open={open && !comandaFormOpen && !comandaDetailOpen && !transferOpen}
+        open={open && !comandaFormOpen && !comandaDetailOpen && !transferOpen && !viewOrderId}
         onClose={onClose}
         title="Detalhes do Agendamento"
         size="md"
@@ -240,7 +311,14 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
             </div>
           </div>
 
-          {booking.rotating && <RotatingParticipants booking={booking} onChange={onRefresh ?? (() => {})} />}
+          {booking.rotating && (
+            <RotatingParticipants
+              booking={booking}
+              onChange={() => { loadFresh(); onRefresh?.() }}
+              onOpenOrder={setViewOrderId}
+              refreshKey={rotatingRefresh}
+            />
+          )}
 
           {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
             <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>
@@ -251,6 +329,16 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
               <p className="text-xs text-gray-600 dark:text-gray-300 mt-2 italic">“{booking.notes}”</p>
             )}
           </div>}
+
+          {billsByOrder && booking.status !== 'CANCELLED' && fresh && (
+            <BookingOrderSection
+              booking={fresh}
+              onChange={(updated) => { setFresh(updated); onRefresh?.() }}
+              onOpenOrder={setViewOrderId}
+              onOpenNow={openComanda}
+              openingNow={openingOrder}
+            />
+          )}
 
           {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 flex items-center justify-between gap-3 text-sm">
             {booking.payment ? (
@@ -263,7 +351,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
               </>
             ) : (
               <p className="text-gray-500 dark:text-gray-400">
-                {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : 'Nenhum pagamento registrado'}
+                {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : billedByOrder ? 'Cobrado na comanda' : 'Nenhum pagamento registrado'}
               </p>
             )}
           </div>}
@@ -306,6 +394,16 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
         confirmLabel="Excluir"
         loading={deleting}
       />
+
+      {/* Comanda da quadra (aberta no dia) vista pelo detalhe do agendamento */}
+      {viewOrderId && (
+        <OrderDetail
+          open
+          onClose={() => { setViewOrderId(null); loadFresh(); onSuccess() }}
+          orderId={viewOrderId}
+          onRefresh={onSuccess}
+        />
+      )}
 
       {/* Step 1: Define número e cliente da comanda */}
       <OrderForm

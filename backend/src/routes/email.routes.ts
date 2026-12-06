@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyReply } from 'fastify'
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { handleGoogleCallback } from '../services/email.service'
 
 // Sem CRM_FRONTEND_URL não há para onde devolver o navegador (a tela de e-mail

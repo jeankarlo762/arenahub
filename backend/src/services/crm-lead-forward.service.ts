@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { env } from '../config/env'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
 
 export type SiteLeadInput = {
   contactName: string

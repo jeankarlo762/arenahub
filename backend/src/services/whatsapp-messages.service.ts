@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { env } from '../config/env'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
 import { sendMessage as sendWhatsApp } from './whatsapp.service'
 import { DEFAULT_WHATSAPP_REMINDER_TEMPLATE } from './settings.service'
 import { getFeatureFlags } from './feature-flags.service'

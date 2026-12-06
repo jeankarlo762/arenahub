@@ -1,9 +1,9 @@
 import nodemailer from 'nodemailer'
 import jwt from 'jsonwebtoken'
-import { prisma } from '../config/database'
-import { jwtConfig } from '../config/jwt'
-import { encryptSecret, decryptSecret } from '../utils/crypto'
-import { formatDateBR } from '../utils/date'
+import { prisma } from '../shared/config/database'
+import { jwtConfig } from '../shared/config/jwt'
+import { encryptSecret, decryptSecret } from '../shared/security/crypto'
+import { formatDateBR } from '../shared/lib/date'
 import { createSystemAlert } from './system-alert.service'
 
 // ─── Config global (linha única id="default") ────────────────────────────────

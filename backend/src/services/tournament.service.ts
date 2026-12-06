@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { isPaginationRequested, resolvePagination } from '../utils/pagination'
+import { prisma } from '../shared/config/database'
+import { isPaginationRequested, resolvePagination } from '../shared/http/pagination'
 import {
   CreateTournamentInput,
   UpdateTournamentInput,

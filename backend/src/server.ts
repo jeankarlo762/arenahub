@@ -1,16 +1,17 @@
-import './config/timezone'
+import './shared/config/timezone'
 import 'dotenv/config'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
-import { env } from './config/env'
+import { env } from './shared/config/env'
 import { registerRoutes } from './routes'
-import { errorHandler } from './middlewares/errorHandler'
-import { prisma } from './config/database'
-import { tenantStore, createStore } from './config/tenant-context'
+import { errorHandler } from './shared/http/error-handler'
+import { prisma } from './shared/config/database'
+import { tenantStore, createStore } from './shared/config/tenant-context'
 import { startReminderScheduler } from './services/reminder.service'
 import { startRotatingOrdersScheduler } from './services/rotating.service'
+import { startBookingOrdersScheduler } from './services/booking-order.service'
 import { startTenantExpiryScheduler } from './services/tenant-expiry.service'
 import { startRentalBookingScheduler } from './services/rental-booking.service'
 import { startCrmSupportSync, stopCrmSupportSync } from './services/crm-support-sync.service'
@@ -78,6 +79,7 @@ async function start() {
     console.log(`Server running on http://localhost:${env.PORT}`)
     startReminderScheduler()
     startRotatingOrdersScheduler()
+    startBookingOrdersScheduler()
     startTenantExpiryScheduler()
     startRentalBookingScheduler()
     startCrmSupportSync()

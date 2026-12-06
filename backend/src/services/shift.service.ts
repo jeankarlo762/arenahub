@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
-import { prisma } from '../config/database'
-import { getTenantId } from '../config/tenant-context'
-import { timeToMinutes, closingTimeToMinutes, minutesToTime } from '../utils/date'
+import { prisma } from '../shared/config/database'
+import { getTenantId } from '../shared/config/tenant-context'
+import { timeToMinutes, closingTimeToMinutes, minutesToTime } from '../shared/lib/date'
 import { getFeatureFlags } from './feature-flags.service'
 
 // Turnos do dia — o tenant pode criar, editar e excluir quantos quiser, cada

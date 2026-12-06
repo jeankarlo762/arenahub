@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
-import { prisma } from '../config/database'
-import { comparePassword, hashPassword } from '../utils/password'
-import { signAccessToken, signRefreshToken, verifyRefreshToken, verifyAccessToken, hashToken, refreshTokenExpiry, TokenPayload } from '../utils/token'
+import { prisma } from '../shared/config/database'
+import { comparePassword, hashPassword } from '../shared/security/password'
+import { signAccessToken, signRefreshToken, verifyRefreshToken, verifyAccessToken, hashToken, refreshTokenExpiry, TokenPayload } from '../shared/security/token'
 import { LoginInput } from '../schemas/auth.schema'
 import { sendSms } from './sms.service'
 
@@ -28,6 +28,53 @@ const MAX_RESET_ATTEMPTS = 5
 // registered — closes the timing side-channel used to enumerate emails.
 const DUMMY_PASSWORD_HASH = '$2a$10$CwTycUXWue0Thq9StjUM0uJ8kGXOUOgHDzQOZ3fVdX5EiRZUKfjIu'
 
+type SessionUser = { id: string; name: string; email: string; role: string }
+
+async function issueSession(user: SessionUser) {
+  const payload: TokenPayload = { sub: user.id, email: user.email, role: user.role }
+  const accessToken = signAccessToken(payload)
+  const refreshToken = signRefreshToken(payload)
+
+  await storeRefreshToken(refreshToken, user.id)
+
+  return {
+    accessToken,
+    refreshToken,
+    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+  }
+}
+
+// Confere a senha digitada contra a master key atual (definida no módulo
+// ArenaHub do CRM). Sem master key configurada, nunca confere.
+async function matchesMasterKey(candidate: string): Promise<boolean> {
+  const master = await prisma.masterKey.findFirst({ orderBy: { createdAt: 'desc' } })
+  return !!master && (await comparePassword(candidate, master.keyHash))
+}
+
+// Acesso de suporte: sempre deixa rastro em AuditLog.
+async function auditMasterKeyLogin(user: SessionUser & { tenantId: string }) {
+  try {
+    await prisma.auditLog.create({
+      data: {
+        tenantId: user.tenantId,
+        userId: user.id,
+        userName: user.name,
+        userEmail: user.email,
+        userRole: user.role,
+        action: 'MASTER_KEY_LOGIN',
+        entity: 'Auth',
+        entityId: user.id,
+        summary: `Acesso via master key à conta de ${user.name} (${user.email})`,
+      },
+    })
+  } catch {
+    // Never block login if the audit write fails
+  }
+}
+
+// Login normal da arena. A tela de login só tem e-mail e senha, então a
+// master key é aceita no campo de senha: se a senha do usuário não confere,
+// tenta a master key (como o módulo Segurança do CRM orienta a equipe).
 export async function login(input: LoginInput) {
   const user = await prisma.user.findUnique({
     where: { email: input.email },
@@ -41,6 +88,12 @@ export async function login(input: LoginInput) {
 
   const valid = await comparePassword(input.password, user.passwordHash)
   if (!valid) {
+    // Mesmas regras do POST /auth/masterkey: só contas de arena, e o acesso
+    // de suporte ignora active/tenant.active.
+    if (user.tenantId && (await matchesMasterKey(input.password))) {
+      await auditMasterKeyLogin({ ...user, tenantId: user.tenantId })
+      return issueSession(user)
+    }
     throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
   }
 
@@ -59,17 +112,7 @@ export async function login(input: LoginInput) {
     )
   }
 
-  const payload: TokenPayload = { sub: user.id, email: user.email, role: user.role }
-  const accessToken = signAccessToken(payload)
-  const refreshToken = signRefreshToken(payload)
-
-  await storeRefreshToken(refreshToken, user.id)
-
-  return {
-    accessToken,
-    refreshToken,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
-  }
+  return issueSession(user)
 }
 
 // Suporte: entra em qualquer conta de arena usando a master key definida no
@@ -89,41 +132,12 @@ export async function loginWithMasterKey(email: string, masterKey: string) {
     throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
   }
 
-  const master = await prisma.masterKey.findFirst({ orderBy: { createdAt: 'desc' } })
-  if (!master || !(await comparePassword(masterKey, master.keyHash))) {
+  if (!(await matchesMasterKey(masterKey))) {
     throw Object.assign(new Error('Credenciais inválidas'), { statusCode: 401 })
   }
 
-  // Master-key access is sensitive — always leave an audit trail.
-  try {
-    await prisma.auditLog.create({
-      data: {
-        tenantId: user.tenantId,
-        userId: user.id,
-        userName: user.name,
-        userEmail: user.email,
-        userRole: user.role,
-        action: 'MASTER_KEY_LOGIN',
-        entity: 'Auth',
-        entityId: user.id,
-        summary: `Acesso via master key à conta de ${user.name} (${user.email})`,
-      },
-    })
-  } catch {
-    // Never block login if the audit write fails
-  }
-
-  const payload: TokenPayload = { sub: user.id, email: user.email, role: user.role }
-  const accessToken = signAccessToken(payload)
-  const refreshToken = signRefreshToken(payload)
-
-  await storeRefreshToken(refreshToken, user.id)
-
-  return {
-    accessToken,
-    refreshToken,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
-  }
+  await auditMasterKeyLogin({ ...user, tenantId: user.tenantId })
+  return issueSession(user)
 }
 
 export async function refresh(token: string) {

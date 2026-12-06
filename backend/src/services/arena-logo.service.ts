@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 
 // Logo da arena (Configurações > Geral): aparece no seletor da barra lateral. Uma por arena, guardada no
 // banco (o deploy não tem disco persistente). TenantLogo não passa pelo isolamento automático do Prisma:
