@@ -30,8 +30,8 @@ export function PaymentChoice({ payment, total, payAtVenue, onChange }: Props) {
           <p className="font-semibold">{nowLabel}: {formatCurrency(deposit)}</p>
           <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fg-muted))' }}>
             {isFull
-              ? 'Depois de reservar, você paga pelo Pix para garantir o horário.'
-              : `Depois de reservar, você paga o sinal pelo Pix para garantir o horário. O restante (${formatCurrency(total - deposit)}) é pago no local.`}
+              ? 'Ao clicar em “Reservar horário”, abre o Pix: você tem 2 minutos para pagar e garantir o horário.'
+              : `Ao clicar em “Reservar horário”, abre o Pix do sinal: você tem 2 minutos para pagar e garantir o horário. O restante (${formatCurrency(total - deposit)}) é pago no local.`}
           </p>
         </div>
       </div>

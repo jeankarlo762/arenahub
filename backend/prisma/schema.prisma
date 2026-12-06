@@ -999,6 +999,41 @@ model TenantPixConfig {
   updatedAt    DateTime @updatedAt
 }
 
+// Checkout do link público com Pix: enquanto o cliente paga, o(s) horário(s) ficam SEGUROS por 2
+// minutos (expiresAt) — ninguém mais consegue reservar, mas nenhuma reserva existe ainda. As reservas
+// só são criadas quando o cliente clica em "Pagamento realizado" (status CONFIRMED). Se o código
+// expira, "Gerar novo código" renova o prazo. Ver modules/pix/checkout.service.ts.
+model PublicCheckout {
+  id        String   @id @default(cuid())
+  tenantId  String
+  /// Itens da reserva no mesmo formato do envio em lote do link público.
+  payload   Json
+  total     Float    // valor da reserva, já com cupom
+  status    String   @default("PENDING") // PENDING | CONFIRMING | CONFIRMED | CANCELLED
+  expiresAt DateTime
+  /// Resposta da confirmação (reservas criadas), para repetir se o cliente clicar duas vezes.
+  result    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  slots     PublicCheckoutSlot[]
+
+  @@index([tenantId, status])
+  @@index([createdAt])
+}
+
+// Horário seguro por um checkout (um por item da reserva).
+model PublicCheckoutSlot {
+  id         String         @id @default(cuid())
+  checkoutId String
+  checkout   PublicCheckout @relation(fields: [checkoutId], references: [id], onDelete: Cascade)
+  courtId    String
+  date       DateTime
+  startTime  String
+  endTime    String
+
+  @@index([courtId, date])
+}
+
 // Configuração GLOBAL do Asaas (pagamentos). API key da conta RAIZ da MK,
 // usada para criar subcontas por arena e cobranças. Gravada CRIPTOGRAFADA.
 model AsaasConfig {

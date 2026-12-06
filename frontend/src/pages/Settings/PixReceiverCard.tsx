@@ -96,7 +96,7 @@ export function PixReceiverCard() {
       <div className="px-5 py-4 flex flex-col gap-3">
         <p className="text-xs text-fg-muted">
           Quando o cliente reserva pelo link público, ele recebe o Pix copia e cola e o QR Code com o valor da reserva.
-          O dinheiro cai direto nesta chave, sem taxa. Para mostrar o Pix, ligue “Cobrar via Pix no link público” em
+          O dinheiro cai direto nesta chave, sem taxa. Para mostrar o Pix, ligue “Realizar pagamentos pelo link público” em
           Configurações → Geral → Link público.
         </p>
 

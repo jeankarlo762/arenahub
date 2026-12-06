@@ -32,7 +32,7 @@ Documento de referência das funcionalidades presentes no sistema e sugestões d
 ### Agendamento automático (link público)
 - Página pública onde o cliente reserva sozinho, sem app e sem criar conta.
 - Consulta de disponibilidade em tempo real.
-- **Pix no fim da reserva:** QR Code e Pix copia e cola com o valor da reserva, direto na chave Pix da arena, sem taxa. Liga em Configurações → Geral → Link público; a chave fica em Configurações → Financeiro. *(novo)*
+- **Pagamento pelo link público (Pix):** ao clicar em "Reservar horário" abre o pagamento com QR Code e copia e cola do sinal (% em Configurações → Financeiro), direto na chave Pix da arena, sem taxa. O código vale 2 minutos (horário fica guardado); expirou, "Gerar novo código". A reserva só é criada quando o cliente clica em "Pagamento realizado". Opção de deixar pagar no local. Liga em Configurações → Geral → Link público → "Realizar pagamentos pelo link público". *(novo)*
 - **Notificação automática no WhatsApp** ao confirmar a reserva. *(mensagem personalizável)*
 - **Auto-cadastro do cliente** na plataforma ao agendar. *(novo)*
 

@@ -13,6 +13,7 @@ import {
   applyPromotionToSlotPrice,
 } from './marketing.service'
 import { isPaginationRequested, resolvePagination } from '../shared/http/pagination'
+import { listActiveHolds } from '../modules/pix'
 
 export async function listCourts(filters: { active?: string; type?: string; page?: number; pageSize?: number }) {
   // Quadra "excluída" nunca aparece em nenhuma listagem — diferente de
@@ -236,6 +237,16 @@ export async function getCourtAvailability(courtId: string, date: string, option
       _count: { select: { participants: true } },
     },
   })
+
+  // Link público: horário seguro por quem está pagando o Pix agora (checkout de 2 minutos) aparece
+  // ocupado. No painel não entra — lá só conta reserva de verdade.
+  if (options.publicMode) {
+    const holds = await listActiveHolds(prisma, courtId, new Date(date + 'T00:00:00'))
+    holds.forEach((h, i) => existingBookings.push({
+      id: `checkout-${i}`, startTime: h.startTime, endTime: h.endTime,
+      customerName: '', customerPhone: '', rotating: false, _count: { participants: 0 },
+    }))
+  }
 
   // Check active rentals for this date
   const dateObj2 = new Date(date + 'T00:00:00')

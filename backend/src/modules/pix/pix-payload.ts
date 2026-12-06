@@ -43,6 +43,11 @@ export function toPixTxid(reference?: string): string {
   return clean || '***'
 }
 
+/** txid de um checkout: muda a cada código gerado (até 25 letras/números), para cada QR ser único. */
+export function checkoutTxid(id: string, now = Date.now()): string {
+  return toPixTxid(`${id.replace(/[^A-Za-z0-9]/g, '').slice(-19)}${now.toString(36).slice(-6)}`)
+}
+
 /** CRC16-CCITT (polinômio 0x1021, início 0xFFFF), em 4 dígitos hexadecimais maiúsculos. */
 export function crc16(payload: string): string {
   let crc = 0xffff

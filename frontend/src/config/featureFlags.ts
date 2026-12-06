@@ -73,8 +73,8 @@ export const SETTINGS_MODULES: SettingsModule[] = [
       },
       {
         key: 'public_link_pix',
-        label: 'Cobrar via Pix no link público',
-        description: 'Ao reservar, o cliente recebe o Pix copia e cola e o QR Code do sinal (a % definida em Configurações → Financeiro), que cai direto na chave Pix da arena, sem taxa. A chave, a % e a opção de pagar no local ficam em Configurações → Financeiro.',
+        label: 'Realizar pagamentos pelo link público',
+        description: 'Ao reservar, abre o pagamento via Pix (QR Code e copia e cola do sinal) com 2 minutos para pagar; o horário só fica ocupado quando o cliente clica em "Pagamento realizado". O dinheiro cai direto na chave Pix da arena, sem taxa. Chave, % do sinal e opção de pagar no local em Configurações → Financeiro.',
       },
     ],
   },

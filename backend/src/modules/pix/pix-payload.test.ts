@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPixPayload, crc16, toPixText, toPixTxid } from './pix-payload'
+import { buildPixPayload, checkoutTxid, crc16, toPixText, toPixTxid } from './pix-payload'
 import { normalizePixKey } from './pix-key'
 
 describe('crc16', () => {
@@ -68,5 +68,15 @@ describe('normalizePixKey', () => {
     expect(normalizePixKey('EMAIL', ' Arena@Exemplo.com ')).toBe('arena@exemplo.com')
     expect(normalizePixKey('EVP', '123E4567-E12B-12D1-A456-426655440000')).toBe('123e4567-e12b-12d1-a456-426655440000')
     expect(normalizePixKey('EVP', 'nao-e-uma-chave')).toBeNull()
+  })
+})
+
+describe('checkoutTxid', () => {
+  it('gera txid válido (até 25 letras/números) e diferente a cada código', () => {
+    const id = 'cmabc123def456ghi789jkl0m'
+    const a = checkoutTxid(id, 1_000_000)
+    const b = checkoutTxid(id, 2_000_000)
+    expect(a).toMatch(/^[A-Za-z0-9]{1,25}$/)
+    expect(a).not.toBe(b)
   })
 })

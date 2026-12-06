@@ -11,7 +11,7 @@ import { usePublicSiteDarkMode } from '../../hooks/usePublicSiteDarkMode'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 import { whatsappLink } from '../../components/landing/sections/utils'
 import { RotatingSessions } from './RotatingSessions'
-import { PixPaymentCard } from './PixPaymentCard'
+import { PixCheckoutModal } from './PixCheckoutModal'
 import {
   publicApi,
   createBookingBatchWithCoupon,
@@ -19,8 +19,10 @@ import {
   listPublicPromotions,
   type PublicCouponResult,
   type PublicPromotion,
-  type PixCharge,
   type PublicPaymentSettings,
+  type PixCheckout,
+  type BatchBookingResponse,
+  startPixCheckout,
 } from '../../api/public.api'
 import { PaymentChoice } from './PaymentChoice'
 
@@ -194,7 +196,10 @@ export default function PublicBookingPage() {
 
   const [step, setStep] = useState<Step>('booking')
   // Pix da reserva (copia e cola + QR Code), quando a arena cobra via Pix no link público.
-  const [pixCharge, setPixCharge] = useState<PixCharge | null>(null)
+  // Pagamento aberto (popup do Pix com prazo); a reserva só nasce no "Pagamento realizado".
+  const [checkout, setCheckout] = useState<PixCheckout | null>(null)
+  // Valor do Pix que o cliente informou ter pago (para a mensagem de sucesso).
+  const [paidAmount, setPaidAmount] = useState<number | null>(null)
   // Cliente escolheu pagar no local (só aparece quando a arena permite).
   const [payAtVenue, setPayAtVenue] = useState(false)
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
@@ -429,17 +434,34 @@ export default function PublicBookingPage() {
     return Object.keys(errors).length === 0
   }
 
+  // Resultado do envio (lote direto ou confirmação do Pix): mostra o que foi reservado.
+  function showBookingResult({ results, couponError: batchCouponError }: BatchBookingResponse): boolean {
+    // O cupom pode ter expirado/esgotado entre a conferência e o envio: a
+    // reserva continua confirmada, mas pelo valor cheio.
+    if (batchCouponError) toast.error(`Cupom não aplicado: ${batchCouponError}`)
+    // Mostra o intervalo completo (não só o início) — o cliente reservou o
+    // serviço inteiro (ex.: 1h), não só o horário em que ele começa.
+    const confirmed = results.filter((r) => r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
+    const failed = results.filter((r) => !r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
+    setConfirmedTimes(confirmed)
+    setFailedTimes(failed)
+    if (confirmed.length === 0) {
+      const firstFailed = results.find((r) => !r.ok)
+      toast.error(firstFailed?.message || 'Não foi possível confirmar os horários. Tente novamente.')
+      return false
+    }
+    if (failed.length > 0) toast.error(`Horário(s) não reservado(s): ${failed.join(', ')}`)
+    setStep('success')
+    return true
+  }
+
   async function handleSubmit() {
     if (!validateForm()) return
     if (blocksWithAddons.length === 0 || !selectedCourt || !slug) return
     setSubmitting(true)
     try {
-      // Uma única chamada cobrindo todos os horários selecionados — cada
-      // bloco de horários seguidos vira UM agendamento (10:00–12:00); o
-      // backend valida/cria cada um e manda uma notificação consolidada.
-      const { results, couponError: batchCouponError, pix } = await createBookingBatchWithCoupon(
-        slug,
-        blocksWithAddons.map((item, index) => ({
+      // Cada bloco de horários seguidos vira UM agendamento (10:00–12:00).
+      const items = blocksWithAddons.map((item, index) => ({
           courtId: selectedCourt.id,
           date: selectedDate,
           startTime: item.startTime,
@@ -451,25 +473,18 @@ export default function PublicBookingPage() {
           // O cupom vale para o lote inteiro — vai só no primeiro item.
           ...(index === 0 && coupon ? { couponCode: coupon.code } : {}),
           ...(index === 0 && tenant?.payment?.allowPayAtVenue && payAtVenue ? { payAtVenue: true } : {}),
-        })),
-      )
-      // O cupom pode ter expirado/esgotado entre a conferência e o envio: a
-      // reserva continua confirmada, mas pelo valor cheio.
-      if (batchCouponError) toast.error(`Cupom não aplicado: ${batchCouponError}`)
-      // Mostra o intervalo completo (não só o início) — o cliente reservou o
-      // serviço inteiro (ex.: 1h), não só o horário em que ele começa.
-      const confirmed = results.filter((r) => r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
-      const failed = results.filter((r) => !r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
-      setConfirmedTimes(confirmed)
-      setFailedTimes(failed)
-      if (confirmed.length === 0) {
-        const firstFailed = results.find((r) => !r.ok)
-        toast.error(firstFailed?.message || 'Não foi possível confirmar os horários. Tente novamente.')
+        }))
+
+      // Pagamento pelo link público: abre o Pix com prazo; a reserva só é criada no "Pagamento realizado".
+      const paysNow = !!tenant?.payment && !(tenant.payment.allowPayAtVenue && payAtVenue) && totalWithCoupon > 0
+      if (paysNow) {
+        setCheckout(await startPixCheckout(slug, items))
         return
       }
-      if (failed.length > 0) toast.error(`Horário(s) não reservado(s): ${failed.join(', ')}`)
-      setPixCharge(pix)
-      setStep('success')
+
+      // Sem pagamento (ou "pagar no local"): uma chamada cobrindo todos os horários; o backend
+      // valida/cria cada um e manda uma notificação consolidada.
+      showBookingResult(await createBookingBatchWithCoupon(slug, items))
     } catch (err) {
       const reason = err as { response?: { data?: { message?: string } } }
       toast.error(reason?.response?.data?.message || 'Erro ao confirmar agendamento')
@@ -520,7 +535,7 @@ export default function PublicBookingPage() {
   function resetAll() {
     setStep('booking'); setSlots([])
     setSelectedTimes([]); setName(''); setPhone(''); setEmail(''); setFormErrors({})
-    setConfirmedTimes([]); setFailedTimes([]); setPixCharge(null)
+    setConfirmedTimes([]); setFailedTimes([]); setPaidAmount(null); setCheckout(null)
   }
 
   // Cor da própria arena (mesma escolhida na Landing Page) em vez do vermelho
@@ -952,16 +967,13 @@ export default function PublicBookingPage() {
                 {confirmedTimes.length > 1 ? `${confirmedTimes.length} reservas confirmadas!` : 'Reserva confirmada!'}
               </h2>
               <p className="text-sm max-w-sm mx-auto" style={{ color: 'rgb(var(--fg-muted))' }}>
-                {pixCharge
-                  ? pixCharge.percent < 100
-                    ? `Seu horário foi reservado. Para garantir, pague o sinal de ${pixCharge.percent}% pelo Pix abaixo; o restante é pago no local.`
-                    : 'Seu horário foi reservado. Para garantir, pague pelo Pix abaixo.'
+                {paidAmount !== null
+                  ? `Seu horário está reservado. Pagamento via Pix de ${formatCurrency(paidAmount)} informado — a arena confere no extrato.`
                   : tenant.payment && payAtVenue
                     ? 'Seu horário foi reservado. O pagamento é feito no local, no dia.'
                     : 'Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.'}
               </p>
             </div>
-            {pixCharge && <PixPaymentCard pix={pixCharge} />}
             {selectedCourt && (
               <div className="rounded-xl w-full text-left overflow-hidden" style={CARD_STYLE}>
                 <div className="flex items-center gap-3 p-5" style={{ borderBottom: '1px solid rgb(var(--border))' }}>
@@ -1047,6 +1059,19 @@ export default function PublicBookingPage() {
             Continuar <ArrowRight size={18} />
           </PrimaryButton>
         </BottomBar>
+      )}
+
+      {checkout && slug && (
+        <PixCheckoutModal
+          slug={slug}
+          checkout={checkout}
+          onConfirmed={(result) => {
+            setPaidAmount(checkout.pix.amount)
+            setCheckout(null)
+            showBookingResult(result)
+          }}
+          onClose={() => setCheckout(null)}
+        />
       )}
 
       {/* Barra fixa — etapa de dados, só no celular (no desktop o botão fica no resumo) */}

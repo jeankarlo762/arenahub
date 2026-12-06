@@ -72,14 +72,48 @@ export interface BatchCouponResult {
 export async function createBookingBatchWithCoupon(
   slug: string,
   items: PublicBookingItem[],
-): Promise<{ results: BatchBookingItemResult[]; coupon: BatchCouponResult | null; couponError: string | null; pix: PixCharge | null }> {
-  const res = await publicApi.post<{
-    results: BatchBookingItemResult[]
-    coupon: BatchCouponResult | null
-    couponError: string | null
-    pix?: PixCharge | null
-  }>(`/public/booking/${slug}/batch`, items)
-  return { ...res.data, pix: res.data.pix ?? null }
+): Promise<BatchBookingResponse> {
+  const res = await publicApi.post<BatchBookingResponse>(`/public/booking/${slug}/batch`, items)
+  return res.data
+}
+
+export interface BatchBookingResponse {
+  results: BatchBookingItemResult[]
+  coupon: BatchCouponResult | null
+  couponError: string | null
+}
+
+// ---------- Checkout com Pix (link público) ----------
+// O horário fica seguro por alguns minutos enquanto o cliente paga; a reserva só é criada quando
+// ele clica em "Pagamento realizado" (confirmPixCheckout).
+
+export interface PixCheckout {
+  checkoutId: string
+  pix: PixCharge
+  /** Prazo para pagar este código, em segundos (o QR expira depois). */
+  expiresInSeconds: number
+}
+
+export async function startPixCheckout(slug: string, items: PublicBookingItem[]): Promise<PixCheckout> {
+  const res = await publicApi.post<PixCheckout>(`/public/booking/${slug}/checkout`, items)
+  return res.data
+}
+
+/** "Gerar novo código": revalida o horário e devolve um Pix novo com prazo renovado. */
+export async function renewPixCheckout(slug: string, checkoutId: string): Promise<PixCheckout> {
+  const res = await publicApi.post<PixCheckout>(`/public/booking/${slug}/checkout/${checkoutId}/renew`)
+  return res.data
+}
+
+/** "Pagamento realizado": cria as reservas. */
+export async function confirmPixCheckout(slug: string, checkoutId: string): Promise<BatchBookingResponse & { paidAmount: number | null }> {
+  const res = await publicApi.post<BatchBookingResponse & { paidAmount: number | null }>(`/public/booking/${slug}/checkout/${checkoutId}/confirm`)
+  return res.data
+}
+
+/** Cliente fechou o pagamento: libera o horário na hora. */
+export async function cancelPixCheckout(slug: string, checkoutId: string): Promise<void> {
+  await publicApi.post(`/public/booking/${slug}/checkout/${checkoutId}/cancel`)
 }
 
 // ---------- Marketing no link público ----------
