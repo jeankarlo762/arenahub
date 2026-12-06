@@ -982,6 +982,19 @@ model TenantPaymentAccount {
   updatedAt      DateTime @updatedAt
 }
 
+// Pix da arena para o link público (Configurações → Financeiro): o ArenaHub gera o Pix copia e cola e o
+// QR Code com o valor da reserva, direto na chave do dono — sem gateway e sem taxa. Um por arena.
+// keyType: CPF | CNPJ | EMAIL | PHONE | EVP. pixKey fica no formato do código Pix (ver modules/pix/pix-key.ts).
+model TenantPixConfig {
+  tenantId     String   @id
+  keyType      String
+  pixKey       String
+  receiverName String
+  city         String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
 // Configuração GLOBAL do Asaas (pagamentos). API key da conta RAIZ da MK,
 // usada para criar subcontas por arena e cobranças. Gravada CRIPTOGRAFADA.
 model AsaasConfig {

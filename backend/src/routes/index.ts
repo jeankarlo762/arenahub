@@ -19,6 +19,7 @@ import { marketingRoutes } from './marketing.routes'
 import { landingPageRoutes } from './landing-page.routes'
 import { crmIntegrationRoutes } from './crm-integration.routes'
 import { crmAdminRoutes } from './crm-admin.routes'
+import { pixRoutes } from '../modules/pix'
 
 export async function registerRoutes(app: FastifyInstance) {
   app.register(authRoutes, { prefix: '/api/auth' })
@@ -29,6 +30,7 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(userRoutes, { prefix: '/api/users' })
   app.register(barRoutes, { prefix: '/api/bar' })
   app.register(settingsRoutes, { prefix: '/api/settings' })
+  app.register(pixRoutes, { prefix: '/api/settings/pix' })
   app.register(clientRoutes, { prefix: '/api' })
   app.register(rentalRoutes, { prefix: '/api' })
   app.register(playerRoutes, { prefix: '/api' })

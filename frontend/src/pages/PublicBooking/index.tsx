@@ -11,6 +11,7 @@ import { usePublicSiteDarkMode } from '../../hooks/usePublicSiteDarkMode'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 import { whatsappLink } from '../../components/landing/sections/utils'
 import { RotatingSessions } from './RotatingSessions'
+import { PixPaymentCard } from './PixPaymentCard'
 import {
   publicApi,
   createBookingBatchWithCoupon,
@@ -18,6 +19,7 @@ import {
   listPublicPromotions,
   type PublicCouponResult,
   type PublicPromotion,
+  type PixCharge,
 } from '../../api/public.api'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -190,6 +192,8 @@ export default function PublicBookingPage() {
   const [courts, setCourts] = useState<PublicCourt[]>([])
 
   const [step, setStep] = useState<Step>('booking')
+  // Pix da reserva (copia e cola + QR Code), quando a arena cobra via Pix no link público.
+  const [pixCharge, setPixCharge] = useState<PixCharge | null>(null)
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
   const [selectedDate, setSelectedDate] = useState('')
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
@@ -430,7 +434,7 @@ export default function PublicBookingPage() {
       // Uma única chamada cobrindo todos os horários selecionados — cada
       // bloco de horários seguidos vira UM agendamento (10:00–12:00); o
       // backend valida/cria cada um e manda uma notificação consolidada.
-      const { results, couponError: batchCouponError } = await createBookingBatchWithCoupon(
+      const { results, couponError: batchCouponError, pix } = await createBookingBatchWithCoupon(
         slug,
         blocksWithAddons.map((item, index) => ({
           courtId: selectedCourt.id,
@@ -460,6 +464,7 @@ export default function PublicBookingPage() {
         return
       }
       if (failed.length > 0) toast.error(`Horário(s) não reservado(s): ${failed.join(', ')}`)
+      setPixCharge(pix)
       setStep('success')
     } catch (err) {
       const reason = err as { response?: { data?: { message?: string } } }
@@ -511,7 +516,7 @@ export default function PublicBookingPage() {
   function resetAll() {
     setStep('booking'); setSlots([])
     setSelectedTimes([]); setName(''); setPhone(''); setEmail(''); setFormErrors({})
-    setConfirmedTimes([]); setFailedTimes([])
+    setConfirmedTimes([]); setFailedTimes([]); setPixCharge(null)
   }
 
   // Cor da própria arena (mesma escolhida na Landing Page) em vez do vermelho
@@ -938,9 +943,12 @@ export default function PublicBookingPage() {
                 {confirmedTimes.length > 1 ? `${confirmedTimes.length} reservas confirmadas!` : 'Reserva confirmada!'}
               </h2>
               <p className="text-sm max-w-sm mx-auto" style={{ color: 'rgb(var(--fg-muted))' }}>
-                Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.
+                {pixCharge
+                  ? 'Seu horário foi reservado. Para garantir, faça o Pix abaixo com o valor da reserva.'
+                  : 'Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.'}
               </p>
             </div>
+            {pixCharge && <PixPaymentCard pix={pixCharge} />}
             {selectedCourt && (
               <div className="rounded-xl w-full text-left overflow-hidden" style={CARD_STYLE}>
                 <div className="flex items-center gap-3 p-5" style={{ borderBottom: '1px solid rgb(var(--border))' }}>

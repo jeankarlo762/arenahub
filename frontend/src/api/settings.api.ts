@@ -190,3 +190,30 @@ export async function setSharedBands(slotMinutes: number, bands: CourtBandInput[
   const res = await api.put<SharedBandsView>('/settings/bands', { slotMinutes, bands })
   return res.data
 }
+
+// ---------- Pix da arena (link público) ----------
+// Chave em que a arena recebe as reservas feitas pelo link público: o ArenaHub gera o Pix copia e
+// cola e o QR Code com o valor, direto para essa chave.
+
+export type PixKeyType = 'CPF' | 'CNPJ' | 'EMAIL' | 'PHONE' | 'EVP'
+
+export interface PixConfig {
+  keyType: PixKeyType
+  key: string
+  receiverName: string
+  city: string
+}
+
+export async function getPixConfig(): Promise<PixConfig | null> {
+  const res = await api.get<{ config: PixConfig | null }>('/settings/pix')
+  return res.data.config
+}
+
+export async function savePixConfig(config: PixConfig): Promise<PixConfig> {
+  const res = await api.put<{ config: PixConfig }>('/settings/pix', config)
+  return res.data.config
+}
+
+export async function deletePixConfig(): Promise<void> {
+  await api.delete('/settings/pix')
+}

@@ -4,6 +4,15 @@ export const publicApi = axios.create({
   baseURL: import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api',
 })
 
+/** Pix da reserva: copia e cola + QR Code com o valor, direto na chave da arena. */
+export interface PixCharge {
+  amount: number
+  copyPaste: string
+  /** Imagem do QR Code (data URL PNG). */
+  qrCode: string
+  receiverName: string
+}
+
 export interface PublicBookingItem {
   courtId: string
   date: string
@@ -52,13 +61,14 @@ export interface BatchCouponResult {
 export async function createBookingBatchWithCoupon(
   slug: string,
   items: PublicBookingItem[],
-): Promise<{ results: BatchBookingItemResult[]; coupon: BatchCouponResult | null; couponError: string | null }> {
+): Promise<{ results: BatchBookingItemResult[]; coupon: BatchCouponResult | null; couponError: string | null; pix: PixCharge | null }> {
   const res = await publicApi.post<{
     results: BatchBookingItemResult[]
     coupon: BatchCouponResult | null
     couponError: string | null
+    pix?: PixCharge | null
   }>(`/public/booking/${slug}/batch`, items)
-  return res.data
+  return { ...res.data, pix: res.data.pix ?? null }
 }
 
 // ---------- Marketing no link público ----------
@@ -124,6 +134,8 @@ export interface RotatingSignupResult {
   pricePerPerson: number
   people: number
   total: number
+  /** Pix com o valor da inscrição, quando a arena cobra via Pix no link público. */
+  pix?: PixCharge | null
 }
 
 export async function joinRotating(slug: string, data: RotatingSignup): Promise<RotatingSignupResult> {

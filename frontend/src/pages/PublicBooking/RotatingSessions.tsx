@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import type { AvailabilitySlot } from '../../types/court'
 import { joinRotating, type RotatingSignupResult } from '../../api/public.api'
 import { formatPhone } from '../../utils/format'
+import { PixPaymentCard } from './PixPaymentCard'
 
 // Sessões rotativas no link público: a faixa inteira é um horário só, com
 // valor por pessoa e limite de vagas. A pessoa se inscreve e pode levar
@@ -133,8 +134,13 @@ function RotatingCard({
           <Check size={16} className="shrink-0 mt-0.5" />
           <span>
             Inscrição confirmada: {done.people} {done.people === 1 ? 'vaga' : 'vagas'} · {brl(done.total)} no total
-            ({brl(done.pricePerPerson)} por pessoa, pago na arena).
+            ({brl(done.pricePerPerson)} por pessoa, {done.pix ? 'pague pelo Pix abaixo' : 'pago na arena'}).
           </span>
+        </div>
+      )}
+      {done?.pix && (
+        <div className="mx-4 mb-4">
+          <PixPaymentCard pix={done.pix} />
         </div>
       )}
 

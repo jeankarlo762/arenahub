@@ -29,6 +29,7 @@ import * as landingPageService from '../services/landing-page.service'
 import * as arenaLogoService from '../services/arena-logo.service'
 import { submitSiteLead } from '../services/crm-lead-forward.service'
 import { landingSiteFilesRoutes } from './landing-site-files.routes'
+import { buildPixCharge, type PixCharge } from '../modules/pix'
 
 const publicBookingBodySchema = z.object({
   courtId: z.string().min(1),
@@ -314,6 +315,18 @@ async function applyCouponToBookings(
   }
 }
 
+// Pix da arena (copia e cola + QR Code) com o valor que o cliente deve pela reserva. Só existe quando a
+// arena ligou "Cobrar via Pix no link público" e cadastrou a chave. Uma falha aqui nunca derruba a
+// reserva, que já foi criada: o cliente só fica sem o Pix na tela.
+async function pixForBooking(tenantId: string, amount: number, reference: string): Promise<PixCharge | null> {
+  try {
+    return await buildPixCharge(tenantId, amount, reference)
+  } catch (err) {
+    console.error('[public] falha ao gerar o Pix da reserva', { tenantId, reference, err })
+    return null
+  }
+}
+
 export async function publicRoutes(app: FastifyInstance) {
   // Arquivos do site estático importado para a landing page (/site-files/:slug/*, /site-preview/:token/*)
   await landingSiteFilesRoutes(app)
@@ -567,7 +580,8 @@ export async function publicRoutes(app: FastifyInstance) {
       valor_pessoa: money(result.pricePerPerson),
       amigos: body.friends.map((f) => f.trim()).filter(Boolean).join(', ') || '—',
     })
-    return reply.status(201).send(result)
+    const pix = await pixForBooking(tenant.id, result.total, result.bookingId)
+    return reply.status(201).send({ ...result, pix })
   })
 
   // Rate limit rígido: evita spam de reservas (e de mensagens WhatsApp).
@@ -624,7 +638,8 @@ export async function publicRoutes(app: FastifyInstance) {
         totalPrice,
       })
 
-      return reply.status(201).send({ ...booking, totalPrice, coupon, couponError })
+      const pix = await pixForBooking(tenant.id, totalPrice, booking.id)
+      return reply.status(201).send({ ...booking, totalPrice, coupon, couponError, pix })
     } catch (err: unknown) {
       const e = err as { statusCode?: number; message?: string }
       return reply.status(e.statusCode ?? 500).send({ message: e.message ?? 'Erro interno' })
@@ -753,7 +768,11 @@ export async function publicRoutes(app: FastifyInstance) {
       }
     }
 
-    return reply.status(200).send({ results, coupon, couponError })
+    // Um Pix só para o lote: soma das reservas confirmadas (já com o cupom, se valeu).
+    const batchTotal = coupon ? coupon.totalAfter : createdBookings.reduce((sum, b) => sum + b.totalPrice, 0)
+    const pix = createdBookings.length > 0 ? await pixForBooking(tenant.id, batchTotal, createdBookings[0].id) : null
+
+    return reply.status(200).send({ results, coupon, couponError, pix })
   })
 
   // GET /api/public/presence/:id — resumo do agendamento para a página de confirmação

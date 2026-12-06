@@ -6,6 +6,7 @@ import { UsersTab } from './UsersTab'
 import { CourtsConfigTab } from './CourtsConfigTab'
 import { CourtsManageSection } from './CourtsManageSection'
 import { PaymentFeesTab } from './PaymentFeesTab'
+import { PixReceiverCard } from './PixReceiverCard'
 import { IntegrationsTab } from './IntegrationsTab'
 import { SchedulesTab } from './SchedulesTab'
 import { AlertsTab } from './AlertsTab'
@@ -79,7 +80,12 @@ export default function SettingsPage() {
           </div>
         )}
         {activeTab === 'schedules' && <SchedulesTab />}
-        {activeTab === 'financial' && <PaymentFeesTab />}
+        {activeTab === 'financial' && (
+          <div className="flex flex-col gap-6">
+            <PixReceiverCard />
+            <PaymentFeesTab />
+          </div>
+        )}
         {activeTab === 'users' && <UsersTab />}
         {activeTab === 'messages' && <MessagesTab />}
         {activeTab === 'integrations' && <IntegrationsTab />}
