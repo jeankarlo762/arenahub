@@ -204,8 +204,6 @@ export interface PixConfig {
   city: string
   /** Sinal cobrado na reserva pelo link público: 30 = 30% do valor, 100 = valor total. */
   depositPercent: number
-  /** O cliente pode escolher pagar no local em vez do Pix. */
-  allowPayAtVenue: boolean
 }
 
 export async function getPixConfig(): Promise<PixConfig | null> {

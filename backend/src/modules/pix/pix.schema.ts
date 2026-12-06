@@ -9,7 +9,6 @@ export const pixConfigSchema = z.object({
   city: z.string().trim().min(2, 'Informe a cidade').max(15, 'Cidade com no máximo 15 caracteres'),
   // Sinal cobrado na reserva pelo link público: 1 a 100% do valor.
   depositPercent: z.coerce.number().int('Use um número inteiro').min(1, 'Mínimo 1%').max(100, 'Máximo 100%').default(100),
-  allowPayAtVenue: z.boolean().default(false),
 })
 
 export type PixConfigInput = z.infer<typeof pixConfigSchema>

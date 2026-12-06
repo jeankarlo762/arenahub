@@ -993,7 +993,8 @@ model TenantPixConfig {
   city         String
   // Quanto da reserva o cliente paga no Pix na hora (sinal): 30 = 30% do valor, 100 = valor total.
   depositPercent  Int     @default(100)
-  // true: no link público o cliente escolhe pagar agora (Pix) ou no local. false: o Pix é obrigatório.
+  // Desativado: o link público sempre cobra no Pix (a opção "pagar no local" saiu). Coluna mantida
+  // para não perder dados no `db push`; não é mais lida.
   allowPayAtVenue Boolean @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
