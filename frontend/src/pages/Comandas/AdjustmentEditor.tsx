@@ -22,6 +22,8 @@ interface Props {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
+const INPUT_CLASS = 'flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500'
+
 /** Editor de acréscimo/desconto: tipo, modo (R$ ou %) e prévia do novo total. */
 export function AdjustmentEditor({ base, paid, current, busy, onApply, onCancel }: Props) {
   const [sign, setSign] = useState<1 | -1>(current > 0 ? 1 : -1)
@@ -72,7 +74,7 @@ export function AdjustmentEditor({ base, paid, current, busy, onApply, onCancel 
             value={input}
             onValueChange={(v) => setInput(v === null ? '' : String(v))}
             onKeyDown={(e) => { if (e.key === 'Enter') apply() }}
-            className="flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500"
+            className={INPUT_CLASS}
           />
         ) : (
           <input
@@ -81,7 +83,7 @@ export function AdjustmentEditor({ base, paid, current, busy, onApply, onCancel 
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') apply() }}
-            className="flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500"
+            className={INPUT_CLASS}
           />
         )}
       </div>

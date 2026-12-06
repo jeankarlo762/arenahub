@@ -6,7 +6,7 @@ export function formatCurrency(value: number | string | null | undefined): strin
   const n = typeof value === 'string' ? Number(value) : value ?? 0
   if (!isFinite(n) || isNaN(n)) return 'R$ 0,00'
   // Intl usa espaço não separável entre "R$" e o número; troca por espaço comum para copiar/colar sem surpresa.
-  return BRL.format(n).replace(/ /g, ' ')
+  return BRL.format(n).replace(/\u00a0/g, ' ')
 }
 
 // Rótulo curto para eixos de gráfico (R$ 1,2 mil), onde o valor completo não cabe.
