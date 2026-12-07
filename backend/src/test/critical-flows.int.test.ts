@@ -115,6 +115,22 @@ describe('reserva', () => {
     expect(count).toBe(1)
   })
 
+  // A corrida falhava de forma intermitente (a API respondia 201 para uma
+  // reserva que o COMMIT desfazia), então repete algumas rodadas.
+  it('corrida repetida: nunca responde 201 sem gravar a reserva', async () => {
+    const auth = { authorization: `Bearer ${tokenA}` }
+    for (const hour of [14, 15, 16, 17, 18]) {
+      const payload = { ...booking(`${hour}:00`, `${hour + 1}:00`), courtId: a.court.id }
+      const results = await Promise.all(
+        [1, 2, 3].map(() => app.inject({ method: 'POST', url: '/api/bookings', headers: auth, payload })),
+      )
+      const created = results.filter((r) => r.statusCode === 201).length
+      const count = await prisma.booking.count({ where: { courtId: a.court.id, startTime: `${hour}:00`, status: { not: 'CANCELLED' } } })
+      expect(created).toBe(1)
+      expect(count).toBe(1)
+    }
+  })
+
   it('a arena B não reserva na quadra da arena A', async () => {
     const res = await app.inject({
       method: 'POST', url: '/api/bookings', headers: { authorization: `Bearer ${tokenB}` },

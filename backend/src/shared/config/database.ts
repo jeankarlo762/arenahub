@@ -251,7 +251,13 @@ prisma.$use(async (params, next) => {
       runInTransaction: params.runInTransaction,
     })
   } catch (err) {
-    // Never let an audit failure break the real operation — mas registra no log
+    // Dentro de uma transação o Postgres já abortou tudo quando o INSERT da
+    // auditoria falha (ex.: conflito de Serializable). Engolir o erro aqui fazia
+    // o COMMIT virar ROLLBACK em silêncio: a API respondia 201 para uma reserva
+    // que não foi gravada. Repassa o erro para a transação falhar (e, se for
+    // conflito, `serializableTransaction` tentar de novo).
+    if (params.runInTransaction) throw err
+    // Fora de transação, falha de auditoria não derruba a operação real.
     console.error('[audit] falha ao gravar trilha de auditoria:', err)
   }
 
