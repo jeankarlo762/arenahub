@@ -28,6 +28,7 @@ const sameHours = (a: Hours, b: Hours) =>
   a.openTime === b.openTime && a.closeTime === b.closeTime && a.bookingDuration === b.bookingDuration
 
 const brandOf = (e: Establishment): ArenaBrand => ({ primary: e.brandPrimary, secondary: e.brandSecondary, tertiary: e.brandTertiary })
+const hoursOf = (e: Establishment): Hours => ({ openTime: e.openTime, closeTime: e.closeTime, bookingDuration: e.bookingDuration })
 
 export function EstablishmentTab() {
   const [saved, setSaved] = useState<Establishment>(EMPTY)
@@ -40,7 +41,7 @@ export function EstablishmentTab() {
     Promise.all([arenaApi.getEstablishment(), arenaApi.getArena()])
       .then(([data, info]) => {
         setSaved(data)
-        setForm(data)
+        setForm(hoursOf(data))
         setArena({ name: info?.name ?? 'Sua arena', logoId: info?.logoId ?? null })
       })
       .catch(() => toast.error('Erro ao carregar o Estabelecimento'))
@@ -62,9 +63,12 @@ export function EstablishmentTab() {
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
-  /** Grava só a parte alterada, mantendo o resto como está no servidor. */
+  /**
+   * Envia SÓ os campos do cartão que está salvando — o servidor mantém o resto. (Mandar o objeto inteiro
+   * fazia o Funcionamento regravar as cores antigas por cima de uma Aparência recém-salva.)
+   */
   async function persist(patch: Partial<Establishment>): Promise<Establishment> {
-    const data = await arenaApi.saveEstablishment({ ...saved, ...patch })
+    const data = await arenaApi.saveEstablishment(patch)
     setSaved(data)
     return data
   }
@@ -93,8 +97,8 @@ export function EstablishmentTab() {
     if (durationInvalid) { toast.error('Duração entre 15 e 600 minutos'); return }
     setSaving(true)
     try {
-      const data = await persist(form)
-      setForm(data)
+      const data = await persist(hoursOf({ ...saved, ...form }))
+      setForm(hoursOf(data))
       toast.success('Funcionamento salvo')
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao salvar o funcionamento')

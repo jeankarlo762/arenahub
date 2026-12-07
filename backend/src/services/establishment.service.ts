@@ -40,7 +40,7 @@ export async function getEstablishment(tenantId: string): Promise<EstablishmentV
 export async function saveEstablishment(tenantId: string, input: EstablishmentInput): Promise<EstablishmentView> {
   return prisma.$transaction(async (tx) => {
     const saved = await tx.tenant.update({ where: { id: tenantId }, data: input, select: SELECT })
-    if (input.bookingDuration !== null) {
+    if (input.bookingDuration != null) {
       await tx.court.updateMany({ where: { tenantId }, data: { slotMinutes: input.bookingDuration } })
     }
     return saved
