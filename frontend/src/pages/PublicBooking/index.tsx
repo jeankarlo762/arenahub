@@ -4,6 +4,7 @@ import {
   MapPin, ChevronLeft, ChevronRight, CalendarDays, Check, Flame, Tag, Clock, ArrowRight, MessageCircle, Navigation,
 } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
+import { MTLogo } from '../../components/ui/MTLogo'
 import toast, { Toaster } from 'react-hot-toast'
 import { formatPhone, formatDuration, formatCurrency, formatPersonName } from '../../utils/format'
 import { isSlotPast, timesOverlap } from '../../utils/date'
@@ -590,9 +591,9 @@ export default function PublicBookingPage() {
 
         {/* Step: Choose court + date + slots (multi) */}
         {step === 'booking' && selectedCourt && selectedDate && (
-          <div className="flex flex-col gap-7">
+          <div className="flex flex-col gap-3.5">
             {sports.length > 1 && (
-              <Section title="1. Esporte">
+              <Section title="1. Escolha o esporte">
                 <div className="flex gap-2 flex-wrap">
                   {sports.map((sport) => {
                     const active = sport === selectedCourt.type
@@ -615,7 +616,7 @@ export default function PublicBookingPage() {
             )}
 
             {sportCourts.length > 1 ? (
-              <Section title={sports.length > 1 ? 'Quadra' : '1. Quadra'}>
+              <Section title={sports.length > 1 ? 'Escolha a quadra' : '1. Escolha a quadra'}>
                 <CourtSwitcher courts={sportCourts} selectedId={selectedCourt.id} onSelect={switchCourt} />
                 <CourtDetails court={selectedCourt} />
               </Section>
@@ -626,7 +627,7 @@ export default function PublicBookingPage() {
               </div>
             )}
 
-            <Section title="2. Dia">
+            <Section title="2. Escolha o dia">
               <DateStrip
                 value={selectedDate}
                 minDate={today}
@@ -637,7 +638,7 @@ export default function PublicBookingPage() {
             <PromotionsBanner promotions={promotions} />
 
             <Section
-              title="3. Horário"
+              title="3. Escolha o horário"
               aside={
                 <span className="text-xs text-right" style={{ color: 'rgb(var(--fg-muted))' }}>
                   {formatDuration(selectedCourt.slotMinutes)} cada · pode escolher mais de um
@@ -1035,7 +1036,7 @@ export default function PublicBookingPage() {
 
       {/* Footer LGPD */}
       <footer className={`py-5 text-center space-y-1 ${showBookingBar || showFormBar ? 'pb-32 lg:pb-5' : ''}`} style={{ borderTop: '1px solid rgb(var(--border))' }}>
-        <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>Powered by <span className="font-semibold">ArenaHub</span> · MK Sistemas</p>
+        <p className="text-xs flex items-center justify-center gap-2" style={{ color: 'rgb(var(--fg-muted))' }}>Reservas por <MTLogo size="xs" /></p>
         <p className="text-xs space-x-2" style={{ color: 'rgb(var(--fg-muted))' }}>
           <Link to="/privacidade" target="_blank" rel="noopener noreferrer" className="hover:opacity-80 underline transition-opacity">Política de Privacidade</Link>
           <span>·</span>
@@ -1112,29 +1113,22 @@ function inputStyle(hasError: boolean): CSSProperties {
 // ─── Cabeçalho da arena ─────────────────────────────────────────────────────
 // Capa com foto (da primeira quadra com foto, ou foto padrão) + gradiente, logo,
 // nome, endereço e botões de WhatsApp / Como chegar (só se preenchidos na Landing).
-function ArenaHeader({ tenant, courts }: { tenant: TenantInfo; courts: PublicCourt[] }) {
-  const withPhoto = courts.find((c) => c.photos?.[0] || c.imageUrl)
-  const cover = withPhoto?.photos?.[0] ? publicCourtPhotoUrl(withPhoto.photos[0].id) : withPhoto?.imageUrl ?? '/sport/volei-de-areia.jpg'
-  const heroBtn = 'shrink-0 flex items-center justify-center gap-2 h-10 px-3.5 rounded-lg border border-white/35 bg-white/15 text-sm font-semibold text-white hover:bg-white/25 transition-colors'
+function ArenaHeader({ tenant }: { tenant: TenantInfo; courts: PublicCourt[] }) {
+  const headBtn = 'shrink-0 flex items-center justify-center gap-2 h-9 px-3.5 rounded-full border border-border bg-surface text-[13px] font-medium text-fg hover:bg-surface-hover transition-colors'
   return (
-    <header className="relative overflow-hidden bg-rail text-white min-h-[200px] sm:min-h-[230px] flex">
-      <img src={cover} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60" />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-rail/90 to-rail/10" />
-      <div className="relative max-w-5xl w-full mx-auto px-4 py-6 flex items-end gap-4 flex-wrap">
-        <ArenaLogo tenant={tenant} size={64} shadow />
-        <div className="flex-1 min-w-[220px]">
-          <h1 className="font-semibold leading-[1.05] tracking-[-0.02em] break-words" style={{ fontSize: 'clamp(1.6rem, 5vw, 2.1rem)' }}>{tenant.name}</h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-white/85">
-            {tenant.address && (
-              <span className="flex items-center gap-1.5 min-w-0"><MapPin size={13} className="shrink-0" /><span className="truncate">{tenant.address}</span></span>
-            )}
-            <span className="flex items-center gap-1.5"><CalendarDays size={13} className="shrink-0" />Agendamento online</span>
-          </div>
+    <header className="border-b border-border bg-background">
+      <div className="max-w-5xl w-full mx-auto px-4 py-4 flex items-center gap-3 flex-wrap">
+        <ArenaLogo tenant={tenant} size={40} />
+        <div className="flex-1 min-w-[180px]">
+          <h1 className="text-base font-semibold tracking-tight leading-tight break-words text-fg">{tenant.name}</h1>
+          <p className="text-xs text-fg-muted flex items-center gap-1.5 min-w-0">
+            {tenant.address ? (<><MapPin size={12} className="shrink-0" /><span className="truncate">{tenant.address}</span></>) : (<><CalendarDays size={12} className="shrink-0" />Reserva online</>)}
+          </p>
         </div>
         <div className="flex gap-2">
           {tenant.whatsapp && (
-            <a href={whatsappLink(tenant.whatsapp)} target="_blank" rel="noopener noreferrer" aria-label="Falar com a arena no WhatsApp" className={heroBtn}>
-              <MessageCircle size={15} /> WhatsApp
+            <a href={whatsappLink(tenant.whatsapp)} target="_blank" rel="noopener noreferrer" aria-label="Falar com a arena no WhatsApp" className={headBtn}>
+              <MessageCircle size={14} /> WhatsApp
             </a>
           )}
           {tenant.address && (
@@ -1142,9 +1136,9 @@ function ArenaHeader({ tenant, courts }: { tenant: TenantInfo; courts: PublicCou
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tenant.address)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className={heroBtn}
+              className={headBtn}
             >
-              <Navigation size={15} /> Como chegar
+              <Navigation size={14} /> Como chegar
             </a>
           )}
         </div>
@@ -1206,9 +1200,9 @@ function StepIndicator({ step }: { step: Step }) {
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-semibold text-base leading-none" style={{ color: 'rgb(var(--fg))' }}>{title}</h2>
+        <h2 className="font-semibold text-sm tracking-tight leading-none" style={{ color: 'rgb(var(--fg))' }}>{title}</h2>
         {aside}
       </div>
       {children}

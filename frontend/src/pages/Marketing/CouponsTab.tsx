@@ -1,3 +1,4 @@
+import { StatCard, StatRow } from '../../components/ui/StatCard'
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, Ticket, Copy } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -154,8 +155,16 @@ export function CouponsTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      {!loading && coupons.length > 0 && (
+        <StatRow>
+          <StatCard accent label="Cupons ativos" value={String(coupons.filter((c) => c.active && !c.expired).length)} hint={`${coupons.length} cadastrados`} />
+          <StatCard label="Usos" value={String(coupons.reduce((sum, c) => sum + c.usedCount, 0))} hint="Em todos os cupons" />
+          <StatCard label="Maior desconto" value={`${Math.max(...coupons.map((c) => Number(c.discountPercent)))}%`} hint="Entre os cadastrados" />
+          <StatCard label="Expirados" value={String(coupons.filter((c) => c.expired).length)} hint="Fora da validade" />
+        </StatRow>
+      )}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm text-fg-muted">
+        <p className="text-sm text-fg">
           O cliente digita o cupom no link público de agendamento e o desconto entra no total.
         </p>
         <Button size="sm" onClick={() => { setEditTarget(undefined); setFormOpen(true) }}>

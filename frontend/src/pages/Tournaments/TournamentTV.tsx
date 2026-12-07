@@ -211,7 +211,7 @@ export default function TournamentTVPage() {
       {current && (
         <div className="px-8 pt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
           <div className="flex flex-col gap-6">
-            <div className="bg-gray-900 rounded-2xl border border-gray-800 p-8">
+            <div className="bg-gray-900 rounded-[28px] border border-gray-800 p-8">
               <div className="flex items-center gap-2 mb-6">
                 <span className="w-2.5 h-2.5 rounded-full bg-primary-500 animate-pulse" />
                 <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Agora em quadra · {current.roundName}</h2>
@@ -223,7 +223,7 @@ export default function TournamentTVPage() {
               </div>
             </div>
             {upcoming.length > 0 && (
-              <div className="bg-gray-900 rounded-2xl border border-gray-800 p-6">
+              <div className="bg-gray-900 rounded-[20px] border border-gray-800 p-6">
                 <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400 mb-4">Próximos jogos</h2>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {upcoming.map((m) => (
@@ -236,7 +236,7 @@ export default function TournamentTVPage() {
               </div>
             )}
           </div>
-          <div className="bg-primary-500 rounded-2xl p-6 flex flex-col items-center justify-center text-center gap-4 text-white">
+          <div className="bg-primary-500 rounded-[20px] p-6 flex flex-col items-center justify-center text-center gap-4 text-white">
             <p className="text-2xl font-semibold leading-tight">Reserve sua quadra</p>
             <div className="w-40 h-40 rounded-xl bg-white flex items-center justify-center text-gray-900">
               <QrCode size={96} />
