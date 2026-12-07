@@ -1,6 +1,7 @@
 import { PrismaClient, Prisma } from '@prisma/client'
 import { getTenantId, getUnitId, getUser } from './tenant-context'
 import { PERSON_NAME_FIELDS, formatPersonNameFields } from '../lib/person-name'
+import { TENANT_MODELS, UNIT_MODELS } from './tenant-models'
 
 export const prisma = new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
@@ -10,72 +11,6 @@ export const prisma = new PrismaClient({
 // interactive transaction (e.g. Pipeline provisioning) instead of the default
 // singleton client — lets those write paths participate in one atomic commit.
 export type Db = PrismaClient | Prisma.TransactionClient
-
-// Models that are owned by a tenant and must be isolated. User, Tenant and
-// PaymentFee are intentionally excluded (handled explicitly elsewhere).
-const TENANT_MODELS = new Set<string>([
-  'Court',
-  'Schedule',
-  'TimePeriod',
-  'CourtPhoto',
-  'CourtSlotPrice',
-  'CourtBand',
-  'Coupon',
-  'CouponRedemption',
-  'Promotion',
-  'PromotionItem',
-  'Booking',
-  'BookingParticipant',
-  'Payment',
-  'Tournament',
-  'TournamentTeam',
-  'BarProduct',
-  'BarProductPhoto',
-  'BarOrder',
-  'BarOrderItem',
-  'BarCategory',
-  'BarTransaction',
-  'Client',
-  'Rental',
-  'RentalPayment',
-  'Player',
-  'Unit',
-  'LandingPage',
-  'LandingPageAsset',
-  'LandingSiteFile',
-  'FixedExpense',
-  'WhatsAppMessage',
-  'TournamentCoupon',
-  'ManualEntry',
-])
-
-// Subconjunto de TENANT_MODELS que também carrega `unitId` (módulo de
-// Unidades — arenas com mais de um local físico). Client/Coupon ficam de
-// fora de propósito: valem em qualquer unidade do mesmo tenant.
-const UNIT_MODELS = new Set<string>([
-  'Court',
-  'Schedule',
-  'TimePeriod',
-  'CourtPhoto',
-  'CourtSlotPrice',
-  'CourtBand',
-  'Booking',
-  'BookingParticipant',
-  'Tournament',
-  'TournamentTeam',
-  'BarProduct',
-  'BarProductPhoto',
-  'BarOrder',
-  'BarOrderItem',
-  'BarCategory',
-  'BarTransaction',
-  'Rental',
-  'RentalPayment',
-  'Player',
-  'FixedExpense',
-  'TournamentCoupon',
-  'ManualEntry',
-])
 
 function delegateFor(model: string) {
   const key = model.charAt(0).toLowerCase() + model.slice(1)
@@ -159,7 +94,11 @@ prisma.$use(async (params, next) => {
     }
 
     case 'upsert':
-      // where must remain a unique selector — do not inject the scope into it
+      // O Prisma 5 aceita filtros extras ao lado do campo único (extendedWhereUnique). Com a
+      // arena no `where`, um registro de outra arena com a mesma chave não é encontrado: o upsert
+      // cai no `create` (ou esbarra na chave única) em vez de alterar dados de outra arena.
+      // Antes, `upsert({ where: { id } })` de uma arena atualizava a quadra de outra.
+      args.where = { ...(args.where ?? {}), ...scope }
       args.create = { ...(args.create ?? {}), ...scope }
       break
 
