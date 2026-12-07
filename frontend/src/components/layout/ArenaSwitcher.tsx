@@ -65,7 +65,7 @@ export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
       className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 shrink-0"
     />
   ) : (
-    <div className="w-8 h-8 rounded-lg bg-primary-500/20 flex items-center justify-center shrink-0 text-xs font-bold text-white">
+    <div className="w-8 h-8 rounded-lg bg-primary-500/20 flex items-center justify-center shrink-0 text-xs font-bold text-rail-fg">
       {initials}
     </div>
   )
@@ -76,7 +76,7 @@ export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
       {!collapsed && (
         <>
           <div className="min-w-0 flex-1 text-left">
-            <p className="text-sm font-semibold text-white truncate">{arena.name}</p>
+            <p className="text-sm font-semibold text-rail-fg truncate">{arena.name}</p>
             {subtitle && <p className="text-xs text-rail-muted truncate">{subtitle}</p>}
           </div>
           {multi && <ChevronsUpDown size={16} className="text-rail-muted shrink-0" />}
@@ -102,7 +102,7 @@ export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
             <button
               key={u.id ?? 'all'}
               onClick={() => choose(u.id)}
-              className="flex w-full items-center gap-2 px-3 py-2 rounded-lg text-sm text-left text-rail-fg hover:bg-rail-2 hover:text-white transition-colors"
+              className="flex w-full items-center gap-2 px-3 py-2 rounded-lg text-sm text-left text-rail-fg hover:bg-rail-2 transition-colors"
             >
               <span className="flex-1 truncate">{u.name}</span>
               {u.id === unitId && <Check size={14} className="shrink-0" />}

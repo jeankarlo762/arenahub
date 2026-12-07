@@ -3,8 +3,32 @@ import api from './axios'
 export interface ArenaInfo {
   name: string | null
   city: string | null
-  /** Logo da arena (Configurações > Geral); null = ainda não cadastrada. */
+  /** Logo da arena (Configurações > Estabelecimento); null = ainda não cadastrada. */
   logoId: string | null
+  /** Cores do painel (Configurações > Estabelecimento); null = cor padrão do ArenaHub. */
+  brand?: { primary: string | null; secondary: string | null; tertiary: string | null }
+}
+
+// ---------- Estabelecimento (Configurações > Estabelecimento) ----------
+export interface Establishment {
+  brandPrimary: string | null
+  brandSecondary: string | null
+  brandTertiary: string | null
+  /** HH:MM — limite da agenda; null = sem limite (vale o que as faixas definem). */
+  openTime: string | null
+  closeTime: string | null
+  /** Duração única de cada agendamento (min), para todas as quadras. */
+  bookingDuration: number | null
+}
+
+export async function getEstablishment(): Promise<Establishment> {
+  const res = await api.get<Establishment>('/settings/establishment')
+  return res.data
+}
+
+export async function saveEstablishment(data: Establishment): Promise<Establishment> {
+  const res = await api.put<Establishment>('/settings/establishment', data)
+  return res.data
 }
 
 export interface ArenaUnit {

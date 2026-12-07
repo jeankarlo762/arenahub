@@ -3,6 +3,7 @@ import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { MobileTabBar } from './MobileTabBar'
 import { useUIStore } from '../../store/ui.store'
+import { useArenaTheme } from '../../hooks/useArenaTheme'
 import { cn } from '../../utils/cn'
 
 interface LayoutProps {
@@ -13,6 +14,7 @@ interface LayoutProps {
 
 export function Layout({ children, title, breadcrumb }: LayoutProps) {
   const { sidebarOpen } = useUIStore()
+  useArenaTheme()
 
   return (
     <div className="flex h-screen h-dvh bg-background overflow-hidden">

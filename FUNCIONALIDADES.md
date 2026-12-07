@@ -13,6 +13,9 @@ Documento de referência das funcionalidades presentes no sistema e sugestões d
 - **Login seguro:** autenticação com JWT e sessão persistente.
 - **Recuperação de senha:** via código enviado por SMS.
 - **Modo escuro / claro.**
+- **Menu lateral em grupos que abrem e fecham** (Principal, Operação, Pessoas, Arena, Crescimento, Gestão, Ajuda), cada um com sua cor; o grupo da página atual abre sozinho e o sistema lembra quais ficaram abertos. *(novo)*
+- **Configurações → Estabelecimento:** logo da arena, cores do sistema (primária: botões e destaques; secundária: barra lateral; terceira: gráficos), horário em que a arena abre e fecha (limite da agenda, no painel e no link público) e duração única de cada agendamento para todas as quadras. *(novo)*
+- **Configurações → Geral** lista todas as opções liga/desliga de uma vez, separadas por módulo. *(novo)*
 - **PWA:** instala como aplicativo no celular e no computador.
 
 ### Quadras
