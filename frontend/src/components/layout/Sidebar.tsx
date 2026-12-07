@@ -38,7 +38,7 @@ type NavItem = { to: string; icon: typeof MapPin; label: string; module: string;
 // cabeçalho de cada grupo (só para reconhecer o grupo de relance).
 const groups: { title: string; bar: string; items: NavItem[] }[] = [
   {
-    title: 'Principal',
+    title: 'Home',
     bar: 'bg-tone-blue-solid',
     items: [
       { to: '/', icon: LayoutDashboard, label: 'Dashboard', module: '', end: true },
@@ -54,7 +54,7 @@ const groups: { title: string; bar: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: 'Pessoas',
+    title: 'Clientes',
     bar: 'bg-tone-sky-solid',
     items: [
       { to: '/clients', icon: Users,         label: 'Clientes',    module: 'clients' },
@@ -62,7 +62,7 @@ const groups: { title: string; bar: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: 'Arena',
+    title: 'Quadras',
     bar: 'bg-tone-green-solid',
     items: [
       { to: '/courts',      icon: MapPin, label: 'Quadras',  module: 'courts' },
@@ -70,7 +70,7 @@ const groups: { title: string; bar: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: 'Crescimento',
+    title: 'Marketing',
     bar: 'bg-tone-amber-solid',
     items: [
       { to: '/marketing',    icon: Megaphone, label: 'Marketing',        module: 'marketing', adminOnly: true },
@@ -85,11 +85,17 @@ const groups: { title: string; bar: string; items: NavItem[] }[] = [
       { to: '/financial', icon: DollarSign, label: 'Financeiro',    module: 'financial', adminOnly: true },
       { to: '/reports',   icon: BarChart2,  label: 'Relatórios',    module: 'reports', adminOnly: true },
       { to: '/audit',     icon: ScrollText, label: 'Auditoria',     module: 'audit', adminOnly: true },
+    ],
+  },
+  {
+    title: 'Configurações',
+    bar: 'bg-tone-gray-solid',
+    items: [
       { to: '/settings',  icon: Settings,   label: 'Configurações', module: 'settings', adminOnly: true },
     ],
   },
   {
-    title: 'Ajuda',
+    title: 'Suporte',
     bar: 'bg-tone-slate-solid',
     items: [
       { to: '/suporte', icon: LifeBuoy, label: 'Suporte', module: '' },
@@ -100,7 +106,8 @@ const groups: { title: string; bar: string; items: NavItem[] }[] = [
 // Sem preferência salva, todos os grupos começam abertos (como no visual Pulso).
 // Grupos abertos pelo usuário — guardados para continuarem abertos ao trocar de página (a sidebar
 // remonta a cada rota) e depois de recarregar.
-const OPEN_GROUPS_KEY = 'arenahub:menu-open-groups'
+// v2: os grupos foram renomeados (Home, Operação, Clientes, Quadras, Marketing, Gestão, Configurações, Suporte).
+const OPEN_GROUPS_KEY = 'arenahub:menu-open-groups-v2'
 function loadOpenGroups(): string[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) ?? 'null')

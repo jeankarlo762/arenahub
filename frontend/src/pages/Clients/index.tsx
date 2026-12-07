@@ -1,11 +1,12 @@
 ﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Plus, Search, Users, ArrowUp, ArrowDown, RotateCcw, Download } from 'lucide-react'
+import { Search, Users, ArrowUp, ArrowDown, RotateCcw, Download } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { Input } from '../../components/ui/Input'
@@ -211,30 +212,33 @@ export default function ClientsPage() {
   }
 
   return (
-    <Layout title="Clientes">
-      <div className="flex flex-col gap-5">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-48">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Buscar por nome ou telefone..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted"
-            />
-          </div>
-          <Button variant="secondary" onClick={exportCsv} disabled={visibleClients.length === 0}><Download size={15} /> Exportar CSV</Button>
-          <Button onClick={openCreate}><Plus size={16} /> Novo cliente</Button>
-        </div>
+    <Layout title="Clientes" hideTitle>
+      <div className="flex flex-col gap-4">
+        <PageHead
+          title="Clientes"
+          subtitle={loading ? 'Carregando…' : `${clients.length} ${clients.length === 1 ? 'cadastrado' : 'cadastrados'} · ${rentals.length} ${rentals.length === 1 ? 'mensalista' : 'mensalistas'}`}
+        >
+          <Button variant="secondary" onClick={exportCsv} disabled={visibleClients.length === 0}><Download size={15} /> Exportar</Button>
+          <Button onClick={openCreate}>Novo cliente</Button>
+        </PageHead>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative w-full sm:w-[340px] sm:mr-2">
+            <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Buscar por nome ou telefone"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 h-10 text-sm rounded-full border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted"
+            />
+          </div>
           {CLIENT_FILTERS.map((f) => (
             <button
               key={f.value}
               onClick={() => setClientFilter(f.value)}
-              className={`px-3.5 h-8 rounded-full text-xs font-semibold italic transition-colors ${
-                clientFilter === f.value ? 'bg-fg text-background' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
+              className={`px-3.5 h-8 rounded-full text-xs border transition-colors ${
+                clientFilter === f.value ? 'bg-primary-500 border-primary-500 text-on-brand font-semibold' : 'bg-surface border-border text-fg-muted font-medium hover:text-fg'
               }`}
             >
               {f.label}
@@ -275,17 +279,17 @@ export default function ClientsPage() {
           <EmptyState icon={<Users size={48} />} title="Nenhum cliente cadastrado" description="Adicione clientes para gerenciá-los aqui" action={{ label: 'Novo cliente', onClick: openCreate }} />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
-            <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+            <div className="bg-surface rounded-2xl border border-border overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="min-w-full">
-                  <thead className="bg-surface-hover">
+                  <thead>
                     <tr>
                       {['Cliente', 'Telefone', 'Reservas', 'Comandas', 'Total gasto'].map((h, i) => (
-                        <th key={h} className={`px-4 py-3 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em] ${i >= 2 ? 'text-right' : 'text-left'}`}>{h}</th>
+                        <th key={h} className={`px-4 pt-4 pb-2.5 text-[11px] font-medium text-fg-muted ${i >= 2 ? 'text-right' : 'text-left'}`}>{h}</th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-divider">
+                  <tbody className="divide-y divide-border border-t border-border">
                     {visibleClients.length === 0 ? (
                       <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-fg-muted">Nenhum cliente neste filtro</td></tr>
                     ) : visibleClients.map((c) => (
@@ -316,7 +320,7 @@ export default function ClientsPage() {
               </p>
             </div>
 
-            <aside className="hidden lg:block lg:sticky lg:top-24 bg-surface rounded-xl border border-border shadow-card p-5">
+            <aside className="hidden lg:block lg:sticky lg:top-24 bg-surface rounded-2xl border border-border p-5">
               {profileClient ? (
                 <ClientProfile
                   key={profileClient.id}

@@ -1,9 +1,11 @@
 ﻿import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { Plus, Search, Pencil, Trash2, CalendarRange, Power, PowerOff, MapPin, ChevronRight, Check, MessageCircle } from 'lucide-react'
+import { Search, Pencil, Trash2, CalendarRange, Power, PowerOff, MapPin, ChevronRight, Check, MessageCircle } from 'lucide-react'
 import { RentalDetailModal } from './RentalDetailModal'
 import { formatCurrency, displayPhone } from '../../utils/format'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
+import { StatCard, StatRow } from '../../components/ui/StatCard'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
@@ -220,50 +222,41 @@ export default function RentalsPage() {
   function openNew() { setSelected(null); setFormOpen(true) }
 
   return (
-    <Layout title="Mensalistas">
-      <div className="flex flex-col gap-5">
-        {/* Tabs */}
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface">
-            {(['list', 'report'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`px-4 h-8 text-[13px] font-medium rounded-full transition-colors ${
-                  tab === t ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'
-                }`}
-              >
-                {t === 'list' ? 'Mensalistas' : 'Relatório'}
-              </button>
-            ))}
-          </div>
-          {tab === 'list' && (
-            <Button onClick={openNew}>
-              <Plus size={16} /> Novo mensalista
-            </Button>
-          )}
+    <Layout title="Mensalistas" hideTitle>
+      <div className="flex flex-col gap-4">
+        <PageHead title="Mensalistas" subtitle="Horários fixos com cobrança mensal">
+          <Button onClick={openNew}>Novo mensalista</Button>
+        </PageHead>
+
+        {/* Abas */}
+        <div className="inline-flex self-start gap-0.5 p-1 rounded-full border border-border bg-surface">
+          {(['list', 'report'] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`px-4 h-8 text-[13px] font-medium rounded-full transition-colors ${
+                tab === t ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'
+              }`}
+            >
+              {t === 'list' ? 'Mensalistas' : 'Relatório'}
+            </button>
+          ))}
         </div>
 
         {tab === 'list' && (
           <>
-            {/* Resumo */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Card className="!p-4">
-                <p className="text-xs text-fg-muted mb-1">Mensalistas ativos</p>
-                <p className="text-[26px] leading-tight font-extrabold italic tracking-[-.02em] text-fg">{activeRentals.length}</p>
-              </Card>
-              <Card className="!p-4">
-                <p className="text-xs text-fg-muted mb-1">Receita prevista / mês</p>
-                <p className="text-[26px] leading-tight font-extrabold italic tracking-[-.02em] text-fg">{formatCurrency(forecast)}</p>
-              </Card>
-              <Card className="!p-4">
-                <p className="text-xs text-fg-muted mb-1">Em atraso</p>
-                <p className="text-[26px] leading-tight font-extrabold italic tracking-[-.02em] text-tone-red-fg">
-                  {overdueRentals.length}
-                  {overdueTotal > 0 && <span className="text-sm font-semibold text-fg-muted ml-2">{formatCurrency(overdueTotal)}</span>}
-                </p>
-              </Card>
-            </div>
+            {/* Indicadores */}
+            <StatRow>
+              <StatCard accent label="Mensalistas ativos" value={activeRentals.length} hint={`${rentals.length} ${rentals.length === 1 ? 'contrato' : 'contratos'} no total`} />
+              <StatCard label="Receita recorrente" value={formatCurrency(forecast)} hint="por mês" />
+              <StatCard
+                label="Em atraso"
+                value={formatCurrency(overdueTotal)}
+                hint={`${overdueRentals.length} ${overdueRentals.length === 1 ? 'contrato' : 'contratos'}`}
+                hintTone={overdueRentals.length > 0 ? 'down' : undefined}
+              />
+              <StatCard label="Inativos" value={rentals.length - activeRentals.length} hint="contratos pausados" />
+            </StatRow>
 
             {/* Filtros */}
             <div className="flex items-center gap-3 flex-wrap">
@@ -272,15 +265,15 @@ export default function RentalsPage() {
                   <button
                     key={f.value}
                     onClick={() => setPayFilter(f.value)}
-                    className={`px-3.5 h-8 rounded-full text-xs font-semibold italic transition-colors ${
-                      payFilter === f.value ? 'bg-fg text-background' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
+                    className={`px-3.5 h-8 rounded-full text-xs border transition-colors ${
+                      payFilter === f.value ? 'bg-primary-500 border-primary-500 text-on-brand font-semibold' : 'bg-surface border-border text-fg-muted font-medium hover:text-fg'
                     }`}
                   >
                     {f.label}
                   </button>
                 ))}
               </div>
-              <div className="flex rounded-lg border border-border overflow-hidden shrink-0 ml-auto">
+              <div className="flex rounded-full border border-border overflow-hidden shrink-0 ml-auto">
                 {(['all', 'active', 'inactive'] as const).map((f) => (
                   <button key={f} onClick={() => setFilterActive(f)}
                     className={`px-3 h-8 text-xs font-semibold italic transition-colors ${filterActive === f ? 'bg-fg text-background' : 'bg-surface text-fg-muted hover:bg-surface-hover'} ${f !== 'all' ? 'border-l border-border' : ''}`}
@@ -292,7 +285,7 @@ export default function RentalsPage() {
               <div className="relative w-full sm:w-64">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
                 <input type="text" placeholder="Buscar cliente ou quadra..." value={search} onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted" />
+                  className="w-full pl-9 pr-4 h-10 text-sm rounded-full border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted" />
               </div>
             </div>
 
