@@ -263,7 +263,10 @@ export function AppearanceCard({ saved, arenaName, logoUrl, onSave }: Props) {
           <div className="flex items-center gap-3 flex-wrap">
             <Button onClick={save} loading={saving} disabled={!dirty}>Salvar aparência</Button>
             {dirty && (
-              <Button variant="ghost" onClick={() => choose(saved)} disabled={saving}>Descartar mudanças</Button>
+              <>
+                <Button variant="ghost" onClick={() => choose(saved)} disabled={saving}>Descartar mudanças</Button>
+                <span className="text-xs text-tone-amber-fg" aria-live="polite">As cores só mudam no sistema depois de salvar.</span>
+              </>
             )}
             {!isDefault && (
               <button
