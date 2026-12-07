@@ -118,7 +118,7 @@ export function EstablishmentTab() {
           <Store size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-base font-semibold text-fg">Estabelecimento</p>
+          <p className="text-sm font-semibold tracking-tight text-fg">Estabelecimento</p>
           <p className="text-xs text-fg-muted">A identidade da arena no sistema e o horário de funcionamento</p>
         </div>
       </div>
@@ -138,7 +138,7 @@ export function EstablishmentTab() {
       <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden max-w-2xl">
         <div className="px-5 py-3 border-b border-border flex items-center gap-2">
           <Clock size={15} className="text-fg-muted" />
-          <p className="text-base font-semibold text-fg-muted">Funcionamento</p>
+          <p className="text-sm font-semibold tracking-tight text-fg-muted">Funcionamento</p>
         </div>
         <div className="px-5 py-4 flex flex-col gap-5">
           <div className="flex flex-col gap-2">

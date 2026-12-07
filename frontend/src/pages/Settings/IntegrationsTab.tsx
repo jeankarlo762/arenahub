@@ -237,7 +237,7 @@ export function IntegrationsTab() {
               <MessageCircle size={18} className="text-white" />
             </div>
             <div>
-              <p className="text-base font-semibold text-fg">WhatsApp</p>
+              <p className="text-sm font-semibold tracking-tight text-fg">WhatsApp</p>
               <p className="text-xs text-fg-muted">Notificações automáticas de agendamento</p>
             </div>
           </div>

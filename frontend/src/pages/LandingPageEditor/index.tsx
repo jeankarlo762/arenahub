@@ -224,7 +224,7 @@ export default function LandingPageEditorPage() {
                 <Globe size={18} className="text-white" />
               </div>
               <div className="min-w-0">
-                <p className="text-base font-semibold text-fg">Endereço público</p>
+                <p className="text-sm font-semibold tracking-tight text-fg">Endereço público</p>
                 <p className="text-xs text-fg-muted truncate">
                   {publicUrl ? publicUrl : 'Defina um endereço e publique para gerar o link'}
                 </p>
@@ -273,7 +273,7 @@ export default function LandingPageEditorPage() {
           <ImportedSiteCard page={page} onChanged={load} />
 
           <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
-            <p className="text-base font-semibold text-fg">Hero</p>
+            <p className="text-sm font-semibold tracking-tight text-fg">Hero</p>
             <Input label="Título" value={form.heroTitle ?? ''} onChange={(e) => update('heroTitle', e.target.value)} placeholder={page.tenantName} />
             <Input label="Subtítulo" value={form.heroSubtitle ?? ''} onChange={(e) => update('heroSubtitle', e.target.value)} />
             <div className="flex items-end gap-3">
@@ -283,12 +283,12 @@ export default function LandingPageEditorPage() {
           </div>
 
           <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
-            <p className="text-base font-semibold text-fg">Sobre</p>
+            <p className="text-sm font-semibold tracking-tight text-fg">Sobre</p>
             <Textarea rows={5} value={form.aboutText ?? ''} onChange={(e) => update('aboutText', e.target.value)} placeholder="Conte a história da arena, diferenciais, estrutura..." />
           </div>
 
           <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
-            <p className="text-base font-semibold text-fg">Diferenciais</p>
+            <p className="text-sm font-semibold tracking-tight text-fg">Diferenciais</p>
             <p className="text-xs text-fg-muted -mt-2">Cards de destaque exibidos logo após a seção "Sobre" (ex: quadra coberta, estacionamento).</p>
             <DifferentialsField
               items={form.differentials ?? []}
@@ -297,7 +297,7 @@ export default function LandingPageEditorPage() {
           </div>
 
           <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
-            <p className="text-base font-semibold text-fg">Imagens</p>
+            <p className="text-sm font-semibold tracking-tight text-fg">Imagens</p>
             <LandingImagesField assets={page.assets} onChange={load} />
           </div>
 
@@ -315,7 +315,7 @@ export default function LandingPageEditorPage() {
           </div>
 
           <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
-            <p className="text-base font-semibold text-fg">Depoimentos</p>
+            <p className="text-sm font-semibold tracking-tight text-fg">Depoimentos</p>
             <p className="text-xs text-fg-muted -mt-2">Prova social exibida após as quadras em destaque.</p>
             <TestimonialsField
               items={form.testimonials ?? []}
@@ -324,7 +324,7 @@ export default function LandingPageEditorPage() {
           </div>
 
           <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-4">
-            <p className="text-base font-semibold text-fg">Contato</p>
+            <p className="text-sm font-semibold tracking-tight text-fg">Contato</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input label="Endereço" value={form.address ?? ''} onChange={(e) => update('address', e.target.value)} />
               <Input label="Telefone" inputMode="tel" placeholder="(48) 3333-4444" value={formatPhone(form.contactPhone)} onChange={(e) => update('contactPhone', formatPhone(e.target.value))} />
@@ -337,7 +337,7 @@ export default function LandingPageEditorPage() {
           <div className="bg-surface border border-border rounded-xl shadow-card p-5 flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <Clock size={16} className="text-fg-muted" />
-              <p className="text-base font-semibold text-fg">Horários (Turnos)</p>
+              <p className="text-sm font-semibold tracking-tight text-fg">Horários (Turnos)</p>
             </div>
             <p className="text-xs text-fg-muted -mt-1">
               A arena fica aberta todos os dias, dentro dos turnos ativos abaixo. Exibido na seção

@@ -65,7 +65,7 @@ export default function AccountPage() {
       {loading ? (
         <div className="flex justify-center py-16"><Spinner size="lg" className="text-link" /></div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5 max-w-5xl items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
           <div className="bg-surface rounded-2xl border border-border overflow-hidden">
             <div className="flex items-center gap-4 px-6 py-5 border-b border-border">
               <div className="w-12 h-12 rounded-full bg-primary-soft flex items-center justify-center shrink-0">
@@ -74,7 +74,7 @@ export default function AccountPage() {
                 </span>
               </div>
               <div className="min-w-0">
-                <p className="text-base font-semibold text-fg truncate">
+                <p className="text-sm font-semibold tracking-tight text-fg truncate">
                   {firstName} {lastName}
                 </p>
                 <p className="text-sm text-fg-muted truncate">{email}</p>
@@ -82,7 +82,7 @@ export default function AccountPage() {
             </div>
 
             <div className="px-6 py-5 flex flex-col gap-4">
-              <h2 className="text-base font-semibold text-fg">Dados pessoais</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg">Dados pessoais</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
                   label="Nome *"
@@ -128,7 +128,7 @@ export default function AccountPage() {
 
           <div className="flex flex-col gap-5">
             <div className="bg-surface rounded-2xl border border-border p-5 flex flex-col gap-3">
-              <h2 className="text-base font-semibold text-fg">Papel</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg">Papel</h2>
               <div className="flex items-center gap-2 rounded-[10px] border border-border bg-surface-hover px-3 py-2.5">
                 <ShieldCheck size={15} className="text-link" />
                 <span className="text-sm text-fg">{ROLE_LABELS[role] ?? role}</span>
@@ -136,7 +136,7 @@ export default function AccountPage() {
             </div>
 
             <div className="bg-surface rounded-2xl border border-border p-5 flex flex-col gap-3">
-              <h2 className="text-base font-semibold text-fg">Aparência</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg">Aparência</h2>
               <div className="inline-flex rounded-lg border border-border p-0.5 bg-surface-hover self-start">
                 {([['light', 'Claro', Sun], ['dark', 'Escuro', Moon]] as const).map(([value, label, Icon]) => {
                   const active = (value === 'dark') === darkMode

@@ -459,7 +459,7 @@ export default function BarPage() {
 
                 {/* Bar chart */}
                 <Card>
-                  <h2 className="text-base font-semibold text-fg mb-4">Faturamento diário</h2>
+                  <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Faturamento diário</h2>
                   {stats.daily.every((d) => d.revenue === 0) ? (
                     <p className="text-sm text-fg-muted text-center py-8">Nenhuma comanda paga neste período</p>
                   ) : (
@@ -480,7 +480,7 @@ export default function BarPage() {
                   <Card>
                     <div className="flex items-center gap-2 mb-4">
                       <Medal size={18} className="text-orange-500" />
-                      <h2 className="text-base font-semibold text-fg">Produtos mais vendidos</h2>
+                      <h2 className="text-sm font-semibold tracking-tight text-fg">Produtos mais vendidos</h2>
                     </div>
                     <div className="flex flex-col gap-2">
                       {stats.topProducts.map((p, i) => (

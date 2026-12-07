@@ -318,7 +318,7 @@ function RevenueView() {
 
             <Card>
               <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-                <h2 className="text-base font-semibold text-fg">Receita Diária</h2>
+                <h2 className="text-sm font-semibold tracking-tight text-fg">Receita Diária</h2>
                 {source === 'all' && (
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-primary-500" />Quadras</span>
@@ -364,7 +364,7 @@ function RevenueView() {
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
               {(source === 'courts' || source === 'all') && (
                 <Card>
-                  <h2 className="text-base font-semibold text-fg mb-4">Receita por Quadra</h2>
+                  <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Receita por Quadra</h2>
                   {byCourt.length === 0 ? (
                     <p className="text-sm text-fg-muted text-center py-8">Sem dados</p>
                   ) : (
@@ -382,7 +382,7 @@ function RevenueView() {
               )}
 
               <Card>
-                <h2 className="text-base font-semibold text-fg mb-4">De onde vem</h2>
+                <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">De onde vem</h2>
                 {byMethod.length === 0 ? (
                   <p className="text-sm text-fg-muted text-center py-8">Sem dados no período</p>
                 ) : (
@@ -416,7 +416,7 @@ function RevenueView() {
               <div className="flex flex-col gap-6">
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                   <Card>
-                    <h2 className="text-base font-semibold text-fg mb-4">Produtos Mais Vendidos</h2>
+                    <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Produtos Mais Vendidos</h2>
                     {barStats.topProducts.length === 0 ? (
                       <p className="text-sm text-fg-muted text-center py-8">Sem dados no período</p>
                     ) : (
@@ -434,7 +434,7 @@ function RevenueView() {
                 </div>
 
                 <Card>
-                  <h2 className="text-base font-semibold text-fg mb-4">Maior Margem de Lucro (produtos vendidos no período)</h2>
+                  <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Maior Margem de Lucro (produtos vendidos no período)</h2>
                   {barStats.byMargin.length === 0 ? (
                     <p className="text-sm text-fg-muted text-center py-8">Sem dados no período</p>
                   ) : (

@@ -492,7 +492,7 @@ function RentalReportTab() {
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             {/* Top courts */}
             <Card>
-              <h2 className="text-base font-semibold text-fg mb-4">Quadras com mais mensalistas</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Quadras com mais mensalistas</h2>
               {report.topCourts.length === 0 ? (
                 <p className="text-sm text-fg-muted text-center py-8">Sem dados</p>
               ) : (
@@ -517,7 +517,7 @@ function RentalReportTab() {
 
             {/* Weekday activity chart */}
             <Card>
-              <h2 className="text-base font-semibold text-fg mb-4">Atividade por Dia da Semana</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Atividade por Dia da Semana</h2>
               {weekdayData.length === 0 ? (
                 <p className="text-sm text-fg-muted text-center py-8">Sem dados</p>
               ) : (
@@ -584,7 +584,7 @@ function RentalReportTable({ rows }: { rows: RentalReportRow[] }) {
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 className="text-base font-semibold text-fg">Por mensalista</h2>
+        <h2 className="text-sm font-semibold tracking-tight text-fg">Por mensalista</h2>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted" />

@@ -68,7 +68,7 @@ export function ClientProfile({ client, onEdit, onDelete }: Props) {
           <span className="text-base font-semibold text-primary-soft-fg">{client.firstName[0]}{client.lastName[0]}</span>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold text-fg truncate">{client.firstName} {client.lastName}</p>
+          <p className="text-sm font-semibold tracking-tight text-fg truncate">{client.firstName} {client.lastName}</p>
           {client.phone && (
             <p className="flex items-center gap-1 text-sm text-fg-muted"><Phone size={12} />{displayPhone(client.phone)}</p>
           )}

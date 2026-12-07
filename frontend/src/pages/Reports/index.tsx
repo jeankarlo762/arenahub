@@ -1,6 +1,8 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
+import { StatCard, StatRow } from '../../components/ui/StatCard'
 import { Card } from '../../components/ui/Card'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
@@ -74,50 +76,30 @@ export default function ReportsPage() {
   const totalGeral = courtsReceived + barRevenue + rentalsReceived
 
   return (
-    <Layout title="Relatórios" subtitle="Ocupação, faturamento e clientes">
-      <div className="flex flex-col gap-6">
-        {/* Date filter */}
-        <div className="flex items-end gap-3 flex-wrap">
-          <DatePicker label="De" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-36" />
-          <DatePicker label="Até" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-36" />
+    <Layout title="Relatórios" hideTitle>
+      <div className="flex flex-col gap-4">
+        <PageHead title="Relatórios" subtitle={`${formatDate(startDate, 'dd/MM/yyyy')} a ${formatDate(endDate, 'dd/MM/yyyy')}`}>
+          <DatePicker value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-36" />
+          <DatePicker value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-36" />
           <Button variant="secondary" onClick={load}>Atualizar</Button>
-        </div>
+        </PageHead>
 
         {loading ? (
           <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
         ) : (
           <>
-            {/* ─── Receita total ─── */}
-            <section>
-              <h2 className="text-base font-semibold text-fg mb-3">Receita por Origem (período)</h2>
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                <Card>
-                  <p className="text-xs text-fg-muted mb-1">Quadras (recebido)</p>
-                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-semibold tracking-tight break-words text-fg">{formatCurrency(courtsReceived)}</p>
-                  <p className="text-xs text-fg-muted">{courtsSummary?.paymentCount ?? 0} pagamento(s)</p>
-                </Card>
-                <Card>
-                  <p className="text-xs text-fg-muted mb-1">Bar</p>
-                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-semibold tracking-tight break-words text-link">{formatCurrency(barRevenue)}</p>
-                  <p className="text-xs text-fg-muted">{barStats?.orderCount ?? 0} comandas</p>
-                </Card>
-                <Card>
-                  <p className="text-xs text-fg-muted mb-1">Mensalistas (estimado)</p>
-                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-semibold tracking-tight break-words text-link">{formatCurrency(rentalsEstimated)}</p>
-                  <p className="text-xs text-fg-muted">{rentalReport?.activeCount ?? 0} mensalistas ativos</p>
-                </Card>
-                <Card className="border-primary-500/40 bg-primary-soft">
-                  <p className="text-xs text-fg-muted mb-1">Total Geral (recebido)</p>
-                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-semibold tracking-tight break-words text-tone-green-fg">{formatCurrency(totalGeral)}</p>
-                  <p className="text-xs text-fg-muted">Quadras + Bar + Mensalistas pagos no período</p>
-                </Card>
-              </div>
-            </section>
+            {/* ─── Receita por origem (indicadores) ─── */}
+            <StatRow>
+              <StatCard accent label="Total recebido" value={formatCurrency(totalGeral)} hint="Quadras + bar + mensalistas pagos" />
+              <StatCard label="Quadras" value={formatCurrency(courtsReceived)} hint={`${courtsSummary?.paymentCount ?? 0} pagamento(s)`} />
+              <StatCard label="Bar" value={formatCurrency(barRevenue)} hint={`${barStats?.orderCount ?? 0} comandas`} />
+              <StatCard label="Mensalistas (estimado)" value={formatCurrency(rentalsEstimated)} hint={`${rentalReport?.activeCount ?? 0} mensalistas ativos`} />
+            </StatRow>
 
             {/* ─── Receita diária ─── */}
             {daily.length > 0 && (
               <Card>
-                <h2 className="text-base font-semibold text-fg mb-4">Receita Diária</h2>
+                <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Receita Diária</h2>
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={daily}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgb(var(--border))" />
@@ -133,8 +115,8 @@ export default function ReportsPage() {
             {/* ─── Bar ─── */}
             {barStats && (
               <section>
-                <h2 className="text-base font-semibold text-fg mb-3">Bar</h2>
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <h2 className="text-sm font-semibold tracking-tight text-fg mb-3">Bar</h2>
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   <Card>
                     <h3 className="text-sm font-semibold text-fg mb-3">Produtos mais vendidos</h3>
                     {barStats.topProducts.length === 0 ? (
@@ -180,8 +162,8 @@ export default function ReportsPage() {
             {/* ─── Mensalistas ─── */}
             {rentalReport && (
               <section>
-                <h2 className="text-base font-semibold text-fg mb-3">Mensalistas</h2>
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <h2 className="text-sm font-semibold tracking-tight text-fg mb-3">Mensalistas</h2>
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   <Card>
                     <h3 className="text-sm font-semibold text-fg mb-3">Quadras com mais mensalistas</h3>
                     {rentalReport.topCourts.length === 0 ? (
@@ -225,7 +207,7 @@ export default function ReportsPage() {
 
             {/* ─── Torneios ─── */}
             <section>
-              <h2 className="text-base font-semibold text-fg mb-3">Torneios</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg mb-3">Torneios</h2>
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
                 <Card>
                   <p className="text-xs text-fg-muted mb-1">Total</p>

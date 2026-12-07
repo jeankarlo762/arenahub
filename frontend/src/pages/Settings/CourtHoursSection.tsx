@@ -222,7 +222,7 @@ export function CourtHoursSection() {
           <Clock3 size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-base font-semibold text-fg">Faixas de horário</p>
+          <p className="text-sm font-semibold tracking-tight text-fg">Faixas de horário</p>
           <p className="text-xs text-fg-muted">
             {perCourt
               ? 'Cada quadra com as próprias faixas, intervalos e valores.'

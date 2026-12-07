@@ -101,7 +101,7 @@ export function AppearanceCard({ saved, arenaName, logoUrl, onSave }: Props) {
     <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
       <div className="px-5 py-3 border-b border-border flex items-center gap-2">
         <Palette size={15} className="text-fg-muted" />
-        <p className="text-base font-semibold text-fg-muted">Aparência</p>
+        <p className="text-sm font-semibold tracking-tight text-fg-muted">Aparência</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] gap-6 p-5">
