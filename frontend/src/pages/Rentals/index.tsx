@@ -534,7 +534,7 @@ function RentalReportTab() {
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="mensalistas" fill="#B80000" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="mensalistas" fill="rgb(var(--primary))" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )}

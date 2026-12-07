@@ -1,23 +1,18 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Store, Palette, Clock, RotateCcw } from 'lucide-react'
+import { Store, Clock } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import * as arenaApi from '../../api/arena.api'
 import type { Establishment } from '../../api/arena.api'
 import { errMsg } from '../../utils/apiError'
 import { ArenaLogoCard } from './ArenaLogoCard'
+import { AppearanceCard } from './AppearanceCard'
+import type { ArenaBrand } from '../../utils/arenaTheme'
 
-// Configurações → Estabelecimento: identidade da arena (logo e cores do painel) e funcionamento
-// (horário em que abre e fecha e duração de cada agendamento).
-
-const DEFAULT_COLORS = { brandPrimary: '#B80000', brandSecondary: '#111827', brandTertiary: '#4338CA' } as const
-
-const COLOR_FIELDS: { key: keyof typeof DEFAULT_COLORS; label: string; hint: string }[] = [
-  { key: 'brandPrimary', label: 'Cor primária', hint: 'Botões, destaques e item ativo do menu' },
-  { key: 'brandSecondary', label: 'Cor secundária', hint: 'Barra lateral (menu)' },
-  { key: 'brandTertiary', label: 'Terceira cor', hint: 'Gráficos e detalhes' },
-]
+// Configurações → Estabelecimento: identidade da arena (logo e aparência do sistema) e funcionamento
+// (horário em que abre e fecha e duração de cada agendamento). Aparência e Funcionamento salvam
+// separados — são decisões diferentes, e salvar uma não deve mexer na outra.
 
 const EMPTY: Establishment = {
   brandPrimary: null, brandSecondary: null, brandTertiary: null, openTime: null, closeTime: null, bookingDuration: null,
@@ -27,28 +22,62 @@ const inputClass =
   'w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-fg focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/30'
 const labelClass = 'text-sm font-medium text-fg-muted'
 
-const HEX = /^#[0-9a-fA-F]{6}$/
+type Hours = Pick<Establishment, 'openTime' | 'closeTime' | 'bookingDuration'>
 
-function sameEstablishment(a: Establishment, b: Establishment) {
-  return (Object.keys(a) as (keyof Establishment)[]).every((k) => a[k] === b[k])
-}
+const sameHours = (a: Hours, b: Hours) =>
+  a.openTime === b.openTime && a.closeTime === b.closeTime && a.bookingDuration === b.bookingDuration
+
+const brandOf = (e: Establishment): ArenaBrand => ({ primary: e.brandPrimary, secondary: e.brandSecondary, tertiary: e.brandTertiary })
 
 export function EstablishmentTab() {
-  const [form, setForm] = useState<Establishment>(EMPTY)
   const [saved, setSaved] = useState<Establishment>(EMPTY)
-  const [hexDraft, setHexDraft] = useState<Record<string, string>>({})
+  const [form, setForm] = useState<Hours>(EMPTY)
+  const [arena, setArena] = useState<{ name: string; logoId: string | null }>({ name: 'Sua arena', logoId: null })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    arenaApi.getEstablishment()
-      .then((data) => { setForm(data); setSaved(data) })
+    Promise.all([arenaApi.getEstablishment(), arenaApi.getArena()])
+      .then(([data, info]) => {
+        setSaved(data)
+        setForm(data)
+        setArena({ name: info?.name ?? 'Sua arena', logoId: info?.logoId ?? null })
+      })
       .catch(() => toast.error('Erro ao carregar o Estabelecimento'))
       .finally(() => setLoading(false))
   }, [])
 
-  function update<K extends keyof Establishment>(key: K, value: Establishment[K]) {
+  // Logo trocada no cartão acima: "Usar as cores da logo" passa a ler a nova.
+  useEffect(() => {
+    const reload = () => {
+      arenaApi.getArena()
+        .then((info) => setArena({ name: info?.name ?? 'Sua arena', logoId: info?.logoId ?? null }))
+        .catch(() => {})
+    }
+    window.addEventListener(arenaApi.ARENA_UPDATED_EVENT, reload)
+    return () => window.removeEventListener(arenaApi.ARENA_UPDATED_EVENT, reload)
+  }, [])
+
+  function update<K extends keyof Hours>(key: K, value: Hours[K]) {
     setForm((prev) => ({ ...prev, [key]: value }))
+  }
+
+  /** Grava só a parte alterada, mantendo o resto como está no servidor. */
+  async function persist(patch: Partial<Establishment>): Promise<Establishment> {
+    const data = await arenaApi.saveEstablishment({ ...saved, ...patch })
+    setSaved(data)
+    return data
+  }
+
+  async function saveAppearance(brand: ArenaBrand) {
+    try {
+      await persist({ brandPrimary: brand.primary, brandSecondary: brand.secondary, brandTertiary: brand.tertiary })
+      // Menu lateral e tema do sistema releem a arena: as cores novas aparecem na hora.
+      window.dispatchEvent(new Event(arenaApi.ARENA_UPDATED_EVENT))
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao salvar a aparência')
+      throw err
+    }
   }
 
   const hoursPartial = (form.openTime === null) !== (form.closeTime === null)
@@ -57,22 +86,18 @@ export function EstablishmentTab() {
     ? saved.bookingDuration !== null
     : !Number.isInteger(form.bookingDuration) || form.bookingDuration < 15 || form.bookingDuration > 600
   const durationChanged = form.bookingDuration !== saved.bookingDuration && form.bookingDuration !== null
-  const dirty = !sameEstablishment(form, saved)
+  const dirty = !sameHours(form, saved)
 
   async function save() {
     if (hoursPartial) { toast.error('Informe o horário de abrir e o de fechar (ou deixe os dois em branco)'); return }
     if (durationInvalid) { toast.error('Duração entre 15 e 600 minutos'); return }
     setSaving(true)
     try {
-      const data = await arenaApi.saveEstablishment(form)
+      const data = await persist(form)
       setForm(data)
-      setSaved(data)
-      setHexDraft({})
-      // Barra lateral e tema do painel releem a arena (cores novas na hora).
-      window.dispatchEvent(new Event(arenaApi.ARENA_UPDATED_EVENT))
-      toast.success('Estabelecimento salvo')
+      toast.success('Funcionamento salvo')
     } catch (err) {
-      toast.error(errMsg(err) ?? 'Erro ao salvar o Estabelecimento')
+      toast.error(errMsg(err) ?? 'Erro ao salvar o funcionamento')
     } finally {
       setSaving(false)
     }
@@ -83,80 +108,30 @@ export function EstablishmentTab() {
   }
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
+    <div className="flex flex-col gap-6 max-w-5xl">
       <div className="flex items-center gap-3">
         <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center shrink-0">
           <Store size={18} className="text-white" />
         </div>
         <div>
           <p className="text-base font-bold italic text-fg">Estabelecimento</p>
-          <p className="text-xs text-fg-muted">Logo, cores do sistema e o funcionamento da arena</p>
+          <p className="text-xs text-fg-muted">A identidade da arena no sistema e o horário de funcionamento</p>
         </div>
       </div>
 
-      <ArenaLogoCard />
-
-      {/* Cores */}
-      <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
-        <div className="px-5 py-3 border-b border-border flex items-center gap-2">
-          <Palette size={15} className="text-fg-muted" />
-          <p className="text-base font-bold italic text-fg-muted">Cores do sistema</p>
-        </div>
-        <div className="px-5 py-4 flex flex-col gap-4">
-          <p className="text-xs text-fg-muted">
-            Valem para o painel do ArenaHub desta arena, para todos os usuários. Prefira uma cor forte na primária: o
-            texto dos botões é branco.
-          </p>
-          {COLOR_FIELDS.map(({ key, label, hint }) => {
-            const value = form[key]
-            const shown = value ?? DEFAULT_COLORS[key]
-            const draft = hexDraft[key] ?? shown
-            return (
-              <div key={key} className="flex items-center gap-3 flex-wrap">
-                <input
-                  type="color"
-                  aria-label={label}
-                  value={shown}
-                  onChange={(e) => {
-                    update(key, e.target.value.toUpperCase())
-                    setHexDraft((d) => ({ ...d, [key]: e.target.value.toUpperCase() }))
-                  }}
-                  className="w-11 h-11 rounded-lg border border-border bg-surface cursor-pointer p-1"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-fg">{label}</p>
-                  <p className="text-xs text-fg-muted">{hint}{value === null ? ' · padrão do ArenaHub' : ''}</p>
-                </div>
-                <input
-                  type="text"
-                  aria-label={`${label} (hex)`}
-                  value={draft}
-                  maxLength={7}
-                  onChange={(e) => {
-                    const v = e.target.value.trim()
-                    setHexDraft((d) => ({ ...d, [key]: v }))
-                    if (HEX.test(v)) update(key, v.toUpperCase())
-                  }}
-                  className={`${inputClass} w-28 font-mono text-sm uppercase`}
-                />
-                {value !== null && (
-                  <button
-                    type="button"
-                    onClick={() => { update(key, null); setHexDraft((d) => ({ ...d, [key]: DEFAULT_COLORS[key] })) }}
-                    className="text-xs text-fg-muted hover:text-fg inline-flex items-center gap-1"
-                    title="Voltar para a cor padrão"
-                  >
-                    <RotateCcw size={13} /> Padrão
-                  </button>
-                )}
-              </div>
-            )
-          })}
-        </div>
+      <div className="max-w-2xl">
+        <ArenaLogoCard />
       </div>
+
+      <AppearanceCard
+        saved={brandOf(saved)}
+        arenaName={arena.name}
+        logoUrl={arena.logoId ? arenaApi.arenaLogoUrl(arena.logoId) : null}
+        onSave={saveAppearance}
+      />
 
       {/* Funcionamento */}
-      <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
+      <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden max-w-2xl">
         <div className="px-5 py-3 border-b border-border flex items-center gap-2">
           <Clock size={15} className="text-fg-muted" />
           <p className="text-base font-bold italic text-fg-muted">Funcionamento</p>
@@ -213,14 +188,15 @@ export function EstablishmentTab() {
             )}
             {durationInvalid && <p className="text-xs text-tone-red-fg">Use de 15 a 600 minutos.</p>}
           </div>
+
+          <div>
+            <Button onClick={save} loading={saving} disabled={!dirty || hoursPartial || durationInvalid}>
+              Salvar funcionamento
+            </Button>
+          </div>
         </div>
       </div>
 
-      <div>
-        <Button onClick={save} loading={saving} disabled={!dirty || hoursPartial || durationInvalid}>
-          Salvar estabelecimento
-        </Button>
-      </div>
     </div>
   )
 }

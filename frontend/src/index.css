@@ -35,6 +35,9 @@
   --brand-700: 143 0 0;
   --brand-800: 117 0 0;
   --brand-900: 92 0 0;
+  --brand-fg: 255 255 255;
+  --nav-active: 184 0 0;
+  --nav-active-fg: 255 255 255;
   --primary: 184 0 0;
   --primary-hover: 159 0 0;
   --link: 184 0 0;
@@ -92,6 +95,14 @@
   --tone-pink-bg: 80 7 36;       --tone-pink-fg: 251 207 232;   --tone-pink-solid: 190 24 93;
 }
 
+
+/* Texto branco sobre a cor da marca vira branco OU escuro conforme a cor da arena (--brand-fg) — assim
+   botões, badges e ícones continuam legíveis com uma primária clara. Especificidade maior que .text-white. */
+.bg-orange-500.text-white, .bg-primary-500.text-white,
+.bg-orange-600.text-white, .bg-primary-600.text-white,
+.bg-orange-500 .text-white, .bg-primary-500 .text-white {
+  color: rgb(var(--brand-fg));
+}
 
 .landing-page-scope {
   font-family: 'Rubik', -apple-system, BlinkMacSystemFont, sans-serif;

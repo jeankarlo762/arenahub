@@ -130,14 +130,14 @@ let savedNavScrollTop = 0
 const navClass = ({ isActive }: { isActive: boolean }) =>
   cn(
     'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg text-sm font-semibold italic transition-colors',
-    isActive ? 'bg-primary-500 text-white' : 'text-rail-fg hover:bg-rail-2',
+    isActive ? 'bg-nav-active text-nav-active-fg' : 'text-rail-fg hover:bg-rail-2',
   )
 
 // Item dentro de um grupo aberto: um pouco recuado, como na referência.
 const subNavClass = ({ isActive }: { isActive: boolean }) =>
   cn(
     'flex items-center gap-3 pl-5 pr-3 py-2 ml-3 mr-2 rounded-lg text-sm font-semibold italic transition-colors',
-    isActive ? 'bg-primary-500 text-white' : 'text-rail-fg hover:bg-rail-2',
+    isActive ? 'bg-nav-active text-nav-active-fg' : 'text-rail-fg hover:bg-rail-2',
   )
 
 export function Sidebar() {
