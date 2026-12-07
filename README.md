@@ -27,7 +27,7 @@ Pré-requisitos: Node.js 22 e um PostgreSQL (local, Docker ou um banco de desenv
 cd backend
 cp .env.example .env      # preencha DATABASE_URL, JWT_SECRET e JWT_REFRESH_SECRET (32+ caracteres)
 npm ci
-npx prisma db push        # cria as tabelas a partir do schema (o histórico de migrations ainda não monta um banco do zero)
+npx prisma migrate deploy # cria as tabelas pelas migrations
 npm run db:seed           # dados iniciais
 npm run dev               # http://localhost:3001
 ```
@@ -62,6 +62,16 @@ Usuários do seed:
 
 O CI do GitHub (`.github/workflows/ci.yml`) roda lint, tipos, build, testes, integração com Postgres e e2e com Playwright em todo PR. O Dependabot
 (`.github/dependabot.yml`) abre PRs semanais de atualização contra a `developer`.
+
+## Banco e migrations
+
+Mudou o `schema.prisma`: crie a migration no mesmo PR (`npx prisma migrate dev --name o-que-mudou`). O CI
+recria o banco do zero pelas migrations e falha se o resultado não bater com o schema.
+
+O histórico começa em `prisma/migrations/20261208000000_baseline`. As 39 migrations antigas (que não montavam um
+banco do zero) ficaram em `prisma/migrations-legacy/` só como registro. Produção e development ainda sobem com
+`prisma db push` no `npm start`; a troca para `prisma migrate deploy` depende de rodar uma vez, com backup feito,
+`DATABASE_URL=... npm run db:baseline -- --confirm-backup` em cada ambiente.
 
 ## Branches e deploy
 

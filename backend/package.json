@@ -19,11 +19,11 @@
     "db:backfill-units": "tsx prisma/backfill-units.ts",
     "db:normalize-names": "tsx prisma/normalize-person-names.ts",
     "db:studio": "prisma studio",
+    "db:check-migrations": "prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url \"$SHADOW_DATABASE_URL\" --exit-code",
+    "db:baseline": "prisma/baseline-production.sh",
     "test": "vitest run",
     "test:e2e-seed": "tsx src/test/e2e-seed.ts",
     "typecheck": "tsc --noEmit",
-    "db:apply-migrations": "prisma/apply-pending-migrations.sh --confirm-backup",
-    "db:rehearse-migration": "prisma/rehearse-migration.sh",
     "lint": "eslint src",
     "lint:ci": "eslint src --max-warnings 6",
     "test:integration": "vitest run --config vitest.integration.config.mts"
