@@ -95,34 +95,34 @@ const schema = z.object({
 }).superRefine((data, ctx) => {
   const isDaily = data.plan === 'DAILY'
   if (!isDaily && data.weekdays.length === 0) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Selecione ao menos um dia da semana', path: ['weekdays'] })
+    ctx.addIssue({ code: 'custom', message: 'Selecione ao menos um dia da semana', path: ['weekdays'] })
   }
   if (!isDaily && data.weekdays.length > 0) {
     // Grade por dia: todo horário cai em algum dia marcado, e todo dia marcado tem horário.
     data.slots.forEach((slot, i) => {
       if (slot.weekdays && !slot.weekdays.some((d) => data.weekdays.includes(d))) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Marque ao menos um dia para este horário', path: ['slots', i, 'startTime'] })
+        ctx.addIssue({ code: 'custom', message: 'Marque ao menos um dia para este horário', path: ['slots', i, 'startTime'] })
       }
     })
     const emptyDays = data.weekdays.filter((wd) => slotsForWeekday(data.weekdays, data.slots, wd).length === 0)
     if (emptyDays.length > 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: `Sem horário em: ${emptyDays.map((d) => WEEKDAY_LABELS[d]).join(', ')}`,
         path: ['weekdays'],
       })
     }
   }
   if (isDaily && !data.endDate) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Informe a data de término para mensalista diário', path: ['endDate'] })
+    ctx.addIssue({ code: 'custom', message: 'Informe a data de término para mensalista diário', path: ['endDate'] })
   }
   if (!isDaily && data.monthlyPrice?.trim() && parseMoney(data.monthlyPrice) === null) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Valor mensal inválido', path: ['monthlyPrice'] })
+    ctx.addIssue({ code: 'custom', message: 'Valor mensal inválido', path: ['monthlyPrice'] })
   }
   if (!isDaily && data.paymentDay?.trim()) {
     const paymentDayNum = parseInt(data.paymentDay, 10)
     if (isNaN(paymentDayNum) || paymentDayNum < 1 || paymentDayNum > 31) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Dia de pagamento deve ser entre 1 e 31', path: ['paymentDay'] })
+      ctx.addIssue({ code: 'custom', message: 'Dia de pagamento deve ser entre 1 e 31', path: ['paymentDay'] })
     }
   }
 })
