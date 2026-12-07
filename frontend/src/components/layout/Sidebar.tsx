@@ -141,7 +141,7 @@ const subNavClass = ({ isActive }: { isActive: boolean }) =>
   )
 
 export function Sidebar() {
-  const { user, refreshToken, clearAuth, hasModule } = useAuthStore()
+  const { user, clearAuth, hasModule } = useAuthStore()
   const { sidebarOpen, toggleSidebar, setSidebarOpen, darkMode, toggleDarkMode } = useUIStore()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -175,7 +175,7 @@ export function Sidebar() {
 
   async function handleLogout() {
     try {
-      if (refreshToken) await authApi.logout(refreshToken)
+      await authApi.logout()
     } catch {
       // ignore
     }

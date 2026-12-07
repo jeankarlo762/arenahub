@@ -6,8 +6,8 @@ export async function login(email: string, password: string): Promise<LoginRespo
   return res.data
 }
 
-export async function logout(refreshToken: string): Promise<void> {
-  await api.post('/auth/logout', { refreshToken })
+export async function logout(): Promise<void> {
+  await api.post('/auth/logout', {}, { headers: { 'x-arenahub-session': '1' } })
 }
 
 export async function getMe(): Promise<User> {

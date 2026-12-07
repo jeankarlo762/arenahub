@@ -1,7 +1,15 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import * as authService from '../services/auth.service'
-import { loginSchema, refreshSchema, masterKeyLoginSchema } from '../schemas/auth.schema'
+import { loginSchema, masterKeyLoginSchema } from '../schemas/auth.schema'
+import { clearSessionCookie, readRefreshToken, setSessionCookie } from '../shared/http/session-cookie'
+
+/** Grava o refresh token no cookie httpOnly e não o devolve no corpo. */
+function sendSession<T extends { refreshToken: string }>(reply: FastifyReply, result: T) {
+  const { refreshToken, ...rest } = result
+  setSessionCookie(reply, refreshToken)
+  return reply.send(rest)
+}
 
 // Telefone é normalizado para um formato canônico (só dígitos) tanto ao
 // salvar (updateMe) quanto ao consultar (forgotPassword/verifyResetCode),
@@ -26,24 +34,34 @@ const resetPasswordSchema = z.object({ resetToken: z.string().min(1, 'Token obri
 export async function login(request: FastifyRequest, reply: FastifyReply) {
   const input = loginSchema.parse(request.body)
   const result = await authService.login(input)
-  return reply.send(result)
+  return sendSession(reply, result)
 }
 
 export async function masterKeyLogin(request: FastifyRequest, reply: FastifyReply) {
   const { email, masterKey } = masterKeyLoginSchema.parse(request.body)
   const result = await authService.loginWithMasterKey(email, masterKey)
-  return reply.send(result)
+  return sendSession(reply, result)
 }
 
 export async function refresh(request: FastifyRequest, reply: FastifyReply) {
-  const { refreshToken } = refreshSchema.parse(request.body)
-  const result = await authService.refresh(refreshToken)
-  return reply.send(result)
+  const refreshToken = readRefreshToken(request)
+  if (!refreshToken) {
+    clearSessionCookie(reply)
+    return reply.status(401).send({ error: true, message: 'Sessão expirada. Entre de novo.', code: 'UNAUTHORIZED' })
+  }
+  try {
+    const result = await authService.refresh(refreshToken)
+    return sendSession(reply, result)
+  } catch (err) {
+    clearSessionCookie(reply)
+    throw err
+  }
 }
 
 export async function logout(request: FastifyRequest, reply: FastifyReply) {
-  const { refreshToken } = refreshSchema.parse(request.body)
-  await authService.logout(refreshToken)
+  const refreshToken = readRefreshToken(request)
+  if (refreshToken) await authService.logout(refreshToken)
+  clearSessionCookie(reply)
   return reply.send({ success: true })
 }
 

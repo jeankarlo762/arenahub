@@ -43,6 +43,43 @@ describe('login', () => {
   })
 })
 
+describe('sessão em cookie httpOnly', () => {
+  function sessionCookie(res: { cookies: { name: string; value: string; httpOnly?: boolean; sameSite?: string; path?: string }[] }) {
+    return res.cookies.find((c) => c.name === 'arenahub_rt')
+  }
+
+  it('o login grava o refresh token num cookie httpOnly e não o devolve no corpo', async () => {
+    const res = await login(a.user.email, a.password)
+    expect(res.statusCode).toBe(200)
+    expect(res.json().refreshToken).toBeUndefined()
+    const c = sessionCookie(res)
+    expect(c?.httpOnly).toBe(true)
+    expect(c?.sameSite).toBe('Strict')
+    expect(c?.path).toBe('/api/auth')
+  })
+
+  it('renova com o cookie + cabeçalho, e recusa o cookie sem o cabeçalho (CSRF)', async () => {
+    const c = sessionCookie(await login(a.user.email, a.password))!
+    const semCabecalho = await app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { arenahub_rt: c.value } })
+    expect(semCabecalho.statusCode).toBe(401)
+    const ok = await app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { arenahub_rt: c.value }, headers: { 'x-arenahub-session': '1' } })
+    expect(ok.statusCode).toBe(200)
+    expect(ok.json().accessToken).toBeTruthy()
+    // O token antigo é trocado a cada renovação: reusar o mesmo cookie falha.
+    const reuso = await app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { arenahub_rt: c.value }, headers: { 'x-arenahub-session': '1' } })
+    expect(reuso.statusCode).toBe(401)
+  })
+
+  it('sair invalida a sessão e apaga o cookie', async () => {
+    const c = sessionCookie(await login(a.user.email, a.password))!
+    const out = await app.inject({ method: 'POST', url: '/api/auth/logout', cookies: { arenahub_rt: c.value }, headers: { 'x-arenahub-session': '1' } })
+    expect(out.statusCode).toBe(200)
+    expect(sessionCookie(out)?.value).toBe('')
+    const depois = await app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { arenahub_rt: c.value }, headers: { 'x-arenahub-session': '1' } })
+    expect(depois.statusCode).toBe(401)
+  })
+})
+
 describe('isolamento entre arenas', () => {
   it('a arena B não vê a quadra da arena A na lista', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/courts', headers: { authorization: `Bearer ${tokenB}` } })

@@ -2,6 +2,7 @@ import Fastify, { FastifyInstance, LogController } from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
+import cookie from '@fastify/cookie'
 import { randomUUID } from 'node:crypto'
 import { env } from './shared/config/env'
 import { registerRoutes } from './routes'
@@ -74,8 +75,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   })
 
   // CORS: se CORS_ORIGINS estiver definido, restringe às origens listadas;
-  // caso contrário libera (dev — em produção env.ts exige a variável). A API
-  // usa token Bearer, não cookies, então credentials não é necessário.
+  // caso contrário libera (dev — em produção env.ts exige a variável).
   const allowedOrigins = env.CORS_ORIGINS
     ? env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
     : null
@@ -83,7 +83,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     origin: allowedOrigins ?? true,
     // @fastify/cors 10+ libera por padrão só GET/HEAD/POST; o painel usa PUT, PATCH e DELETE.
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    // O cookie da sessão (refresh token) só viaja com credentials; as origens são a lista fixa acima.
+    credentials: true,
   })
+  app.register(cookie)
 
   app.setErrorHandler(errorHandler)
 

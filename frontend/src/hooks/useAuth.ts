@@ -10,7 +10,7 @@ export function useAuth() {
     setLoading(true)
     try {
       const result = await authApi.login(email, password)
-      store.setAuth(result.user, result.accessToken, result.refreshToken)
+      store.setAuth(result.user, result.accessToken)
       return result
     } finally {
       setLoading(false)

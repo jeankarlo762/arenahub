@@ -5,6 +5,7 @@ import { PrivacyBanner } from './components/ui/PrivacyBanner'
 import { Spinner } from './components/ui/Spinner'
 import { useAuthStore } from './store/auth.store'
 import * as authApi from './api/auth.api'
+import { refreshSession } from './api/axios'
 import { lazyPage } from './utils/lazyPage'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 
@@ -80,6 +81,15 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 
 function AppInit() {
   const accessToken = useAuthStore((s) => s.accessToken)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+
+  // Ao abrir o app com uma sessão salva, pega um access token novo pelo cookie httpOnly. Sem sessão
+  // válida (cookie vencido ou apagado), volta para o estado de deslogado e as rotas mandam ao login.
+  useEffect(() => {
+    if (!isAuthenticated || accessToken) return
+    refreshSession().catch(() => useAuthStore.getState().clearAuth())
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated])
 
   useEffect(() => {
     if (!accessToken) return
