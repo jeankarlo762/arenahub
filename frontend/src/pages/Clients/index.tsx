@@ -243,6 +243,7 @@ export default function ClientsPage() {
           {!loading && clients.length > 0 && (
             <div className="flex items-center gap-2 ml-auto">
               <Select
+                aria-label="Ordenar clientes por"
                 options={SORT_OPTIONS}
                 value={sortField}
                 onChange={(e) => setSortField(e.target.value as SortField)}

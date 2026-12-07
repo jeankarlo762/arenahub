@@ -4,8 +4,8 @@ import { FileText, ArrowLeft } from 'lucide-react'
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 className="text-lg font-bold text-gray-900 mb-3 pb-2 border-b border-gray-100">{title}</h2>
-      <div className="text-gray-600 text-sm leading-relaxed space-y-2">{children}</div>
+      <h2 className="text-lg font-bold text-fg mb-3 pb-2 border-b border-border">{title}</h2>
+      <div className="text-fg-muted text-sm leading-relaxed space-y-2">{children}</div>
     </div>
   )
 }
@@ -14,26 +14,26 @@ export default function TermosPage() {
   const navigate = useNavigate()
   const hasHistory = (window.history.state?.idx ?? 0) > 0
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200">
+      <div className="bg-surface border-b border-border">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center gap-4">
-          <button onClick={() => (hasHistory ? navigate(-1) : navigate('/'))} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors">
+          <button onClick={() => (hasHistory ? navigate(-1) : navigate('/'))} className="flex items-center gap-1.5 text-sm text-fg-muted hover:text-fg transition-colors">
             <ArrowLeft size={16} /> Voltar
           </button>
           <div className="flex items-center gap-2 ml-2">
             <div className="p-1.5 bg-orange-100 rounded-lg">
               <FileText size={16} className="text-orange-600" />
             </div>
-            <span className="font-semibold text-gray-900">ArenaHub</span>
+            <span className="font-semibold text-fg">ArenaHub</span>
           </div>
         </div>
       </div>
 
       <div className="max-w-3xl mx-auto px-6 py-10 space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Termos de Uso</h1>
-          <p className="text-sm text-gray-400">Última atualização: junho de 2026 · Regidos pela legislação brasileira</p>
+          <h1 className="text-3xl font-bold text-fg mb-2">Termos de Uso</h1>
+          <p className="text-sm text-fg-muted">Última atualização: junho de 2026 · Regidos pela legislação brasileira</p>
         </div>
 
         <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 text-sm text-orange-800">
@@ -177,10 +177,10 @@ export default function TermosPage() {
           </p>
         </Section>
 
-        <div className="border-t border-gray-200 pt-6 text-sm text-gray-400 text-center">
+        <div className="border-t border-border pt-6 text-sm text-fg-muted text-center">
           <p>ArenaHub — MK Sistemas</p>
           <p className="mt-1">
-            <Link to="/privacidade" className="hover:text-gray-600 transition-colors">Política de Privacidade</Link>
+            <Link to="/privacidade" className="hover:text-fg transition-colors">Política de Privacidade</Link>
           </p>
         </div>
       </div>

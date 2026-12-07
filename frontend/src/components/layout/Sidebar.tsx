@@ -206,6 +206,8 @@ export function Sidebar() {
         <div className="flex items-center gap-3 px-4 h-20 border-b border-rail-2 shrink-0">
           <button
             onClick={toggleSidebar}
+            aria-label={sidebarOpen ? 'Recolher menu' : 'Abrir menu'}
+            aria-expanded={sidebarOpen}
             className="p-1 rounded-lg hover:bg-rail-2 transition-colors lg:flex hidden shrink-0"
           >
             <Menu size={20} />

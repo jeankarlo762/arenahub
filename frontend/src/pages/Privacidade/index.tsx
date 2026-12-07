@@ -4,8 +4,8 @@ import { Shield, ArrowLeft } from 'lucide-react'
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 className="text-lg font-bold text-gray-900 mb-3 pb-2 border-b border-gray-100">{title}</h2>
-      <div className="text-gray-600 text-sm leading-relaxed space-y-2">{children}</div>
+      <h2 className="text-lg font-bold text-fg mb-3 pb-2 border-b border-border">{title}</h2>
+      <div className="text-fg-muted text-sm leading-relaxed space-y-2">{children}</div>
     </div>
   )
 }
@@ -14,26 +14,26 @@ export default function PrivacidadePage() {
   const navigate = useNavigate()
   const hasHistory = (window.history.state?.idx ?? 0) > 0
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200">
+      <div className="bg-surface border-b border-border">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center gap-4">
-          <button onClick={() => (hasHistory ? navigate(-1) : navigate('/'))} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors">
+          <button onClick={() => (hasHistory ? navigate(-1) : navigate('/'))} className="flex items-center gap-1.5 text-sm text-fg-muted hover:text-fg transition-colors">
             <ArrowLeft size={16} /> Voltar
           </button>
           <div className="flex items-center gap-2 ml-2">
             <div className="p-1.5 bg-orange-100 rounded-lg">
               <Shield size={16} className="text-orange-600" />
             </div>
-            <span className="font-semibold text-gray-900">ArenaHub</span>
+            <span className="font-semibold text-fg">ArenaHub</span>
           </div>
         </div>
       </div>
 
       <div className="max-w-3xl mx-auto px-6 py-10 space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Política de Privacidade</h1>
-          <p className="text-sm text-gray-400">Última atualização: junho de 2026 · Em conformidade com a LGPD (Lei nº 13.709/2018)</p>
+          <h1 className="text-3xl font-bold text-fg mb-2">Política de Privacidade</h1>
+          <p className="text-sm text-fg-muted">Última atualização: junho de 2026 · Em conformidade com a LGPD (Lei nº 13.709/2018)</p>
         </div>
 
         <Section title="1. Quem somos">
@@ -73,14 +73,14 @@ export default function PrivacidadePage() {
 
         <Section title="3. Finalidade e base legal do tratamento">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm border border-gray-200 rounded-lg overflow-hidden">
-              <thead className="bg-gray-50">
+            <table className="w-full text-sm border border-border rounded-lg overflow-hidden">
+              <thead className="bg-background">
                 <tr>
-                  <th className="text-left px-3 py-2 font-semibold text-gray-700 border-b border-gray-200">Finalidade</th>
-                  <th className="text-left px-3 py-2 font-semibold text-gray-700 border-b border-gray-200">Base Legal (LGPD)</th>
+                  <th className="text-left px-3 py-2 font-semibold text-fg border-b border-border">Finalidade</th>
+                  <th className="text-left px-3 py-2 font-semibold text-fg border-b border-border">Base Legal (LGPD)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-border">
                 {[
                   ['Autenticação e acesso ao sistema', 'Art. 7º, V — execução de contrato'],
                   ['Gestão de agendamentos de quadras', 'Art. 7º, V — execução de contrato'],
@@ -90,8 +90,8 @@ export default function PrivacidadePage() {
                   ['Comunicações de suporte', 'Art. 7º, V — execução de contrato'],
                 ].map(([fin, base]) => (
                   <tr key={fin}>
-                    <td className="px-3 py-2 text-gray-700">{fin}</td>
-                    <td className="px-3 py-2 text-gray-500">{base}</td>
+                    <td className="px-3 py-2 text-fg">{fin}</td>
+                    <td className="px-3 py-2 text-fg-muted">{base}</td>
                   </tr>
                 ))}
               </tbody>
@@ -178,7 +178,7 @@ export default function PrivacidadePage() {
           </p>
         </Section>
 
-        <div className="border-t border-gray-200 pt-6 text-sm text-gray-400 text-center">
+        <div className="border-t border-border pt-6 text-sm text-fg-muted text-center">
           <p>ArenaHub — MK Sistemas · privacidade@mksistemas.com.br</p>
           <p className="mt-1">Lei Geral de Proteção de Dados Pessoais — Lei nº 13.709/2018</p>
         </div>

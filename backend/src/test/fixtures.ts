@@ -14,7 +14,7 @@ export async function createArena(label: string) {
     data: {
       tenantId: tenant.id,
       name: `Quadra ${label}`,
-      type: 'BEACH_TENNIS',
+      type: 'Beach Tennis',
       pricePerSlot: 100,
       schedules: { create: Array.from({ length: 7 }, (_, dayOfWeek) => ({ tenantId: tenant.id, dayOfWeek, openTime: '06:00', closeTime: '23:00' })) },
     },

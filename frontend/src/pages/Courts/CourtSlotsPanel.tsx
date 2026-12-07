@@ -190,6 +190,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
         <div className="mt-3 flex flex-col gap-3">
           <div className="flex gap-2">
             <DatePicker
+              aria-label="Data dos horários"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               min={toInputDate(new Date())}

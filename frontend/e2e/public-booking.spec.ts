@@ -14,7 +14,8 @@ test('cliente reserva pelo link público e o horário fica ocupado', async ({ pa
   const day = page.getByRole('button', { name: dayLabel })
   await day.click()
 
-  const slot = page.getByRole('button', { name: /^\d{2}:00\s/ }).last()
+  // Só horários livres (os ocupados aparecem como "HH:00 ocupado").
+  const slot = page.getByRole('button', { name: /^\d{2}:00\s+R\$/ }).last()
   const time = (await slot.innerText()).slice(0, 5)
   await slot.click()
   await page.getByRole('button', { name: 'Continuar' }).click()
