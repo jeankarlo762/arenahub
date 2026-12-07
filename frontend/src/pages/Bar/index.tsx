@@ -229,22 +229,22 @@ export default function BarPage() {
         {/* Tabs */}
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
-          <div className="flex gap-1 border-b border-border w-max min-w-full">
+          <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface w-max">
             <button
               onClick={() => setTab('products')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'products' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
+              className={`flex items-center gap-1.5 px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${tab === 'products' ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'}`}
             >
               <Package size={15} /> Cardápio
             </button>
             <button
               onClick={() => setTab('stock')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'stock' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
+              className={`flex items-center gap-1.5 px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${tab === 'stock' ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'}`}
             >
               <Boxes size={15} /> Estoque
             </button>
             <button
               onClick={() => setTab('stats')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'stats' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
+              className={`flex items-center gap-1.5 px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${tab === 'stats' ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'}`}
             >
               <BarChart2 size={15} /> Relatório
             </button>

@@ -20,7 +20,8 @@
   --border: 222 226 232;
   --divider: 232 235 240;
   --fg: 17 20 26;
-  --fg-muted: 84 94 110;
+  /* Rótulos e subtítulos quase na cor do texto (preto no claro, branco no escuro) para ler melhor. */
+  --fg-muted: 28 32 40;
   --primary-soft: 254 242 242;
   --primary-soft-fg: 143 0 0;
   --overlay: 0 0 0;
@@ -71,7 +72,7 @@
   --border: 44 50 60;
   --divider: 36 41 50;
   --fg: 242 244 247;
-  --fg-muted: 154 163 178;
+  --fg-muted: 228 232 238;
   --primary-soft: 69 10 10;
   --primary-soft-fg: 254 202 202;
   --overlay: 0 0 0;
@@ -85,16 +86,16 @@
   --c3: 75 85 99;
   --shadow: 0 1px 2px rgba(0,0,0,.4);
 
-  --tone-green-bg: 20 60 38;     --tone-green-fg: 187 247 208;  --tone-green-solid: 21 128 61;
-  --tone-amber-bg: 69 47 8;      --tone-amber-fg: 253 230 138;  --tone-amber-solid: 180 83 9;
+  --tone-green-bg: 28 53 43;     --tone-green-fg: 74 222 128;   --tone-green-solid: 21 128 61;
+  --tone-amber-bg: 54 50 27;     --tone-amber-fg: 250 204 21;   --tone-amber-solid: 180 83 9;
   --tone-orange-bg: 76 36 12;    --tone-orange-fg: 254 215 170; --tone-orange-solid: 194 65 12;
-  --tone-red-bg: 76 20 24;       --tone-red-fg: 254 202 202;    --tone-red-solid: 185 28 28;
-  --tone-sky-bg: 12 52 80;       --tone-sky-fg: 186 230 253;    --tone-sky-solid: 3 105 161;
+  --tone-red-bg: 58 38 38;       --tone-red-fg: 255 122 102;    --tone-red-solid: 185 28 28;
+  --tone-sky-bg: 36 54 60;       --tone-sky-fg: 124 231 242;    --tone-sky-solid: 3 105 161;
   --tone-blue-bg: 23 37 84;      --tone-blue-fg: 191 219 254;   --tone-blue-solid: 29 78 216;
   --tone-indigo-bg: 35 32 90;    --tone-indigo-fg: 199 210 254; --tone-indigo-solid: 67 56 202;
   --tone-purple-bg: 59 25 88;    --tone-purple-fg: 233 213 255; --tone-purple-solid: 126 34 206;
   --tone-slate-bg: 40 50 66;     --tone-slate-fg: 203 213 225;  --tone-slate-solid: 71 85 105;
-  --tone-gray-bg: 38 46 60;      --tone-gray-fg: 209 213 219;   --tone-gray-solid: 55 65 81;
+  --tone-gray-bg: 31 36 44;      --tone-gray-fg: 154 163 178;   --tone-gray-solid: 55 65 81;
   --tone-pink-bg: 80 7 36;       --tone-pink-fg: 251 207 232;   --tone-pink-solid: 190 24 93;
 }
 

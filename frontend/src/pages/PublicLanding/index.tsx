@@ -159,7 +159,7 @@ export default function PublicLandingPage() {
 
   if (notFound || !page || !content) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-2 text-gray-500 dark:text-gray-400 px-4 text-center">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-2 text-fg-muted px-4 text-center">
         <p className="text-lg font-semibold">Página não encontrada</p>
         <p className="text-sm">Esse endereço não existe ou a página ainda não foi publicada.</p>
       </div>

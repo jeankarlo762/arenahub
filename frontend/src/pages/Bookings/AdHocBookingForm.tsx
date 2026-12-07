@@ -144,14 +144,14 @@ export function AdHocBookingForm({ open, onClose, onSuccess, courts }: AdHocBook
       }
     >
       <div className="flex flex-col gap-5">
-        <p className="text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2">
+        <p className="text-xs text-fg-muted bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2">
           Use pra reservas fora do padrão da quadra — ex.: um evento que ocupa várias quadras ao mesmo tempo por um valor negociado.
         </p>
 
         {/* Quadras — uma reserva independente por quadra marcada */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Quadras *</p>
+            <p className="text-sm font-medium text-fg">Quadras *</p>
             {selectableCourts.length > 1 && (
               <button
                 type="button"
@@ -173,7 +173,7 @@ export function AdHocBookingForm({ open, onClose, onSuccess, courts }: AdHocBook
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                     selected
                       ? 'border-orange-500 bg-orange-500 text-white'
-                      : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-orange-400'
+                      : 'border-gray-300 dark:border-gray-600 text-fg hover:border-orange-400'
                   }`}
                 >
                   {c.name}
@@ -188,7 +188,7 @@ export function AdHocBookingForm({ open, onClose, onSuccess, courts }: AdHocBook
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <DatePicker label="Data *" min={toInputDate(new Date())} error={errors.date?.message} {...register('date')} />
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Início *</label>
+            <label className="block text-sm font-medium text-fg mb-1">Início *</label>
             <input
               type="time"
               {...register('startTime')}
@@ -197,7 +197,7 @@ export function AdHocBookingForm({ open, onClose, onSuccess, courts }: AdHocBook
             {errors.startTime && <p className="text-xs text-red-500 mt-1">{errors.startTime.message}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Término *</label>
+            <label className="block text-sm font-medium text-fg mb-1">Término *</label>
             <input
               type="time"
               {...register('endTime')}
@@ -209,7 +209,7 @@ export function AdHocBookingForm({ open, onClose, onSuccess, courts }: AdHocBook
 
         {/* Valor negociado — dividido entre as quadras selecionadas */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Valor total negociado *</label>
+          <label className="block text-sm font-medium text-fg mb-1">Valor total negociado *</label>
           <MoneyInput
             bare
             value={totalPrice}
@@ -226,7 +226,7 @@ export function AdHocBookingForm({ open, onClose, onSuccess, courts }: AdHocBook
 
         {/* Cliente */}
         <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">Dados do Cliente</p>
+          <p className="text-xs font-semibold text-fg-muted uppercase mb-3">Dados do Cliente</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <ClientSearchInput
               value={watch('clientName') ?? ''}

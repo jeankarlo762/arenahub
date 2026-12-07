@@ -4,7 +4,7 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { Mail, Lock, ArrowRight, ArrowLeft, Eye, EyeOff, Phone, KeyRound } from 'lucide-react'
+import { Lock, ArrowLeft, Eye, EyeOff, Phone, KeyRound } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { Spinner } from '../../components/ui/Spinner'
 import * as authApi from '../../api/auth.api'
@@ -150,58 +150,58 @@ export default function LoginPage() {
   }
 
   const headerText: Record<Step, { title: string; subtitle: string }> = {
-    'login': { title: 'Seja Bem-vindo', subtitle: 'Acesse sua conta e gerencie sua arena.' },
+    'login': { title: 'Entrar', subtitle: 'Acesse o painel da sua arena.' },
     'request-code': { title: 'Esqueci minha senha', subtitle: 'Informe o telefone cadastrado na sua conta para receber um código por SMS' },
     'reset-password': { title: 'Criar nova senha', subtitle: `Enviamos um código por SMS para ${formatPhone(resetPhone)}` },
   }
 
   const fieldCls = (hasErr: boolean) =>
-    `flex items-center gap-3 h-12 pl-3.5 pr-1 rounded-xl border bg-surface shadow-sm transition-[border-color,box-shadow] focus-within:ring-4 ${
+    `flex items-center gap-3 h-11 pl-3.5 pr-1 rounded-xl border bg-surface-hover transition-[border-color,box-shadow] focus-within:ring-4 ${
       hasErr
         ? 'border-tone-red-solid focus-within:ring-tone-red-solid/20'
         : 'border-border focus-within:border-orange-400 focus-within:ring-orange-400/20'
     }`
   const inputCls = 'flex-1 min-w-0 h-full bg-transparent border-0 outline-none text-sm not-italic text-fg placeholder:text-fg-muted'
-  const labelCls = 'text-[13px] font-semibold italic text-fg'
+  const labelCls = 'text-xs font-medium text-fg-muted'
   const iconCls = 'shrink-0 text-fg-muted'
   const eyeCls = 'size-9 shrink-0 flex items-center justify-center rounded-lg text-fg-muted hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400 transition-colors'
   const errCls = 'text-xs text-tone-red-fg'
   const submitCls =
-    'mt-1 w-full h-12 flex items-center justify-center gap-2.5 bg-orange-500 hover:bg-orange-600 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-full transition-all text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
-  const linkCls = 'text-xs font-bold not-italic text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
+    'mt-1 w-full h-11 flex items-center justify-center gap-2.5 bg-orange-500 hover:bg-orange-600 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-full transition-all text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
+  const linkCls = 'text-xs font-medium text-fg underline underline-offset-4 hover:text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
   const backCls = 'flex items-center justify-center gap-1.5 text-sm font-semibold italic text-fg-muted hover:text-fg transition-colors'
 
   return (
-    <div className="h-dvh overflow-hidden grid grid-cols-1 min-[960px]:grid-cols-[58fr_42fr] bg-background">
+    {/* Visual Pulso: o login é sempre escuro, qualquer que seja o tema escolhido no painel. */}
+    <div className="dark h-dvh overflow-hidden grid grid-cols-1 min-[960px]:grid-cols-2 bg-background text-fg">
       {/* Painel esquerdo: marca (some abaixo de 960px) */}
-      <aside className="hidden min-[960px]:flex relative overflow-hidden m-3 rounded-[28px] border border-white/10 bg-[#14171c] text-white flex-col justify-between px-[clamp(32px,4vw,64px)] py-[clamp(28px,6vh,56px)]">
+      <aside className="hidden min-[960px]:flex m-3.5 rounded-[28px] border border-border bg-surface flex-col justify-between gap-6 px-[clamp(32px,4.5vw,64px)] py-[clamp(28px,7vh,64px)]">
         <MTLogo size="lg" />
 
-        <div className="relative flex flex-col gap-6 max-w-[640px]">
-          <h2 className="text-[clamp(40px,min(5vw,8vh),64px)] leading-[1.05] font-semibold tracking-[-0.04em]">
-            <span className="block text-white">Sua arena.</span>
-            <span className="block text-[#f05a5a]">Seu próximo nível.</span>
+        <div className="flex flex-col gap-5 max-w-[420px]">
+          <h2 className="text-[clamp(32px,min(3.4vw,6vh),44px)] leading-[1.08] font-semibold tracking-[-0.04em] text-[#f05a5a]">
+            O braço direito do dono da arena.
           </h2>
-          <p className="text-[clamp(16px,2vh,22px)] leading-relaxed text-gray-300">
-            Mais controle na gestão.<br />Mais tempo para crescer.
+          <p className="text-[15px] leading-relaxed text-fg-muted">
+            Agenda, comandas, mensalistas, torneios e financeiro em um só lugar.
           </p>
         </div>
 
-        <div aria-hidden />
+        <div role="img" aria-label="Grupo MK" className="flex items-center gap-2 leading-none select-none">
+          <span className="text-xl font-light tracking-tight text-fg">grupo</span>
+          <span className="rounded-full bg-orange-500 px-3 py-1 text-sm font-extrabold tracking-tight text-white">MK</span>
+        </div>
       </aside>
 
       {/* Painel direito: formulário */}
-      <main className="h-dvh overflow-y-auto flex flex-col items-center px-6 py-4 bg-gradient-to-b from-background to-surface">
+      <main className="h-dvh overflow-y-auto flex flex-col items-center px-6 py-4 bg-background">
         {/* my-auto centraliza quando cabe; em telas baixas (celular deitado/teclado aberto) rola em vez de cortar o formulário */}
-        <div className="w-full max-w-[400px] my-auto flex flex-col gap-[clamp(12px,2.4vh,24px)]">
-          <div role="img" aria-label="Grupo MK" className="[@media(max-height:680px)]:hidden flex items-center gap-2.5 leading-none select-none">
-            <span className="text-3xl font-light tracking-tight text-fg">grupo</span>
-            <span className="rounded-full bg-orange-500 px-3.5 py-1.5 text-xl font-extrabold tracking-tight text-white">MK</span>
-          </div>
+        <div className="w-full max-w-[400px] my-auto flex flex-col gap-[clamp(12px,2.4vh,20px)]">
+          {/* No celular o painel da marca some: o logo aparece aqui. */}
+          <div className="min-[960px]:hidden"><MTLogo size="md" /></div>
 
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] leading-4 font-bold tracking-[0.24em] text-fg-muted">MK ARENA</span>
-            <h1 className="text-[28px] leading-tight font-extrabold tracking-[-0.01em] text-fg">{headerText[step].title}</h1>
+            <h1 className="text-2xl leading-tight font-semibold tracking-tight text-fg">{headerText[step].title}</h1>
             <p className="text-sm leading-5 text-fg-muted">{headerText[step].subtitle}</p>
           </div>
 
@@ -210,11 +210,10 @@ export default function LoginPage() {
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="login-email" className={labelCls}>E-mail</label>
                 <div className={fieldCls(!!errors.email)}>
-                  <Mail size={18} strokeWidth={1.75} className={iconCls} aria-hidden />
                   <input
                     id="login-email"
                     type="email"
-                    placeholder="seuemail@empresa.com"
+                    placeholder="voce@suaarena.com.br"
                     autoComplete="email"
                     className={`${inputCls} pr-3`}
                     {...register('email')}
@@ -223,15 +222,9 @@ export default function LoginPage() {
                 {errors.email && <p className={errCls}>{errors.email.message}</p>}
               </div>
 
-              <div className="flex flex-col gap-2">
-                <div className="flex items-baseline justify-between">
-                  <label htmlFor="login-password" className={labelCls}>Senha</label>
-                  <button type="button" onClick={() => setStep('request-code')} className={linkCls}>
-                    Esqueceu a senha?
-                  </button>
-                </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="login-password" className={labelCls}>Senha</label>
                 <div className={fieldCls(!!errors.password)}>
-                  <Lock size={18} strokeWidth={1.75} className={iconCls} aria-hidden />
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
@@ -252,19 +245,21 @@ export default function LoginPage() {
                 {errors.password && <p className={errCls}>{errors.password.message}</p>}
               </div>
 
-              <label className="flex items-center gap-3 text-sm text-fg-muted cursor-pointer">
-                <input type="checkbox" className="size-[18px] m-0 accent-[#b80000]" {...register('keepConnected')} />
-                Manter conectado
-              </label>
+              <div className="flex items-center justify-between gap-3">
+                <label className="flex items-center gap-2.5 text-xs text-fg-muted cursor-pointer">
+                  <input type="checkbox" className="size-4 m-0 accent-[#b80000]" {...register('keepConnected')} />
+                  Manter conectado
+                </label>
+                <button type="button" onClick={() => setStep('request-code')} className={linkCls}>
+                  Esqueci minha senha
+                </button>
+              </div>
 
               <button type="submit" disabled={loading} className={submitCls}>
                 {loading ? (
                   <Spinner size="sm" />
                 ) : (
-                  <>
-                    Entrar na plataforma
-                    <ArrowRight size={18} strokeWidth={2.25} />
-                  </>
+                  <>Entrar</>
                 )}
               </button>
             </form>
@@ -393,9 +388,12 @@ export default function LoginPage() {
             </form>
           )}
 
-          <div className="flex flex-col gap-3 border-t border-border pt-4">
-            <div className="flex flex-col items-center gap-2 text-xs leading-4 text-fg-muted">
-              <span>MK ARENA · Uma solução Grupo MK</span>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col items-center gap-3 text-xs leading-4 text-fg-muted">
+              <span>
+                Ainda não usa o Arena Hub?{' '}
+                <a href="https://grupomksistemas.com.br" target="_blank" rel="noopener noreferrer" className="text-fg underline underline-offset-4 hover:text-link">Fale com o Grupo MK</a>
+              </span>
               <span className="flex gap-4">
                 <Link to="/privacidade" target="_blank" rel="noopener noreferrer" className="hover:text-fg underline transition-colors">Privacidade</Link>
                 <span aria-hidden>|</span>

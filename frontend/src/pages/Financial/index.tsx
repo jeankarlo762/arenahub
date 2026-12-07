@@ -499,17 +499,17 @@ export default function FinancialPage() {
   return (
     <Layout title="Financeiro">
       <div className="flex flex-col gap-6">
-        <div className="flex gap-2 border-b border-border" role="tablist">
+        <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface self-start max-w-full overflow-x-auto" role="tablist">
           {TABS.map((t) => (
             <button
               key={t.key}
               role="tab"
               aria-selected={tab === t.key}
               onClick={() => selectTab(t.key)}
-              className={`px-4 py-2 text-sm font-semibold italic -mb-px border-b-2 transition-colors ${
+              className={`px-4 shrink-0 whitespace-nowrap h-8 text-[13px] font-medium rounded-full transition-colors ${
                 tab === t.key
-                  ? 'border-orange-500 text-link'
-                  : 'border-transparent text-fg-muted hover:text-fg'
+                  ? 'bg-surface-hover text-fg font-semibold'
+                  : 'text-fg-muted hover:text-fg'
               }`}
             >
               {t.label}

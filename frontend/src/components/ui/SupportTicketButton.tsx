@@ -65,7 +65,7 @@ export function SupportTicketButton() {
       <button
         onClick={() => setOpen(true)}
         title="Abrir ticket de suporte"
-        className="relative p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+        className="relative p-2 rounded-lg text-fg-muted hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
       >
         <LifeBuoy size={20} />
       </button>
@@ -82,7 +82,7 @@ export function SupportTicketButton() {
                 </div>
                 <div>
                   <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Abrir Ticket de Suporte</h2>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Nossa equipe responderá em breve</p>
+                  <p className="text-xs text-fg-muted">Nossa equipe responderá em breve</p>
                 </div>
               </div>
               <button
@@ -101,7 +101,7 @@ export function SupportTicketButton() {
                 </div>
                 <div className="text-center">
                   <p className="text-base font-semibold text-gray-900 dark:text-gray-100">Ticket enviado!</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Nossa equipe irá analisar seu chamado.</p>
+                  <p className="text-sm text-fg-muted mt-1">Nossa equipe irá analisar seu chamado.</p>
                 </div>
                 <button
                   onClick={handleClose}
@@ -113,7 +113,7 @@ export function SupportTicketButton() {
             ) : (
               <form onSubmit={handleSubmit} className="p-4 sm:p-6 flex flex-col gap-4 overflow-y-auto min-h-0">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                  <label className="block text-sm font-medium text-fg mb-1.5">
                     Título <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -128,7 +128,7 @@ export function SupportTicketButton() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                  <label className="block text-sm font-medium text-fg mb-1.5">
                     Descrição <span className="text-red-500">*</span>
                   </label>
                   <textarea
@@ -145,7 +145,7 @@ export function SupportTicketButton() {
 
                 {/* Attachment */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                  <label className="block text-sm font-medium text-fg mb-1.5">
                     Anexo <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional, máx. 2 MB)</span>
                   </label>
                   {attachment ? (
@@ -164,7 +164,7 @@ export function SupportTicketButton() {
                     <button
                       type="button"
                       onClick={() => fileRef.current?.click()}
-                      className="w-full flex items-center gap-2 px-3 py-2.5 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-500 dark:text-gray-400 hover:border-orange-400 dark:hover:border-orange-500 hover:text-orange-500 dark:hover:text-orange-400 transition-colors"
+                      className="w-full flex items-center gap-2 px-3 py-2.5 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg text-sm text-fg-muted hover:border-orange-400 dark:hover:border-orange-500 hover:text-orange-500 dark:hover:text-orange-400 transition-colors"
                     >
                       <Paperclip size={16} />
                       Clique para anexar um arquivo
@@ -184,7 +184,7 @@ export function SupportTicketButton() {
                   <button
                     type="button"
                     onClick={handleClose}
-                    className="flex-1 py-2.5 border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                    className="flex-1 py-2.5 border border-gray-300 dark:border-gray-600 text-sm font-medium text-fg rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                   >
                     Cancelar
                   </button>

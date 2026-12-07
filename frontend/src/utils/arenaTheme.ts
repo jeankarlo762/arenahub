@@ -36,8 +36,8 @@ export const DEFAULT_BRAND = { primary: '#B80000', secondary: '#14171C', tertiar
 
 // Tokens neutros de cada modo (index.css) — fundo da tela e dos cartões não mudam com a arena.
 const BASE: Record<ThemeMode, { background: Rgb; surface: Rgb; surfaceHover: Rgb; border: Rgb; fg: Rgb; fgMuted: Rgb }> = {
-  light: { background: [244, 245, 247], surface: [255, 255, 255], surfaceHover: [238, 240, 244], border: [222, 226, 232], fg: [17, 20, 26], fgMuted: [84, 94, 110] },
-  dark: { background: [11, 13, 16], surface: [20, 23, 28], surfaceHover: [31, 36, 44], border: [44, 50, 60], fg: [242, 244, 247], fgMuted: [154, 163, 178] },
+  light: { background: [244, 245, 247], surface: [255, 255, 255], surfaceHover: [238, 240, 244], border: [222, 226, 232], fg: [17, 20, 26], fgMuted: [28, 32, 40] },
+  dark: { background: [11, 13, 16], surface: [20, 23, 28], surfaceHover: [31, 36, 44], border: [44, 50, 60], fg: [242, 244, 247], fgMuted: [228, 232, 238] },
 }
 
 export function hexToRgb(hex: string): Rgb | null {
