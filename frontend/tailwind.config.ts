@@ -16,6 +16,8 @@ export default {
       borderColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },
       divideColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },
       colors: {
+        // Visual Pulso: as classes gray-* fixas das telas antigas passam a usar os neutros grafite.
+        gray: { 50: '#F4F5F7', 100: '#EEF0F4', 200: '#DEE2E8', 300: '#C3CAD5', 400: '#9AA3B2', 500: '#6B7585', 600: '#566070', 700: '#2C323C', 800: '#1F242C', 900: '#14171C', 950: '#0B0D10' },
         background: 'rgb(var(--background) / <alpha-value>)',
         surface: 'rgb(var(--surface) / <alpha-value>)',
         'surface-hover': 'rgb(var(--surface-hover) / <alpha-value>)',

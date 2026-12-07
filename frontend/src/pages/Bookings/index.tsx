@@ -349,7 +349,7 @@ export default function BookingsPage() {
         {/* Tabs + Action */}
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
-          <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700 w-max min-w-full">
+          <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface w-max">
             {([
               { mode: 'list' as ViewMode, icon: List, label: 'Lista' },
               { mode: 'calendar' as ViewMode, icon: CalendarDays, label: 'Calendário' },
@@ -359,10 +359,10 @@ export default function BookingsPage() {
               <button
                 key={mode}
                 onClick={() => setViewMode(mode)}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
+                className={`flex items-center gap-1.5 px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${
                   viewMode === mode
-                    ? 'border-orange-500 text-orange-600'
-                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                    ? 'bg-surface-hover text-fg font-semibold'
+                    : 'text-fg-muted hover:text-fg'
                 }`}
               >
                 <Icon size={15} /> {label}

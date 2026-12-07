@@ -224,13 +224,13 @@ export default function RentalsPage() {
       <div className="flex flex-col gap-5">
         {/* Tabs */}
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex gap-1 border-b border-border">
+          <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface">
             {(['list', 'report'] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
-                className={`px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${
-                  tab === t ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'
+                className={`px-4 h-8 text-[13px] font-medium rounded-full transition-colors ${
+                  tab === t ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'
                 }`}
               >
                 {t === 'list' ? 'Mensalistas' : 'Relatório'}
