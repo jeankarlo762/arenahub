@@ -100,12 +100,12 @@ export function PaymentForm({ open, onClose, onSuccess, booking }: PaymentFormPr
       <div className="flex flex-col gap-4">
         <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 text-sm flex items-center justify-between gap-3">
           <div>
-            <p className="text-gray-600 dark:text-gray-400">Valor do agendamento</p>
+            <p className="text-fg-muted">Valor do agendamento</p>
             <p className="font-semibold text-lg text-gray-900 dark:text-gray-100">{formatCurrency(totalPrice)}</p>
           </div>
           {perPayerAmount !== null && (
             <div className="text-right">
-              <p className="text-gray-600 dark:text-gray-400">{formatCurrency(perPayerAmount)} por pagante</p>
+              <p className="text-fg-muted">{formatCurrency(perPayerAmount)} por pagante</p>
               <p className="text-xs text-gray-400 dark:text-gray-500">{payers} pagantes</p>
             </div>
           )}

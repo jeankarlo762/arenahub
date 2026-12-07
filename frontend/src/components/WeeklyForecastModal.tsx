@@ -86,12 +86,12 @@ function DayRow({ day, hours, today, tomorrow }: {
       <div className="flex items-center gap-3">
         <div className="w-24 shrink-0">
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 capitalize">{title}</p>
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 capitalize">{sub}</p>
+          <p className="text-[11px] text-fg-muted capitalize">{sub}</p>
         </div>
 
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <Icon size={26} className={`${color} shrink-0`} aria-hidden />
-          <span className="text-xs text-gray-600 dark:text-gray-300 truncate hidden sm:inline">{label}</span>
+          <span className="text-xs text-fg truncate hidden sm:inline">{label}</span>
         </div>
 
         <div className="flex flex-col items-end shrink-0 w-[4.5rem]">
@@ -100,7 +100,7 @@ function DayRow({ day, hours, today, tomorrow }: {
             {day.rainChance == null ? '—' : `${day.rainChance}%`}
           </span>
           {day.rainMm != null && day.rainMm > 0 && (
-            <span className="text-[11px] text-gray-500 dark:text-gray-400">{day.rainMm.toFixed(1).replace('.', ',')} mm</span>
+            <span className="text-[11px] text-fg-muted">{day.rainMm.toFixed(1).replace('.', ',')} mm</span>
           )}
         </div>
 
@@ -149,17 +149,17 @@ const LEGEND_ITEMS: { swatch: string; label: string }[] = [
 function RainLegend() {
   return (
     <div className="mb-2 rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/40 px-3 py-2">
-      <p className="text-[11px] font-medium text-gray-600 dark:text-gray-300 mb-1.5">
+      <p className="text-[11px] font-medium text-fg mb-1.5">
         Barras: chance de chuva por hora
       </p>
       <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         {LEGEND_ITEMS.map((item) => (
-          <li key={item.label} className="flex items-center gap-1.5 text-[11px] text-gray-600 dark:text-gray-400">
+          <li key={item.label} className="flex items-center gap-1.5 text-[11px] text-fg-muted">
             <span className={`inline-block h-3 w-3 rounded-sm ${item.swatch}`} aria-hidden />
             {item.label}
           </li>
         ))}
-        <li className="flex items-center gap-1.5 text-[11px] text-gray-600 dark:text-gray-400">
+        <li className="flex items-center gap-1.5 text-[11px] text-fg-muted">
           <span className="inline-block h-3 w-3 rounded-sm bg-slate-400 opacity-30" aria-hidden />
           Horas que já passaram
         </li>
@@ -188,13 +188,13 @@ export function WeeklyForecastModal({ open, onClose, forecast }: {
   return createPortal(
     <Modal open={open} onClose={onClose} title="Previsão da semana" size="lg">
       {forecast?.city && (
-        <p className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 mb-1">
+        <p className="flex items-center gap-1 text-xs text-fg-muted mb-1">
           <MapPin size={12} aria-hidden /> {forecast.city}
         </p>
       )}
       {daily.length > 0 && <RainLegend />}
       {daily.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">
+        <p className="text-sm text-fg-muted py-6 text-center">
           Previsão indisponível no momento. Confira a cidade em Configurações &gt; Geral.
         </p>
       ) : (

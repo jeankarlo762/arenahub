@@ -20,7 +20,8 @@
   --border: 222 226 232;
   --divider: 232 235 240;
   --fg: 17 20 26;
-  --fg-muted: 84 94 110;
+  /* Rótulos e subtítulos quase na cor do texto (preto no claro, branco no escuro) para ler melhor. */
+  --fg-muted: 28 32 40;
   --primary-soft: 254 242 242;
   --primary-soft-fg: 143 0 0;
   --overlay: 0 0 0;
@@ -71,7 +72,7 @@
   --border: 44 50 60;
   --divider: 36 41 50;
   --fg: 242 244 247;
-  --fg-muted: 154 163 178;
+  --fg-muted: 228 232 238;
   --primary-soft: 69 10 10;
   --primary-soft-fg: 254 202 202;
   --overlay: 0 0 0;

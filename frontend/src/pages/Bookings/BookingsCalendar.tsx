@@ -301,7 +301,7 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
               className={`px-3 py-1.5 text-sm font-medium transition-colors ${
                 view === o.value
                   ? 'bg-orange-500 text-white'
-                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+                  : 'text-fg hover:bg-gray-50 dark:hover:bg-gray-800'
               }`}
             >
               {o.label}
@@ -312,21 +312,21 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
           <button
             onClick={() => step(-1)}
             aria-label="Anterior"
-            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-500 dark:text-gray-400"
+            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-fg-muted"
           >
             <ChevronLeft size={18} />
           </button>
           <button
             onClick={() => step(1)}
             aria-label="Próximo"
-            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-500 dark:text-gray-400"
+            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-fg-muted"
           >
             <ChevronRight size={18} />
           </button>
         </div>
         <button
           onClick={() => setAnchor(new Date())}
-          className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors shrink-0"
+          className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 dark:border-gray-700 text-fg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors shrink-0"
         >
           Ir p/ hoje
         </button>
@@ -337,7 +337,7 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
         <div className="sm:ml-auto flex items-center gap-x-3 gap-y-1 flex-wrap basis-full sm:basis-auto">
           <div className="flex items-center gap-1.5">
             <div className="w-2.5 h-2.5 rounded-sm border border-dashed border-gray-400" />
-            <span className="text-xs text-gray-600 dark:text-gray-400">Mensalista</span>
+            <span className="text-xs text-fg-muted">Mensalista</span>
           </div>
           {courts.map((court) => {
             const colorSet = courtColorMap.get(court.id)
@@ -348,7 +348,7 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
                   className="w-2.5 h-2.5 rounded-full"
                   style={{ backgroundColor: borderColor }}
                 />
-                <span className="text-xs text-gray-600 dark:text-gray-400 truncate max-w-[120px]">{court.name}</span>
+                <span className="text-xs text-fg-muted truncate max-w-[120px]">{court.name}</span>
               </div>
             )
           })}
@@ -407,11 +407,11 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
                       )
                     })}
                     {items.length > 3 && (
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400">+{items.length - 3} mais</span>
+                      <span className="text-[10px] text-fg-muted">+{items.length - 3} mais</span>
                     )}
                   </div>
                   {items.length > 0 && (
-                    <span className="sm:hidden text-[10px] font-semibold text-gray-500 dark:text-gray-400">{items.length}</span>
+                    <span className="sm:hidden text-[10px] font-semibold text-fg-muted">{items.length}</span>
                   )}
                 </button>
               )

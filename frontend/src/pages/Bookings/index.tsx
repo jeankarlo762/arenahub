@@ -257,7 +257,7 @@ export default function BookingsPage() {
           <p className="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
             {b.customerName}
             {b.source === 'RENTAL' && (
-              <span className="shrink-0 text-[10px] font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-1.5 py-0.5 rounded-full">
+              <span className="shrink-0 text-[10px] font-semibold text-fg bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-1.5 py-0.5 rounded-full">
                 Mensalista
               </span>
             )}
@@ -283,7 +283,7 @@ export default function BookingsPage() {
               </span>
             )}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{displayPhone(b.customerPhone)}</p>
+          <p className="text-xs text-fg-muted">{displayPhone(b.customerPhone)}</p>
         </div>
       ),
     },
@@ -293,7 +293,7 @@ export default function BookingsPage() {
       cell: (b: Booking) => (
         <div>
           <p>{formatDate(b.date)}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+          <p className="text-xs text-fg-muted flex items-center gap-1.5">
             {b.startTime} – {b.endTime}
             <RainIndicator forecast={rainForecast} date={b.date} startTime={b.startTime} endTime={b.endTime} size={12} />
           </p>
@@ -697,7 +697,7 @@ export default function BookingsPage() {
               <DatePicker label="De" value={reportStartDate} onChange={(e) => setReportStartDate(e.target.value)} className="w-36" />
               <DatePicker label="Até" value={reportEndDate} onChange={(e) => setReportEndDate(e.target.value)} className="w-36" />
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor mín.</label>
+                <label className="text-sm font-medium text-fg">Valor mín.</label>
                 <MoneyInput
                   bare optional placeholder="R$ 0,00"
                   value={reportMinValue}
@@ -706,7 +706,7 @@ export default function BookingsPage() {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor máx.</label>
+                <label className="text-sm font-medium text-fg">Valor máx.</label>
                 <MoneyInput
                   bare optional placeholder="R$ 0,00"
                   value={reportMaxValue}
@@ -740,7 +740,7 @@ export default function BookingsPage() {
 
                 {reportStats.searchResult && (
                   <Card className="border-orange-200 dark:border-orange-900/40 bg-orange-50/50 dark:bg-orange-900/10">
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Resultado da busca "{reportSearch}" no período</p>
+                    <p className="text-xs text-fg-muted mb-1">Resultado da busca "{reportSearch}" no período</p>
                     <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
                       {reportStats.searchResult.count} agendamento{reportStats.searchResult.count !== 1 ? 's' : ''}
                       <span className="text-orange-600 font-bold ml-2">{formatCurrency(reportStats.searchResult.total)}</span>
@@ -750,20 +750,20 @@ export default function BookingsPage() {
 
                 {/* Summary cards — período selecionado */}
                 <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Agendamentos no período</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.totalFiltered}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Valor total</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-bold text-orange-600 break-words">{formatCurrency(reportStats.totalValue)}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média por dia (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerDay.toFixed(1)}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média por semana (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerWeek.toFixed(1)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Agendamentos no período</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.totalFiltered}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Valor total</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-bold text-orange-600 break-words">{formatCurrency(reportStats.totalValue)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Média por dia (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerDay.toFixed(1)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Média por semana (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerWeek.toFixed(1)}</p></Card>
                 </div>
 
                 {/* Janelas fixas — últimos 30 dias / total histórico */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Card>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média diária (últimos 30 dias)</p>
+                    <p className="text-xs text-fg-muted mb-1">Média diária (últimos 30 dias)</p>
                     <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgLast30Days.toFixed(1)}</p>
                   </Card>
                   <Card>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Cliente que mais agendou (últimos 30 dias)</p>
+                    <p className="text-xs text-fg-muted mb-1">Cliente que mais agendou (últimos 30 dias)</p>
                     {reportStats.topClientLast30Days ? (
                       <p className="text-base font-bold text-gray-900 dark:text-gray-100">
                         {reportStats.topClientLast30Days.name}
@@ -791,15 +791,15 @@ export default function BookingsPage() {
                         <div key={r.name + i} className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
                           <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                             i === 0 ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400' :
-                            i === 1 ? 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400' :
+                            i === 1 ? 'bg-gray-200 dark:bg-gray-700 text-fg-muted' :
                             i === 2 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400' :
-                            'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+                            'bg-gray-100 dark:bg-gray-700 text-fg-muted'
                           }`}>
                             {i < 3 ? <Medal size={13} /> : i + 1}
                           </span>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{r.name}</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">{r.count} agendamento{r.count !== 1 ? 's' : ''}</p>
+                            <p className="text-xs text-fg-muted">{r.count} agendamento{r.count !== 1 ? 's' : ''}</p>
                           </div>
                           <p className="text-sm font-bold text-orange-600 shrink-0">{formatCurrency(r.total)}</p>
                         </div>
