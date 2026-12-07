@@ -32,12 +32,12 @@ const BLACK: Rgb = [0, 0, 0]
 const INK: Rgb = [17, 24, 39] // texto escuro padrão do sistema
 
 /** Cores padrão do ArenaHub (as mesmas de index.css). */
-export const DEFAULT_BRAND = { primary: '#B80000', secondary: '#111827', tertiary: '#4338CA' } as const
+export const DEFAULT_BRAND = { primary: '#B80000', secondary: '#14171C', tertiary: '#4338CA' } as const
 
 // Tokens neutros de cada modo (index.css) — fundo da tela e dos cartões não mudam com a arena.
 const BASE: Record<ThemeMode, { background: Rgb; surface: Rgb; surfaceHover: Rgb; border: Rgb; fg: Rgb; fgMuted: Rgb }> = {
-  light: { background: [247, 247, 248], surface: [255, 255, 255], surfaceHover: [241, 241, 243], border: [231, 231, 234], fg: [17, 24, 39], fgMuted: [75, 85, 99] },
-  dark: { background: [11, 11, 13], surface: [20, 20, 23], surfaceHover: [28, 28, 33], border: [38, 38, 43], fg: [243, 244, 246], fgMuted: [156, 163, 175] },
+  light: { background: [244, 245, 247], surface: [255, 255, 255], surfaceHover: [238, 240, 244], border: [222, 226, 232], fg: [17, 20, 26], fgMuted: [84, 94, 110] },
+  dark: { background: [11, 13, 16], surface: [20, 23, 28], surfaceHover: [31, 36, 44], border: [44, 50, 60], fg: [242, 244, 247], fgMuted: [154, 163, 178] },
 }
 
 export function hexToRgb(hex: string): Rgb | null {
@@ -127,11 +127,11 @@ export function resolveTheme(brand: ArenaBrand, mode: ThemeMode): ResolvedTheme 
 
   // Menu lateral: a cor escolhida vale nos dois modos; sem escolha, o padrão de cada modo.
   const secondary = hexToRgb(brand.secondary ?? '')
-  const rail: Rgb = secondary ?? (mode === 'dark' ? [15, 15, 18] : [17, 24, 39])
+  const rail: Rgb = secondary ?? [20, 23, 28]
   const lightRail = luminance(rail) > 0.4
   const rail2 = mix(rail, lightRail ? BLACK : WHITE, lightRail ? 0.07 : 0.1)
-  const railFg: Rgb = lightRail ? [31, 41, 55] : [209, 213, 219]
-  const railMuted: Rgb = lightRail ? [92, 100, 114] : [150, 156, 167]
+  const railFg: Rgb = lightRail ? [40, 46, 56] : [214, 219, 228]
+  const railMuted: Rgb = lightRail ? [84, 94, 110] : [154, 163, 178]
 
   // Item selecionado: precisa se destacar do menu (contraste mínimo 1.8 entre os dois fundos).
   const navActive = contrast(primary, rail) >= 1.8 ? primary : ensureContrast(primary, rail, 1.8)

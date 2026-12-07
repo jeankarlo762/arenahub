@@ -17,7 +17,7 @@ export function Header({ title, breadcrumb }: HeaderProps) {
   const { toggleSidebar } = useUIStore()
 
   return (
-    <header className="relative h-16 flex items-center gap-2 sm:gap-4 px-3 sm:px-6 bg-surface border-b border-border shrink-0">
+    <header className="relative h-16 flex items-center gap-2 sm:gap-4 px-3 sm:px-6 bg-surface border-b border-border lg:bg-transparent lg:border-b-0 shrink-0">
       <button
         onClick={toggleSidebar}
         aria-label="Abrir menu"
@@ -27,7 +27,7 @@ export function Header({ title, breadcrumb }: HeaderProps) {
       </button>
       <div className="min-w-0 flex-1 overflow-hidden">
         {breadcrumb && <p className="text-xs text-fg-muted truncate">{breadcrumb}</p>}
-        <h1 className="text-xl font-extrabold italic text-fg truncate">{title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-fg truncate">{title}</h1>
       </div>
       {/* Busca centralizada (≥1240px, como no protótipo). Abaixo disso o relógio ocupa o centro (md+); no celular vai compacto ao lado dos ícones */}
       <div className="hidden min-[1240px]:block absolute left-1/2 -translate-x-1/2">
