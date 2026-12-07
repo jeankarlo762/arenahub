@@ -23,10 +23,9 @@ import { errMsg } from '../../utils/apiError'
 import { RainIndicator } from '../../components/RainIndicator'
 import { useRainForecast } from '../../hooks/useRainForecast'
 import type { Booking } from '../../types/booking'
-import type { Court } from '../../types/court'
 import * as bookingsApi from '../../api/bookings.api'
 import type { BookingStats } from '../../api/bookings.api'
-import * as courtsApi from '../../api/courts.api'
+import { useCourts } from '../../features/courts'
 import * as marketingApi from '../../api/marketing.api'
 import type { Coupon } from '../../types/marketing'
 import { formatCurrency, BOOKING_STATUS_LABELS, displayPhone } from '../../utils/format'
@@ -70,7 +69,7 @@ export default function BookingsPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [adHocOpen, setAdHocOpen] = useState(false)
   const [bookings, setBookings] = useState<Booking[]>([])
-  const [courts, setCourts] = useState<Court[]>([])
+  const { data: courts = [] } = useCourts()
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -186,7 +185,6 @@ export default function BookingsPage() {
     }
   }, [reportStartDate, reportEndDate, reportMinValue, reportMaxValue, reportSearch, reportSource])
 
-  useEffect(() => { courtsApi.listCourts().then(setCourts) }, [])
   useEffect(() => { marketingApi.listCoupons().then(setCoupons).catch(() => {}) }, [])
   useEffect(() => { if (viewMode === 'list') load() }, [load, viewMode])
   // Reservas feitas pelo link público ou em outro computador aparecem sozinhas (pausa com formulário aberto).

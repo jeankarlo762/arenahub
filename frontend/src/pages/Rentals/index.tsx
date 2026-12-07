@@ -13,10 +13,9 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { RentalForm } from './RentalForm'
 import type { Rental, RentalPayment } from '../../types/rental'
-import type { Court } from '../../types/court'
 import type { RentalReport, RentalReportRow } from '../../api/rentals.api'
 import * as rentalsApi from '../../api/rentals.api'
-import * as courtsApi from '../../api/courts.api'
+import { useCourts } from '../../features/courts'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { WEEKDAY_LABELS } from '../../constants/shared'
 import { errMsg } from '../../utils/apiError'
@@ -129,7 +128,7 @@ export default function RentalsPage() {
   const [tab, setTab] = useState<'list' | 'report'>('list')
   const [rentals, setRentals] = useState<Rental[]>([])
   const [payments, setPayments] = useState<Record<string, RentalPayment[]>>({})
-  const [courts, setCourts] = useState<Court[]>([])
+  const { data: courts = [] } = useCourts()
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [formOpen, setFormOpen] = useState(false)
@@ -161,7 +160,6 @@ export default function RentalsPage() {
   }, [filterActive])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => { courtsApi.listCourts().then(setCourts) }, [])
 
   const infoById = useMemo(() => {
     const m: Record<string, PaymentInfo> = {}

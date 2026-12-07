@@ -1,3 +1,4 @@
+import { queryClient } from '../shared/lib/queryClient'
 import { create } from 'zustand'
 import type { User } from '../types/auth'
 import { parseModulesConfig, type ModulesConfig } from '../config/modules'
@@ -56,6 +57,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setAuth: (user, access) => {
     try { localStorage.setItem(SESSION_HINT, '1') } catch { /* sem localStorage */ }
+    // Entrar com outra conta (ou outra arena pela master key) começa sem cache da anterior.
+    if (get().user?.id !== user?.id) queryClient.clear()
     set({ user, accessToken: access, isAuthenticated: true, userLoaded: true })
   },
 
@@ -66,6 +69,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       localStorage.removeItem(SESSION_HINT)
       LEGACY_KEYS.forEach((k) => localStorage.removeItem(k))
     } catch { /* sem localStorage */ }
+    // Dados em cache são da arena que saiu: não podem aparecer para quem entrar depois.
+    queryClient.clear()
     set({ user: null, modules: null, accessToken: null, isAuthenticated: false, userLoaded: true })
   },
 

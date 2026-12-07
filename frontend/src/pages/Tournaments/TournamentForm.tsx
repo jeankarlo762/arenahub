@@ -10,9 +10,8 @@ import { Input } from '../../components/ui/Input'
 import { Textarea } from '../../components/ui/Textarea'
 import { DatePicker } from '../../components/ui/DatePicker'
 import type { Tournament } from '../../types/tournament'
-import type { Court } from '../../types/court'
 import * as tournamentsApi from '../../api/tournaments.api'
-import * as courtsApi from '../../api/courts.api'
+import { useCourts } from '../../features/courts'
 import { resizeImageToDataUrl } from '../../utils/image'
 import { MoneyInput } from '../../components/ui/MoneyInput'
 
@@ -55,7 +54,7 @@ interface TournamentFormProps {
 
 export function TournamentForm({ open, onClose, onSuccess, tournament }: TournamentFormProps) {
   const isEdit = !!tournament
-  const [courts, setCourts] = useState<Court[]>([])
+  const { data: courts = [] } = useCourts({ active: true })
   const [imagePreview, setImagePreview] = useState<string>('')
   const [dragging, setDragging] = useState(false)
   const dropRef = useRef<HTMLDivElement>(null)
@@ -76,9 +75,6 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
   const publicSignup = watch('publicSignup')
   const selectedCourtId = watch('courtId')
 
-  useEffect(() => {
-    courtsApi.listCourts({ active: true }).then(setCourts).catch(() => {})
-  }, [])
 
   useEffect(() => {
     if (open) {
