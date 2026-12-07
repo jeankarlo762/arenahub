@@ -9,7 +9,7 @@
     "start": "node server.mjs",
     "test": "vitest run",
     "lint": "eslint src",
-    "lint:ci": "eslint src --max-warnings 624",
+    "lint:ci": "eslint src --max-warnings 623",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -23,8 +23,7 @@
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.54.0",
     "react-hot-toast": "^2.4.1",
-    "react-icons": "^5.7.0",
-    "react-router-dom": "^6.28.0",
+    "react-router-dom": "^7.18.7",
     "recharts": "^2.14.1",
     "serve-handler": "^6.1.7",
     "zod": "^3.23.8",
@@ -43,7 +42,7 @@
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.72.2",
     "vite": "^6.0.3",
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "esbuild@0.25.12": true,
