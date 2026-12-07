@@ -169,7 +169,7 @@ export default function ManualEntriesTab() {
         <h2 className="text-base font-bold italic text-fg mb-1">Lançamentos</h2>
         <p className="text-xs text-fg-muted mb-4">Receitas adicionais e despesas avulsas já ocorridas. As receitas também aparecem em Receitas › Tudo.</p>
         {loading ? (
-          <div className="flex justify-center py-10"><Spinner className="text-orange-500" /></div>
+          <div className="flex justify-center py-10"><Spinner className="text-primary-500" /></div>
         ) : items.length === 0 ? (
           <EmptyState
             icon={<Wallet size={32} />}

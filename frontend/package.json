@@ -1,5 +1,5 @@
 {
-  "name": "mtquadras-frontend",
+  "name": "arenahub-frontend",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -7,33 +7,36 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "start": "node server.mjs",
-    "test": "vitest run",
+    "test": "vitest run --dir src",
+    "test:e2e": "playwright test",
     "lint": "eslint src",
-    "lint:ci": "eslint src --max-warnings 624",
+    "lint:ci": "eslint src --max-warnings 216",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/utilities": "^3.2.2",
-    "@hookform/resolvers": "^3.9.1",
+    "@hookform/resolvers": "^5.9.2",
+    "@tanstack/react-query": "^5.108.6",
     "axios": "^1.7.9",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.468.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-hook-form": "^7.54.0",
     "react-hot-toast": "^2.4.1",
-    "react-icons": "^5.7.0",
-    "react-router-dom": "^6.28.0",
-    "recharts": "^2.14.1",
+    "react-router-dom": "^7.18.7",
+    "recharts": "^2.15.4",
     "serve-handler": "^6.1.7",
-    "zod": "^3.23.8",
+    "zod": "^4.6.7",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
+    "@playwright/test": "^1.63.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "eslint": "^9.39.5",
@@ -43,7 +46,7 @@
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.72.2",
     "vite": "^6.0.3",
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "esbuild@0.25.12": true,

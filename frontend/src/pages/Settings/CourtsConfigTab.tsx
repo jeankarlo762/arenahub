@@ -1,13 +1,14 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Pencil, Check, X, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Spinner } from '../../components/ui/Spinner'
 import type { Court } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
+import { useCourts, useInvalidateCourts } from '../../features/courts'
 
 export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
-  const [courts, setCourts] = useState<Court[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: courts = [], isPending: loading } = useCourts()
+  const invalidateCourts = useInvalidateCourts()
 
   const [nameEditing, setNameEditing] = useState<string | null>(null)
   const [nameDraft, setNameDraft] = useState('')
@@ -15,18 +16,8 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
   const nameInputRef = useRef<HTMLInputElement>(null)
 
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const data = await courtsApi.listCourts()
-      setCourts(data)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  // Recarrega ao montar E sempre que o sinal externo mudar (ex: nova quadra criada).
-  useEffect(() => { load() }, [load, reloadSignal])
+  // Sinal externo (ex: nova quadra criada em outra seção): recarrega a lista compartilhada.
+  useEffect(() => { if (reloadSignal) void invalidateCourts() }, [invalidateCourts, reloadSignal])
 
   useEffect(() => {
     if (nameEditing) setTimeout(() => nameInputRef.current?.focus(), 50)
@@ -47,7 +38,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
       await courtsApi.updateCourt(nameEditing, { name })
       toast.success('Nome atualizado')
       setNameEditing(null)
-      await load()
+      await invalidateCourts()
     } catch {
       toast.error('Erro ao salvar nome')
     } finally {
@@ -69,7 +60,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
           <p className="text-xs text-fg-muted">Duração, faixas de horário e valores ficam em Configurações → Horários.</p>
         </div>
         <button
-          onClick={load}
+          onClick={() => { void invalidateCourts() }}
           disabled={loading}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-muted hover:text-link border border-border hover:border-primary-500/40 rounded-lg px-3 py-1.5 transition-colors disabled:opacity-50"
         >
@@ -109,7 +100,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                     <button
                       onClick={saveName}
                       disabled={nameSaving}
-                      className="p-1.5 rounded-lg bg-orange-500 text-white hover:bg-orange-600 transition-colors disabled:opacity-50"
+                      className="p-1.5 rounded-lg bg-primary-500 text-white hover:bg-primary-600 transition-colors disabled:opacity-50"
                     >
                       {nameSaving ? <Spinner size="sm" /> : <Check size={14} />}
                     </button>

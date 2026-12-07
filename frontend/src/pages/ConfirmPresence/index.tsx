@@ -74,7 +74,7 @@ export default function ConfirmPresencePage() {
         {/* Header */}
         <div className="bg-rail px-6 py-6 text-center flex flex-col items-center gap-2">
           <div className="bg-white rounded-lg px-2 py-1 flex">
-            <span className="font-black italic text-lg text-orange-500 tracking-[-0.05em] leading-none select-none">MK</span>
+            <span className="font-black italic text-lg text-primary-500 tracking-[-0.05em] leading-none select-none">MK</span>
           </div>
           <p className="text-rail-fg font-extrabold italic text-xl tracking-tight">ArenaHub</p>
           <p className="text-rail-muted text-sm">Confirmação de presença</p>
@@ -82,7 +82,7 @@ export default function ConfirmPresencePage() {
 
         <div className="p-6">
           {loading ? (
-            <div className="flex justify-center py-10"><Spinner size="lg" className="text-orange-500" /></div>
+            <div className="flex justify-center py-10"><Spinner size="lg" className="text-primary-500" /></div>
           ) : networkError ? (
             <div className="text-center py-8">
               <XCircle size={44} className="mx-auto text-fg-muted mb-3" />
@@ -105,13 +105,13 @@ export default function ConfirmPresencePage() {
                 <p className="text-fg-muted text-sm">Olá, <span className="font-semibold text-fg">{info?.customerName}</span>!</p>
                 <div className="mt-4 flex flex-col gap-2.5 bg-surface-hover rounded-[10px] p-4">
                   <div className="flex items-center gap-2 text-sm text-fg">
-                    <MapPin size={15} className="text-orange-500 shrink-0" /> {info?.courtName}
+                    <MapPin size={15} className="text-primary-500 shrink-0" /> {info?.courtName}
                   </div>
                   <div className="flex items-center gap-2 text-sm text-fg">
-                    <CalendarDays size={15} className="text-orange-500 shrink-0" /> {info && formatDate(info.date)}
+                    <CalendarDays size={15} className="text-primary-500 shrink-0" /> {info && formatDate(info.date)}
                   </div>
                   <div className="flex items-center gap-2 text-sm text-fg">
-                    <Clock size={15} className="text-orange-500 shrink-0" /> {info?.startTime} às {info?.endTime}
+                    <Clock size={15} className="text-primary-500 shrink-0" /> {info?.startTime} às {info?.endTime}
                   </div>
                 </div>
               </div>

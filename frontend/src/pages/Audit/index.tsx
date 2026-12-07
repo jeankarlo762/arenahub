@@ -136,10 +136,10 @@ export default function AuditPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Responsável ou descrição..."
-                className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-border bg-surface text-fg focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-border bg-surface text-fg focus:border-primary-500 focus:ring-1 focus:ring-primary-100 outline-none"
               />
             </div>
-            <select value={entity} onChange={(e) => setEntity(e.target.value)} className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none">
+            <select value={entity} onChange={(e) => setEntity(e.target.value)} className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-100 outline-none">
               <option value="">Toda área</option>
               {entities.map((e) => <option key={e} value={e}>{entityLabel(e)}</option>)}
             </select>
@@ -148,14 +148,14 @@ export default function AuditPage() {
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               aria-label="Data início"
-              className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+              className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-100 outline-none"
             />
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               aria-label="Data fim"
-              className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+              className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-100 outline-none"
             />
           </div>
           {(search || entity || action || startDate || endDate) && (

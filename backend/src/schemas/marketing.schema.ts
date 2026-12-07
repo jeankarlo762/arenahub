@@ -55,8 +55,8 @@ const timeString = z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM')
 
 export const createPromotionSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório').max(80),
-  type: z.enum(PROMOTION_TYPES, { errorMap: () => ({ message: 'Tipo de promoção inválido' }) }),
-  scope: z.enum(PROMOTION_SCOPES, { errorMap: () => ({ message: 'Alvo da promoção inválido' }) }),
+  type: z.enum(PROMOTION_TYPES, { error: 'Tipo de promoção inválido' }),
+  scope: z.enum(PROMOTION_SCOPES, { error: 'Alvo da promoção inválido' }),
   description: z.string().max(300).optional().nullable(),
   discountPercent: z.preprocess(
     (v) => (v === '' || v === null || v === undefined ? null : Number(v)),

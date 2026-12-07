@@ -1,3 +1,4 @@
+import { logger } from '../../shared/config/logger'
 import crypto from 'node:crypto'
 import { prisma } from '../../shared/config/database'
 import { env } from '../../shared/config/env'
@@ -127,7 +128,7 @@ export async function refund(creds: AsaasCredentials, paymentId: string, reason:
     await asaas.refundPayment(creds, paymentId, reason)
     return true
   } catch (err) {
-    console.error('[pix/asaas] falha ao estornar', { paymentId, err })
+    logger.error({ paymentId, err }, '[pix/asaas] falha ao estornar')
     return false
   }
 }

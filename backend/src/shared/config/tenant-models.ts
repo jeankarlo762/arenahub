@@ -1,0 +1,88 @@
+// Tabelas de uma arena que o Prisma filtra sozinho pela arena (e unidade) da requisição.
+// Ver o middleware em database.ts. Toda tabela com `tenantId` precisa estar aqui OU em
+// TENANT_ISOLATION_EXCEPTIONS, com o motivo: tenant-models.test.ts falha se faltar.
+export const TENANT_MODELS = new Set<string>([
+  'Court',
+  'Schedule',
+  'TimePeriod',
+  'CourtPhoto',
+  'CourtSlotPrice',
+  'CourtBand',
+  'Coupon',
+  'CouponRedemption',
+  'Promotion',
+  'PromotionItem',
+  'Booking',
+  'BookingParticipant',
+  'Payment',
+  'Tournament',
+  'TournamentTeam',
+  'BarProduct',
+  'BarProductPhoto',
+  'BarOrder',
+  'BarOrderItem',
+  'BarCategory',
+  'BarTransaction',
+  'Client',
+  'Rental',
+  'RentalPayment',
+  'Player',
+  'Unit',
+  'LandingPage',
+  'LandingPageAsset',
+  'LandingSiteFile',
+  'FixedExpense',
+  'WhatsAppMessage',
+  'TournamentCoupon',
+  'ManualEntry',
+])
+
+// Subconjunto de TENANT_MODELS que também carrega `unitId` (módulo de
+// Unidades — arenas com mais de um local físico). Client/Coupon ficam de
+// fora de propósito: valem em qualquer unidade do mesmo tenant.
+export const UNIT_MODELS = new Set<string>([
+  'Court',
+  'Schedule',
+  'TimePeriod',
+  'CourtPhoto',
+  'CourtSlotPrice',
+  'CourtBand',
+  'Booking',
+  'BookingParticipant',
+  'Tournament',
+  'TournamentTeam',
+  'BarProduct',
+  'BarProductPhoto',
+  'BarOrder',
+  'BarOrderItem',
+  'BarCategory',
+  'BarTransaction',
+  'Rental',
+  'RentalPayment',
+  'Player',
+  'FixedExpense',
+  'TournamentCoupon',
+  'ManualEntry',
+])
+
+// Tabelas com `tenantId` que NÃO passam pelo filtro automático, e por quê. Quem consulta
+// essas tabelas precisa filtrar a arena na própria consulta (ou buscar pela chave da arena).
+export const TENANT_ISOLATION_EXCEPTIONS: Record<string, string> = {
+  User: 'login e suporte buscam usuário sem arena no contexto; rotas filtram por tenantId',
+  PaymentFee: 'chave primária é (tenantId, method); sempre acessada pela chave da arena',
+  TenantLogo: 'uma por arena (tenantId único); servida no link público sem login',
+  TenantBranding: 'uma por arena (tenantId é a chave primária)',
+  TenantPaymentAccount: 'uma por arena (tenantId é a chave primária)',
+  TenantPixConfig: 'uma por arena (tenantId é a chave primária)',
+  TenantWhatsAppCloud: 'uma por arena (tenantId é a chave primária)',
+  BusinessHours: 'chave primária é (tenantId, dayOfWeek)',
+  Shift: 'chave primária é (tenantId, key)',
+  WhatsAppAuth: 'chave primária é (tenantId, id); sessão do WhatsApp lida fora de requisição',
+  WhatsAppMessageSend: 'gravada por rotinas fora de requisição, sempre com tenantId explícito',
+  PublicCheckout: 'checkout do link público (sem login); consultas filtram por tenantId do slug',
+  SupportTicket: 'compartilhada com o CRM (sem arena no contexto); rotas conferem o dono do ticket',
+  SystemAlert: 'tenantId opcional (alertas globais); rotas filtram por tenantId',
+  AuditLog: 'gravada pelo próprio middleware; tenantId opcional para ações do CRM',
+  LandingPageEvent: 'eventos do site público, gravados sem login com tenantId do slug',
+  PipelineLead: 'tabela comercial do CRM (ver plano B10)',
+}

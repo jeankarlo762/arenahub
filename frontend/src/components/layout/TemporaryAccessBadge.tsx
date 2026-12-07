@@ -22,7 +22,7 @@ export function TemporaryAccessBadge() {
 
   return (
     <span
-      className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60"
+      className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-500 border border-primary-100 dark:border-primary-700/60"
       title="Este acesso é temporário — fale com o suporte para torná-lo permanente"
     >
       <Clock size={12} />

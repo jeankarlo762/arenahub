@@ -13,10 +13,9 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { RentalForm } from './RentalForm'
 import type { Rental, RentalPayment } from '../../types/rental'
-import type { Court } from '../../types/court'
 import type { RentalReport, RentalReportRow } from '../../api/rentals.api'
 import * as rentalsApi from '../../api/rentals.api'
-import * as courtsApi from '../../api/courts.api'
+import { useCourts } from '../../features/courts'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { WEEKDAY_LABELS } from '../../constants/shared'
 import { errMsg } from '../../utils/apiError'
@@ -129,7 +128,7 @@ export default function RentalsPage() {
   const [tab, setTab] = useState<'list' | 'report'>('list')
   const [rentals, setRentals] = useState<Rental[]>([])
   const [payments, setPayments] = useState<Record<string, RentalPayment[]>>({})
-  const [courts, setCourts] = useState<Court[]>([])
+  const { data: courts = [] } = useCourts()
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [formOpen, setFormOpen] = useState(false)
@@ -161,7 +160,6 @@ export default function RentalsPage() {
   }, [filterActive])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => { courtsApi.listCourts().then(setCourts) }, [])
 
   const infoById = useMemo(() => {
     const m: Record<string, PaymentInfo> = {}
@@ -230,7 +228,7 @@ export default function RentalsPage() {
                 key={t}
                 onClick={() => setTab(t)}
                 className={`px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${
-                  tab === t ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'
+                  tab === t ? 'border-primary-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'
                 }`}
               >
                 {t === 'list' ? 'Mensalistas' : 'Relatório'}
@@ -292,12 +290,12 @@ export default function RentalsPage() {
               <div className="relative w-full sm:w-64">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
                 <input type="text" placeholder="Buscar cliente ou quadra..." value={search} onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted" />
+                  className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none bg-surface text-fg placeholder:text-fg-muted/70" />
               </div>
             </div>
 
             {loading ? (
-              <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+              <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
             ) : filtered.length === 0 ? (
               <EmptyState icon={<CalendarRange size={48} />} title="Nenhum mensalista encontrado" description="Cadastre mensalistas recorrentes de quadras" action={{ label: 'Novo mensalista', onClick: openNew }} />
             ) : (
@@ -472,7 +470,7 @@ function RentalReportTab() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
       ) : !report ? null : (
         <>
           {/* Summary cards */}
@@ -597,7 +595,7 @@ function RentalReportTable({ rows }: { rows: RentalReportRow[] }) {
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted" />
             <input
               value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cliente ou quadra"
-              className="h-9 w-48 pl-8 pr-3 text-sm rounded-lg border border-border bg-surface text-fg outline-none focus:border-orange-500"
+              className="h-9 w-48 pl-8 pr-3 text-sm rounded-lg border border-border bg-surface text-fg outline-none focus:border-primary-500"
             />
           </div>
           <div className="inline-flex rounded-lg bg-surface-hover p-0.5 gap-0.5">

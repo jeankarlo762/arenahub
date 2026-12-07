@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma } from '../shared/config/database'
 
 // Registro de falhas de envio (WhatsApp/e-mail) para o admin conseguir ver e
@@ -23,6 +24,6 @@ export async function createSystemAlert(input: CreateSystemAlertInput): Promise<
       },
     })
   } catch (err) {
-    console.error('[SystemAlert] Falha ao registrar alerta:', err)
+    logger.error({ err }, '[SystemAlert] Falha ao registrar alerta')
   }
 }

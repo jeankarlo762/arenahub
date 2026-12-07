@@ -141,7 +141,7 @@ const subNavClass = ({ isActive }: { isActive: boolean }) =>
   )
 
 export function Sidebar() {
-  const { user, refreshToken, clearAuth, hasModule } = useAuthStore()
+  const { user, clearAuth, hasModule } = useAuthStore()
   const { sidebarOpen, toggleSidebar, setSidebarOpen, darkMode, toggleDarkMode } = useUIStore()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -175,7 +175,7 @@ export function Sidebar() {
 
   async function handleLogout() {
     try {
-      if (refreshToken) await authApi.logout(refreshToken)
+      await authApi.logout()
     } catch {
       // ignore
     }
@@ -206,6 +206,8 @@ export function Sidebar() {
         <div className="flex items-center gap-3 px-4 h-20 border-b border-rail-2 shrink-0">
           <button
             onClick={toggleSidebar}
+            aria-label={sidebarOpen ? 'Recolher menu' : 'Abrir menu'}
+            aria-expanded={sidebarOpen}
             className="p-1 rounded-lg hover:bg-rail-2 transition-colors lg:flex hidden shrink-0"
           >
             <Menu size={20} />

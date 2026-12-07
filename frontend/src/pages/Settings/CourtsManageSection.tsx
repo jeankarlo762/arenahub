@@ -9,6 +9,7 @@ import { CourtManageModal } from '../Courts/CourtManageModal'
 import { CourtDeleteConfirmModal } from '../Courts/CourtDeleteConfirmModal'
 import type { Court } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
+import { useCourts, useInvalidateCourts } from '../../features/courts'
 import { errMsg } from '../../utils/apiError'
 
 /**
@@ -16,7 +17,8 @@ import { errMsg } from '../../utils/apiError'
  * Lives in Configurações — the Quadras page is now operational-only.
  */
 export function CourtsManageSection({ onChange }: { onChange?: () => void }) {
-  const [courts, setCourts] = useState<Court[]>([])
+  const { data: courts = [], isError } = useCourts()
+  const invalidateCourts = useInvalidateCourts()
   const [manageOpen, setManageOpen] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -27,21 +29,15 @@ export function CourtsManageSection({ onChange }: { onChange?: () => void }) {
   const [deleting, setDeleting] = useState(false)
   const [activating, setActivating] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      setCourts(await courtsApi.listCourts())
-    } catch {
-      toast.error('Erro ao carregar quadras')
-    }
-  }, [])
+  useEffect(() => {
+    if (isError) toast.error('Erro ao carregar quadras')
+  }, [isError])
 
   // Recarrega esta seção E notifica o parent (pra outras seções, ex: preços, atualizarem).
   const reloadAll = useCallback(async () => {
-    await load()
+    await invalidateCourts()
     onChange?.()
-  }, [load, onChange])
-
-  useEffect(() => { load() }, [load])
+  }, [invalidateCourts, onChange])
 
   async function handleActivate(court: Court) {
     setActivating(court.id)

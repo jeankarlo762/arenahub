@@ -298,7 +298,7 @@ function RevenueView() {
         </Card>
 
         {loading ? (
-          <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+          <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
         ) : (
           <>
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
@@ -508,7 +508,7 @@ export default function FinancialPage() {
               onClick={() => selectTab(t.key)}
               className={`px-4 py-2 text-sm font-semibold italic -mb-px border-b-2 transition-colors ${
                 tab === t.key
-                  ? 'border-orange-500 text-link'
+                  ? 'border-primary-500 text-link'
                   : 'border-transparent text-fg-muted hover:text-fg'
               }`}
             >

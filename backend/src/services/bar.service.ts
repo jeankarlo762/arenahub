@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma, Db, Prisma } from '../shared/config/database'
 import { findOrCreateClientByPhone } from './client.service'
 import { getTenantId, getUnitId } from '../shared/config/tenant-context'
@@ -205,7 +206,7 @@ export async function createOrder(input: CreateOrderInput) {
     try {
       clientId = await findOrCreateClientByPhone(getTenantId() ?? null, input.customerPhone, input.customerName)
     } catch (err) {
-      console.error('[BarOrder] Erro ao vincular cliente pelo telefone:', err)
+      logger.error({ err }, '[BarOrder] Erro ao vincular cliente pelo telefone')
     }
   }
 

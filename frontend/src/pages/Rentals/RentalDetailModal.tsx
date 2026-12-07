@@ -91,21 +91,21 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
         {/* Tenant info */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="flex items-center gap-3 bg-surface-hover rounded-xl px-4 py-3">
-            <User size={16} className="text-orange-500 shrink-0" />
+            <User size={16} className="text-primary-500 shrink-0" />
             <div className="min-w-0">
               <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-wide">Locatário</p>
               <p className="text-sm font-semibold text-fg truncate">{rental.clientName}</p>
             </div>
           </div>
           <div className="flex items-center gap-3 bg-surface-hover rounded-xl px-4 py-3">
-            <Phone size={16} className="text-orange-500 shrink-0" />
+            <Phone size={16} className="text-primary-500 shrink-0" />
             <div className="min-w-0">
               <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-wide">Telefone</p>
               <p className="text-sm font-semibold text-fg">{displayPhone(rental.clientPhone) || '—'}</p>
             </div>
           </div>
           <div className="flex items-center gap-3 bg-surface-hover rounded-xl px-4 py-3">
-            <MapPin size={16} className="text-orange-500 shrink-0" />
+            <MapPin size={16} className="text-primary-500 shrink-0" />
             <div className="min-w-0">
               <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-wide">Quadra</p>
               <p className="text-sm font-semibold text-fg">{rental.court?.name ?? '—'}</p>
@@ -117,7 +117,7 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
             </div>
           </div>
           <div className="flex items-center gap-3 bg-surface-hover rounded-xl px-4 py-3">
-            <CreditCard size={16} className="text-orange-500 shrink-0" />
+            <CreditCard size={16} className="text-primary-500 shrink-0" />
             <div className="min-w-0">
               <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-wide">Pagamento</p>
               <p className="text-sm font-semibold text-fg">
@@ -203,7 +203,7 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
           <p className="text-sm font-semibold text-fg mb-3">Pagamentos</p>
 
           {loading ? (
-            <div className="flex justify-center py-6"><Spinner size="md" className="text-orange-500" /></div>
+            <div className="flex justify-center py-6"><Spinner size="md" className="text-primary-500" /></div>
           ) : payments.length === 0 ? (
             <p className="text-sm text-fg-muted text-center py-6">Nenhum pagamento gerado</p>
           ) : (
@@ -228,7 +228,7 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
                     title={isPaid ? 'Clique para desfazer o pagamento' : 'Clique para confirmar pagamento'}
                     className={`flex flex-col items-center px-3 py-2 rounded-xl text-xs font-bold border-2 transition-all select-none min-w-[60px] ${
                       isConfirming
-                        ? 'bg-primary-soft border-orange-500 text-primary-soft-fg scale-105 shadow-md'
+                        ? 'bg-primary-soft border-primary-500 text-primary-soft-fg scale-105 shadow-md'
                         : isUnconfirming
                         ? 'bg-tone-red-bg border-tone-red-solid text-tone-red-fg scale-105 shadow-md'
                         : isPaid

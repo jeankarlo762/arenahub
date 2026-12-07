@@ -221,7 +221,7 @@ export default function ClientsPage() {
               placeholder="Buscar por nome ou telefone..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted"
+              className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none bg-surface text-fg placeholder:text-fg-muted/70"
             />
           </div>
           <Button variant="secondary" onClick={exportCsv} disabled={visibleClients.length === 0}><Download size={15} /> Exportar CSV</Button>
@@ -243,6 +243,7 @@ export default function ClientsPage() {
           {!loading && clients.length > 0 && (
             <div className="flex items-center gap-2 ml-auto">
               <Select
+                aria-label="Ordenar clientes por"
                 options={SORT_OPTIONS}
                 value={sortField}
                 onChange={(e) => setSortField(e.target.value as SortField)}
@@ -270,7 +271,7 @@ export default function ClientsPage() {
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+          <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
         ) : clients.length === 0 ? (
           <EmptyState icon={<Users size={48} />} title="Nenhum cliente cadastrado" description="Adicione clientes para gerenciá-los aqui" action={{ label: 'Novo cliente', onClick: openCreate }} />
         ) : (

@@ -218,7 +218,7 @@ export function CourtHoursSection() {
   return (
     <div className="max-w-3xl bg-surface border border-border rounded-xl shadow-card overflow-hidden">
       <div className="flex items-center gap-3 px-6 py-4 border-b border-border">
-        <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 bg-primary-500 rounded-xl flex items-center justify-center shrink-0">
           <Clock3 size={18} className="text-white" />
         </div>
         <div>

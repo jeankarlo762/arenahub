@@ -200,7 +200,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
       >
         {loading ? (
           <div className="flex justify-center py-12">
-            <Spinner size="lg" className="text-orange-500" />
+            <Spinner size="lg" className="text-primary-500" />
           </div>
         ) : !order ? (
           <div className="flex flex-col items-center gap-3 py-12 text-center">
@@ -268,7 +268,7 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                       min={1}
                       value={quantity}
                       onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
-                      className="w-10 text-center rounded-lg border border-border py-2 text-sm text-fg bg-surface focus:border-orange-500 outline-none"
+                      className="w-10 text-center rounded-lg border border-border py-2 text-sm text-fg bg-surface focus:border-primary-500 outline-none"
                     />
                     <button
                       type="button"
@@ -388,12 +388,12 @@ export function OrderDetail({ open, onClose, orderId, onRefresh }: OrderDetailPr
                 onClick={() => setSelectedPayMethod(m)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-left transition-all ${
                   selectedPayMethod === m
-                    ? 'border-orange-500 bg-primary-soft text-primary-soft-fg'
+                    ? 'border-primary-500 bg-primary-soft text-primary-soft-fg'
                     : 'border-border text-fg hover:bg-surface-hover'
                 }`}
               >
                 <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                  selectedPayMethod === m ? 'border-orange-500 bg-orange-500' : 'border-border'
+                  selectedPayMethod === m ? 'border-primary-500 bg-primary-500' : 'border-border'
                 }`}>
                   {selectedPayMethod === m && <span className="w-2 h-2 rounded-full bg-surface" />}
                 </span>

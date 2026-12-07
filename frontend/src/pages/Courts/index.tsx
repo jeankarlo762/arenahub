@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { MapPin, Search, LayoutGrid } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Badge } from '../../components/ui/Badge'
@@ -7,8 +7,9 @@ import { Spinner } from '../../components/ui/Spinner'
 import { CourtSlotsPanel } from './CourtSlotsPanel'
 import { CourtOccupancyBanner } from './CourtOccupancyBanner'
 import { BookingForm } from '../Bookings/BookingForm'
-import type { Court, AvailabilitySlot, CurrentBooking } from '../../types/court'
+import type { Court, AvailabilitySlot } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
+import { useCourts, useCourtsOccupancy } from '../../features/courts'
 import { formatCurrency } from '../../utils/format'
 
 // Layout dos cards de quadra — escolha do usuário, lembrada no navegador.
@@ -35,45 +36,14 @@ function readStoredColumns(): CourtColumns {
 }
 
 export default function CourtsPage() {
-  const [courts, setCourts] = useState<Court[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: courts = [], isPending: loading } = useCourts()
+  const { data: occupancyByCourtId = {}, refetch: refetchOccupancy } = useCourtsOccupancy()
   const [search, setSearch] = useState('')
   const [bookingFormOpen, setBookingFormOpen] = useState(false)
   const [bookingPreSelect, setBookingPreSelect] = useState<{ courtId: string; date: string; startTimes: string[] } | undefined>()
   const [slotsRefreshKey, setSlotsRefreshKey] = useState(0)
-  const [occupancyByCourtId, setOccupancyByCourtId] = useState<Record<string, CurrentBooking | null>>({})
   const [columns, setColumns] = useState<CourtColumns>(readStoredColumns)
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const data = await courtsApi.listCourts()
-      setCourts(data)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  // Single batched poll for all court cards' occupancy banners, instead of
-  // each card polling its own `/courts/:id/current-booking` endpoint.
-  const loadOccupancy = useCallback(async () => {
-    try {
-      const data = await courtsApi.getCourtsOccupancy()
-      const map: Record<string, CurrentBooking | null> = {}
-      for (const item of data) map[item.courtId] = item.booking
-      setOccupancyByCourtId(map)
-    } catch {
-      // silencioso — banner de ocupação simplesmente não atualiza neste ciclo
-    }
-  }, [])
-
-  useEffect(() => { load() }, [load])
-
-  useEffect(() => {
-    loadOccupancy()
-    const pollId = setInterval(loadOccupancy, 60_000)
-    return () => clearInterval(pollId)
-  }, [loadOccupancy])
 
   function changeColumns(value: CourtColumns) {
     setColumns(value)
@@ -115,7 +85,7 @@ export default function CourtsPage() {
                 aria-pressed={columns === opt.value}
                 className={`w-7 h-7 rounded-md text-xs font-semibold italic transition-colors ${
                   columns === opt.value
-                    ? 'bg-orange-500 text-white shadow-sm'
+                    ? 'bg-primary-500 text-white shadow-sm'
                     : 'text-fg-muted hover:bg-surface-hover'
                 }`}
               >
@@ -131,7 +101,7 @@ export default function CourtsPage() {
 
         {loading ? (
           <div className="flex justify-center py-16">
-            <Spinner size="lg" className="text-orange-500" />
+            <Spinner size="lg" className="text-primary-500" />
           </div>
         ) : visibleCourts.length === 0 ? (
           <EmptyState
@@ -184,7 +154,7 @@ export default function CourtsPage() {
 
                   <CourtOccupancyBanner
                     booking={occupancyByCourtId[court.id] ?? null}
-                    onExpire={loadOccupancy}
+                    onExpire={() => { void refetchOccupancy() }}
                   />
                   <CourtSlotsPanel court={court} onBookSlots={handleBookSlots} refreshKey={slotsRefreshKey} />
                 </div>
@@ -197,7 +167,7 @@ export default function CourtsPage() {
       <BookingForm
         open={bookingFormOpen}
         onClose={() => { setBookingFormOpen(false); setSlotsRefreshKey((k) => k + 1) }}
-        onSuccess={() => { setBookingFormOpen(false); setSlotsRefreshKey((k) => k + 1) }}
+        onSuccess={() => { setBookingFormOpen(false); setSlotsRefreshKey((k) => k + 1); void refetchOccupancy() }}
         courts={courts}
         preSelect={bookingPreSelect}
       />

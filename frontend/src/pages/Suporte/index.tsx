@@ -205,7 +205,7 @@ function TicketThread({ ticket, onChanged }: { ticket: SupportTicket; onChanged:
                 rows={2}
                 maxLength={5000}
                 placeholder="Escreva uma mensagem…"
-                className="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
+                className="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-muted/70 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
               />
               <button
                 onClick={handleSend}
@@ -259,12 +259,12 @@ function NewTicketModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
           <div>
             <label className="block text-sm font-medium text-fg-muted mb-1.5">Título <span className="text-tone-red-fg">*</span></label>
             <input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="Descreva o problema brevemente" maxLength={200} required
-              className="w-full px-3 py-2.5 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-500" />
+              className="w-full px-3 py-2.5 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-muted/70 focus:outline-none focus:ring-2 focus:ring-primary-500" />
           </div>
           <div>
             <label className="block text-sm font-medium text-fg-muted mb-1.5">Descrição <span className="text-tone-red-fg">*</span></label>
             <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Detalhe o que aconteceu, passos para reproduzir, etc." rows={5} maxLength={5000} required
-              className="w-full px-3 py-2.5 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none" />
+              className="w-full px-3 py-2.5 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-muted/70 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none" />
             <p className="text-xs text-right text-fg-muted mt-1">{description.length}/5000</p>
           </div>
           <div>

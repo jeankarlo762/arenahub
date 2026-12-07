@@ -81,7 +81,7 @@ export function ClientProfile({ client, onEdit, onDelete }: Props) {
       </div>
 
       {loading || !history || !stats ? (
-        <div className="flex justify-center py-10"><Spinner size="md" className="text-orange-500" /></div>
+        <div className="flex justify-center py-10"><Spinner size="md" className="text-primary-500" /></div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2">

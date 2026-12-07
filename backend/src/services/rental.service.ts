@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma, Db } from '../shared/config/database'
 import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
@@ -435,7 +436,7 @@ export async function createRental(input: CreateRentalInput) {
     return rental
   }).then(async (rental) => {
     // Gera as ocorrências na agenda; falha aqui não desfaz o cadastro (o agendador refaz).
-    await syncRentalBookings(rental.id).catch((err) => console.error('[Mensalistas] Erro ao gerar agenda:', err))
+    await syncRentalBookings(rental.id).catch((err) => logger.error({ err }, '[Mensalistas] Erro ao gerar agenda'))
     return rental
   })
 }
@@ -535,7 +536,7 @@ export async function updateRental(id: string, input: UpdateRentalInput) {
   }
 
   // Dia/horário/valor/período/ativo mudaram: a agenda acompanha o cadastro.
-  await syncRentalBookings(id).catch((err) => console.error('[Mensalistas] Erro ao atualizar agenda:', err))
+  await syncRentalBookings(id).catch((err) => logger.error({ err }, '[Mensalistas] Erro ao atualizar agenda'))
 
   return updated
 }
@@ -595,7 +596,7 @@ export async function toggleRentalPayment(paymentId: string, paid: boolean) {
     }
   }
   // active pode ter mudado (quitou tudo / reabriu): reflete na agenda.
-  await syncRentalBookings(updated.rentalId).catch((err) => console.error('[Mensalistas] Erro ao atualizar agenda:', err))
+  await syncRentalBookings(updated.rentalId).catch((err) => logger.error({ err }, '[Mensalistas] Erro ao atualizar agenda'))
 
   return updated
 }

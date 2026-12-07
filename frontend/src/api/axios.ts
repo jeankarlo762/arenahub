@@ -1,12 +1,17 @@
-import axios from 'axios'
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { takeLegacyRefreshToken, useAuthStore } from '../store/auth.store'
+
+const baseURL = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api'
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api',
+  baseURL,
   headers: { 'Content-Type': 'application/json' },
+  // Leva o cookie da sessão (refresh token httpOnly) nas chamadas para a API.
+  withCredentials: true,
 })
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken')
+  const token = useAuthStore.getState().accessToken
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -18,74 +23,49 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-let isRefreshing = false
-let failedQueue: Array<{
-  resolve: (token: string) => void
-  reject: (err: unknown) => void
-}> = []
+let refreshing: Promise<string> | null = null
 
-function processQueue(error: unknown, token: string | null) {
-  failedQueue.forEach((p) => {
-    if (error) {
-      p.reject(error)
-    } else {
-      p.resolve(token!)
-    }
-  })
-  failedQueue = []
+/**
+ * Pede um access token novo usando o cookie httpOnly da sessão. Chamadas simultâneas esperam a mesma
+ * renovação (o refresh token é trocado a cada uso, então duas renovações paralelas derrubariam a sessão).
+ */
+export function refreshSession(): Promise<string> {
+  if (!refreshing) {
+    const legacy = takeLegacyRefreshToken()
+    refreshing = axios
+      .post<{ accessToken: string }>(
+        `${baseURL}/auth/refresh`,
+        legacy ? { refreshToken: legacy } : {},
+        { withCredentials: true, headers: { 'x-arenahub-session': '1' } },
+      )
+      .then((res) => {
+        useAuthStore.getState().setAccessToken(res.data.accessToken)
+        return res.data.accessToken
+      })
+      .finally(() => {
+        refreshing = null
+      })
+  }
+  return refreshing
 }
 
 api.interceptors.response.use(
   (response) => response,
-  async (error) => {
-    const originalRequest = error.config
-
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject })
-        })
-          .then((token) => {
-            originalRequest._retry = true
-            originalRequest.headers.Authorization = `Bearer ${token}`
-            return api(originalRequest)
-          })
-          .catch((err) => Promise.reject(err))
-      }
-
-      originalRequest._retry = true
-      isRefreshing = true
-
-      const refreshToken = localStorage.getItem('refreshToken')
-
-      if (!refreshToken) {
-        localStorage.removeItem('accessToken')
-        localStorage.removeItem('refreshToken')
-        window.location.href = '/login'
-        return Promise.reject(error)
-      }
-
-      try {
-        const baseURL = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api'
-        const res = await axios.post(`${baseURL}/auth/refresh`, { refreshToken })
-        const { accessToken, refreshToken: newRefresh } = res.data
-        localStorage.setItem('accessToken', accessToken)
-        localStorage.setItem('refreshToken', newRefresh)
-        processQueue(null, accessToken)
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`
-        return api(originalRequest)
-      } catch (refreshError) {
-        processQueue(refreshError, null)
-        localStorage.removeItem('accessToken')
-        localStorage.removeItem('refreshToken')
-        window.location.href = '/login'
-        return Promise.reject(refreshError)
-      } finally {
-        isRefreshing = false
-      }
+  async (error: AxiosError) => {
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined
+    if (error.response?.status !== 401 || !originalRequest || originalRequest._retry) {
+      return Promise.reject(error)
     }
-
-    return Promise.reject(error)
+    originalRequest._retry = true
+    try {
+      const token = await refreshSession()
+      originalRequest.headers.Authorization = `Bearer ${token}`
+      return api(originalRequest)
+    } catch (refreshError) {
+      useAuthStore.getState().clearAuth()
+      if (window.location.pathname !== '/login') window.location.href = '/login'
+      return Promise.reject(refreshError)
+    }
   },
 )
 

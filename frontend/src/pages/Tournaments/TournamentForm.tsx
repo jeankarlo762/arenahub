@@ -10,9 +10,8 @@ import { Input } from '../../components/ui/Input'
 import { Textarea } from '../../components/ui/Textarea'
 import { DatePicker } from '../../components/ui/DatePicker'
 import type { Tournament } from '../../types/tournament'
-import type { Court } from '../../types/court'
 import * as tournamentsApi from '../../api/tournaments.api'
-import * as courtsApi from '../../api/courts.api'
+import { useCourts } from '../../features/courts'
 import { resizeImageToDataUrl } from '../../utils/image'
 import { MoneyInput } from '../../components/ui/MoneyInput'
 
@@ -28,13 +27,13 @@ const schema = z.object({
   startDate: z.string().min(1, 'Data início obrigatória'),
   endDate: z.string().min(1, 'Data fim obrigatória'),
   matchType: z.enum(['INDIVIDUAL', 'DOUBLES', 'TEAM']),
-  maxTeams: z.coerce.number().int().positive('Mínimo 1'),
+  maxTeams: z.coerce.number<number>().int().positive('Mínimo 1'),
   courtId: z.string().optional().nullable(),
   description: z.string().optional(),
   prizeInfo: z.string().optional(),
-  pointsFirst: z.coerce.number().int().min(0).default(3),
-  pointsSecond: z.coerce.number().int().min(0).default(2),
-  pointsThird: z.coerce.number().int().min(0).default(1),
+  pointsFirst: z.coerce.number<number>().int().min(0).default(3),
+  pointsSecond: z.coerce.number<number>().int().min(0).default(2),
+  pointsThird: z.coerce.number<number>().int().min(0).default(1),
   publicSignup: z.boolean().default(false),
   // Valor da inscrição em R$ (opcional) — texto com vírgula ou ponto.
   entryFee: z.string().optional().refine((v) => !v?.trim() || /^\d+([.,]\d{1,2})?$/.test(v.trim()), 'Valor inválido'),
@@ -43,7 +42,8 @@ const schema = z.object({
   path: ['endDate'],
 })
 
-type FormData = z.infer<typeof schema>
+type FormData = z.output<typeof schema>
+type FormInput = z.input<typeof schema>
 
 interface TournamentFormProps {
   open: boolean
@@ -54,7 +54,7 @@ interface TournamentFormProps {
 
 export function TournamentForm({ open, onClose, onSuccess, tournament }: TournamentFormProps) {
   const isEdit = !!tournament
-  const [courts, setCourts] = useState<Court[]>([])
+  const { data: courts = [] } = useCourts({ active: true })
   const [imagePreview, setImagePreview] = useState<string>('')
   const [dragging, setDragging] = useState(false)
   const dropRef = useRef<HTMLDivElement>(null)
@@ -66,7 +66,7 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
     watch,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({
+  } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(schema),
     defaultValues: { matchType: 'TEAM', courtId: null },
   })
@@ -75,9 +75,6 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
   const publicSignup = watch('publicSignup')
   const selectedCourtId = watch('courtId')
 
-  useEffect(() => {
-    courtsApi.listCourts({ active: true }).then(setCourts).catch(() => {})
-  }, [])
 
   useEffect(() => {
     if (open) {
@@ -219,7 +216,7 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
                 onClick={() => setValue('matchType', opt.value)}
                 className={`flex flex-col items-center gap-1 rounded-xl border-2 px-2 py-3 text-center transition-all ${
                   matchType === opt.value
-                    ? 'border-orange-500 bg-primary-soft text-primary-soft-fg'
+                    ? 'border-primary-500 bg-primary-soft text-primary-soft-fg'
                     : 'border-border bg-surface text-fg-muted hover:border-border'
                 }`}
               >
@@ -238,14 +235,14 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
           ) : (
             <div className="grid grid-cols-1 gap-2 max-h-36 overflow-y-auto pr-1">
               <label className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 cursor-pointer transition-all ${
-                !selectedCourtId ? 'border-orange-500 bg-primary-soft' : 'border-border hover:border-border'
+                !selectedCourtId ? 'border-primary-500 bg-primary-soft' : 'border-border hover:border-border'
               }`}>
                 <input type="radio" className="accent-orange-500" checked={!selectedCourtId} onChange={() => setValue('courtId', null)} />
                 <p className={`text-sm font-medium ${!selectedCourtId ? 'text-primary-soft-fg' : 'text-fg'}`}>Sem arena definida</p>
               </label>
               {courts.map((court) => (
                 <label key={court.id} className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 cursor-pointer transition-all ${
-                  selectedCourtId === court.id ? 'border-orange-500 bg-primary-soft' : 'border-border hover:border-border'
+                  selectedCourtId === court.id ? 'border-primary-500 bg-primary-soft' : 'border-border hover:border-border'
                 }`}>
                   <input type="radio" className="accent-orange-500" checked={selectedCourtId === court.id} onChange={() => setValue('courtId', court.id)} />
                   <div className="min-w-0">
@@ -281,7 +278,7 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
           <button
             type="button" role="switch" aria-checked={!!publicSignup} aria-label="Inscrição pelo link público"
             onClick={() => setValue('publicSignup', !publicSignup)}
-            className={`relative shrink-0 w-11 h-6 rounded-full transition-colors ${publicSignup ? 'bg-orange-500' : 'bg-border'}`}
+            className={`relative shrink-0 w-11 h-6 rounded-full transition-colors ${publicSignup ? 'bg-primary-500' : 'bg-border'}`}
           >
             <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-surface rounded-full shadow transition-transform ${publicSignup ? 'translate-x-5' : 'translate-x-0'}`} />
           </button>

@@ -68,7 +68,7 @@ export function BusinessDaysSection() {
   return (
     <div className="max-w-2xl bg-surface border border-border rounded-xl shadow-card overflow-hidden">
       <div className="flex items-center gap-3 px-6 py-4 border-b border-border">
-        <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center">
+        <div className="w-9 h-9 bg-primary-500 rounded-xl flex items-center justify-center">
           <CalendarDays size={18} className="text-white" />
         </div>
         <div>
@@ -90,7 +90,7 @@ export function BusinessDaysSection() {
                 onClick={() => toggleDay(dayOfWeek)}
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                   active
-                    ? 'bg-orange-500 border-orange-500 text-white'
+                    ? 'bg-primary-500 border-primary-500 text-white'
                     : 'bg-surface border-border text-fg-muted hover:border-primary-500/40'
                 }`}
               >

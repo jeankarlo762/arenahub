@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma } from '../shared/config/database'
 import { encryptSecret, decryptSecret } from '../shared/security/crypto'
 import { createSystemAlert } from './system-alert.service'
@@ -254,9 +255,9 @@ export async function sendCloudMessage(
       const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
       throw new Error(json?.error?.message || `Falha no envio (HTTP ${res.status})`)
     }
-    console.log(`[WhatsAppCloud] Mensagem enviada para ${to} (tenant=${tenantId})`)
+    logger.info(`[WhatsAppCloud] Mensagem enviada para ${to} (tenant=${tenantId})`)
   } catch (err) {
-    console.error(`[WhatsAppCloud] Erro ao enviar mensagem para ${to} (tenant=${tenantId}):`, err)
+    logger.error({ err }, `[WhatsAppCloud] Erro ao enviar mensagem para ${to} (tenant=${tenantId})`)
     await createSystemAlert({
       tenantId,
       channel: 'WHATSAPP',

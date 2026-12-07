@@ -77,7 +77,7 @@ const schema = z.object({
   slots: z.array(z.object({
     startTime: z.string().min(1, 'Horário de início obrigatório'),
     endTime: z.string().min(1, 'Horário de término obrigatório'),
-    price: z.coerce.number().min(0).default(0),
+    price: z.coerce.number<number>().min(0).default(0),
     // Dias em que este horário vale; ausente = todos os dias marcados.
     weekdays: z.array(z.number()).optional(),
   }).refine((s) => !s.startTime || !s.endTime || s.endTime > s.startTime, {
@@ -95,38 +95,39 @@ const schema = z.object({
 }).superRefine((data, ctx) => {
   const isDaily = data.plan === 'DAILY'
   if (!isDaily && data.weekdays.length === 0) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Selecione ao menos um dia da semana', path: ['weekdays'] })
+    ctx.addIssue({ code: 'custom', message: 'Selecione ao menos um dia da semana', path: ['weekdays'] })
   }
   if (!isDaily && data.weekdays.length > 0) {
     // Grade por dia: todo horário cai em algum dia marcado, e todo dia marcado tem horário.
     data.slots.forEach((slot, i) => {
       if (slot.weekdays && !slot.weekdays.some((d) => data.weekdays.includes(d))) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Marque ao menos um dia para este horário', path: ['slots', i, 'startTime'] })
+        ctx.addIssue({ code: 'custom', message: 'Marque ao menos um dia para este horário', path: ['slots', i, 'startTime'] })
       }
     })
     const emptyDays = data.weekdays.filter((wd) => slotsForWeekday(data.weekdays, data.slots, wd).length === 0)
     if (emptyDays.length > 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: `Sem horário em: ${emptyDays.map((d) => WEEKDAY_LABELS[d]).join(', ')}`,
         path: ['weekdays'],
       })
     }
   }
   if (isDaily && !data.endDate) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Informe a data de término para mensalista diário', path: ['endDate'] })
+    ctx.addIssue({ code: 'custom', message: 'Informe a data de término para mensalista diário', path: ['endDate'] })
   }
   if (!isDaily && data.monthlyPrice?.trim() && parseMoney(data.monthlyPrice) === null) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Valor mensal inválido', path: ['monthlyPrice'] })
+    ctx.addIssue({ code: 'custom', message: 'Valor mensal inválido', path: ['monthlyPrice'] })
   }
   if (!isDaily && data.paymentDay?.trim()) {
     const paymentDayNum = parseInt(data.paymentDay, 10)
     if (isNaN(paymentDayNum) || paymentDayNum < 1 || paymentDayNum > 31) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Dia de pagamento deve ser entre 1 e 31', path: ['paymentDay'] })
+      ctx.addIssue({ code: 'custom', message: 'Dia de pagamento deve ser entre 1 e 31', path: ['paymentDay'] })
     }
   }
 })
-type FormData = z.infer<typeof schema>
+type FormData = z.output<typeof schema>
+type FormInput = z.input<typeof schema>
 
 interface RentalFormProps {
   open: boolean
@@ -144,7 +145,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
   const {
     register, handleSubmit, reset, setValue, watch, control,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({
+  } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(schema),
     defaultValues: { courtIds: [], weekdays: [], slots: [{ startTime: '', endTime: '', price: 0 }], plan: '' },
   })
@@ -354,8 +355,8 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                   onClick={() => (isEdit ? (setSelectedCourtIds([c.id]), setValue('courtIds', [c.id], { shouldValidate: true })) : toggleCourt(c.id))}
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                     selected
-                      ? 'border-orange-500 bg-orange-500 text-white'
-                      : 'border-border text-fg hover:border-orange-400'
+                      ? 'border-primary-500 bg-primary-500 text-white'
+                      : 'border-border text-fg hover:border-primary-500'
                   }`}
                 >
                   {c.active ? c.name : `${c.name} (inativa)`}
@@ -418,8 +419,8 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                       !isAvailable
                         ? 'bg-surface-hover text-fg-muted border-border cursor-not-allowed'
                         : isSelected
-                        ? 'bg-orange-500 text-white border-orange-500'
-                        : 'bg-surface text-fg border-border hover:border-orange-300'
+                        ? 'bg-primary-500 text-white border-primary-500'
+                        : 'bg-surface text-fg border-border hover:border-primary-500'
                     }`}
                   >
                     {label}
@@ -440,7 +441,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
             <button
               type="button"
               onClick={() => append({ startTime: '', endTime: '', price: 0 })}
-              className="flex items-center gap-1 text-xs text-orange-500 hover:text-primary-soft-fg font-medium"
+              className="flex items-center gap-1 text-xs text-primary-500 hover:text-primary-soft-fg font-medium"
             >
               <Plus size={13} /> Adicionar horário
             </button>
@@ -461,19 +462,19 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                   <input
                     type="time"
                     {...register(`slots.${i}.startTime`)}
-                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-primary-500 bg-surface text-fg"
                   />
                   <span className="text-fg-muted text-sm text-center">–</span>
                   <input
                     type="time"
                     {...register(`slots.${i}.endTime`)}
-                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-primary-500 bg-surface text-fg"
                   />
                   <MoneyInput
                     bare
                     value={watchedSlots?.[i]?.price ?? 0}
                     onValueChange={(v) => setValue(`slots.${i}.price`, v ?? 0, { shouldDirty: true })}
-                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-primary-500 bg-surface text-fg"
                   />
                   <button
                     type="button"
@@ -496,8 +497,8 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                           onClick={() => toggleSlotWeekday(i, d)}
                           className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${
                             on
-                              ? 'bg-orange-500 text-white border-orange-500'
-                              : 'bg-surface text-fg-muted border-border hover:border-orange-300'
+                              ? 'bg-primary-500 text-white border-primary-500'
+                              : 'bg-surface text-fg-muted border-border hover:border-primary-500'
                           }`}
                         >
                           {WEEKDAY_LABELS[d]}

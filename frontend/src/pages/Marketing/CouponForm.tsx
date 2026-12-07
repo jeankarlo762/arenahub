@@ -36,7 +36,8 @@ const schema = z.object({
   active: z.boolean(),
 })
 
-type FormData = z.infer<typeof schema>
+type FormData = z.output<typeof schema>
+type FormInput = z.input<typeof schema>
 
 interface CouponFormProps {
   open: boolean
@@ -56,7 +57,7 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
     setValue,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({ resolver: zodResolver(schema) })
+  } = useForm<FormInput, unknown, FormData>({ resolver: zodResolver(schema) })
 
   const active = watch('active')
 
@@ -136,7 +137,7 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
             value={code}
             onChange={(e) => handleCodeChange(e.target.value)}
             placeholder="VERAO10"
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base font-mono font-bold tracking-widest uppercase text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base font-mono font-bold tracking-widest uppercase text-fg focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
           />
           <p className="text-xs text-fg-muted">Sempre em maiúsculo, sem espaços.</p>
           {errors.code && <p className="text-xs text-tone-red-fg">{errors.code.message}</p>}
@@ -166,7 +167,7 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
             optional
             placeholder="Sem mínimo"
             error={errors.minAmount?.message}
-            value={watch('minAmount')}
+            value={watch('minAmount') as number | null | undefined}
             onValueChange={(v) => setValue('minAmount', v, { shouldDirty: true })}
           />
           <MoneyInput
@@ -174,7 +175,7 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
             optional
             placeholder="Sem teto"
             error={errors.maxDiscount?.message}
-            value={watch('maxDiscount')}
+            value={watch('maxDiscount') as number | null | undefined}
             onValueChange={(v) => setValue('maxDiscount', v, { shouldDirty: true })}
           />
         </div>

@@ -11,7 +11,7 @@ export const courtBandSchema = z.object({
   active: z.boolean().default(true),
   premium: z.boolean().default(false),
   // O preço vem só da faixa (não existe mais valor padrão da quadra na tela).
-  price: z.number({ required_error: 'Informe o valor da faixa', invalid_type_error: 'Informe o valor da faixa' }).min(0),
+  price: z.number({ error: 'Informe o valor da faixa' }).min(0),
   promoPrice: z.number().min(0).nullable().optional().transform((v) => v ?? null),
   promoLabel: z.string().max(60).nullable().optional().transform((v) => (v?.trim() ? v.trim() : null)),
   intervalMinutes: z.number().int().min(5, 'Intervalo mínimo de 5 min').max(240).nullable().optional().transform((v) => v ?? null),

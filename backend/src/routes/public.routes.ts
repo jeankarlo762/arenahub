@@ -1,3 +1,5 @@
+import { logger } from '../shared/config/logger'
+import { serializableTransaction } from '../shared/lib/serializable'
 import { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../shared/config/database'
@@ -215,12 +217,12 @@ async function runPublicBooking(
     try {
       clientId = await findOrCreateClientByPhone(tenant.id, body.customerPhone, body.customerName)
     } catch (err) {
-      console.error('[Booking] Erro ao vincular cliente pelo telefone:', err)
+      logger.error({ err }, '[Booking] Erro ao vincular cliente pelo telefone')
     }
   }
 
   try {
-    const booking = await prisma.$transaction(async (tx) => {
+    const booking = await serializableTransaction(async (tx) => {
       // 1) Quadra aberta neste dia e slot dentro do horário dela (turnos que atende)
       const hours = await getDayHours(tenant.id, dayOfWeek, court)
       if (!hours.active) {
@@ -287,7 +289,7 @@ async function runPublicBooking(
           source: 'PUBLIC',
         },
       })
-    }, { isolationLevel: 'Serializable' })
+    })
 
     return { booking, court: { id: court.id, name: court.name }, totalPrice, bookingDate, premium: pricing.premium }
   } catch (err: unknown) {
@@ -510,7 +512,7 @@ async function pixForBooking(tenantId: string, total: number, reference: string)
   try {
     return await buildPixCharge(tenantId, total, reference)
   } catch (err) {
-    console.error('[public] falha ao gerar o Pix da reserva', { tenantId, reference, err })
+    logger.error({ tenantId, reference, err }, '[public] falha ao gerar o Pix da reserva')
     return null
   }
 }
@@ -916,7 +918,7 @@ export async function publicRoutes(app: FastifyInstance) {
     try {
       issued = await createCheckoutCharge(tenantId, checkout.total, checkout.id, pixCheckout.checkoutTxid(checkout.id), ASAAS_QR_EXPIRATION_SECONDS)
     } catch (err) {
-      console.error('[public] falha ao gerar o Pix do checkout', { tenantId, checkoutId: checkout.id, err })
+      logger.error({ tenantId, checkoutId: checkout.id, err }, '[public] falha ao gerar o Pix do checkout')
       throw Object.assign(new Error('Não foi possível gerar o Pix agora. Tente de novo em instantes.'), { statusCode: 502 })
     }
     if (!issued) throw Object.assign(new Error('Pagamento pelo link público indisponível nesta arena'), { statusCode: 400 })
@@ -993,7 +995,7 @@ export async function publicRoutes(app: FastifyInstance) {
       // Pagou, mas o horário foi pego (ex.: pagou depois de fechar a janela): devolve o dinheiro.
       const refunded = await asaasPix.refund(access.creds, payment.id, 'Horário indisponível — reserva pelo link público')
       await pixCheckout.finishWithRefund(checkout.id, refunded, created.message)
-      console.error('[public] Pix pago sem horário livre', { tenantId: tenant.id, checkoutId: checkout.id, paymentId: payment.id, refunded, reason: created.message })
+      logger.error({ tenantId: tenant.id, checkoutId: checkout.id, paymentId: payment.id, refunded, reason: created.message }, '[public] Pix pago sem horário livre')
       return refunded ? { status: 'REFUNDED', message: REFUNDED_MESSAGE } : { status: 'REFUND_FAILED', message: REFUND_FAILED_MESSAGE }
     } catch (err) {
       await pixCheckout.releaseConfirmation(checkout.id)
@@ -1066,7 +1068,7 @@ export async function publicRoutes(app: FastifyInstance) {
       try {
         return sendSettleOutcome(reply, await settleAsaasCheckout(tenant, checkout))
       } catch (err) {
-        console.error('[public] falha ao conferir o Pix no Asaas', { tenantId: tenant.id, checkoutId: checkout.id, err })
+        logger.error({ tenantId: tenant.id, checkoutId: checkout.id, err }, '[public] falha ao conferir o Pix no Asaas')
         return reply.status(202).send({ status: 'WAITING', message: 'Não conseguimos conferir o pagamento agora. Se você já pagou, aguarde: a reserva é confirmada assim que o Pix for identificado.' })
       }
     }

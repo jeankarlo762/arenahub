@@ -280,7 +280,7 @@ export default function ComandasPage() {
               placeholder="Buscar por nome ou número..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none"
+              className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted/70 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
             />
           </div>
           {openOrders.length > 0 && (
@@ -297,7 +297,7 @@ export default function ComandasPage() {
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+          <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
         ) : (
           <>
             <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_340px] gap-4 items-start">
@@ -320,7 +320,7 @@ export default function ComandasPage() {
                         className={cn(
                           'w-full text-left rounded-[10px] px-3 py-2.5 border transition-colors flex items-center gap-3',
                           selectedOrderId === o.id
-                            ? 'border-orange-500 bg-primary-soft'
+                            ? 'border-primary-500 bg-primary-soft'
                             : 'border-transparent bg-surface-hover hover:border-border',
                         )}
                       >
@@ -388,7 +388,7 @@ export default function ComandasPage() {
                             className="relative text-left rounded-[10px] border border-border bg-surface hover:bg-surface-hover transition-colors p-3 flex flex-col gap-1 min-h-[84px] disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {qty > 0 && (
-                              <span className="absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full bg-orange-500 text-white text-xs font-bold italic flex items-center justify-center">
+                              <span className="absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full bg-primary-500 text-white text-xs font-bold italic flex items-center justify-center">
                                 {qty}
                               </span>
                             )}
@@ -574,7 +574,7 @@ export default function ComandasPage() {
                               placeholder={formatCurrency(ticketRemaining)}
                               value={receiveAmount}
                               onValueChange={(v) => setReceiveAmount(v === null ? '' : String(v))}
-                              className="w-full h-10 rounded-lg border border-border px-3 text-sm bg-surface text-fg outline-none focus:border-orange-500"
+                              className="w-full h-10 rounded-lg border border-border px-3 text-sm bg-surface text-fg outline-none focus:border-primary-500"
                             />
                             <p className="text-[11px] text-fg-muted mt-1">Deixe vazio para receber o restante. Valor menor deixa a comanda aberta com o saldo.</p>
                           </div>

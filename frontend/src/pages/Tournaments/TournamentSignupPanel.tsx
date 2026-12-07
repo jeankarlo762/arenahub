@@ -212,7 +212,7 @@ export function TournamentSignupPanel({ tournament, canEdit }: { tournament: Tou
                     <button
                       type="button" role="switch" aria-checked={c.active} aria-label={c.active ? 'Desativar cupom' : 'Ativar cupom'}
                       disabled={busyId === c.id} onClick={() => toggle(c)}
-                      className={`relative shrink-0 w-10 h-[22px] rounded-full transition-colors disabled:opacity-50 ${c.active ? 'bg-orange-500' : 'bg-border'}`}
+                      className={`relative shrink-0 w-10 h-[22px] rounded-full transition-colors disabled:opacity-50 ${c.active ? 'bg-primary-500' : 'bg-border'}`}
                     >
                       <span className={`absolute top-0.5 left-0.5 w-[18px] h-[18px] bg-surface rounded-full shadow transition-transform ${c.active ? 'translate-x-[18px]' : 'translate-x-0'}`} />
                     </button>

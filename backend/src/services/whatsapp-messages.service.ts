@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma } from '../shared/config/database'
 import { env } from '../shared/config/env'
 import { sendMessage as sendWhatsApp } from './whatsapp.service'
@@ -325,7 +326,7 @@ async function sendOne(tenantId: string, to: string, text: string, context: stri
   try {
     await sendWhatsApp(tenantId, to, text)
   } catch (err) {
-    console.error(`[WhatsApp] Erro ao enviar "${context}":`, err)
+    logger.error({ err }, `[WhatsApp] Erro ao enviar "${context}"`)
     await createSystemAlert({
       tenantId,
       channel: 'WHATSAPP',
@@ -357,7 +358,7 @@ export async function dispatchWhatsApp(
       await sendOne(tenantId, to, renderTemplate(m.template, vars), `mensagem: ${m.name}`)
     }
   } catch (err) {
-    console.error(`[WhatsApp] Erro ao disparar ${trigger}:`, err)
+    logger.error({ err }, `[WhatsApp] Erro ao disparar ${trigger}`)
   }
 }
 
@@ -384,7 +385,7 @@ export async function dispatchBookingMessage(
     }])
     await dispatchWhatsApp(booking.tenantId, trigger, booking.customerPhone, vars)
   } catch (err) {
-    console.error(`[WhatsApp] Erro ao preparar ${trigger}:`, err)
+    logger.error({ err }, `[WhatsApp] Erro ao preparar ${trigger}`)
   }
 }
 
@@ -398,7 +399,7 @@ export async function runReminderCheck(): Promise<void> {
   const seeded = await prisma.tenantBranding.findMany({ where: { whatsappMessagesSeededAt: { not: null } }, select: { tenantId: true } })
   const toSeed = await prisma.tenant.findMany({ where: { active: true, id: { notIn: seeded.map((b) => b.tenantId) } }, select: { id: true } })
   for (const t of toSeed) {
-    try { await ensureDefaultMessages(t.id) } catch (err) { console.error('[Lembrete] Erro ao criar mensagens iniciais:', err) }
+    try { await ensureDefaultMessages(t.id) } catch (err) { logger.error({ err }, '[Lembrete] Erro ao criar mensagens iniciais') }
   }
 
   const reminders = await prisma.whatsAppMessage.findMany({ where: { trigger: 'BOOKING_REMINDER', active: true } })

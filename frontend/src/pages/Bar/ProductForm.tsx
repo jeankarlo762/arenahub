@@ -17,8 +17,8 @@ import { MoneyInput } from '../../components/ui/MoneyInput'
 const schema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
   category: z.string().optional(),
-  costPrice: z.coerce.number().min(0, 'Custo deve ser >= 0').default(0),
-  price: z.coerce.number().positive('Preço de venda deve ser maior que zero'),
+  costPrice: z.coerce.number<number>().min(0, 'Custo deve ser >= 0').default(0),
+  price: z.coerce.number<number>().positive('Preço de venda deve ser maior que zero'),
   description: z.string().optional(),
   stockQuantity: z.string().optional().refine(
     (v) => !v || (/^\d+$/.test(v) && Number(v) >= 0),
@@ -26,7 +26,8 @@ const schema = z.object({
   ),
 })
 
-type FormData = z.infer<typeof schema>
+type FormData = z.output<typeof schema>
+type FormInput = z.input<typeof schema>
 
 interface ProductFormProps {
   open: boolean
@@ -38,7 +39,7 @@ interface ProductFormProps {
 
 export function ProductForm({ open, onClose, onSuccess, product, categories = [] }: ProductFormProps) {
   const isEdit = !!product
-  const { register, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(schema),
   })
   const [pendingPhoto, setPendingPhoto] = useState<PendingPhoto | null>(null)
@@ -106,7 +107,7 @@ export function ProductForm({ open, onClose, onSuccess, product, categories = []
           <label className="text-sm font-medium text-fg">Categoria</label>
           <select
             {...register('category')}
-            className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg"
+            className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none bg-surface text-fg"
           >
             <option value="">Sem categoria</option>
             {categories.map((cat) => (

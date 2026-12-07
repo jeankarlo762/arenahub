@@ -34,7 +34,7 @@ function serve(targetOf: (p: Params) => SiteTarget, basePath: string, keyOf: (p:
 // /site-files/:slug (sem barra final) quebraria os caminhos relativos do site: redireciona para a forma com barra.
 function addTrailingSlash(request: FastifyRequest, reply: FastifyReply) {
   const [pathname, query] = request.url.split('?')
-  return reply.redirect(302, `${pathname}/${query ? `?${query}` : ''}`)
+  return reply.redirect(`${pathname}/${query ? `?${query}` : ''}`, 302)
 }
 
 export async function landingSiteFilesRoutes(app: FastifyInstance) {

@@ -1,4 +1,4 @@
-import { SelectHTMLAttributes, forwardRef } from 'react'
+import { SelectHTMLAttributes, forwardRef, useId } from 'react'
 import { cn } from '../../utils/cn'
 
 interface Option {
@@ -15,12 +15,13 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
   ({ label, error, options, placeholder, className, id, ...props }, ref) => {
-    const selectId = id ?? label?.toLowerCase().replace(/\s/g, '-')
+    const autoId = useId()
+    const selectId = id ?? autoId
 
     return (
       <div className="flex flex-col gap-1">
         {label && (
-          <label htmlFor={selectId} className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label htmlFor={selectId} className="text-sm font-medium text-fg">
             {label}
           </label>
         )}
@@ -28,10 +29,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           ref={ref}
           id={selectId}
           className={cn(
-            'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100',
-            'transition-colors focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400',
-            'disabled:bg-gray-50 dark:disabled:bg-gray-700 disabled:cursor-not-allowed',
-            error && 'border-red-500 focus:border-red-500 focus:ring-red-500',
+            'w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg',
+            'transition-colors focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500',
+            'disabled:bg-surface-hover disabled:cursor-not-allowed',
+            error && 'border-tone-red-solid focus:border-tone-red-solid focus:ring-tone-red-solid',
             className,
           )}
           {...props}
@@ -47,7 +48,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             </option>
           ))}
         </select>
-        {error && <p className="text-xs text-red-600">{error}</p>}
+        {error && <p className="text-xs text-tone-red-solid">{error}</p>}
       </div>
     )
   },

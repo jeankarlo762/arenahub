@@ -11,6 +11,9 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     environment: 'node',
+    // O Vitest 4+ não ignora mais `dist/` por padrão: sem isto, depois de um build os testes compilados rodam de novo.
+    include: ['src/**/*.test.ts'],
+    exclude: ['src/**/*.int.test.ts'],
     setupFiles: ['./src/test-no-network.ts'],
     env: {
       NODE_ENV: 'test',

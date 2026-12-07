@@ -96,9 +96,13 @@ baixe o número no `lint:ci` no mesmo PR. A dívida só diminui.
 Uma área por PR, sem mudar comportamento. Quem mexer numa área antiga, de preferência a deixa no padrão.
 
 - [x] Base: `shared/`, erros tipados, ESLint nos dois lados, trava no CI, este documento
+- [x] Cache de dados com TanStack Query (`shared/lib/queryClient.ts`); primeira área: `features/courts`
+  (`useCourts`, `useCourtsOccupancy`, `useInvalidateCourts`). O cache é apagado ao sair ou trocar de conta.
+  Ao migrar uma tela: troque o `useEffect` + `useState` de busca pelo hook da área e, depois de salvar,
+  chame o invalidate da área em vez de recarregar à mão.
 - [ ] Área-modelo `comandas` (back e front)
 - [ ] `agendamentos` (inclui `actions` vindas do backend e cache de dados na tela)
 - [ ] Rotas que acessam o banco direto: `crm-admin`, `public` (reserva pública), `user`, `support`, `settings`, `audit`
 - [ ] Demais áreas
 
-Avisos atuais: backend 6, frontend 624 (602 cores fixas, 14 arquivos acima de 400 linhas, o resto hooks e `any`).
+Avisos atuais: backend 6, frontend 216 (194 cores fixas, 14 arquivos acima de 400 linhas, o resto hooks e `any`).

@@ -23,10 +23,9 @@ import { errMsg } from '../../utils/apiError'
 import { RainIndicator } from '../../components/RainIndicator'
 import { useRainForecast } from '../../hooks/useRainForecast'
 import type { Booking } from '../../types/booking'
-import type { Court } from '../../types/court'
 import * as bookingsApi from '../../api/bookings.api'
 import type { BookingStats } from '../../api/bookings.api'
-import * as courtsApi from '../../api/courts.api'
+import { useCourts } from '../../features/courts'
 import * as marketingApi from '../../api/marketing.api'
 import type { Coupon } from '../../types/marketing'
 import { formatCurrency, BOOKING_STATUS_LABELS, displayPhone } from '../../utils/format'
@@ -70,7 +69,7 @@ export default function BookingsPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [adHocOpen, setAdHocOpen] = useState(false)
   const [bookings, setBookings] = useState<Booking[]>([])
-  const [courts, setCourts] = useState<Court[]>([])
+  const { data: courts = [] } = useCourts()
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -186,7 +185,6 @@ export default function BookingsPage() {
     }
   }, [reportStartDate, reportEndDate, reportMinValue, reportMaxValue, reportSearch, reportSource])
 
-  useEffect(() => { courtsApi.listCourts().then(setCourts) }, [])
   useEffect(() => { marketingApi.listCoupons().then(setCoupons).catch(() => {}) }, [])
   useEffect(() => { if (viewMode === 'list') load() }, [load, viewMode])
   // Reservas feitas pelo link público ou em outro computador aparecem sozinhas (pausa com formulário aberto).
@@ -247,17 +245,17 @@ export default function BookingsPage() {
     {
       key: 'court',
       header: 'Quadra',
-      cell: (b: Booking) => <span className="font-medium text-gray-900 dark:text-gray-100">{b.court?.name ?? '—'}</span>,
+      cell: (b: Booking) => <span className="font-medium text-fg">{b.court?.name ?? '—'}</span>,
     },
     {
       key: 'customer',
       header: 'Cliente',
       cell: (b: Booking) => (
         <div>
-          <p className="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
+          <p className="font-medium text-fg flex items-center gap-1.5">
             {b.customerName}
             {b.source === 'RENTAL' && (
-              <span className="shrink-0 text-[10px] font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-1.5 py-0.5 rounded-full">
+              <span className="shrink-0 text-[10px] font-semibold text-fg-muted bg-surface-hover border border-dashed border-gray-400 px-1.5 py-0.5 rounded-full">
                 Mensalista
               </span>
             )}
@@ -283,7 +281,7 @@ export default function BookingsPage() {
               </span>
             )}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{displayPhone(b.customerPhone)}</p>
+          <p className="text-xs text-fg-muted dark:text-fg-muted">{displayPhone(b.customerPhone)}</p>
         </div>
       ),
     },
@@ -293,7 +291,7 @@ export default function BookingsPage() {
       cell: (b: Booking) => (
         <div>
           <p>{formatDate(b.date)}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+          <p className="text-xs text-fg-muted dark:text-fg-muted flex items-center gap-1.5">
             {b.startTime} – {b.endTime}
             <RainIndicator forecast={rainForecast} date={b.date} startTime={b.startTime} endTime={b.endTime} size={12} />
           </p>
@@ -303,7 +301,7 @@ export default function BookingsPage() {
     {
       key: 'price',
       header: 'Valor',
-      cell: (b: Booking) => <span className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(Number(b.totalPrice))}</span>,
+      cell: (b: Booking) => <span className="font-medium text-fg">{formatCurrency(Number(b.totalPrice))}</span>,
     },
     {
       key: 'status',
@@ -349,7 +347,7 @@ export default function BookingsPage() {
         {/* Tabs + Action */}
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
-          <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700 w-max min-w-full">
+          <div className="flex gap-1 border-b border-border w-max min-w-full">
             {([
               { mode: 'list' as ViewMode, icon: List, label: 'Lista' },
               { mode: 'calendar' as ViewMode, icon: CalendarDays, label: 'Calendário' },
@@ -361,8 +359,8 @@ export default function BookingsPage() {
                 onClick={() => setViewMode(mode)}
                 className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
                   viewMode === mode
-                    ? 'border-orange-500 text-orange-600'
-                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                    ? 'border-primary-500 text-primary-600'
+                    : 'border-transparent text-fg-muted dark:text-fg-muted hover:text-fg'
                 }`}
               >
                 <Icon size={15} /> {label}
@@ -395,7 +393,7 @@ export default function BookingsPage() {
                     placeholder="Buscar por nome ou telefone"
                     value={filterCustomer}
                     onChange={(e) => setFilterCustomer(e.target.value)}
-                    className="w-full h-10 pl-9 pr-3 text-sm rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted hover:bg-surface-hover focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none"
+                    className="w-full h-10 pl-9 pr-3 text-sm rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted/70 hover:bg-surface-hover focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
                   />
                 </span>
               </label>
@@ -412,7 +410,7 @@ export default function BookingsPage() {
                       onClick={() => setFilterCreatedDate(value)}
                       className={`px-3.5 text-[13px] rounded-md font-semibold italic transition-colors ${
                         filterCreatedDate === value
-                          ? 'bg-orange-500 text-white'
+                          ? 'bg-primary-500 text-white'
                           : 'text-fg-muted hover:text-fg'
                       }`}
                     >
@@ -618,15 +616,15 @@ export default function BookingsPage() {
         {/* ── Histórico ── */}
         {viewMode === 'history' && (
           <div className="flex flex-col gap-4">
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex items-end gap-3 flex-wrap">
+            <div className="bg-white rounded-xl border border-border p-4 flex items-end gap-3 flex-wrap">
               <div className="relative flex-1 min-w-48">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted dark:text-fg-muted pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Buscar por nome, telefone..."
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-border focus:border-primary-500 focus:ring-1 focus:ring-primary-100 outline-none"
                 />
               </div>
               <Select
@@ -641,7 +639,7 @@ export default function BookingsPage() {
             </div>
 
             {historyLoading ? (
-              <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+              <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
             ) : historyBookings.length === 0 ? (
               <EmptyState
                 icon={<History size={48} />}
@@ -649,14 +647,14 @@ export default function BookingsPage() {
                 description="Tente ajustar os filtros de busca"
               />
             ) : (
-              <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden overflow-x-auto">
+              <div className="bg-white rounded-xl border border-border overflow-hidden overflow-x-auto">
                 <Table
                   columns={[
                     ...columns,
                     {
                       key: 'valor',
                       header: 'Valor',
-                      cell: (b: Booking) => <span className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(Number(b.totalPrice))}</span>,
+                      cell: (b: Booking) => <span className="font-medium text-fg">{formatCurrency(Number(b.totalPrice))}</span>,
                     },
                   ].filter((c, i, arr) => arr.findIndex(x => x.key === c.key) === i)}
                   data={historyBookings}
@@ -668,7 +666,7 @@ export default function BookingsPage() {
 
             {!historyLoading && historyBookings.length > 0 && (
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <p className="text-xs text-gray-400 dark:text-gray-500">
+                <p className="text-xs text-fg-muted dark:text-fg-muted">
                   {historyBookings.length} agendamento{historyBookings.length !== 1 ? 's' : ''} encontrado{historyBookings.length !== 1 ? 's' : ''}
                 </p>
                 <Button variant="secondary" onClick={() => exportHistoryCSV(historyBookings)}>
@@ -682,36 +680,36 @@ export default function BookingsPage() {
         {/* ── Relatório ── */}
         {viewMode === 'report' && (
           <div className="flex flex-col gap-6">
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex items-end gap-3 flex-wrap">
+            <div className="bg-white rounded-xl border border-border p-4 flex items-end gap-3 flex-wrap">
               <div className="relative flex-1 min-w-48">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted dark:text-fg-muted pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Buscar cliente (nome ou telefone)..."
                   value={reportSearch}
                   onChange={(e) => setReportSearch(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && loadReport()}
-                  className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-border focus:border-primary-500 focus:ring-1 focus:ring-primary-100 outline-none"
                 />
               </div>
               <DatePicker label="De" value={reportStartDate} onChange={(e) => setReportStartDate(e.target.value)} className="w-36" />
               <DatePicker label="Até" value={reportEndDate} onChange={(e) => setReportEndDate(e.target.value)} className="w-36" />
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor mín.</label>
+                <label className="text-sm font-medium text-fg">Valor mín.</label>
                 <MoneyInput
                   bare optional placeholder="R$ 0,00"
                   value={reportMinValue}
                   onValueChange={(v) => setReportMinValue(v === null ? '' : String(v))}
-                  className="w-32 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  className="w-32 px-3 py-2 text-sm rounded-lg border border-border focus:border-primary-500 focus:ring-1 focus:ring-primary-100 outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor máx.</label>
+                <label className="text-sm font-medium text-fg">Valor máx.</label>
                 <MoneyInput
                   bare optional placeholder="R$ 0,00"
                   value={reportMaxValue}
                   onValueChange={(v) => setReportMaxValue(v === null ? '' : String(v))}
-                  className="w-32 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  className="w-32 px-3 py-2 text-sm rounded-lg border border-border focus:border-primary-500 focus:ring-1 focus:ring-primary-100 outline-none"
                 />
               </div>
               <Select
@@ -730,49 +728,49 @@ export default function BookingsPage() {
             </div>
 
             {reportLoading || !reportStats ? (
-              <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+              <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
             ) : (
               <>
-                <p className="text-xs text-gray-400 dark:text-gray-500 -mt-2">
+                <p className="text-xs text-fg-muted dark:text-fg-muted -mt-2">
                   Período considerado: {formatDate(reportStats.period.startDate)} até {formatDate(reportStats.period.endDate)}
                   {!reportStartDate && !reportEndDate && ' (padrão: últimos 30 dias — defina "De"/"Até" para mudar)'}
                 </p>
 
                 {reportStats.searchResult && (
-                  <Card className="border-orange-200 dark:border-orange-900/40 bg-orange-50/50 dark:bg-orange-900/10">
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Resultado da busca "{reportSearch}" no período</p>
-                    <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
+                  <Card className="border-primary-100 dark:border-primary-900/40 bg-primary-50/50 dark:bg-primary-900/10">
+                    <p className="text-xs text-fg-muted dark:text-fg-muted mb-1">Resultado da busca "{reportSearch}" no período</p>
+                    <p className="text-xl font-bold text-fg">
                       {reportStats.searchResult.count} agendamento{reportStats.searchResult.count !== 1 ? 's' : ''}
-                      <span className="text-orange-600 font-bold ml-2">{formatCurrency(reportStats.searchResult.total)}</span>
+                      <span className="text-primary-600 font-bold ml-2">{formatCurrency(reportStats.searchResult.total)}</span>
                     </p>
                   </Card>
                 )}
 
                 {/* Summary cards — período selecionado */}
                 <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Agendamentos no período</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.totalFiltered}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Valor total</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-bold text-orange-600 break-words">{formatCurrency(reportStats.totalValue)}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média por dia (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerDay.toFixed(1)}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média por semana (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerWeek.toFixed(1)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted dark:text-fg-muted mb-1">Agendamentos no período</p><p className="text-xl sm:text-2xl font-bold text-fg">{reportStats.totalFiltered}</p></Card>
+                  <Card><p className="text-xs text-fg-muted dark:text-fg-muted mb-1">Valor total</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-bold text-primary-600 break-words">{formatCurrency(reportStats.totalValue)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted dark:text-fg-muted mb-1">Média por dia (período)</p><p className="text-xl sm:text-2xl font-bold text-fg">{reportStats.avgPerDay.toFixed(1)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted dark:text-fg-muted mb-1">Média por semana (período)</p><p className="text-xl sm:text-2xl font-bold text-fg">{reportStats.avgPerWeek.toFixed(1)}</p></Card>
                 </div>
 
                 {/* Janelas fixas — últimos 30 dias / total histórico */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Card>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média diária (últimos 30 dias)</p>
-                    <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgLast30Days.toFixed(1)}</p>
+                    <p className="text-xs text-fg-muted dark:text-fg-muted mb-1">Média diária (últimos 30 dias)</p>
+                    <p className="text-xl sm:text-2xl font-bold text-fg">{reportStats.avgLast30Days.toFixed(1)}</p>
                   </Card>
                   <Card>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Cliente que mais agendou (últimos 30 dias)</p>
+                    <p className="text-xs text-fg-muted dark:text-fg-muted mb-1">Cliente que mais agendou (últimos 30 dias)</p>
                     {reportStats.topClientLast30Days ? (
-                      <p className="text-base font-bold text-gray-900 dark:text-gray-100">
+                      <p className="text-base font-bold text-fg">
                         {reportStats.topClientLast30Days.name}
-                        <span className="text-gray-400 dark:text-gray-500 font-normal text-sm ml-2">
+                        <span className="text-fg-muted dark:text-fg-muted font-normal text-sm ml-2">
                           {reportStats.topClientLast30Days.count}x · {formatCurrency(reportStats.topClientLast30Days.total)}
                         </span>
                       </p>
                     ) : (
-                      <p className="text-sm text-gray-400 dark:text-gray-500">Sem agendamentos nos últimos 30 dias</p>
+                      <p className="text-sm text-fg-muted dark:text-fg-muted">Sem agendamentos nos últimos 30 dias</p>
                     )}
                   </Card>
                 </div>
@@ -780,28 +778,28 @@ export default function BookingsPage() {
                 {/* Ranking geral (histórico completo) */}
                 <Card>
                   <div className="flex items-center gap-2 mb-4">
-                    <Trophy size={18} className="text-orange-500" />
-                    <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Ranking de clientes (histórico total)</h2>
+                    <Trophy size={18} className="text-primary-500" />
+                    <h2 className="text-base font-semibold text-fg">Ranking de clientes (histórico total)</h2>
                   </div>
                   {reportStats.ranking.length === 0 ? (
-                    <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-6">Nenhum agendamento encontrado com esses filtros</p>
+                    <p className="text-sm text-fg-muted dark:text-fg-muted text-center py-6">Nenhum agendamento encontrado com esses filtros</p>
                   ) : (
                     <div className="flex flex-col gap-2">
                       {reportStats.ranking.map((r, i) => (
-                        <div key={r.name + i} className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                        <div key={r.name + i} className="flex items-center gap-3 p-3 rounded-lg bg-background">
                           <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                             i === 0 ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400' :
-                            i === 1 ? 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400' :
-                            i === 2 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400' :
-                            'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+                            i === 1 ? 'bg-surface-hover text-fg-muted dark:text-fg-muted' :
+                            i === 2 ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-500' :
+                            'bg-surface-hover text-fg-muted dark:text-fg-muted'
                           }`}>
                             {i < 3 ? <Medal size={13} /> : i + 1}
                           </span>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{r.name}</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">{r.count} agendamento{r.count !== 1 ? 's' : ''}</p>
+                            <p className="text-sm font-semibold text-fg truncate">{r.name}</p>
+                            <p className="text-xs text-fg-muted dark:text-fg-muted">{r.count} agendamento{r.count !== 1 ? 's' : ''}</p>
                           </div>
-                          <p className="text-sm font-bold text-orange-600 shrink-0">{formatCurrency(r.total)}</p>
+                          <p className="text-sm font-bold text-primary-600 shrink-0">{formatCurrency(r.total)}</p>
                         </div>
                       ))}
                     </div>

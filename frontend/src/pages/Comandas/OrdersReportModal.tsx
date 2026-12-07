@@ -30,7 +30,7 @@ const STATUS_VARIANTS: Record<OrdersReportStatus, 'sky' | 'yellow' | 'green' | '
 const PAYMENT_METHODS = ['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER']
 
 const inputClass =
-  'w-full h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500'
+  'w-full h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-primary-500'
 const labelClass = 'text-xs font-medium text-fg-muted block mb-1'
 
 function isoLocal(d: Date): string {
@@ -148,7 +148,7 @@ export function OrdersReportModal({ open, onClose, onOpenOrder }: OrdersReportMo
 
         {/* Lista */}
         {loading && !report ? (
-          <div className="flex justify-center py-10"><Spinner size="lg" className="text-orange-500" /></div>
+          <div className="flex justify-center py-10"><Spinner size="lg" className="text-primary-500" /></div>
         ) : !report || report.orders.length === 0 ? (
           <p className="text-sm text-fg-muted text-center py-10">Nenhuma comanda com esses filtros.</p>
         ) : (

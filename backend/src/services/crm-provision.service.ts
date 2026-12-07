@@ -17,7 +17,7 @@ export const crmProvisionBodySchema = z.object({
     tenantId: z.string().nullable(),
   }),
   fields: z.array(z.object({ id: z.string(), fieldType: z.string() })),
-  answers: z.record(z.unknown()),
+  answers: z.record(z.string(), z.unknown()),
 })
 
 export type CrmProvisionBody = z.infer<typeof crmProvisionBodySchema>

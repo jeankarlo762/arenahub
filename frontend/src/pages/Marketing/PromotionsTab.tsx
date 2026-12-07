@@ -103,7 +103,7 @@ export function PromotionsTab() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-12"><Spinner size="lg" className="text-primary-500" /></div>
       ) : promotions.length === 0 ? (
         <EmptyState
           icon={<Megaphone size={44} />}

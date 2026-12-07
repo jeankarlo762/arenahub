@@ -42,7 +42,7 @@ export function CouponStatsTab() {
   }, [])
 
   if (loading) {
-    return <div className="flex justify-center py-12"><Spinner size="lg" className="text-orange-500" /></div>
+    return <div className="flex justify-center py-12"><Spinner size="lg" className="text-primary-500" /></div>
   }
 
   if (!stats || stats.coupons.length === 0) {
