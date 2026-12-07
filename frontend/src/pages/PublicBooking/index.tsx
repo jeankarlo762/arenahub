@@ -602,7 +602,7 @@ export default function PublicBookingPage() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => { const c = courts.find((x) => x.type === sport); if (c) switchCourt(c) }}
-                        className={`h-10 px-4 rounded-full border text-[13.5px] font-semibold italic transition-colors ${
+                        className={`h-10 px-4 rounded-full border text-[13.5px] font-semibold transition-colors ${
                           active ? 'bg-fg text-background border-fg' : 'bg-surface text-fg border-border hover:bg-surface-hover'
                         }`}
                       >
@@ -621,7 +621,7 @@ export default function PublicBookingPage() {
               </Section>
             ) : (
               <div className="flex flex-col gap-3">
-                <h2 className="italic font-extrabold leading-tight text-[26px] break-words" style={{ color: 'rgb(var(--fg))' }}>{selectedCourt.name}</h2>
+                <h2 className="font-semibold leading-tight text-[26px] break-words" style={{ color: 'rgb(var(--fg))' }}>{selectedCourt.name}</h2>
                 <CourtDetails court={selectedCourt} />
               </div>
             )}
@@ -684,7 +684,7 @@ export default function PublicBookingPage() {
                   {groupSlotsByShift(visibleSlots).map((group) => (
                     <div key={group.key} className="flex flex-col gap-2.5">
                       {(group.key !== 'OUTROS' || visibleSlots.some((s) => s.shiftKey)) && (
-                        <p className="text-xs font-bold italic uppercase tracking-[0.08em]" style={{ color: 'rgb(var(--fg-muted))' }}>{group.label}</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: 'rgb(var(--fg-muted))' }}>{group.label}</p>
                       )}
                       <div className="grid grid-cols-3 gap-2">
                         {group.slots.map((slot) => {
@@ -718,7 +718,7 @@ export default function PublicBookingPage() {
 
               {blocksWithAddons.some((b) => b.addonOptions.length > 0) && (
                 <div className="flex flex-col gap-3 rounded-xl p-4" style={{ border: '1px solid rgb(var(--border))', background: 'rgb(var(--surface))' }}>
-                  <p className="text-sm font-bold italic" style={{ color: 'rgb(var(--fg))' }}>Quer mais tempo?</p>
+                  <p className="text-sm font-semibold" style={{ color: 'rgb(var(--fg))' }}>Quer mais tempo?</p>
                   {blocksWithAddons.filter((b) => b.addonOptions.length > 0).map((b) => (
                     <div key={b.startTime} className="flex flex-col gap-2">
                       <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>
@@ -733,7 +733,7 @@ export default function PublicBookingPage() {
                               type="button"
                               aria-pressed={active}
                               onClick={() => setAddonByBlock((prev) => ({ ...prev, [b.startTime]: active ? 0 : a.minutes }))}
-                              className="h-9 px-3 rounded-full text-[13px] font-semibold italic border transition-colors"
+                              className="h-9 px-3 rounded-full text-[13px] font-semibold border transition-colors"
                               style={active
                                 ? { background: 'var(--accent)', color: 'var(--accent-fg)', borderColor: 'var(--accent)' }
                                 : { background: 'rgb(var(--surface))', color: 'rgb(var(--fg))', borderColor: 'rgb(var(--border))' }}
@@ -756,7 +756,7 @@ export default function PublicBookingPage() {
           <div className="grid gap-6 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start">
             <section className="order-2 lg:order-1 flex flex-col gap-5 min-w-0">
               <div>
-                <h2 className="italic font-extrabold text-2xl leading-tight" style={{ color: 'rgb(var(--fg))' }}>Quase lá! Quem vai jogar?</h2>
+                <h2 className="font-semibold text-2xl leading-tight" style={{ color: 'rgb(var(--fg))' }}>Quase lá! Quem vai jogar?</h2>
                 <p className="text-sm mt-2" style={{ color: 'rgb(var(--fg-muted))' }}>A arena usa esses dados para identificar sua reserva e falar com você se precisar.</p>
               </div>
 
@@ -850,7 +850,7 @@ export default function PublicBookingPage() {
                       <span className="flex items-center gap-1.5 tabular-nums" style={{ color: 'rgb(var(--fg-muted))' }}>
                         {s.premium && <Flame size={12} className="text-tone-amber-solid" />}
                         {s.startTime} – {s.endTime}
-                        {s.promo && s.promoLabel && <span className="text-[10px] font-bold italic uppercase text-tone-green-fg">· {s.promoLabel}</span>}
+                        {s.promo && s.promoLabel && <span className="text-[10px] font-semibold uppercase text-tone-green-fg">· {s.promoLabel}</span>}
                       </span>
                       <span className="tabular-nums font-medium" style={{ color: 'rgb(var(--fg))' }}>
                         {s.promo && s.basePrice > s.price && (
@@ -965,7 +965,7 @@ export default function PublicBookingPage() {
               <Check size={30} strokeWidth={3} />
             </div>
             <div>
-              <h2 className="italic font-black text-[28px] leading-tight mb-3" style={{ color: 'rgb(var(--fg))' }}>
+              <h2 className="font-semibold text-[28px] leading-tight mb-3" style={{ color: 'rgb(var(--fg))' }}>
                 {confirmedTimes.length > 1 ? `${confirmedTimes.length} reservas confirmadas!` : 'Reserva confirmada!'}
               </h2>
               <p className="text-sm max-w-sm mx-auto" style={{ color: 'rgb(var(--fg-muted))' }}>
@@ -1099,7 +1099,7 @@ export default function PublicBookingPage() {
 // Totais em destaque usam a cor de texto padrão (contraste garantido em qualquer cor de arena).
 const ACCENT_TEXT = 'text-fg'
 const INPUT_CLASS = 'w-full h-[52px] rounded-xl px-4 text-base outline-none focus:ring-2 focus:ring-[color:var(--accent)]'
-const SECONDARY_BUTTON = 'h-[50px] rounded-[10px] text-sm font-semibold italic flex items-center justify-center gap-2 hover:border-[color:var(--accent)]'
+const SECONDARY_BUTTON = 'h-[50px] rounded-[10px] text-sm font-semibold flex items-center justify-center gap-2 hover:border-[color:var(--accent)]'
 
 function inputStyle(hasError: boolean): CSSProperties {
   return {
@@ -1115,7 +1115,7 @@ function inputStyle(hasError: boolean): CSSProperties {
 function ArenaHeader({ tenant, courts }: { tenant: TenantInfo; courts: PublicCourt[] }) {
   const withPhoto = courts.find((c) => c.photos?.[0] || c.imageUrl)
   const cover = withPhoto?.photos?.[0] ? publicCourtPhotoUrl(withPhoto.photos[0].id) : withPhoto?.imageUrl ?? '/sport/volei-de-areia.jpg'
-  const heroBtn = 'shrink-0 flex items-center justify-center gap-2 h-10 px-3.5 rounded-lg border border-white/35 bg-white/15 text-sm font-semibold italic text-white hover:bg-white/25 transition-colors'
+  const heroBtn = 'shrink-0 flex items-center justify-center gap-2 h-10 px-3.5 rounded-lg border border-white/35 bg-white/15 text-sm font-semibold text-white hover:bg-white/25 transition-colors'
   return (
     <header className="relative overflow-hidden bg-rail text-white min-h-[200px] sm:min-h-[230px] flex">
       <img src={cover} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60" />
@@ -1123,7 +1123,7 @@ function ArenaHeader({ tenant, courts }: { tenant: TenantInfo; courts: PublicCou
       <div className="relative max-w-5xl w-full mx-auto px-4 py-6 flex items-end gap-4 flex-wrap">
         <ArenaLogo tenant={tenant} size={64} shadow />
         <div className="flex-1 min-w-[220px]">
-          <h1 className="italic font-black leading-[1.05] tracking-[-0.02em] break-words" style={{ fontSize: 'clamp(1.6rem, 5vw, 2.1rem)' }}>{tenant.name}</h1>
+          <h1 className="font-semibold leading-[1.05] tracking-[-0.02em] break-words" style={{ fontSize: 'clamp(1.6rem, 5vw, 2.1rem)' }}>{tenant.name}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-white/85">
             {tenant.address && (
               <span className="flex items-center gap-1.5 min-w-0"><MapPin size={13} className="shrink-0" /><span className="truncate">{tenant.address}</span></span>
@@ -1208,7 +1208,7 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="italic font-extrabold text-base leading-none" style={{ color: 'rgb(var(--fg))' }}>{title}</h2>
+        <h2 className="font-semibold text-base leading-none" style={{ color: 'rgb(var(--fg))' }}>{title}</h2>
         {aside}
       </div>
       {children}
@@ -1403,7 +1403,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled || loading}
-      className={`shrink-0 rounded-[10px] font-bold italic flex items-center justify-center gap-2 transition-transform active:scale-[0.98] hover:brightness-95 disabled:cursor-not-allowed disabled:active:scale-100 ${className}`}
+      className={`shrink-0 rounded-[10px] font-semibold flex items-center justify-center gap-2 transition-transform active:scale-[0.98] hover:brightness-95 disabled:cursor-not-allowed disabled:active:scale-100 ${className}`}
       style={
         disabled && !loading
           ? { background: 'rgb(var(--border))', color: 'rgb(var(--fg-muted))' }
@@ -1439,7 +1439,7 @@ function PromotionsBanner({ promotions }: { promotions: PublicPromotion[] }) {
 
   return (
     <div className="rounded-xl bg-tone-amber-bg p-4 flex flex-col gap-2">
-      <p className="flex items-center gap-1.5 text-sm font-bold italic text-tone-amber-fg">
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-tone-amber-fg">
         <Tag size={14} /> Promoções do dia
       </p>
       {promotions.map((p) => (
@@ -1645,7 +1645,7 @@ function DateStrip({
                   : { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--border))', color: 'rgb(var(--fg))' }
               }
             >
-              <span className="text-[10px] font-bold italic uppercase tracking-wide" style={!selected ? { color: 'rgb(var(--fg-muted))' } : undefined}>
+              <span className="text-[10px] font-semibold uppercase tracking-wide" style={!selected ? { color: 'rgb(var(--fg-muted))' } : undefined}>
                 {isToday ? 'HOJE' : WEEKDAY_SHORT[d.getDay()]}
               </span>
               <span className="text-[24px] leading-none tabular-nums" style={DISPLAY}>{d.getDate()}</span>

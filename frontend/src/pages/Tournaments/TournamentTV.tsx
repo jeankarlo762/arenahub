@@ -160,7 +160,7 @@ export default function TournamentTVPage() {
             </svg>
           </div>
           <div>
-            <h1 className="text-2xl font-extrabold italic text-white leading-none">{tournament.name}</h1>
+            <h1 className="text-2xl font-semibold text-white leading-none">{tournament.name}</h1>
             <div className="flex items-center gap-3 mt-1 flex-wrap">
               <span className="text-gray-400 text-sm">{tournament.sport}</span>
               <span className="text-gray-600">·</span>
@@ -178,7 +178,7 @@ export default function TournamentTVPage() {
         </div>
 
         <div className="flex items-center gap-4 shrink-0">
-          <span className={`px-3 py-1.5 rounded-full text-sm font-semibold italic ${STATUS_COLORS[tournament.status] ?? 'bg-gray-700 text-gray-300'}`}>
+          <span className={`px-3 py-1.5 rounded-full text-sm font-semibold ${STATUS_COLORS[tournament.status] ?? 'bg-gray-700 text-gray-300'}`}>
             {TOURNAMENT_STATUS_LABELS[tournament.status]}
           </span>
 
@@ -214,21 +214,21 @@ export default function TournamentTVPage() {
             <div className="bg-gray-900 rounded-2xl border border-gray-800 p-8">
               <div className="flex items-center gap-2 mb-6">
                 <span className="w-2.5 h-2.5 rounded-full bg-primary-500 animate-pulse" />
-                <h2 className="text-sm font-bold italic uppercase tracking-widest text-gray-400">Agora em quadra · {current.roundName}</h2>
+                <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Agora em quadra · {current.roundName}</h2>
               </div>
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-6">
-                <p className="text-3xl font-extrabold italic text-right truncate">{current.team1!.name}</p>
-                <p className="text-[64px] leading-none font-black italic tracking-tight text-white">VS</p>
-                <p className="text-3xl font-extrabold italic truncate">{current.team2!.name}</p>
+                <p className="text-3xl font-semibold text-right truncate">{current.team1!.name}</p>
+                <p className="text-[64px] leading-none font-semibold tracking-tight text-white">VS</p>
+                <p className="text-3xl font-semibold truncate">{current.team2!.name}</p>
               </div>
             </div>
             {upcoming.length > 0 && (
               <div className="bg-gray-900 rounded-2xl border border-gray-800 p-6">
-                <h2 className="text-sm font-bold italic uppercase tracking-widest text-gray-400 mb-4">Próximos jogos</h2>
+                <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400 mb-4">Próximos jogos</h2>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {upcoming.map((m) => (
                     <div key={`${m.round}_${m.index}`} className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3">
-                      <p className="text-xs font-bold italic uppercase tracking-wider text-gray-500 mb-1">{m.roundName}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">{m.roundName}</p>
                       <p className="text-base font-bold truncate">{m.team1!.name} <span className="text-gray-500 font-medium">x</span> {m.team2!.name}</p>
                     </div>
                   ))}
@@ -237,7 +237,7 @@ export default function TournamentTVPage() {
             )}
           </div>
           <div className="bg-primary-500 rounded-2xl p-6 flex flex-col items-center justify-center text-center gap-4 text-white">
-            <p className="text-2xl font-black italic leading-tight">Reserve sua quadra</p>
+            <p className="text-2xl font-semibold leading-tight">Reserve sua quadra</p>
             <div className="w-40 h-40 rounded-xl bg-white flex items-center justify-center text-gray-900">
               <QrCode size={96} />
             </div>
@@ -299,7 +299,7 @@ export default function TournamentTVPage() {
                 >
                   {/* Group header */}
                   <div className={`${color.bg} px-6 py-4`}>
-                    <h3 className="text-2xl font-extrabold italic text-white">Grupo {groupNum}</h3>
+                    <h3 className="text-2xl font-semibold text-white">Grupo {groupNum}</h3>
                     <p className="text-white/70 text-sm mt-0.5">{groupTeams.length} participante(s)</p>
                   </div>
 

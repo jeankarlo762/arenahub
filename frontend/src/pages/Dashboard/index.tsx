@@ -432,8 +432,8 @@ export default function DashboardPage() {
                   return (
                     <Card key={c.id} className="p-4">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-bold italic text-fg truncate">{c.name}</p>
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold italic text-primary-500 shrink-0">
+                        <p className="font-semibold text-fg truncate">{c.name}</p>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-500 shrink-0">
                           <span className="w-2 h-2 rounded-full bg-primary-500 animate-pulse" /> Em jogo
                         </span>
                       </div>
@@ -451,7 +451,7 @@ export default function DashboardPage() {
                 return (
                   <Card key={c.id} className="p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold italic text-fg truncate">{c.name}</p>
+                      <p className="font-semibold text-fg truncate">{c.name}</p>
                       <Badge label="Livre" variant="green" />
                     </div>
                     <p className="text-sm text-fg mt-2">
@@ -511,7 +511,7 @@ export default function DashboardPage() {
                 <div className="relative">
                   {courts.map((c) => (
                     <div key={c.id} className="flex items-center border-t border-border">
-                      <div className="w-28 shrink-0 pr-2 sticky left-0 z-10 bg-surface self-stretch flex items-center min-w-0"><span className="text-sm font-semibold italic text-fg truncate">{c.name}</span></div>
+                      <div className="w-28 shrink-0 pr-2 sticky left-0 z-10 bg-surface self-stretch flex items-center min-w-0"><span className="text-sm font-semibold text-fg truncate">{c.name}</span></div>
                       <div className="relative flex-1 h-12">
                         {hours.map((h) => (
                           <span

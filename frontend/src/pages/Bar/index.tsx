@@ -432,7 +432,7 @@ export default function BarPage() {
                     key={p}
                     onClick={() => applyPeriod(p)}
                     disabled={statsLoading}
-                    className={`px-4 py-2 rounded-full text-sm font-semibold italic transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${statsPeriod === p ? 'bg-fg text-background' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'}`}
+                    className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${statsPeriod === p ? 'bg-fg text-background' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'}`}
                   >
                     {periodLabels[p]}
                   </button>
@@ -451,10 +451,10 @@ export default function BarPage() {
               <>
                 {/* Summary cards */}
                 <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                  <Card><p className="text-xs text-fg-muted mb-1">Faturamento</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic text-fg break-words">{formatCurrency(stats.revenue)}</p></Card>
-                  <Card><p className="text-xs text-fg-muted mb-1">Comandas pagas</p><p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-fg">{stats.orderCount}</p></Card>
-                  <Card><p className="text-xs text-fg-muted mb-1">Itens vendidos</p><p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-fg">{stats.itemCount}</p></Card>
-                  <Card><p className="text-xs text-fg-muted mb-1">Ticket médio</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg break-words">{formatCurrency(stats.avgTicket)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Faturamento</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-semibold text-fg break-words">{formatCurrency(stats.revenue)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Comandas pagas</p><p className="text-xl sm:text-2xl font-semibold tracking-[-.02em] text-fg">{stats.orderCount}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Itens vendidos</p><p className="text-xl sm:text-2xl font-semibold tracking-[-.02em] text-fg">{stats.itemCount}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Ticket médio</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-semibold tracking-[-.02em] text-tone-green-fg break-words">{formatCurrency(stats.avgTicket)}</p></Card>
                 </div>
 
                 {/* Bar chart */}

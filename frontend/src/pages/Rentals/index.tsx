@@ -276,7 +276,7 @@ export default function RentalsPage() {
               <div className="flex rounded-full border border-border overflow-hidden shrink-0 ml-auto">
                 {(['all', 'active', 'inactive'] as const).map((f) => (
                   <button key={f} onClick={() => setFilterActive(f)}
-                    className={`px-3 h-8 text-xs font-semibold italic transition-colors ${filterActive === f ? 'bg-fg text-background' : 'bg-surface text-fg-muted hover:bg-surface-hover'} ${f !== 'all' ? 'border-l border-border' : ''}`}
+                    className={`px-3 h-8 text-xs font-semibold transition-colors ${filterActive === f ? 'bg-fg text-background' : 'bg-surface text-fg-muted hover:bg-surface-hover'} ${f !== 'all' ? 'border-l border-border' : ''}`}
                   >
                     {f === 'all' ? 'Todos' : f === 'active' ? 'Ativos' : 'Inativos'}
                   </button>
@@ -327,7 +327,7 @@ export default function RentalsPage() {
                     <div
                       key={r.id}
                       onClick={() => setDetailRental(r)}
-                      className={`bg-surface rounded-xl border border-border shadow-card px-4 sm:px-5 py-3.5 cursor-pointer hover:bg-surface-hover transition-colors ${r.active ? '' : 'opacity-60'}`}
+                      className={`bg-surface rounded-2xl border border-border px-4 sm:px-5 py-3.5 cursor-pointer hover:bg-surface-hover transition-colors ${r.active ? '' : 'opacity-60'}`}
                     >
                       <div className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
                         {/* Cliente + quadra */}
@@ -346,13 +346,13 @@ export default function RentalsPage() {
                                 <span className="font-semibold">{g.days}:</span> {g.slots.map((s) => `${s.startTime}–${s.endTime}`).join(', ')}
                               </span>
                             ))}
-                            <span className={`px-2 py-0.5 text-[11px] font-semibold italic rounded-full ${toneClass}`}>{exp.text}</span>
+                            <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full ${toneClass}`}>{exp.text}</span>
                           </div>
                         </div>
 
                         {/* Valor + vencimento */}
                         <div className="shrink-0 lg:w-36">
-                          <p className="text-base font-extrabold italic tracking-[-.02em] text-fg">
+                          <p className="text-base font-semibold tracking-[-.02em] text-fg">
                             {formatCurrency(amount)}
                             {!target && <span className="text-xs font-normal not-italic text-fg-muted">/mês</span>}
                           </p>
@@ -375,7 +375,7 @@ export default function RentalsPage() {
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap" onClick={e => e.stopPropagation()}>
                           {wa && (
                             <a href={wa} target="_blank" rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold italic bg-surface border border-border text-fg hover:bg-surface-hover transition-colors">
+                              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold bg-surface border border-border text-fg hover:bg-surface-hover transition-colors">
                               <MessageCircle size={14} /> Cobrar no WhatsApp
                             </a>
                           )}
@@ -472,19 +472,19 @@ function RentalReportTab() {
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             <Card>
               <p className="text-xs text-fg-muted mb-1">Mensalistas Ativos</p>
-              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg">{report.activeCount}</p>
+              <p className="text-2xl font-semibold tracking-[-.02em] text-tone-green-fg">{report.activeCount}</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">Mensalistas Inativos</p>
-              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-fg-muted">{report.inactiveCount}</p>
+              <p className="text-2xl font-semibold tracking-[-.02em] text-fg-muted">{report.inactiveCount}</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">Total de Mensalistas</p>
-              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-fg">{report.totalCount}</p>
+              <p className="text-2xl font-semibold tracking-[-.02em] text-fg">{report.totalCount}</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">Receita prevista</p>
-              <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] break-words text-primary-soft-fg">{formatCurrency(report.estimatedRevenue)}</p>
+              <p className="text-lg min-[400px]:text-xl sm:text-2xl font-semibold tracking-[-.02em] break-words text-primary-soft-fg">{formatCurrency(report.estimatedRevenue)}</p>
               <p className="text-xs text-fg-muted mt-1">No período selecionado</p>
             </Card>
           </div>
@@ -538,17 +538,17 @@ function RentalReportTab() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             <Card>
               <p className="text-xs text-fg-muted mb-1">Recebido</p>
-              <p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg">{formatCurrency(report.paidInPeriod ?? 0)}</p>
+              <p className="text-xl sm:text-2xl font-semibold tracking-[-.02em] text-tone-green-fg">{formatCurrency(report.paidInPeriod ?? 0)}</p>
               <p className="text-xs text-fg-muted mt-1">Mensalidades com vencimento no período</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">A receber</p>
-              <p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-fg">{formatCurrency(report.pendingInPeriod ?? 0)}</p>
+              <p className="text-xl sm:text-2xl font-semibold tracking-[-.02em] text-fg">{formatCurrency(report.pendingInPeriod ?? 0)}</p>
               <p className="text-xs text-fg-muted mt-1">Em aberto no período</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">Em atraso (total)</p>
-              <p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-tone-red-fg">{formatCurrency(report.overdueTotal ?? 0)}</p>
+              <p className="text-xl sm:text-2xl font-semibold tracking-[-.02em] text-tone-red-fg">{formatCurrency(report.overdueTotal ?? 0)}</p>
               <p className="text-xs text-fg-muted mt-1">Vencidas e não pagas, até hoje</p>
             </Card>
           </div>
@@ -612,7 +612,7 @@ function RentalReportTable({ rows }: { rows: RentalReportRow[] }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-[11px] italic uppercase tracking-[.05em] text-fg-muted border-b border-border">
+              <tr className="text-left text-[11px] italic  text-fg-muted border-b border-border">
                 <th className="py-2 pr-4 font-semibold">Mensalista</th>
                 <th className="py-2 pr-4 font-semibold">Horários</th>
                 <th className="py-2 pr-4 font-semibold">Plano</th>

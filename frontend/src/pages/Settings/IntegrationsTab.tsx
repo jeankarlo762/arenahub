@@ -237,11 +237,11 @@ export function IntegrationsTab() {
               <MessageCircle size={18} className="text-white" />
             </div>
             <div>
-              <p className="text-base font-bold italic text-fg">WhatsApp</p>
+              <p className="text-base font-semibold text-fg">WhatsApp</p>
               <p className="text-xs text-fg-muted">Notificações automáticas de agendamento</p>
             </div>
           </div>
-          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold italic transition-colors duration-300 ${cfg.color}`}>
+          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-colors duration-300 ${cfg.color}`}>
             {statusLoaded
               ? <StatusIcon size={12} className={info.status === 'connecting' ? 'animate-spin' : ''} />
               : <Loader2 size={12} className="animate-spin" />}

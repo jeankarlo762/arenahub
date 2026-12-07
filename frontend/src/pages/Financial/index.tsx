@@ -253,7 +253,7 @@ function RevenueView() {
                     key={p}
                     onClick={() => applyQuickPeriod(p)}
                     disabled={loading}
-                    className={`px-3 py-1.5 rounded-full text-sm font-semibold italic transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       quickPeriod === p
                         ? 'bg-fg text-background'
                         : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
@@ -279,7 +279,7 @@ function RevenueView() {
                     key={val}
                     onClick={() => setSource(val)}
                     disabled={loading}
-                    className={`px-3 py-1.5 rounded-full text-sm font-semibold italic transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       source === val
                         ? 'bg-fg text-background'
                         : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
@@ -305,7 +305,7 @@ function RevenueView() {
               {summaryCards.map((c) => (
                 <Card key={c.label} className={c.cardClass}>
                   <p className="text-xs text-fg-muted mb-1">{c.label}</p>
-                  <p className={`text-xl sm:text-2xl font-extrabold italic tracking-tight ${c.color}`}>{c.value}</p>
+                  <p className={`text-xl sm:text-2xl font-semibold tracking-tight ${c.color}`}>{c.value}</p>
                   {c.delta && (
                     <p className={`text-xs mt-1 font-medium ${c.deltaColor}`}>
                       {c.delta} vs. período anterior
@@ -317,7 +317,7 @@ function RevenueView() {
 
             <Card>
               <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-                <h2 className="text-base font-bold italic text-fg">Receita Diária</h2>
+                <h2 className="text-base font-semibold text-fg">Receita Diária</h2>
                 {source === 'all' && (
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-primary-500" />Quadras</span>
@@ -363,7 +363,7 @@ function RevenueView() {
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
               {(source === 'courts' || source === 'all') && (
                 <Card>
-                  <h2 className="text-base font-bold italic text-fg mb-4">Receita por Quadra</h2>
+                  <h2 className="text-base font-semibold text-fg mb-4">Receita por Quadra</h2>
                   {byCourt.length === 0 ? (
                     <p className="text-sm text-fg-muted text-center py-8">Sem dados</p>
                   ) : (
@@ -381,7 +381,7 @@ function RevenueView() {
               )}
 
               <Card>
-                <h2 className="text-base font-bold italic text-fg mb-4">De onde vem</h2>
+                <h2 className="text-base font-semibold text-fg mb-4">De onde vem</h2>
                 {byMethod.length === 0 ? (
                   <p className="text-sm text-fg-muted text-center py-8">Sem dados no período</p>
                 ) : (
@@ -395,7 +395,7 @@ function RevenueView() {
                             <div className="flex items-baseline justify-between gap-2 text-sm">
                               <span className="font-semibold text-fg">{METHOD_LABELS[m.method ?? ''] ?? (m.method || 'Outro')}</span>
                               <span className="text-fg">
-                                <span className="font-bold italic">{formatCurrency(m.revenue)}</span>
+                                <span className="font-semibold">{formatCurrency(m.revenue)}</span>
                                 <span className="text-xs text-fg-muted"> · {pct.toFixed(0)}% · {m.count} transações</span>
                               </span>
                             </div>
@@ -415,7 +415,7 @@ function RevenueView() {
               <div className="flex flex-col gap-6">
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                   <Card>
-                    <h2 className="text-base font-bold italic text-fg mb-4">Produtos Mais Vendidos</h2>
+                    <h2 className="text-base font-semibold text-fg mb-4">Produtos Mais Vendidos</h2>
                     {barStats.topProducts.length === 0 ? (
                       <p className="text-sm text-fg-muted text-center py-8">Sem dados no período</p>
                     ) : (
@@ -433,7 +433,7 @@ function RevenueView() {
                 </div>
 
                 <Card>
-                  <h2 className="text-base font-bold italic text-fg mb-4">Maior Margem de Lucro (produtos vendidos no período)</h2>
+                  <h2 className="text-base font-semibold text-fg mb-4">Maior Margem de Lucro (produtos vendidos no período)</h2>
                   {barStats.byMargin.length === 0 ? (
                     <p className="text-sm text-fg-muted text-center py-8">Sem dados no período</p>
                   ) : (
@@ -441,12 +441,12 @@ function RevenueView() {
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="border-b border-border">
-                            <th className="text-left py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">#</th>
-                            <th className="text-left py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Produto</th>
-                            <th className="text-right py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Custo</th>
-                            <th className="text-right py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Venda</th>
-                            <th className="text-right py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Qtd</th>
-                            <th className="text-right py-2 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Margem</th>
+                            <th className="text-left py-2 pr-4 text-[11px] font-semibold text-fg-muted ">#</th>
+                            <th className="text-left py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Produto</th>
+                            <th className="text-right py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Custo</th>
+                            <th className="text-right py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Venda</th>
+                            <th className="text-right py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Qtd</th>
+                            <th className="text-right py-2 text-[11px] font-semibold text-fg-muted ">Margem</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -497,7 +497,7 @@ export default function FinancialPage() {
   }
 
   return (
-    <Layout title="Financeiro">
+    <Layout title="Financeiro" subtitle="Receitas, despesas e lançamentos">
       <div className="flex flex-col gap-6">
         <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface self-start max-w-full overflow-x-auto" role="tablist">
           {TABS.map((t) => (

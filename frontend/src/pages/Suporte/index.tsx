@@ -100,13 +100,13 @@ function TicketThread({ ticket, onChanged }: { ticket: SupportTicket; onChanged:
           <StatusIcon size={14} className={s.text} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-base font-bold italic text-fg">{ticket.title}</p>
+          <p className="text-base font-semibold text-fg">{ticket.title}</p>
           <div className="flex items-center gap-2 flex-wrap mt-1">
-            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold italic ${s.bg} ${s.text}`}>
+            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${s.bg} ${s.text}`}>
               {s.label}
             </span>
             {hasReply && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold italic bg-tone-green-bg text-tone-green-fg">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-tone-green-bg text-tone-green-fg">
                 <MessageSquare size={10} /> Respondido
               </span>
             )}
@@ -159,7 +159,7 @@ function TicketThread({ ticket, onChanged }: { ticket: SupportTicket; onChanged:
                       }`}
                     >
                       {m.authorType === 'SUPPORT' && (
-                        <p className="text-[10px] font-semibold italic uppercase tracking-wide text-fg-muted mb-0.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-fg-muted mb-0.5">
                           {m.authorName ?? 'Equipe ArenaHub'}
                         </p>
                       )}
@@ -251,7 +251,7 @@ function NewTicketModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border shrink-0">
           <div className="flex items-center gap-2">
             <LifeBuoy size={18} className="text-link" />
-            <h3 className="text-base font-bold italic text-fg">Novo Ticket</h3>
+            <h3 className="text-base font-semibold text-fg">Novo Ticket</h3>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-fg-muted hover:bg-surface-hover transition-colors text-lg leading-none">×</button>
         </div>
@@ -283,9 +283,9 @@ function NewTicketModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
             )}
           </div>
           <div className="flex gap-3 pt-1">
-            <button type="button" onClick={onClose} className="flex-1 py-2.5 border border-border text-sm font-semibold italic text-fg-muted rounded-lg hover:bg-surface-hover transition-colors">Cancelar</button>
+            <button type="button" onClick={onClose} className="flex-1 py-2.5 border border-border text-sm font-semibold text-fg-muted rounded-lg hover:bg-surface-hover transition-colors">Cancelar</button>
             <button type="submit" disabled={loading || !title.trim() || !description.trim()}
-              className="flex-1 py-2.5 bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white text-sm font-semibold italic rounded-lg transition-colors flex items-center justify-center gap-2">
+              className="flex-1 py-2.5 bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2">
               {loading ? <><Loader2 size={15} className="animate-spin" /> Enviando…</> : 'Enviar Ticket'}
             </button>
           </div>
@@ -321,7 +321,7 @@ export default function SuportePage() {
   const selected = tickets.find((t) => t.id === selectedId) ?? null
 
   return (
-    <Layout title="Suporte" breadcrumb="Ajuda">
+    <Layout title="Suporte" subtitle="Fale com o time do Grupo MK" breadcrumb="Ajuda">
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4 text-sm text-fg-muted">
@@ -344,7 +344,7 @@ export default function SuportePage() {
         ) : tickets.length === 0 ? (
           <div className="py-20 text-center bg-surface border border-border rounded-xl shadow-card">
             <LifeBuoy size={44} className="mx-auto text-fg-muted mb-4" />
-            <p className="text-fg font-bold italic">Nenhum ticket aberto ainda</p>
+            <p className="text-fg font-semibold">Nenhum ticket aberto ainda</p>
             <p className="text-sm text-fg-muted mt-1 mb-5">Encontrou algum problema? Abra um chamado.</p>
             <Button onClick={() => setShowNew(true)}>
               <Plus size={15} /> Abrir Ticket
@@ -365,11 +365,11 @@ export default function SuportePage() {
                     }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold italic ${st.bg} ${st.text}`}>{st.label}</span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${st.bg} ${st.text}`}>{st.label}</span>
                       {((t._count?.messages ?? 0) > 0 || !!t.replyText) && <MessageSquare size={12} className="text-tone-green-fg" />}
                       {t.attachmentName && <Paperclip size={12} className="text-fg-muted" />}
                     </div>
-                    <p className="text-sm font-bold italic text-fg truncate">{t.title}</p>
+                    <p className="text-sm font-semibold text-fg truncate">{t.title}</p>
                     <p className="text-xs text-fg-muted mt-0.5">{formatDate(t.createdAt)}</p>
                   </button>
                 )
@@ -379,7 +379,7 @@ export default function SuportePage() {
             <div className={`${selected ? 'block' : 'hidden lg:block'} min-w-0`}>
               {selected ? (
                 <>
-                  <button onClick={() => setSelectedId(null)} className="lg:hidden mb-3 text-sm font-semibold italic text-link">← Voltar aos chamados</button>
+                  <button onClick={() => setSelectedId(null)} className="lg:hidden mb-3 text-sm font-semibold text-link">← Voltar aos chamados</button>
                   <TicketThread key={selected.id} ticket={selected} onChanged={() => load({ silent: true })} />
                 </>
               ) : (

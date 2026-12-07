@@ -88,7 +88,7 @@ export default function CourtsPage() {
   const visibleCourts = courts.filter((c) => c.active && (!search || c.name.toLowerCase().includes(search.toLowerCase())))
 
   return (
-    <Layout title="Quadras">
+    <Layout title="Quadras" subtitle="Modalidade, preço e ocupação de cada quadra">
       <div className="flex flex-col gap-6">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           {/* Search bar */}
@@ -113,7 +113,7 @@ export default function CourtsPage() {
                 onClick={() => changeColumns(opt.value)}
                 title={opt.title}
                 aria-pressed={columns === opt.value}
-                className={`w-7 h-7 rounded-md text-xs font-semibold italic transition-colors ${
+                className={`w-7 h-7 rounded-md text-xs font-semibold transition-colors ${
                   columns === opt.value
                     ? 'bg-orange-500 text-white shadow-sm'
                     : 'text-fg-muted hover:bg-surface-hover'
@@ -144,7 +144,7 @@ export default function CourtsPage() {
             {visibleCourts.map((court) => (
               <div
                 key={court.id}
-                className="bg-surface rounded-xl border border-border shadow-card overflow-hidden flex flex-col"
+                className="bg-surface rounded-2xl border border-border overflow-hidden flex flex-col"
               >
                 <div className="relative h-36 bg-surface-hover shrink-0">
                   {court.photos && court.photos.length > 0 ? (
@@ -173,9 +173,9 @@ export default function CourtsPage() {
 
                 <div className="p-5 flex flex-col gap-4">
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-bold italic text-fg text-lg leading-tight">{court.name}</h3>
+                    <h3 className="font-semibold text-fg text-lg leading-tight">{court.name}</h3>
                     <div className="text-right shrink-0">
-                      <p className="text-lg font-extrabold italic tracking-tight text-fg leading-none">
+                      <p className="text-lg font-semibold tracking-tight text-fg leading-none">
                         {formatCurrency(court.slotMinutes > 0 ? (court.pricePerSlot * 60) / court.slotMinutes : court.pricePerSlot)}
                       </p>
                       <p className="text-xs text-fg-muted mt-0.5">por hora</p>

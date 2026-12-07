@@ -24,7 +24,7 @@ export default function MarketingPage() {
   }, [TABS, activeTab])
 
   return (
-    <Layout title="Marketing">
+    <Layout title="Marketing" subtitle="Cupons e promoções do link de reserva">
       <div className="flex flex-col gap-6">
         <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
         <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface w-max">

@@ -147,7 +147,7 @@ export function PixReceiverCard() {
     <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden max-w-lg">
       <div className="px-5 py-3 border-b border-border flex items-center gap-2">
         <QrCode size={15} className="text-tone-green-fg" />
-        <p className="text-base font-bold italic text-fg-muted">Pix para receber as reservas</p>
+        <p className="text-base font-semibold text-fg-muted">Pix para receber as reservas</p>
       </div>
       <div className="px-5 py-4 flex flex-col gap-3">
         <p className="text-xs text-fg-muted">

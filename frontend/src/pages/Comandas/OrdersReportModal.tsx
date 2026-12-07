@@ -135,7 +135,7 @@ export function OrdersReportModal({ open, onClose, onOpenOrder }: OrdersReportMo
             ].map((c) => (
               <div key={c.label} className="rounded-xl border border-border bg-surface px-4 py-3">
                 <p className="text-xs text-fg-muted">{c.label}</p>
-                <p className={`text-lg font-extrabold italic ${c.highlight ? 'text-tone-amber-fg' : 'text-fg'}`}>{c.value}</p>
+                <p className={`text-lg font-semibold ${c.highlight ? 'text-tone-amber-fg' : 'text-fg'}`}>{c.value}</p>
               </div>
             ))}
           </div>
@@ -169,7 +169,7 @@ export function OrdersReportModal({ open, onClose, onOpenOrder }: OrdersReportMo
               <tbody className="divide-y divide-divider">
                 {report.orders.map((o) => (
                   <tr key={o.id} onClick={() => onOpenOrder(o.id)} className="cursor-pointer hover:bg-surface-hover">
-                    <td className="px-3 py-2 font-bold italic text-fg">{o.number}</td>
+                    <td className="px-3 py-2 font-semibold text-fg">{o.number}</td>
                     <td className="px-3 py-2 text-fg max-w-[180px] truncate">{o.customerName}</td>
                     <td className="px-3 py-2 text-fg-muted whitespace-nowrap">{formatDate(o.createdAt)}</td>
                     <td className="px-3 py-2"><Badge label={STATUS_LABELS[o.status]} variant={STATUS_VARIANTS[o.status]} /></td>

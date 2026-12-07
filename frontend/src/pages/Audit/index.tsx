@@ -98,7 +98,7 @@ export default function AuditPage() {
   useEffect(() => { setPage(1) }, [entity, action, search, startDate, endDate])
 
   return (
-    <Layout title="Auditoria">
+    <Layout title="Auditoria" subtitle="Tudo o que foi feito no painel, por quem e quando">
       <div className="flex flex-col gap-5">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-primary-soft text-primary-soft-fg flex items-center justify-center">
@@ -116,7 +116,7 @@ export default function AuditPage() {
             <button
               key={c.v}
               onClick={() => setAction(c.v)}
-              className={`px-3 py-1.5 rounded-full text-sm font-semibold italic transition-colors ${
+              className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors ${
                 action === c.v
                   ? 'bg-fg text-background'
                   : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
@@ -171,7 +171,7 @@ export default function AuditPage() {
         </div>
 
         {/* Linha do tempo agrupada por dia */}
-        <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+        <div className="bg-surface rounded-2xl border border-border overflow-hidden">
           {loading ? (
             <div className="flex items-center justify-center py-16 gap-3">
               <Spinner size="md" />
@@ -185,13 +185,13 @@ export default function AuditPage() {
           ) : (
             groupByDay(logs).map((group) => (
               <section key={group.key}>
-                <h3 className="px-5 py-2 bg-surface-hover border-b border-border text-[11px] font-semibold italic uppercase tracking-[.05em] text-fg-muted">
+                <h3 className="px-5 py-2 bg-surface-hover border-b border-border text-[11px] font-semibold  text-fg-muted">
                   {group.label}
                 </h3>
                 <ul>
                   {group.items.map((log) => (
                     <li key={log.id} className="flex items-start gap-3 px-5 py-3 border-b border-divider last:border-0 hover:bg-surface-hover transition-colors">
-                      <span className="w-12 shrink-0 pt-1 text-xs font-semibold italic text-fg-muted tabular-nums">{fmtTime(log.createdAt)}</span>
+                      <span className="w-12 shrink-0 pt-1 text-xs font-semibold text-fg-muted tabular-nums">{fmtTime(log.createdAt)}</span>
                       <div className="w-8 h-8 rounded-full bg-surface-hover border border-border flex items-center justify-center shrink-0 text-fg-muted">
                         {log.userRole === 'ADMIN'
                           ? <Shield size={14} className="text-link" />
@@ -211,7 +211,7 @@ export default function AuditPage() {
                         )}
                         {log.userEmail && <p className="text-[11px] text-fg-muted truncate hidden sm:block">{log.userEmail}</p>}
                       </div>
-                      <span className={`shrink-0 inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold italic ${ACTION_STYLES[log.action] ?? 'bg-surface-hover text-fg-muted'}`}>
+                      <span className={`shrink-0 inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${ACTION_STYLES[log.action] ?? 'bg-surface-hover text-fg-muted'}`}>
                         {actionLabel(log.action)}
                       </span>
                     </li>

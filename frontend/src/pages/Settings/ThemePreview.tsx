@@ -53,7 +53,7 @@ export function ThemePreview({ brand, mode, arenaName, logoUrl }: Props) {
             { icon: ClipboardList, label: 'Comandas', active: false },
             { icon: Beer, label: 'Bar', active: false },
           ].map(({ icon: Icon, label, active }) => (
-            <div key={label} className="flex items-center gap-1.5 rounded-md ml-1.5 px-1.5 h-6 font-semibold italic" style={railItem(active)}>
+            <div key={label} className="flex items-center gap-1.5 rounded-md ml-1.5 px-1.5 h-6 font-semibold" style={railItem(active)}>
               <Icon size={11} className="shrink-0" />
               <span className="truncate">{label}</span>
             </div>
@@ -70,8 +70,8 @@ export function ThemePreview({ brand, mode, arenaName, logoUrl }: Props) {
         {/* Conteúdo */}
         <div className="flex-1 min-w-0 flex flex-col gap-2 p-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-bold italic text-[12px] truncate" style={{ color: css(base.fg) }}>Agendamentos</span>
-            <span className="inline-flex items-center gap-1 rounded-md px-2 h-6 font-semibold italic shrink-0" style={{ background: css(t.primary), color: css(t.onPrimary) }}>
+            <span className="font-semibold text-[12px] truncate" style={{ color: css(base.fg) }}>Agendamentos</span>
+            <span className="inline-flex items-center gap-1 rounded-md px-2 h-6 font-semibold shrink-0" style={{ background: css(t.primary), color: css(t.onPrimary) }}>
               <Plus size={10} /> Novo
             </span>
           </div>
