@@ -1,134 +1,79 @@
-# ArenaHub — Sistema de Gestão de Quadras Esportivas
+# ARENA HUB
 
-Sistema completo para gerenciamento de quadras esportivas, incluindo agendamentos, torneios e controle financeiro.
+Sistema de gestão de arenas e quadras esportivas: agendamentos, reserva pública com Pix, comandas e bar,
+mensalistas, rotativo, torneios, financeiro, landing page da arena e WhatsApp. Multiarena (cada arena é um
+tenant, com uma ou mais unidades).
 
-## Pré-requisitos
+## Stack
 
-- Node.js 20+
-- npm 9+
+| Parte | Tecnologias |
+|---|---|
+| Back-end (`backend/`) | Node.js 22, TypeScript estrito, Fastify 5, Prisma 5, PostgreSQL, Zod, JWT |
+| Front-end (`frontend/`) | React 18, Vite, TypeScript estrito, Tailwind CSS, React Router 7, Zustand, Axios, React Hook Form |
+| Site do Grupo MK (`grupomk/`) | React 19, Vite, Tailwind 4 |
+| Testes | Vitest (back e front) |
+| Deploy | Railway (configuração em `.railway/railway.ts`) |
 
-## Como rodar localmente
+O padrão de organização do código (camadas, regras e como o lint as garante) está em
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
-### 1. Clone / entre no diretório
+## Rodar localmente
 
-```bash
-cd arenamk
-```
+Pré-requisitos: Node.js 22 e um PostgreSQL (local, Docker ou um banco de desenvolvimento no Railway).
 
-### 2. Backend
+### Back-end
 
 ```bash
 cd backend
-
-# Copiar variáveis de ambiente
-cp .env.example .env
-
-# Instalar dependências
-npm install
-
-# Criar banco de dados e rodar migrations
-npm run db:migrate
-
-# Popular com dados iniciais
-npm run db:seed
-
-# Iniciar servidor de desenvolvimento
-npm run dev
+cp .env.example .env      # preencha DATABASE_URL, JWT_SECRET e JWT_REFRESH_SECRET (32+ caracteres)
+npm ci
+npx prisma db push        # cria as tabelas a partir do schema (o histórico de migrations ainda não monta um banco do zero)
+npm run db:seed           # dados iniciais
+npm run dev               # http://localhost:3001
 ```
 
-O servidor inicia em `http://localhost:3001`.
-
-### 3. Frontend
+### Front-end
 
 ```bash
 cd frontend
-
-# Instalar dependências
-npm install
-
-# Iniciar servidor de desenvolvimento
-npm run dev
+cp .env.example .env      # VITE_API_URL=http://localhost:3001
+npm ci
+npm run dev               # http://localhost:5173
 ```
 
-A aplicação abre em `http://localhost:5173`.
+Usuários do seed:
 
-## Credenciais de acesso (seed)
-
-| Email | Senha | Perfil |
+| E-mail | Senha | Perfil |
 |---|---|---|
 | admin@quadras.com | admin123 | Administrador |
 | operador@quadras.com | op123456 | Operador |
 
-## Estrutura de pastas
+## Comandos úteis
 
-O padrão de arquitetura (camadas, regras e como o lint as garante) está em [ARCHITECTURE.md](ARCHITECTURE.md).
-O código está migrando, área por área, para `modules/` (backend) e `features/` (frontend).
-
-```
-arenamk/
-├── backend/
-│   ├── prisma/          # Schema e migrations do banco
-│   ├── src/
-│   │   ├── modules/     # Padrão novo: uma pasta por área (routes, schema, service, jobs)
-│   │   ├── shared/      # Config, tenant-context, auth, erros, segurança, datas/telefone
-│   │   ├── controllers/ # Handlers HTTP por domínio (código ainda não migrado)
-│   │   ├── routes/      # Registro de rotas (código ainda não migrado)
-│   │   ├── schemas/     # Validação Zod (código ainda não migrado)
-│   │   ├── services/    # Lógica de negócio (código ainda não migrado)
-│   │   ├── utils/       # Helpers de domínio ainda não migrados
-│   │   └── server.ts    # Entry point
-│   └── package.json
-│
-└── frontend/
-    ├── src/
-    │   ├── api/         # Funções de chamada à API
-    │   ├── components/  # UI base + layout
-    │   ├── pages/       # Uma pasta por página
-    │   ├── store/       # Zustand (auth, ui)
-    │   ├── types/       # Interfaces TypeScript
-    │   └── utils/       # Formatadores, helpers
-    └── package.json
-```
-
-## Variáveis de ambiente
-
-### Backend (`backend/.env`)
-
-| Variável | Padrão | Descrição |
+| Onde | Comando | Faz |
 |---|---|---|
-| `NODE_ENV` | `development` | Ambiente |
-| `PORT` | `3001` | Porta do servidor |
-| `DATABASE_URL` | `file:./dev.db` | URL do banco (SQLite dev / PostgreSQL prod) |
-| `JWT_SECRET` | — | Segredo para access tokens |
-| `JWT_REFRESH_SECRET` | — | Segredo para refresh tokens |
-| `JWT_EXPIRES_IN` | `15m` | Expiração do access token |
-| `JWT_REFRESH_EXPIRES_IN` | `7d` | Expiração do refresh token |
-| `FRONTEND_URL` | `http://localhost:5173` | URL do frontend (CORS) |
+| back e front | `npm test` | testes (Vitest) |
+| back e front | `npm run lint` | lint com as regras de arquitetura |
+| back e front | `npm run typecheck` | checagem de tipos |
+| back | `npm run db:studio` | Prisma Studio |
 
-### Frontend (`frontend/.env`)
+O CI do GitHub (`.github/workflows/ci.yml`) roda lint, tipos, build e testes em todo PR. O Dependabot
+(`.github/dependabot.yml`) abre PRs semanais de atualização contra a `developer`.
 
-| Variável | Padrão | Descrição |
+## Branches e deploy
+
+- `developer`: recebe os PRs e é a branch que o Railway publica hoje no back-end e no front-end.
+- `main`: publica o site do Grupo MK (`grupomk/`).
+
+## Variáveis de ambiente principais (back-end)
+
+| Variável | Obrigatória | Descrição |
 |---|---|---|
-| `VITE_API_URL` | `http://localhost:3001/api` | URL base da API |
+| `DATABASE_URL` | sim | URL do PostgreSQL |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | sim | segredos dos tokens, 32+ caracteres |
+| `ENCRYPTION_KEY` | recomendada | chave para criptografar segredos guardados no banco |
+| `CORS_ORIGINS` | sim em produção | origens liberadas, separadas por vírgula |
+| `FRONTEND_URL`, `BACKEND_URL` | não | URLs públicas usadas em links e OAuth |
+| `TRUST_PROXY` | não | IP/CIDR do proxy confiável; sem valor, confia só na borda do Railway |
 
-## API — Endpoints principais
-
-| Método | Rota | Descrição |
-|---|---|---|
-| POST | `/api/auth/login` | Login |
-| POST | `/api/auth/refresh` | Renovar token |
-| GET | `/api/courts` | Listar quadras |
-| GET | `/api/courts/:id/availability?date=` | Horários disponíveis |
-| GET | `/api/bookings` | Listar agendamentos |
-| POST | `/api/bookings` | Criar agendamento |
-| PATCH | `/api/bookings/:id/status` | Alterar status |
-| POST | `/api/bookings/:id/payment` | Registrar pagamento |
-| GET | `/api/tournaments` | Listar torneios |
-| POST | `/api/tournaments/:id/draw` | Sortear grupos |
-| GET | `/api/financial/summary` | Resumo financeiro |
-
-## Stack técnica
-
-**Backend:** Node.js 20, TypeScript strict, Fastify, Prisma (SQLite → PostgreSQL), Zod, JWT, bcryptjs
-
-**Frontend:** React 18, TypeScript strict, Vite, Tailwind CSS, React Router v6, Zustand, Axios, React Hook Form + Zod, Recharts, Lucide React
+A lista completa, com as integrações (CRM, WhatsApp, e-mail), está em `backend/.env.example`.
