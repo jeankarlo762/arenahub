@@ -27,6 +27,9 @@ export default {
         chart: { 2: 'rgb(var(--c2) / <alpha-value>)', 3: 'rgb(var(--c3) / <alpha-value>)' },
         overlay: 'rgb(var(--overlay) / <alpha-value>)',
         'primary-soft-fg': 'rgb(var(--primary-soft-fg) / <alpha-value>)',
+        // Texto sobre a cor primária e item selecionado do menu — ajustados à cor da arena (utils/arenaTheme.ts).
+        'on-brand': 'rgb(var(--brand-fg) / <alpha-value>)',
+        'nav-active': { DEFAULT: 'rgb(var(--nav-active) / <alpha-value>)', fg: 'rgb(var(--nav-active-fg) / <alpha-value>)' },
         tone: {
         green: { bg: 'rgb(var(--tone-green-bg) / <alpha-value>)', fg: 'rgb(var(--tone-green-fg) / <alpha-value>)', solid: 'rgb(var(--tone-green-solid) / <alpha-value>)' },
         amber: { bg: 'rgb(var(--tone-amber-bg) / <alpha-value>)', fg: 'rgb(var(--tone-amber-fg) / <alpha-value>)', solid: 'rgb(var(--tone-amber-solid) / <alpha-value>)' },
