@@ -432,7 +432,7 @@ export default function BarPage() {
                     key={p}
                     onClick={() => applyPeriod(p)}
                     disabled={statsLoading}
-                    className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${statsPeriod === p ? 'bg-fg text-background' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'}`}
+                    className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${statsPeriod === p ? 'bg-primary-500 text-on-brand' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'}`}
                   >
                     {periodLabels[p]}
                   </button>

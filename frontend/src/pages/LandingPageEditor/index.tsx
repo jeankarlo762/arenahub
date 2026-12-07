@@ -202,7 +202,7 @@ export default function LandingPageEditorPage() {
               role="tab"
               aria-selected={(page.mode ?? 'EDITOR') === value}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md ${
-                (page.mode ?? 'EDITOR') === value ? 'bg-fg text-background' : 'text-fg-muted'
+                (page.mode ?? 'EDITOR') === value ? 'bg-primary-500 text-on-brand' : 'text-fg-muted'
               }`}
             >
               {label}

@@ -372,7 +372,7 @@ export default function ComandasPage() {
                         className={cn(
                           'px-3 h-8 rounded-full text-xs font-semibold transition-colors',
                           category === c
-                            ? 'bg-fg text-background'
+                            ? 'bg-primary-500 text-on-brand'
                             : 'bg-surface-hover text-fg-muted hover:text-fg',
                         )}
                       >
@@ -573,7 +573,7 @@ export default function ComandasPage() {
                                 onClick={() => setPayMethod(m)}
                                 className={cn(
                                   'h-9 rounded-lg text-xs font-semibold transition-colors',
-                                  payMethod === m ? 'bg-fg text-background' : 'bg-surface-hover text-fg-muted hover:text-fg',
+                                  payMethod === m ? 'bg-primary-500 text-on-brand' : 'bg-surface-hover text-fg-muted hover:text-fg',
                                 )}
                               >
                                 {METHOD_LABELS[m] ?? m}

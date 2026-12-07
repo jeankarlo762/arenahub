@@ -141,7 +141,7 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
                   className={cn(
                     'px-3 py-1.5 text-xs font-semibold rounded-md transition-colors disabled:opacity-60',
                     page.mode === opt.value
-                      ? 'bg-fg text-background shadow-sm'
+                      ? 'bg-primary-500 text-on-brand shadow-sm'
                       : 'text-fg-muted hover:bg-surface-hover',
                   )}
                 >

@@ -276,7 +276,7 @@ export default function RentalsPage() {
               <div className="flex rounded-full border border-border overflow-hidden shrink-0 ml-auto">
                 {(['all', 'active', 'inactive'] as const).map((f) => (
                   <button key={f} onClick={() => setFilterActive(f)}
-                    className={`px-3 h-8 text-xs font-semibold transition-colors ${filterActive === f ? 'bg-fg text-background' : 'bg-surface text-fg-muted hover:bg-surface-hover'} ${f !== 'all' ? 'border-l border-border' : ''}`}
+                    className={`px-3 h-8 text-xs font-semibold transition-colors ${filterActive === f ? 'bg-primary-500 text-on-brand' : 'bg-surface text-fg-muted hover:bg-surface-hover'} ${f !== 'all' ? 'border-l border-border' : ''}`}
                   >
                     {f === 'all' ? 'Todos' : f === 'active' ? 'Ativos' : 'Inativos'}
                   </button>

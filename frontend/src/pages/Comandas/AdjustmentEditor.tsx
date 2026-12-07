@@ -48,7 +48,7 @@ export function AdjustmentEditor({ base, paid, current, busy, onApply, onCancel 
   }
 
   const seg = (active: boolean) =>
-    cn('flex-1 h-8 text-xs font-semibold transition-colors', active ? 'bg-fg text-background' : 'text-fg-muted hover:text-fg')
+    cn('flex-1 h-8 text-xs font-semibold transition-colors', active ? 'bg-primary-500 text-on-brand' : 'text-fg-muted hover:text-fg')
 
   return (
     <div className="rounded-lg border border-border bg-surface-hover p-3 flex flex-col gap-2.5">

@@ -6,6 +6,8 @@ import {
   CalendarDays, MapPin, Network, Activity, ClipboardList,
 } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
+import { StatCard, StatRow } from '../../components/ui/StatCard'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
 import { EmptyState } from '../../components/ui/EmptyState'
@@ -85,63 +87,43 @@ export default function TournamentsPage() {
   ]
 
   return (
-    <Layout title="Torneios" subtitle="Inscrições, chaveamento e modo TV">
-      <div className="flex flex-col gap-6 max-w-[1400px]">
-        {/* Header */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-fg">
-              {tab === 'list' ? 'Seus torneios' : 'Jogadores'}
-            </h1>
-            <p className="mt-1 text-sm text-fg-muted">
-              {tab === 'list'
-                ? 'Crie, acompanhe inscrições e gerencie o chaveamento em um só lugar.'
-                : 'Ranking e pontuação dos jogadores nos torneios encerrados.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div role="tablist" className="inline-flex rounded-xl bg-surface-hover p-1 gap-1">
-              {(['list', 'players'] as const).map((t) => (
-                <button
-                  key={t}
-                  role="tab"
-                  aria-selected={tab === t}
-                  onClick={() => setTab(t)}
-                  className={cn(
-                    'h-9 px-4 rounded-lg text-sm font-semibold transition-colors',
-                    tab === t
-                      ? 'bg-surface text-fg shadow-card'
-                      : 'text-fg-muted hover:text-fg',
-                  )}
-                >
-                  {t === 'list' ? 'Torneios' : 'Jogadores'}
-                </button>
-              ))}
-            </div>
-            {tab === 'list' && (
-              <Button onClick={() => setFormOpen(true)} className="h-11 rounded-xl px-5 font-bold">
-                <Plus size={18} /> Novo torneio
-              </Button>
-            )}
-          </div>
+    <Layout title="Torneios" hideTitle>
+      <div className="flex flex-col gap-4 max-w-[1400px]">
+        <PageHead
+          title="Torneios"
+          subtitle={tab === 'list'
+            ? 'Inscrições, chaveamento e modo TV em um só lugar'
+            : 'Ranking e pontuação dos jogadores nos torneios encerrados'}
+        >
+          {tab === 'list' && <Button onClick={() => setFormOpen(true)}>Novo torneio</Button>}
+        </PageHead>
+
+        {/* Abas */}
+        <div role="tablist" className="inline-flex self-start gap-0.5 p-1 rounded-full border border-border bg-surface">
+          {(['list', 'players'] as const).map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={cn(
+                'px-4 h-8 text-[13px] font-medium rounded-full transition-colors',
+                tab === t ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg',
+              )}
+            >
+              {t === 'list' ? 'Torneios' : 'Jogadores'}
+            </button>
+          ))}
         </div>
 
         {tab === 'list' && (
           <>
-            {/* KPIs */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {kpis.map((k) => (
-                <div key={k.label} className="bg-surface border border-border rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-                  <span className={cn('w-11 h-11 rounded-xl flex items-center justify-center shrink-0', k.tone)}>{k.icon}</span>
-                  <div className="min-w-0">
-                    <p className="text-2xl sm:text-3xl font-bold leading-none text-fg tabular-nums">
-                      {loading ? '–' : k.value}
-                    </p>
-                    <p className="text-xs sm:text-sm text-fg-muted mt-1 truncate">{k.label}</p>
-                  </div>
-                </div>
+            {/* Indicadores */}
+            <StatRow>
+              {kpis.map((k, i) => (
+                <StatCard key={k.label} accent={i === 0} loading={loading} label={k.label} value={k.value} />
               ))}
-            </div>
+            </StatRow>
 
             {/* Filtros */}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -153,16 +135,16 @@ export default function TournamentsPage() {
                       key={c.value}
                       onClick={() => setStatusFilter(c.value)}
                       className={cn(
-                        'h-10 pl-4 pr-2 rounded-full text-sm font-semibold inline-flex items-center gap-2 border transition-colors',
+                        'h-8 pl-3.5 pr-1.5 rounded-full text-xs inline-flex items-center gap-2 border transition-colors',
                         on
-                          ? 'bg-fg border-fg text-surface'
-                          : 'bg-surface border-border text-fg hover:border-fg-muted',
+                          ? 'bg-primary-500 border-primary-500 text-on-brand font-semibold'
+                          : 'bg-surface border-border text-fg-muted font-medium hover:text-fg',
                       )}
                     >
                       {c.label}
                       <span className={cn(
-                        'min-w-6 h-6 px-1.5 rounded-full text-xs inline-flex items-center justify-center',
-                        on ? 'bg-orange-500 text-white' : 'bg-tone-gray-bg text-tone-gray-fg',
+                        'min-w-5 h-5 px-1.5 rounded-full text-[11px] inline-flex items-center justify-center',
+                        on ? 'bg-black/25 text-on-brand' : 'bg-tone-gray-bg text-tone-gray-fg',
                       )}>
                         {c.count}
                       </span>
@@ -178,7 +160,7 @@ export default function TournamentsPage() {
                   placeholder="Buscar torneio ou esporte..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-11 pl-10 pr-3 text-sm rounded-xl border border-border bg-surface text-fg focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30 outline-none"
+                  className="w-full h-10 pl-10 pr-4 text-sm rounded-full border border-border bg-surface text-fg placeholder:text-fg-muted focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30 outline-none"
                 />
               </div>
             </div>
@@ -195,7 +177,7 @@ export default function TournamentsPage() {
                 action={{ label: 'Novo torneio', onClick: () => setFormOpen(true) }}
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filtered.map((t) => (
                   <TournamentCard
                     key={t.id}
@@ -205,7 +187,7 @@ export default function TournamentsPage() {
                   />
                 ))}
                 {filtered.length === 0 && (
-                  <p className="md:col-span-2 xl:col-span-3 text-center text-sm text-fg-muted py-10">
+                  <p className="md:col-span-2 text-center text-sm text-fg-muted py-10">
                     Nenhum torneio encontrado com esses filtros.
                   </p>
                 )}
@@ -255,7 +237,7 @@ function TournamentCard({
   return (
     <article
       onClick={onOpen}
-      className="group bg-surface rounded-2xl border border-border shadow-card hover:shadow-lg hover:-translate-y-0.5 hover:border-primary-500/40 transition-all overflow-hidden flex flex-col cursor-pointer"
+      className="group bg-surface rounded-2xl border border-border hover:border-fg-muted transition-colors overflow-hidden flex flex-col cursor-pointer"
     >
       {/* Faixa */}
       <div className="relative h-28 overflow-hidden bg-orange-500">

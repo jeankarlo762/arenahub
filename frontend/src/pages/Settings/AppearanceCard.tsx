@@ -118,7 +118,7 @@ export function AppearanceCard({ saved, arenaName, logoUrl, onSave }: Props) {
                   onClick={() => setMode(value)}
                   className={cn(
                     'inline-flex items-center gap-1 px-2.5 h-7 rounded-md text-xs font-semibold transition-colors',
-                    mode === value ? 'bg-fg text-background' : 'text-fg-muted hover:text-fg',
+                    mode === value ? 'bg-primary-500 text-on-brand' : 'text-fg-muted hover:text-fg',
                   )}
                 >
                   <Icon size={12} /> {label}
