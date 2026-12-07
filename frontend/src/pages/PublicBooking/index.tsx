@@ -196,7 +196,7 @@ export default function PublicBookingPage() {
 
   const [step, setStep] = useState<Step>('booking')
   // Pix da reserva (copia e cola + QR Code), quando a arena cobra via Pix no link público.
-  // Pagamento aberto (popup do Pix com prazo); a reserva só nasce no "Pagamento realizado".
+  // Pagamento aberto (popup do Pix com prazo); a reserva só nasce quando o pagamento é confirmado.
   const [checkout, setCheckout] = useState<PixCheckout | null>(null)
   // Valor do Pix que o cliente informou ter pago (para a mensagem de sucesso).
   const [paidAmount, setPaidAmount] = useState<number | null>(null)
@@ -472,7 +472,7 @@ export default function PublicBookingPage() {
           ...(index === 0 && coupon ? { couponCode: coupon.code } : {}),
         }))
 
-      // Pagamento pelo link público: abre o Pix com prazo; a reserva só é criada no "Pagamento realizado".
+      // Pagamento pelo link público: abre o Pix com prazo; a reserva só é criada quando o pagamento é confirmado.
       const paysNow = !!tenant?.payment && totalWithCoupon > 0
       if (paysNow) {
         setCheckout(await startPixCheckout(slug, items))
