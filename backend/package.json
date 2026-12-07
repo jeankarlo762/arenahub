@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "npx prisma generate && ./node_modules/.bin/tsc",
-    "start": "npx prisma db push --skip-generate && node dist/server.js",
+    "start": "npx prisma db push --skip-generate && sh prisma/demo-reseed.sh && node dist/server.js",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
