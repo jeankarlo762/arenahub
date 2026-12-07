@@ -135,6 +135,8 @@ interface Props {
   onBookingClick: (booking: Booking) => void
   /** Administradores veem o ícone de transferir para outra quadra no card. */
   canTransfer?: boolean
+  /** Visão já escolhida pelas abas da tela (Semana/Mês): abre nela e esconde o seletor interno. */
+  initialView?: CalView
 }
 
 // Só agendamentos confirmados e avulsos podem trocar de quadra (as ocorrências
@@ -143,9 +145,10 @@ function isTransferable(b?: Booking): b is Booking {
   return !!b && b.status === 'CONFIRMED'
 }
 
-export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }: Props) {
+export function BookingsCalendar({ courts, onBookingClick, canTransfer = false, initialView }: Props) {
   // No celular a grade semanal fica apertada: abre no dia. No desktop abre na semana.
   const [view, setView] = useState<CalView>(() =>
+    initialView ? initialView :
     typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'day' : 'week',
   )
   const [anchor, setAnchor] = useState(() => new Date())
@@ -286,11 +289,11 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
   }
 
   return (
-    <div className="flex flex-col bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+    <div className="flex flex-col bg-surface rounded-2xl border border-border overflow-hidden">
 
       {/* ── Toolbar ── */}
       <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-gray-100 dark:border-gray-800 flex-wrap">
-        <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shrink-0">
+        <div className={`rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shrink-0 ${initialView ? 'hidden' : 'flex'}`}>
           {VIEW_OPTIONS.map((o) => (
             <button
               key={o.value}

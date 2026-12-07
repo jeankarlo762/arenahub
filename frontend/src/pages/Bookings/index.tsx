@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy, Flame, Ticket, ArrowRightLeft, MoreVertical, Eye, Receipt, XCircle } from 'lucide-react'
+import { Plus, CalendarDays, Search, History, Download, Globe, Medal, Trophy, Flame, Ticket, ArrowRightLeft, MoreVertical, Eye, Receipt, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { Layout } from '../../components/layout/Layout'
@@ -16,6 +16,7 @@ import { BookingForm } from './BookingForm'
 import { AdHocBookingForm } from './AdHocBookingForm'
 import { BookingDetail } from './BookingDetail'
 import { BookingsCalendar } from './BookingsCalendar'
+import { BookingsDayBoard } from './BookingsDayBoard'
 import { TransferBookingModal } from './TransferBookingModal'
 import { OrderDetail } from '../Bar/OrderDetail'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -34,7 +35,22 @@ import { formatDate, toInputDate } from '../../utils/date'
 import { useAuthStore } from '../../store/auth.store'
 import { MoneyInput } from '../../components/ui/MoneyInput'
 
-type ViewMode = 'list' | 'calendar' | 'history' | 'report'
+type ViewMode = 'day' | 'week' | 'month' | 'list' | 'history' | 'report'
+
+const VIEW_TABS: { mode: ViewMode; label: string }[] = [
+  { mode: 'day', label: 'Dia' },
+  { mode: 'week', label: 'Semana' },
+  { mode: 'month', label: 'Mês' },
+  { mode: 'list', label: 'Lista' },
+  { mode: 'history', label: 'Histórico' },
+  { mode: 'report', label: 'Relatório' },
+]
+
+function shiftDay(date: string, days: number): string {
+  const d = new Date(date + 'T12:00:00')
+  d.setDate(d.getDate() + days)
+  return toInputDate(d)
+}
 
 function sanitizeCSVCell(value: string): string {
   return /^[=+\-@]/.test(value) ? `'${value}` : value
@@ -67,7 +83,12 @@ function exportHistoryCSV(bookings: Booking[]) {
 export default function BookingsPage() {
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN'
-  const [viewMode, setViewMode] = useState<ViewMode>('list')
+  const [viewMode, setViewMode] = useState<ViewMode>('day')
+  // Agenda do dia (visual Pulso): dia mostrado, horário pré-escolhido ao clicar num livre e gatilho de recarga.
+  const todayDate = toInputDate(new Date())
+  const [dayDate, setDayDate] = useState(todayDate)
+  const [preSelect, setPreSelect] = useState<{ courtId: string; date: string; startTimes: string[] } | undefined>(undefined)
+  const [boardKey, setBoardKey] = useState(0)
   const [adHocOpen, setAdHocOpen] = useState(false)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [courts, setCourts] = useState<Court[]>([])
@@ -197,6 +218,15 @@ export default function BookingsPage() {
   // disparar uma requisição sozinhos).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (viewMode === 'report' && !reportStats) loadReport() }, [viewMode])
+
+  // Fechou um formulário, o detalhe ou uma confirmação: a agenda do dia recarrega.
+  const anyDialogOpen = formOpen || detailOpen || adHocOpen || !!transferTarget || !!cancelTarget || !!viewOrderId
+  useEffect(() => { if (!anyDialogOpen) setBoardKey((k) => k + 1) }, [anyDialogOpen])
+
+  function openNewBooking(slot?: { courtId: string; date: string; startTimes: string[] }) {
+    setPreSelect(slot)
+    setFormOpen(true)
+  }
 
   function openDetail(booking: Booking) {
     setSelected(booking)
@@ -344,43 +374,64 @@ export default function BookingsPage() {
 
 
   return (
-    <Layout title="Agendamentos">
-      <div className="flex flex-col gap-6">
-        {/* Tabs + Action */}
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
+    <Layout title="Agendamentos" hideTitle>
+      <div className="flex flex-col gap-4">
+        {/* Cabeçalho (visual Pulso): título + dia à esquerda; navegação do dia e ações à direita */}
+        <div className="flex items-end justify-between gap-x-4 gap-y-3 flex-wrap">
+          <div className="min-w-0">
+            <h1 className="hidden lg:block text-2xl font-semibold tracking-tight text-fg">Agendamentos</h1>
+            <p className="text-sm text-fg-muted capitalize">
+              {formatDate(viewMode === 'day' ? dayDate : todayDate, "EEEE, d 'de' MMMM")}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {viewMode === 'day' && (
+              <>
+                <Button variant="ghost" onClick={() => setDayDate((d) => shiftDay(d, -1))}>
+                  ‹ {dayDate === todayDate ? 'Ontem' : 'Anterior'}
+                </Button>
+                <Button variant="secondary" onClick={() => setDayDate(todayDate)}>Hoje</Button>
+                <Button variant="ghost" onClick={() => setDayDate((d) => shiftDay(d, 1))}>
+                  {dayDate === todayDate ? 'Amanhã' : 'Próximo'} ›
+                </Button>
+              </>
+            )}
+            {isAdmin && (
+              <Button variant="secondary" onClick={() => setAdHocOpen(true)}>
+                <Plus size={16} /> Avulso
+              </Button>
+            )}
+            <Button onClick={() => openNewBooking()}>Novo agendamento</Button>
+          </div>
+        </div>
+
+        {/* Abas */}
+        <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
           <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface w-max">
-            {([
-              { mode: 'list' as ViewMode, icon: List, label: 'Lista' },
-              { mode: 'calendar' as ViewMode, icon: CalendarDays, label: 'Calendário' },
-              { mode: 'history' as ViewMode, icon: History, label: 'Histórico' },
-              { mode: 'report' as ViewMode, icon: BarChart2, label: 'Relatório' },
-            ] as const).map(({ mode, icon: Icon, label }) => (
+            {VIEW_TABS.map(({ mode, label }) => (
               <button
                 key={mode}
                 onClick={() => setViewMode(mode)}
-                className={`flex items-center gap-1.5 px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${
-                  viewMode === mode
-                    ? 'bg-surface-hover text-fg font-semibold'
-                    : 'text-fg-muted hover:text-fg'
+                className={`px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${
+                  viewMode === mode ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'
                 }`}
               >
-                <Icon size={15} /> {label}
+                {label}
               </button>
             ))}
           </div>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {isAdmin && (
-              <Button variant="secondary" onClick={() => setAdHocOpen(true)}>
-                <Plus size={16} /> Agendamento avulso
-              </Button>
-            )}
-            <Button onClick={() => setFormOpen(true)}>
-              <Plus size={16} /> Novo Agendamento
-            </Button>
-          </div>
         </div>
+
+        {/* ── Dia: uma coluna por quadra ── */}
+        {viewMode === 'day' && (
+          <BookingsDayBoard
+            courts={courts.filter((c) => c.active)}
+            date={dayDate}
+            onBookingClick={openDetail}
+            onFreeSlotClick={(courtId, date, startTime) => openNewBooking({ courtId, date, startTimes: [startTime] })}
+            refreshKey={boardKey}
+          />
+        )}
 
         {/* List filters card */}
         {viewMode === 'list' && (
@@ -611,8 +662,14 @@ export default function BookingsPage() {
         )}
 
         {/* ── Calendário ── */}
-        {viewMode === 'calendar' && (
-          <BookingsCalendar courts={courts.filter((c) => c.active)} onBookingClick={openDetail} canTransfer={isAdmin} />
+        {(viewMode === 'week' || viewMode === 'month') && (
+          <BookingsCalendar
+            key={viewMode}
+            initialView={viewMode}
+            courts={courts.filter((c) => c.active)}
+            onBookingClick={openDetail}
+            canTransfer={isAdmin}
+          />
         )}
 
         {/* ── Histórico ── */}
@@ -813,7 +870,13 @@ export default function BookingsPage() {
         )}
       </div>
 
-      <BookingForm open={formOpen} onClose={() => setFormOpen(false)} onSuccess={load} courts={courts} />
+      <BookingForm
+        open={formOpen}
+        onClose={() => { setFormOpen(false); setPreSelect(undefined) }}
+        onSuccess={load}
+        courts={courts}
+        preSelect={preSelect}
+      />
       {isAdmin && (
         <AdHocBookingForm open={adHocOpen} onClose={() => setAdHocOpen(false)} onSuccess={load} courts={courts} />
       )}
