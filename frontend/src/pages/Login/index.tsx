@@ -171,8 +171,8 @@ export default function LoginPage() {
   const linkCls = 'text-xs font-medium text-fg underline underline-offset-4 hover:text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
   const backCls = 'flex items-center justify-center gap-1.5 text-sm font-semibold italic text-fg-muted hover:text-fg transition-colors'
 
+  // Visual Pulso: o login é sempre escuro, qualquer que seja o tema escolhido no painel.
   return (
-    {/* Visual Pulso: o login é sempre escuro, qualquer que seja o tema escolhido no painel. */}
     <div className="dark h-dvh overflow-hidden grid grid-cols-1 min-[960px]:grid-cols-2 bg-background text-fg">
       {/* Painel esquerdo: marca (some abaixo de 960px) */}
       <aside className="hidden min-[960px]:flex m-3.5 rounded-[28px] border border-border bg-surface flex-col justify-between gap-6 px-[clamp(32px,4.5vw,64px)] py-[clamp(28px,7vh,64px)]">
