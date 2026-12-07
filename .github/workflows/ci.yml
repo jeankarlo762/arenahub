@@ -35,6 +35,9 @@ jobs:
         shell: bash
       - run: npm test -- --passWithNoTests 2>&1 | tee ../frontend-ci.log; exit ${PIPESTATUS[0]}
         shell: bash
+      # Falha com vulnerabilidade alta ou crítica nas dependências de produção.
+      - run: npm audit --omit=dev --audit-level=high 2>&1 | tee ../frontend-ci.log; exit ${PIPESTATUS[0]}
+        shell: bash
       # Mostra o fim do log que falhou direto na aba de checks do PR.
       - if: failure()
         shell: bash
@@ -60,6 +63,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run lint:ci
       - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
 
   # Rotas de verdade contra um Postgres descartável: login, isolamento entre arenas, reserva sem
   # horário duplicado e link público. Também confere se o schema sobe do zero.
