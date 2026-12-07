@@ -1,10 +1,14 @@
 ﻿import { useState, useEffect, useCallback, useRef } from 'react'
 import toast from 'react-hot-toast'
-import { Pencil, Trash2, Package, BarChart2, Download, Medal, Tag, Plus, X, Boxes, AlertTriangle } from 'lucide-react'
+import { Pencil, Trash2, Package, Download, Medal, Plus, X, Boxes, AlertTriangle } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
+import { StatCard, StatRow } from '../../components/ui/StatCard'
+import { Badge } from '../../components/ui/Badge'
+import { Table } from '../../components/ui/Table'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -21,6 +25,9 @@ import { errMsg } from '../../utils/apiError'
 import { downloadCsv } from '../../utils/csv'
 
 type Tab = 'products' | 'stock' | 'stats'
+
+/** A partir de quantas unidades o produto entra em "Estoque baixo". */
+const LOW_STOCK = 5
 type StatsPeriod = 'today' | 'week' | 'month' | 'custom'
 
 function getPeriodDates(period: StatsPeriod): { start: string; end: string } {
@@ -86,6 +93,8 @@ export default function BarPage() {
   const [statsEndDate, setStatsEndDate] = useState(today)
   const [stats, setStats] = useState<BarStats | null>(null)
   const [statsLoading, setStatsLoading] = useState(false)
+  // Indicadores do topo (visual Pulso): vendas de hoje, independentes do período do relatório.
+  const [todayStats, setTodayStats] = useState<BarStats | null>(null)
 
   const loadCategories = useCallback(async () => {
     try { setCategories(await barApi.listCategories()) } catch { /* ignore */ }
@@ -115,6 +124,7 @@ export default function BarPage() {
 
   useEffect(() => { loadCategories() }, [loadCategories])
   useEffect(() => { loadProducts() }, [loadProducts])
+  useEffect(() => { barApi.getBarStats(today, today).then(setTodayStats).catch(() => {}) }, [today])
   useEffect(() => { if (tab === 'stats') loadStats() }, [tab, loadStats])
 
   // Preenche o valor editável de estoque só na primeira vez que cada produto
@@ -221,54 +231,70 @@ export default function BarPage() {
     return a.localeCompare(b, 'pt-BR')
   })
 
+  // Reposição: produtos com controle de estoque no limite ou zerados.
+  const lowStock = products.filter((p) => p.active && p.stockQuantity != null && p.stockQuantity <= LOW_STOCK)
+  const outOfStock = lowStock.filter((p) => p.stockQuantity === 0).length
+
   const periodLabels: Record<StatsPeriod, string> = { today: 'Hoje', week: 'Semana', month: 'Mês', custom: 'Personalizado' }
 
   return (
-    <Layout title="Bar">
-      <div className="flex flex-col gap-6">
-        {/* Tabs */}
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
-          <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface w-max">
-            <button
-              onClick={() => setTab('products')}
-              className={`flex items-center gap-1.5 px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${tab === 'products' ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'}`}
-            >
-              <Package size={15} /> Cardápio
-            </button>
-            <button
-              onClick={() => setTab('stock')}
-              className={`flex items-center gap-1.5 px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${tab === 'stock' ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'}`}
-            >
-              <Boxes size={15} /> Estoque
-            </button>
-            <button
-              onClick={() => setTab('stats')}
-              className={`flex items-center gap-1.5 px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${tab === 'stats' ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'}`}
-            >
-              <BarChart2 size={15} /> Relatório
-            </button>
-          </div>
-          </div>
-
+    <Layout title="Bar" hideTitle>
+      <div className="flex flex-col gap-4">
+        <PageHead title="Bar" subtitle="Produtos, estoque e vendas">
           {tab === 'products' && (
-            <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setCategoriesModalOpen(true)}>
-                <Tag size={15} /> Categorias
-              </Button>
-              <Button onClick={() => { setEditingProduct(undefined); setProductFormOpen(true) }}>
-                <Package size={16} /> Novo Produto
-              </Button>
-            </div>
+            <>
+              <Button variant="ghost" onClick={() => setCategoriesModalOpen(true)}>Categorias</Button>
+              <Button variant="secondary" onClick={() => setTab('stock')}>Entrada de estoque</Button>
+              <Button onClick={() => { setEditingProduct(undefined); setProductFormOpen(true) }}>Novo produto</Button>
+            </>
           )}
           {tab === 'stats' && stats && (
             <Button variant="secondary" onClick={() => exportCSV(stats, statsStartDate, statsEndDate)}>
               <Download size={15} /> Exportar CSV
             </Button>
           )}
+        </PageHead>
+
+        <StatRow>
+          <StatCard
+            accent
+            loading={!todayStats}
+            label="Vendas hoje"
+            value={formatCurrency(todayStats?.revenue ?? 0)}
+            hint={`${todayStats?.orderCount ?? 0} ${todayStats?.orderCount === 1 ? 'comanda paga' : 'comandas pagas'}`}
+          />
+          <StatCard loading={!todayStats} label="Ticket médio" value={formatCurrency(todayStats?.avgTicket ?? 0)} hint={`${todayStats?.itemCount ?? 0} itens vendidos`} />
+          <StatCard
+            loading={!todayStats}
+            label="Mais vendido"
+            value={todayStats?.topProducts[0]?.name ?? '—'}
+            hint={todayStats?.topProducts[0] ? `${todayStats.topProducts[0].quantity} unidades` : 'Sem vendas hoje'}
+          />
+          <StatCard
+            loading={productsLoading}
+            label="Reposição"
+            value={`${lowStock.length} ${lowStock.length === 1 ? 'produto' : 'produtos'}`}
+            hint={outOfStock > 0 ? `${outOfStock} sem estoque` : 'Estoque em dia'}
+            hintTone={outOfStock > 0 ? 'down' : undefined}
+          />
+        </StatRow>
+
+        {/* Abas */}
+        <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
+          <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface w-max">
+            {([['products', 'Produtos'], ['stock', 'Estoque'], ['stats', 'Relatório']] as const).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setTab(key)}
+                className={`px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${tab === key ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* ── CARDÁPIO ── */}
+        {/* ── PRODUTOS (tabela) ── */}
         {tab === 'products' && (
           productsLoading ? (
             <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
@@ -278,49 +304,55 @@ export default function BarPage() {
               <p className="text-sm">Nenhum produto cadastrado</p>
             </div>
           ) : (
-            <div className="flex flex-col gap-6">
-              {sortedCategories.map(([category, items]) => (
-                <div key={category}>
-                  <h3 className="text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em] mb-3">{category}</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                    {items.map((product) => (
-                      <div key={product.id} className={`bg-surface rounded-xl border p-4 flex items-center justify-between gap-3 ${product.active ? 'border-border' : 'border-border opacity-60'}`}>
-                        <div className="flex items-center gap-3 min-w-0">
-                          {product.photo && (
-                            <img
-                              src={barApi.productPhotoUrl(product.photo.id)}
-                              alt=""
-                              className="w-12 h-12 rounded-lg object-cover shrink-0 border border-border"
-                            />
-                          )}
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <p className="font-semibold text-fg truncate">{product.name}</p>
-                              {!product.active && <span className="text-xs bg-surface-hover text-fg-muted px-1.5 py-0.5 rounded-full shrink-0">Inativo</span>}
-                            </div>
-                            {product.description && <p className="text-xs text-fg-muted mt-0.5 truncate">{product.description}</p>}
-                            <p className="text-base font-extrabold italic text-fg mt-1">{formatCurrency(product.price)}</p>
-                            {product.stockQuantity != null && (
-                              <p className={`text-xs mt-0.5 ${product.stockQuantity === 0 ? 'text-tone-red-fg font-medium' : 'text-fg-muted'}`}>
-                                Estoque: {product.stockQuantity}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex gap-1 shrink-0">
-                          <button onClick={() => { setEditingProduct(product); setProductFormOpen(true) }} className="p-1.5 text-fg-muted hover:text-orange-500 transition-colors">
-                            <Pencil size={15} />
-                          </button>
-                          <button onClick={() => setDeleteProductId(product.id)} className="p-1.5 text-fg-muted hover:text-tone-red-fg transition-colors">
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
+            <Table
+              data={sortedCategories.flatMap(([category, items]) => items.map((product) => ({ category, product })))}
+              keyExtractor={(row) => row.product.id}
+              columns={[
+                {
+                  key: 'name',
+                  header: 'Produto',
+                  cell: ({ product }) => (
+                    <div className="flex items-center gap-3 min-w-0">
+                      {product.photo && (
+                        <img src={barApi.productPhotoUrl(product.photo.id)} alt="" className="w-9 h-9 rounded-[10px] object-cover shrink-0 border border-border" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-medium text-fg truncate">{product.name}</p>
+                        {product.description && <p className="text-xs text-fg-muted truncate max-w-[280px]">{product.description}</p>}
                       </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
+                    </div>
+                  ),
+                },
+                { key: 'category', header: 'Categoria', cell: ({ category }) => category },
+                { key: 'price', header: 'Preço', className: 'text-right tabular-nums', cell: ({ product }) => formatCurrency(product.price) },
+                { key: 'stock', header: 'Estoque', className: 'text-right tabular-nums', cell: ({ product }) => (product.stockQuantity != null ? product.stockQuantity : '—') },
+                {
+                  key: 'status',
+                  header: 'Situação',
+                  cell: ({ product }) =>
+                    !product.active ? <Badge label="Inativo" variant="gray" />
+                      : product.stockQuantity == null ? <Badge label="Sob pedido" variant="gray" />
+                        : product.stockQuantity === 0 ? <Badge label="Sem estoque" variant="red" />
+                          : product.stockQuantity <= LOW_STOCK ? <Badge label="Estoque baixo" variant="yellow" />
+                            : <Badge label="Em estoque" variant="green" />,
+                },
+                {
+                  key: 'actions',
+                  header: '',
+                  className: 'text-right',
+                  cell: ({ product }) => (
+                    <div className="flex gap-1 justify-end">
+                      <button aria-label={`Editar ${product.name}`} onClick={() => { setEditingProduct(product); setProductFormOpen(true) }} className="p-1.5 text-fg-muted hover:text-link transition-colors">
+                        <Pencil size={15} />
+                      </button>
+                      <button aria-label={`Excluir ${product.name}`} onClick={() => setDeleteProductId(product.id)} className="p-1.5 text-fg-muted hover:text-tone-red-fg transition-colors">
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  ),
+                },
+              ]}
+            />
           )
         )}
 
