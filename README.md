@@ -62,8 +62,13 @@ O CI do GitHub (`.github/workflows/ci.yml`) roda lint, tipos, build e testes em 
 
 ## Branches e deploy
 
-- `developer`: recebe os PRs e é a branch que o Railway publica hoje no back-end e no front-end.
-- `main`: publica o site do Grupo MK (`grupomk/`).
+| Branch | Ambiente no Railway | Endereço |
+|---|---|---|
+| `developer` | development (homologação, banco próprio) | `backend-development-*.up.railway.app` |
+| `main` | production | arenahub.grupomksistemas.com.br e api.grupomksistemas.com.br |
+
+Os PRs entram na `developer`, são conferidos em development e depois sobem para a `main`.
+O builder do Railway é o Railpack; `.railway/railway.ts` está desatualizado em relação ao painel.
 
 ## Variáveis de ambiente principais (back-end)
 
