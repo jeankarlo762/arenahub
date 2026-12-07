@@ -144,7 +144,7 @@ export function AppearanceCard({ saved, arenaName, logoUrl, onSave }: Props) {
               disabled={!logoUrl || readingLogo}
               className={cn(
                 'flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors',
-                fromLogo ? 'border-orange-500 bg-primary-soft' : 'border-border hover:bg-surface-hover',
+                fromLogo ? 'border-primary-500 bg-primary-soft' : 'border-border hover:bg-surface-hover',
                 'disabled:opacity-60 disabled:cursor-not-allowed',
               )}
             >
@@ -178,7 +178,7 @@ export function AppearanceCard({ saved, arenaName, logoUrl, onSave }: Props) {
                     onClick={() => choose(normalize(preset.brand))}
                     className={cn(
                       'group rounded-xl border p-1.5 text-left transition-colors',
-                      selected ? 'border-orange-500 ring-2 ring-orange-500/25' : 'border-border hover:border-fg-muted/40',
+                      selected ? 'border-primary-500 ring-2 ring-primary-500/25' : 'border-border hover:border-fg-muted/40',
                     )}
                   >
                     <span className="flex h-12 rounded-lg overflow-hidden border border-border" aria-hidden>
@@ -213,7 +213,7 @@ export function AppearanceCard({ saved, arenaName, logoUrl, onSave }: Props) {
                 return (
                   <div key={key} className="flex flex-col gap-2 px-3 py-3">
                     <div className="flex items-center gap-3">
-                      <label className="relative w-11 h-11 rounded-xl border border-border shrink-0 cursor-pointer overflow-hidden focus-within:ring-2 focus-within:ring-orange-500/40" style={{ background: value }}>
+                      <label className="relative w-11 h-11 rounded-xl border border-border shrink-0 cursor-pointer overflow-hidden focus-within:ring-2 focus-within:ring-primary-500/40" style={{ background: value }}>
                         <span className="sr-only">Escolher a cor {title.toLowerCase()}</span>
                         <input
                           type="color"

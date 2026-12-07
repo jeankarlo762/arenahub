@@ -110,7 +110,7 @@ export function EstablishmentTab() {
   return (
     <div className="flex flex-col gap-6 max-w-5xl">
       <div className="flex items-center gap-3">
-        <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 bg-primary-500 rounded-xl flex items-center justify-center shrink-0">
           <Store size={18} className="text-white" />
         </div>
         <div>
