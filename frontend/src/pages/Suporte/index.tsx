@@ -154,7 +154,7 @@ function TicketThread({ ticket, onChanged }: { ticket: SupportTicket; onChanged:
                       key={m.id}
                       className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 ${
                         m.authorType === 'TENANT'
-                          ? 'self-end bg-fg text-background'
+                          ? 'self-end bg-primary-500 text-on-brand'
                           : 'self-start bg-surface-hover text-fg'
                       }`}
                     >

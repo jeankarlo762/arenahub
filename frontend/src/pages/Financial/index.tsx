@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Download, AlertTriangle } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Card } from '../../components/ui/Card'
+import { StatCard, StatRow } from '../../components/ui/StatCard'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
@@ -255,7 +256,7 @@ function RevenueView() {
                     disabled={loading}
                     className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       quickPeriod === p
-                        ? 'bg-fg text-background'
+                        ? 'bg-primary-500 text-on-brand'
                         : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
                     }`}
                   >
@@ -281,7 +282,7 @@ function RevenueView() {
                     disabled={loading}
                     className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       source === val
-                        ? 'bg-fg text-background'
+                        ? 'bg-primary-500 text-on-brand'
                         : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
                     }`}
                   >
@@ -301,19 +302,19 @@ function RevenueView() {
           <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
         ) : (
           <>
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-              {summaryCards.map((c) => (
-                <Card key={c.label} className={c.cardClass}>
-                  <p className="text-xs text-fg-muted mb-1">{c.label}</p>
-                  <p className={`text-xl sm:text-2xl font-semibold tracking-tight ${c.color}`}>{c.value}</p>
-                  {c.delta && (
-                    <p className={`text-xs mt-1 font-medium ${c.deltaColor}`}>
-                      {c.delta} vs. período anterior
-                    </p>
-                  )}
-                </Card>
+            {/* Indicadores (visual Pulso): o primeiro vai na cor da marca */}
+            <StatRow>
+              {summaryCards.map((c, i) => (
+                <StatCard
+                  key={c.label}
+                  accent={i === 0}
+                  label={c.label}
+                  value={c.value}
+                  hint={c.delta ? `${c.delta} vs. período anterior` : undefined}
+                  hintTone={c.deltaColor.includes('green') ? 'up' : 'down'}
+                />
               ))}
-            </div>
+            </StatRow>
 
             <Card>
               <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">

@@ -603,7 +603,7 @@ export default function PublicBookingPage() {
                         aria-pressed={active}
                         onClick={() => { const c = courts.find((x) => x.type === sport); if (c) switchCourt(c) }}
                         className={`h-10 px-4 rounded-full border text-[13.5px] font-semibold transition-colors ${
-                          active ? 'bg-fg text-background border-fg' : 'bg-surface text-fg border-border hover:bg-surface-hover'
+                          active ? 'bg-primary-500 text-on-brand border-fg' : 'bg-surface text-fg border-border hover:bg-surface-hover'
                         }`}
                       >
                         {sport}

@@ -253,7 +253,7 @@ export function CourtHoursSection() {
                   }}
                   className={cn(
                     'px-3 h-8 rounded-full text-xs font-semibold transition-colors',
-                    c.id === courtId ? 'bg-fg text-background' : 'bg-surface-hover text-fg-muted hover:text-fg',
+                    c.id === courtId ? 'bg-primary-500 text-on-brand' : 'bg-surface-hover text-fg-muted hover:text-fg',
                   )}
                 >
                   {c.name}

@@ -118,7 +118,7 @@ export default function AuditPage() {
               onClick={() => setAction(c.v)}
               className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors ${
                 action === c.v
-                  ? 'bg-fg text-background'
+                  ? 'bg-primary-500 text-on-brand'
                   : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
               }`}
             >

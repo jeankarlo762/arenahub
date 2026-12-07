@@ -146,7 +146,7 @@ export default function AccountPage() {
                       type="button"
                       onClick={() => { if (!active) toggleDarkMode() }}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                        active ? 'bg-fg text-background' : 'text-fg-muted hover:text-fg'
+                        active ? 'bg-primary-500 text-on-brand' : 'text-fg-muted hover:text-fg'
                       }`}
                     >
                       <Icon size={13} /> {label}
