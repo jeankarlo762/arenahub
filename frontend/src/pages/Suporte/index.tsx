@@ -100,7 +100,7 @@ function TicketThread({ ticket, onChanged }: { ticket: SupportTicket; onChanged:
           <StatusIcon size={14} className={s.text} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-base font-semibold text-fg">{ticket.title}</p>
+          <p className="text-sm font-semibold tracking-tight text-fg">{ticket.title}</p>
           <div className="flex items-center gap-2 flex-wrap mt-1">
             <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${s.bg} ${s.text}`}>
               {s.label}
@@ -251,7 +251,7 @@ function NewTicketModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border shrink-0">
           <div className="flex items-center gap-2">
             <LifeBuoy size={18} className="text-link" />
-            <h3 className="text-base font-semibold text-fg">Novo Ticket</h3>
+            <h3 className="text-sm font-semibold tracking-tight text-fg">Novo Ticket</h3>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-fg-muted hover:bg-surface-hover transition-colors text-lg leading-none">×</button>
         </div>

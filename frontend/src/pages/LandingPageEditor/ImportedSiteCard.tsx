@@ -110,7 +110,7 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
           <FileArchive size={18} className="text-white" />
         </div>
         <div className="min-w-0">
-          <p className="text-base font-semibold text-fg">Importar site pronto</p>
+          <p className="text-sm font-semibold tracking-tight text-fg">Importar site pronto</p>
           <p className="text-xs text-fg-muted">
             Use um site feito em outra ferramenta no lugar da página montada aqui no editor.
           </p>

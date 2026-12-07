@@ -183,7 +183,7 @@ export default function FixedExpensesTab() {
 
       <Card>
         <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="text-base font-semibold text-fg">Despesas fixas</h2>
+          <h2 className="text-sm font-semibold tracking-tight text-fg">Despesas fixas</h2>
           <Button onClick={openCreate}><Plus size={16} /> Nova despesa</Button>
         </div>
 

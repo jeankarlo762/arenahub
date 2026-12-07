@@ -74,7 +74,7 @@ export function GeneralTab() {
           <Sliders size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-base font-semibold text-fg">Configurações gerais</p>
+          <p className="text-sm font-semibold tracking-tight text-fg">Configurações gerais</p>
           <p className="text-xs text-fg-muted">Todas as opções do sistema, por módulo: ligue ou desligue funções específicas</p>
         </div>
       </div>

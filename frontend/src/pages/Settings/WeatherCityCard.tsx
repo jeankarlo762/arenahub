@@ -102,7 +102,7 @@ export function WeatherCityCard() {
     <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
       <div className="px-5 py-3 border-b border-border flex items-center gap-2">
         <CloudSun size={15} className="text-tone-sky-fg" />
-        <p className="text-base font-semibold text-fg-muted">Previsão do tempo</p>
+        <p className="text-sm font-semibold tracking-tight text-fg-muted">Previsão do tempo</p>
       </div>
       <div className="px-5 py-4 flex flex-col gap-3">
         <p className="text-xs text-fg-muted">
