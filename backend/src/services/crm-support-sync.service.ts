@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma } from '../shared/config/database'
 import { env } from '../shared/config/env'
 import { withJobLock } from '../shared/lib/job-lock'
@@ -117,7 +118,7 @@ async function pushTenantMessages(ticketId: string, alreadyInCrm: Set<string> = 
     if (res.ok) {
       sent++
     } else if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 429) {
-      console.error(`[Suporte CRM] Mensagem ${m.id} recusada:`, await errorMessage(res, 'Envio da mensagem'))
+      logger.error({ detail: await errorMessage(res, 'Envio da mensagem') }, `[Suporte CRM] Mensagem ${m.id} recusada`)
     } else {
       throw new Error(await errorMessage(res, 'Envio da mensagem'))
     }
@@ -193,7 +194,7 @@ export async function syncOpenTickets(): Promise<number> {
       try {
         await syncTicket(t.id)
       } catch (err) {
-        console.error(`[Suporte CRM] Falha ao sincronizar o ticket ${t.id}:`, (err as Error).message)
+        logger.error({ err }, `[Suporte CRM] Falha ao sincronizar o ticket ${t.id}`)
       }
     }
     return tickets.length
@@ -207,7 +208,7 @@ let timer: NodeJS.Timeout | null = null
 export function startCrmSupportSync(): void {
   if (timer || !isCrmSupportEnabled()) return
   const run = () => {
-    withJobLock('suporte-crm', syncOpenTickets).catch((err) => console.error('[Suporte CRM] Falha na sincronização:', (err as Error).message))
+    withJobLock('suporte-crm', syncOpenTickets).catch((err) => logger.error({ err }, '[Suporte CRM] Falha na sincronização'))
   }
   run()
   timer = setInterval(run, SYNC_INTERVAL_MS)

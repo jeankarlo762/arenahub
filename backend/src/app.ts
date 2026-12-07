@@ -1,5 +1,6 @@
 import { configureZodMessages } from './shared/validation/zod-pt-br'
-import Fastify, { FastifyInstance, LogController } from 'fastify'
+import { logger } from './shared/config/logger'
+import Fastify, { FastifyBaseLogger, FastifyInstance, LogController } from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
@@ -27,7 +28,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     // Log em JSON (o Railway filtra por campo). O log automático de cada requisição fica desligado:
     // o hook onResponse abaixo registra só o que interessa (erros e respostas lentas).
-    logger: env.NODE_ENV === 'test' ? false : { level: env.NODE_ENV === 'development' ? 'debug' : env.LOG_LEVEL },
+    loggerInstance: logger as FastifyBaseLogger,
     logController: new LogController({ disableRequestLogging: true }),
     // Usa o id que a borda do Railway já gera, para cruzar com o log de HTTP do painel.
     requestIdHeader: 'x-railway-request-id',

@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { FastifyRequest, FastifyReply } from 'fastify'
 import * as courtService from '../services/court.service'
 import { applyBandTemplateToNewCourt } from '../services/court-band.service'
@@ -27,7 +28,7 @@ export async function create(request: FastifyRequest, reply: FastifyReply) {
   try {
     await applyBandTemplateToNewCourt(court.id)
   } catch (err) {
-    console.error('[Court] Erro ao aplicar faixas na quadra nova:', err)
+    logger.error({ err }, '[Court] Erro ao aplicar faixas na quadra nova')
   }
   return reply.status(201).send(court)
 }

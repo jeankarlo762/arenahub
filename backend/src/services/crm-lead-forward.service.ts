@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma } from '../shared/config/database'
 import { env } from '../shared/config/env'
 import { withJobLock } from '../shared/lib/job-lock'
@@ -85,7 +86,7 @@ export async function retryPendingSiteLeads(): Promise<number> {
       })
       sent++
     } catch (err) {
-      console.error(`[Leads do site] Falha ao reenviar o lead ${lead.id} ao CRM:`, (err as Error).message)
+      logger.error({ err }, `[Leads do site] Falha ao reenviar o lead ${lead.id} ao CRM`)
       break // CRM fora do ar: tenta o resto no próximo ciclo
     }
   }
@@ -97,7 +98,7 @@ let timer: NodeJS.Timeout | null = null
 export function startSiteLeadRetry(): void {
   if (timer || !isCrmLeadForwardEnabled()) return
   const run = () => {
-    withJobLock('leads-site', retryPendingSiteLeads).catch((err) => console.error('[Leads do site] Falha no reenvio:', (err as Error).message))
+    withJobLock('leads-site', retryPendingSiteLeads).catch((err) => logger.error({ err }, '[Leads do site] Falha no reenvio'))
   }
   run()
   timer = setInterval(run, RETRY_INTERVAL_MS)

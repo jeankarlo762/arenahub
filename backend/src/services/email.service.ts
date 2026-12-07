@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import nodemailer from 'nodemailer'
 import jwt from 'jsonwebtoken'
 import { prisma } from '../shared/config/database'
@@ -303,7 +304,7 @@ export async function notifyNewBookingEmail(input: BookingEmailInput): Promise<v
       const subject = fillEmailTemplate(cfg.clientSubject ?? DEFAULT_CLIENT_SUBJECT, vars)
       const html = fillEmailTemplate(cfg.clientBodyHtml ?? DEFAULT_CLIENT_BODY, vars)
       await sendRaw(cfg, input.customerEmail, subject, html).catch((e) => {
-        console.error('[E-mail] Falha ao notificar cliente:', e)
+        logger.error({ err: e }, '[E-mail] Falha ao notificar cliente')
         void createSystemAlert({
           tenantId: input.tenantId,
           channel: 'EMAIL',
@@ -319,7 +320,7 @@ export async function notifyNewBookingEmail(input: BookingEmailInput): Promise<v
       const subject = fillEmailTemplate(cfg.ownerSubject ?? DEFAULT_OWNER_SUBJECT, vars)
       const html = fillEmailTemplate(cfg.ownerBodyHtml ?? DEFAULT_OWNER_BODY, vars)
       await sendRaw(cfg, tenant.email, subject, html).catch((e) => {
-        console.error('[E-mail] Falha ao notificar dono:', e)
+        logger.error({ err: e }, '[E-mail] Falha ao notificar dono')
         void createSystemAlert({
           tenantId: input.tenantId,
           channel: 'EMAIL',
@@ -330,7 +331,7 @@ export async function notifyNewBookingEmail(input: BookingEmailInput): Promise<v
       })
     }
   } catch (err) {
-    console.error('[E-mail] Erro ao enviar notificação de agendamento:', err)
+    logger.error({ err }, '[E-mail] Erro ao enviar notificação de agendamento')
     void createSystemAlert({
       tenantId: input.tenantId,
       channel: 'EMAIL',

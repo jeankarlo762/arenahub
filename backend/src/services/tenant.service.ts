@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma, Db } from '../shared/config/database'
 import { hashPassword } from '../shared/security/password'
 import { tenantStore, getUser } from '../shared/config/tenant-context'
@@ -305,9 +306,9 @@ export async function deactivateExpiredTenants(): Promise<number> {
     try {
       await prisma.tenant.update({ where: { id: tenant.id }, data: { active: false } })
       deactivated++
-      console.log(`[Login temporário] Arena "${tenant.name}" desativada automaticamente (acesso expirado)`)
+      logger.info(`[Login temporário] Arena "${tenant.name}" desativada automaticamente (acesso expirado)`)
     } catch (err) {
-      console.error(`[Login temporário] Erro ao desativar arena expirada "${tenant.name}" (${tenant.id}):`, err)
+      logger.error({ err }, `[Login temporário] Erro ao desativar arena expirada "${tenant.name}" (${tenant.id})`)
     }
   }
   return deactivated

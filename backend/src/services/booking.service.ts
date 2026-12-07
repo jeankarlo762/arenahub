@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { serializableTransaction } from '../shared/lib/serializable'
 import { prisma } from '../shared/config/database'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
@@ -151,7 +152,7 @@ export async function createBooking(input: CreateBookingInput) {
   try {
     clientId = await findOrCreateClientByPhone(getTenantId() ?? null, input.customerPhone, input.customerName)
   } catch (err) {
-    console.error('[Booking] Erro ao vincular cliente pelo telefone:', err)
+    logger.error({ err }, '[Booking] Erro ao vincular cliente pelo telefone')
   }
 
   try {

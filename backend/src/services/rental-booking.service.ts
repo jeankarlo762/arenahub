@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma, Db } from '../shared/config/database'
 import { timesOverlap } from '../shared/lib/date'
 import { slotsForWeekday } from '../utils/rental-schedule'
@@ -182,15 +183,15 @@ export async function syncAllActiveRentals(): Promise<void> {
       created += res.created
       skipped += res.skipped
     } catch (err) {
-      console.error(`[Mensalistas] Erro ao sincronizar ${r.id}:`, err)
+      logger.error({ err }, `[Mensalistas] Erro ao sincronizar ${r.id}`)
     }
   }
-  console.log(`[Mensalistas] Sincronização: ${rentals.length} mensalista(s), ${created} agendamento(s) criado(s), ${skipped} pulado(s) por conflito`)
+  logger.info(`[Mensalistas] Sincronização: ${rentals.length} mensalista(s), ${created} agendamento(s) criado(s), ${skipped} pulado(s) por conflito`)
 }
 
 export function startRentalBookingScheduler(): void {
-  const run = () => withJobLock('mensalistas', syncAllActiveRentals).catch((err) => console.error('[Mensalistas] Erro no agendador:', err))
+  const run = () => withJobLock('mensalistas', syncAllActiveRentals).catch((err) => logger.error({ err }, '[Mensalistas] Erro no agendador'))
   setTimeout(run, 15_000) // logo após o boot (gera as ocorrências dos já cadastrados)
   setInterval(run, SYNC_INTERVAL_MS)
-  console.log('[Mensalistas] Agendador de ocorrências iniciado (a cada 6h)')
+  logger.info('[Mensalistas] Agendador de ocorrências iniciado (a cada 6h)')
 }

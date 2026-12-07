@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
@@ -164,7 +165,7 @@ async function openSocket(tenantId: string): Promise<void> {
     if (connection === 'open') {
       s.qrDataUrl = null
       s.status = 'connected'
-      console.log(`[WhatsApp] Conectado! (tenant=${tenantId})`)
+      logger.info(`[WhatsApp] Conectado! (tenant=${tenantId})`)
     }
 
     if (connection === 'close') {
@@ -172,7 +173,7 @@ async function openSocket(tenantId: string): Promise<void> {
       const loggedOut = code === DisconnectReason.loggedOut
       s.qrDataUrl = null
       s.sock = null
-      console.log(`[WhatsApp] Desconectado (tenant=${tenantId}, código ${code})`)
+      logger.info(`[WhatsApp] Desconectado (tenant=${tenantId}, código ${code})`)
 
       if (loggedOut) {
         // Sessão invalidada pelo WhatsApp — limpa credenciais para novo QR
@@ -187,7 +188,7 @@ async function openSocket(tenantId: string): Promise<void> {
         // Quem foi substituído para de tentar, senão os dois ficam se
         // derrubando em loop.
         s.status = 'disconnected'
-        console.log(`[WhatsApp] Sessão aberta em outra instância — esta para de reconectar (tenant=${tenantId})`)
+        logger.info(`[WhatsApp] Sessão aberta em outra instância — esta para de reconectar (tenant=${tenantId})`)
         return
       }
 
@@ -198,11 +199,11 @@ async function openSocket(tenantId: string): Promise<void> {
       // pós-QR reconecta em 1s (tempo de as credenciais novas irem pro banco).
       s.status = 'connecting'
       const delay = code === DisconnectReason.restartRequired ? 1000 : 5000
-      console.log(`[WhatsApp] Reconectando em ${delay}ms... (tenant=${tenantId})`)
+      logger.info(`[WhatsApp] Reconectando em ${delay}ms... (tenant=${tenantId})`)
       s.reconnectTimer = setTimeout(() => {
         s.reconnectTimer = null
         openSocket(tenantId).catch((err) => {
-          console.error(`[WhatsApp] Falha ao reconectar (tenant=${tenantId})`, err)
+          logger.error({ err }, `[WhatsApp] Falha ao reconectar (tenant=${tenantId})`)
         })
       }, delay)
     }
@@ -223,9 +224,9 @@ export async function restoreSessions(): Promise<void> {
     if (!paired) continue
     const s = getState(row.tenantId)
     if (s.status !== 'disconnected') continue
-    console.log(`[WhatsApp] Restaurando sessão salva (tenant=${row.tenantId})`)
+    logger.info(`[WhatsApp] Restaurando sessão salva (tenant=${row.tenantId})`)
     openSocket(row.tenantId).catch((err) => {
-      console.error(`[WhatsApp] Falha ao restaurar sessão (tenant=${row.tenantId})`, err)
+      logger.error({ err }, `[WhatsApp] Falha ao restaurar sessão (tenant=${row.tenantId})`)
     })
   }
 }
@@ -271,7 +272,7 @@ async function resolveJid(sock: any, raw: string): Promise<string | null> {
       const res = await sock.onWhatsApp(c)
       if (res && res[0]?.exists && res[0]?.jid) return res[0].jid
     } catch (err) {
-      console.error('[WhatsApp] Falha ao verificar número:', err)
+      logger.error({ err }, '[WhatsApp] Falha ao verificar número')
     }
   }
   return null
@@ -286,7 +287,7 @@ export async function sendMessage(tenantId: string, to: string, text: string): P
   const s = getState(tenantId)
   if (!s.sock || s.status !== 'connected') {
     const error = `WhatsApp não conectado (status=${s.status})`
-    console.warn(`[WhatsApp] Mensagem não enviada: WhatsApp não conectado (tenant=${tenantId}, status=${s.status})`)
+    logger.warn(`[WhatsApp] Mensagem não enviada: WhatsApp não conectado (tenant=${tenantId}, status=${s.status})`)
     await createSystemAlert({
       tenantId,
       channel: 'WHATSAPP',
@@ -300,15 +301,15 @@ export async function sendMessage(tenantId: string, to: string, text: string): P
     const jid = await resolveJid(s.sock, to)
     if (!jid) {
       const error = 'Número não encontrado no WhatsApp'
-      console.warn(`[WhatsApp] Número ${to} não encontrado no WhatsApp — mensagem não enviada (tenant=${tenantId})`)
+      logger.warn(`[WhatsApp] Número ${to} não encontrado no WhatsApp — mensagem não enviada (tenant=${tenantId})`)
       return { ok: false, error }
     }
     await s.sock.sendMessage(jid, { text })
-    console.log(`[WhatsApp] Mensagem enviada para ${jid} (tenant=${tenantId})`)
+    logger.info(`[WhatsApp] Mensagem enviada para ${jid} (tenant=${tenantId})`)
     return { ok: true }
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)
-    console.error(`[WhatsApp] Erro ao enviar mensagem para ${to} (tenant=${tenantId}):`, err)
+    logger.error({ err }, `[WhatsApp] Erro ao enviar mensagem para ${to} (tenant=${tenantId})`)
     await createSystemAlert({
       tenantId,
       channel: 'WHATSAPP',
@@ -325,7 +326,7 @@ prisma.whatsAppAuth
   .findMany({ where: { id: 'creds' }, select: { tenantId: true }, distinct: ['tenantId'] })
   .then((rows) => {
     for (const row of rows) {
-      connect(row.tenantId).catch((err: unknown) => console.error(`[WhatsApp] Erro na inicialização (tenant=${row.tenantId}):`, err))
+      connect(row.tenantId).catch((err: unknown) => logger.error({ err }, `[WhatsApp] Erro na inicialização (tenant=${row.tenantId})`))
     }
   })
   .catch(() => { /* tabela ainda não migrada — ignora */ })

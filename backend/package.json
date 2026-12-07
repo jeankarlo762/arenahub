@@ -49,6 +49,7 @@
     "isomorphic-git": "^1.41.9",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^10.6.4",
+    "pino": "^9.14.0",
     "prisma": "^5.22.0",
     "qrcode": "^1.5.4",
     "tsx": "^4.19.2",

@@ -1,3 +1,4 @@
+import { logger } from './logger'
 import { PrismaClient, Prisma } from '@prisma/client'
 import { getTenantId, getUnitId, getUser } from './tenant-context'
 import { PERSON_NAME_FIELDS, formatPersonNameFields } from '../lib/person-name'
@@ -258,7 +259,7 @@ prisma.$use(async (params, next) => {
     // conflito, `serializableTransaction` tentar de novo).
     if (params.runInTransaction) throw err
     // Fora de transação, falha de auditoria não derruba a operação real.
-    console.error('[audit] falha ao gravar trilha de auditoria:', err)
+    logger.error({ err }, '[audit] falha ao gravar trilha de auditoria')
   }
 
   return result

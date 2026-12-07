@@ -1,3 +1,4 @@
+import { logger } from './shared/config/logger'
 import './shared/config/timezone'
 import 'dotenv/config'
 import { env } from './shared/config/env'
@@ -25,7 +26,7 @@ async function start() {
   })
   try {
     await app.listen({ port: env.PORT, host: '0.0.0.0' })
-    console.log(`Server running on http://localhost:${env.PORT}`)
+    logger.info(`Server running on http://localhost:${env.PORT}`)
     startReminderScheduler()
     startRotatingOrdersScheduler()
     startBookingOrdersScheduler()

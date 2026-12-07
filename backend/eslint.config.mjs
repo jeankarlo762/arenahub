@@ -33,7 +33,8 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'warn',
-      'no-console': 'off',
+      // Log vai pelo logger (shared/config/logger.ts): JSON com campos pesquisáveis no Railway.
+      'no-console': 'error',
       'no-restricted-imports': ['error', { patterns: [moduleInternalsFromOutside] }],
     },
   },
@@ -59,6 +60,11 @@ export default tseslint.config(
   {
     files: ['src/modules/**/*.service.ts', 'src/modules/**/*.jobs.ts'],
     rules: { 'no-restricted-imports': ['error', { paths: [fastifyInService], patterns: [otherModuleInternals] }] },
+  },
+  // Scripts de linha de comando e a validação do env (roda antes do logger existir) podem usar console.
+  {
+    files: ['src/scripts/**/*.ts', 'src/shared/config/env.ts', 'src/test/**/*.ts', 'src/**/*.test.ts'],
+    rules: { 'no-console': 'off' },
   },
   {
     files: ['src/**/*.test.ts'],

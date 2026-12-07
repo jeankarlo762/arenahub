@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma } from '../shared/config/database'
 import { tenantStore } from '../shared/config/tenant-context'
 import { timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
@@ -72,7 +73,7 @@ export async function joinRotatingSession(input: JoinRotatingInput) {
     try {
       clientId = await findOrCreateClientByPhone(input.tenantId, input.customerPhone, input.customerName)
     } catch (e) {
-      console.error('[Rotativo] Erro ao vincular cliente pelo telefone:', e)
+      logger.error({ err: e }, '[Rotativo] Erro ao vincular cliente pelo telefone')
     }
   }
 
@@ -204,15 +205,15 @@ export async function openTodayRotatingOrders(): Promise<number> {
     try {
       await openOrdersForSession(s.id)
     } catch (e) {
-      console.error(`[Rotativo] Erro ao abrir comandas da sessão ${s.id}:`, e)
+      logger.error({ err: e }, `[Rotativo] Erro ao abrir comandas da sessão ${s.id}`)
     }
   }
   return sessions.length
 }
 
 export function startRotatingOrdersScheduler(): void {
-  const run = () => withJobLock('comandas-rotativo', openTodayRotatingOrders).catch((e) => console.error('[Rotativo] Erro no loop:', e))
+  const run = () => withJobLock('comandas-rotativo', openTodayRotatingOrders).catch((e) => logger.error({ err: e }, '[Rotativo] Erro no loop'))
   run()
   setInterval(run, 5 * 60 * 1000)
-  console.log('[Rotativo] Agendador de comandas do rotativo iniciado (a cada 5 min)')
+  logger.info('[Rotativo] Agendador de comandas do rotativo iniciado (a cada 5 min)')
 }

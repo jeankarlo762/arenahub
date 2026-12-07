@@ -1,3 +1,4 @@
+import { logger } from '../shared/config/logger'
 import { prisma } from '../shared/config/database'
 import { tenantStore } from '../shared/config/tenant-context'
 import { findOrCreateClientByPhone } from './client.service'
@@ -87,7 +88,7 @@ export async function setBookingSplit(bookingId: string, people: SplitPerson[]) 
       try {
         clientId = await findOrCreateClientByPhone(booking.tenantId, p.phone, p.name)
       } catch (e) {
-        console.error('[Rateio] Erro ao vincular cliente pelo telefone:', e)
+        logger.error({ err: e }, '[Rateio] Erro ao vincular cliente pelo telefone')
       }
     }
     clientIds.push(clientId)
@@ -233,15 +234,15 @@ export async function openTodayBookingOrders(): Promise<number> {
     try {
       await openOrdersForBooking(b.id)
     } catch (e) {
-      console.error(`[Comanda da quadra] Erro ao abrir comanda do agendamento ${b.id}:`, e)
+      logger.error({ err: e }, `[Comanda da quadra] Erro ao abrir comanda do agendamento ${b.id}`)
     }
   }
   return bookings.length
 }
 
 export function startBookingOrdersScheduler(): void {
-  const run = () => withJobLock('comandas-agendamentos', openTodayBookingOrders).catch((e) => console.error('[Comanda da quadra] Erro no loop:', e))
+  const run = () => withJobLock('comandas-agendamentos', openTodayBookingOrders).catch((e) => logger.error({ err: e }, '[Comanda da quadra] Erro no loop'))
   run()
   setInterval(run, 5 * 60 * 1000)
-  console.log('[Comanda da quadra] Agendador de comandas dos agendamentos iniciado (a cada 5 min)')
+  logger.info('[Comanda da quadra] Agendador de comandas dos agendamentos iniciado (a cada 5 min)')
 }
