@@ -8,24 +8,37 @@ import * as arenaApi from '../../api/arena.api'
 // Seletor de arena da barra lateral (Redesign A): logo, nome e cidade da arena do
 // usuário. Se a arena tem mais de uma unidade ativa, abre uma lista para escolher
 // a unidade (ou "Todas") — a escolha vai no header x-unit-id de toda requisição.
+// Cada página monta a própria Sidebar, então este cartão remonta a cada clique no menu. Sem cache ele
+// sumia até o servidor responder e o menu inteiro "pulava" para cima e para baixo.
+// Guardado por usuário: outro login no mesmo navegador não vê a arena anterior.
+const cache: { userId: string | null; arena: arenaApi.ArenaInfo | null; units: arenaApi.ArenaUnit[] } = {
+  userId: null, arena: null, units: [],
+}
+function cacheFor(userId: string | null) {
+  if (cache.userId !== userId) Object.assign(cache, { userId, arena: null, units: [] })
+  return cache
+}
+
 export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
   const role = useAuthStore((s) => s.user?.role)
+  const userId = useAuthStore((s) => s.user?.id ?? null)
   const { unitId, setUnitId } = useUnitStore()
-  const [arena, setArena] = useState<arenaApi.ArenaInfo | null>(null)
-  const [units, setUnits] = useState<arenaApi.ArenaUnit[]>([])
+  const [arena, setArena] = useState<arenaApi.ArenaInfo | null>(() => (cache.userId === userId ? cache.arena : null))
+  const [units, setUnits] = useState<arenaApi.ArenaUnit[]>(() => (cache.userId === userId ? cache.units : []))
   const [open, setOpen] = useState(false)
   const [logoFailed, setLogoFailed] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!role) return
-    const loadArena = () => arenaApi.getArena().then((a) => { setArena(a); setLogoFailed(false) }).catch(() => {})
+    const loadArena = () => arenaApi.getArena().then((a) => { cacheFor(userId).arena = a; setArena(a); setLogoFailed(false) }).catch(() => {})
     loadArena()
     // Trocar/remover a logo em Configurações > Geral atualiza o cartão sem recarregar a página.
     window.addEventListener(arenaApi.ARENA_UPDATED_EVENT, loadArena)
     arenaApi.listUnits()
       .then((list) => {
         const active = list.filter((u) => u.active)
+        cacheFor(userId).units = active
         setUnits(active)
         // Unidade salva que não existe mais (apagada/desativada): volta para "Todas".
         if (unitId && !active.some((u) => u.id === unitId)) setUnitId(null)
@@ -42,7 +55,23 @@ export function ArenaSwitcher({ collapsed }: { collapsed: boolean }) {
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
-  if (!arena?.name) return null
+  // Primeira carga (ainda sem cache): reserva o espaço do cartão para o menu não descer quando ele chegar.
+  if (!arena?.name) {
+    if (!role) return null
+    return (
+      <div className="px-4 pt-3 shrink-0" aria-hidden>
+        <div className={cn('flex items-center gap-3 w-full rounded-xl border border-rail-2 bg-rail-2/40 px-3 py-2.5', collapsed && 'justify-center px-2')}>
+          <div className="w-8 h-8 rounded-lg bg-rail-2 shrink-0" />
+          {!collapsed && (
+            <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+              <div className="h-3.5 w-28 rounded bg-rail-2" />
+              <div className="h-3 w-20 rounded bg-rail-2" />
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   const multi = units.length > 1
   const current = units.find((u) => u.id === unitId) ?? null
