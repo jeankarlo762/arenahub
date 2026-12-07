@@ -24,7 +24,8 @@
     "db:apply-migrations": "prisma/apply-pending-migrations.sh --confirm-backup",
     "db:rehearse-migration": "prisma/rehearse-migration.sh",
     "lint": "eslint src",
-    "lint:ci": "eslint src --max-warnings 6"
+    "lint:ci": "eslint src --max-warnings 6",
+    "test:integration": "vitest run --config vitest.integration.config.mts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
