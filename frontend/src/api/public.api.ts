@@ -82,14 +82,17 @@ export interface BatchBookingResponse {
 }
 
 // ---------- Checkout com Pix (link público) ----------
-// O horário fica seguro por alguns minutos enquanto o cliente paga; a reserva só é criada quando
-// ele clica em "Pagamento realizado" (confirmPixCheckout).
+// O horário fica seguro por alguns minutos enquanto o cliente paga. Pix manual: a reserva é criada
+// quando ele clica em "Pagamento realizado". Pix automático (Asaas): a reserva só é criada quando o
+// Asaas confirma o Pix — o clique só pede para conferir.
 
 export interface PixCheckout {
   checkoutId: string
   pix: PixCharge
   /** Prazo para pagar este código, em segundos (o QR expira depois). */
   expiresInSeconds: number
+  /** true = o pagamento é conferido automaticamente pelo Asaas. */
+  autoConfirm?: boolean
 }
 
 export async function startPixCheckout(slug: string, items: PublicBookingItem[]): Promise<PixCheckout> {
@@ -103,10 +106,39 @@ export async function renewPixCheckout(slug: string, checkoutId: string): Promis
   return res.data
 }
 
-/** "Pagamento realizado": cria as reservas. */
-export async function confirmPixCheckout(slug: string, checkoutId: string): Promise<BatchBookingResponse & { paidAmount: number | null }> {
-  const res = await publicApi.post<BatchBookingResponse & { paidAmount: number | null }>(`/public/booking/${slug}/checkout/${checkoutId}/confirm`)
-  return res.data
+export type ConfirmedCheckout = BatchBookingResponse & { status?: 'CONFIRMED'; paidAmount: number | null }
+
+/** Situação do pagamento: confirmado (com as reservas), aguardando o Pix ou pago e estornado. */
+export type CheckoutOutcome =
+  | ({ status: 'CONFIRMED' } & ConfirmedCheckout)
+  | { status: 'WAITING'; message?: string }
+  | { status: 'REFUNDED' | 'REFUND_FAILED'; message: string }
+
+function toOutcome(data: unknown): CheckoutOutcome {
+  const d = data as { status?: string; results?: unknown }
+  if (d.status === 'WAITING' || d.status === 'REFUNDED' || d.status === 'REFUND_FAILED') return d as CheckoutOutcome
+  return { ...(d as ConfirmedCheckout), status: 'CONFIRMED' }
+}
+
+/**
+ * "Pagamento realizado" / "Já paguei". Pix manual: cria as reservas. Pix automático: confere no Asaas e
+ * devolve WAITING enquanto o Pix não caiu.
+ */
+export async function confirmPixCheckout(slug: string, checkoutId: string): Promise<CheckoutOutcome> {
+  const res = await publicApi.post(`/public/booking/${slug}/checkout/${checkoutId}/confirm`, undefined, {
+    // 409 com status REFUNDED/REFUND_FAILED é resposta, não erro de rede.
+    validateStatus: (status) => status < 300 || status === 409,
+  })
+  if (res.status === 409 && !(res.data as { status?: string })?.status) {
+    throw Object.assign(new Error('confirm'), { response: res })
+  }
+  return toOutcome(res.data)
+}
+
+/** Pix automático: a tela consulta a cada poucos segundos se o Asaas já confirmou. */
+export async function getPixCheckoutStatus(slug: string, checkoutId: string): Promise<CheckoutOutcome> {
+  const res = await publicApi.get(`/public/booking/${slug}/checkout/${checkoutId}/status`)
+  return toOutcome(res.data)
 }
 
 /** Cliente fechou o pagamento: libera o horário na hora. */

@@ -29,7 +29,20 @@ import * as landingPageService from '../services/landing-page.service'
 import * as arenaLogoService from '../services/arena-logo.service'
 import { submitSiteLead } from '../services/crm-lead-forward.service'
 import { landingSiteFilesRoutes } from './landing-site-files.routes'
-import { buildPixCharge, getPublicPixSettings, listActiveHolds, pixCheckout, CHECKOUT_TTL_SECONDS, type PixCharge } from '../modules/pix'
+import {
+  ASAAS_QR_EXPIRATION_SECONDS,
+  CHECKOUT_TTL_SECONDS,
+  asaasPix,
+  buildPixCharge,
+  createCheckoutCharge,
+  discardAsaasQrCode,
+  getAsaasAccess,
+  getPublicPixSettings,
+  listActiveHolds,
+  pixCheckout,
+  getAsaasPayment,
+  type PixCharge,
+} from '../modules/pix'
 import { formatBRL } from '../shared/lib/money'
 
 const publicBookingBodySchema = z.object({
@@ -854,12 +867,17 @@ export async function publicRoutes(app: FastifyInstance) {
   })
 
   // ─── Checkout com Pix (link público) ─────────────────────────────────────
-  // 1) POST checkout: valida os horários, calcula o valor e SEGURA os horários por 2 minutos,
+  // 1) POST checkout: valida os horários, calcula o valor e SEGURA os horários (CHECKOUT_TTL_SECONDS),
   //    devolvendo o Pix (copia e cola + QR) do sinal. Nenhuma reserva é criada aqui.
   // 2) POST checkout/:id/renew: "Gerar novo código" — revalida e renova o prazo com um Pix novo.
-  // 3) POST checkout/:id/confirm: "Pagamento realizado" — cria as reservas (o horário fica ocupado).
-  // 4) POST checkout/:id/cancel: cliente fechou a janela — libera os horários na hora.
-  // O dinheiro vai direto para a chave da arena; o ArenaHub não confirma o Pix — o dono confere.
+  // 3) POST checkout/:id/confirm: botão "Pagamento realizado" / "Já paguei".
+  //    - Pix manual (STATIC): cria as reservas na palavra do cliente; o dono confere no extrato.
+  //    - Pix automático (ASAAS): o clique NÃO vale como prova — o ArenaHub consulta o Asaas e só cria as
+  //      reservas se o Pix caiu; senão responde 202 { status: 'WAITING' }.
+  // 4) GET checkout/:id/status: a tela consulta enquanto espera o aviso do Asaas (só lê o banco).
+  // 5) POST checkout/:id/cancel: cliente fechou a janela — libera os horários na hora.
+  // 6) POST webhooks/asaas/:tenantId: aviso do Asaas de Pix recebido — autenticado pelo token no header e
+  //    conferido de novo na API do Asaas antes de confirmar qualquer reserva.
 
   async function checkoutTenant(slug: string) {
     const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, name: true, active: true } })
@@ -890,16 +908,108 @@ export async function publicRoutes(app: FastifyInstance) {
     return round2(total)
   }
 
-  async function checkoutResponse(tenantId: string, checkout: { id: string; total: number; expiresAt: Date }) {
-    const pix = await buildPixCharge(tenantId, checkout.total, pixCheckout.checkoutTxid(checkout.id))
-    if (!pix) throw Object.assign(new Error('Pagamento pelo link público indisponível nesta arena'), { statusCode: 400 })
-    return { checkoutId: checkout.id, pix, expiresInSeconds: CHECKOUT_TTL_SECONDS, expiresAt: checkout.expiresAt }
+  type CheckoutRow = NonNullable<Awaited<ReturnType<typeof pixCheckout.findCheckout>>>
+
+  // Gera a cobrança Pix do checkout (no modo Asaas, um QR Code novo na conta do dono) e devolve o que a tela mostra.
+  async function issueCharge(tenantId: string, checkout: { id: string; total: number; expiresAt: Date; provider: string }) {
+    let issued: Awaited<ReturnType<typeof createCheckoutCharge>>
+    try {
+      issued = await createCheckoutCharge(tenantId, checkout.total, checkout.id, pixCheckout.checkoutTxid(checkout.id), ASAAS_QR_EXPIRATION_SECONDS)
+    } catch (err) {
+      console.error('[public] falha ao gerar o Pix do checkout', { tenantId, checkoutId: checkout.id, err })
+      throw Object.assign(new Error('Não foi possível gerar o Pix agora. Tente de novo em instantes.'), { statusCode: 502 })
+    }
+    if (!issued) throw Object.assign(new Error('Pagamento pelo link público indisponível nesta arena'), { statusCode: 400 })
+    // A arena trocou o modo do Pix no meio do pagamento: recomeça do zero, com as regras novas.
+    if (issued.provider !== checkout.provider) {
+      throw Object.assign(new Error('A forma de pagamento desta arena mudou. Faça a reserva de novo.'), { statusCode: 410 })
+    }
+    await pixCheckout.attachCharge(checkout.id, issued.charge.amount, issued.qrCodeId)
+    return {
+      checkoutId: checkout.id,
+      pix: issued.charge,
+      expiresInSeconds: CHECKOUT_TTL_SECONDS,
+      expiresAt: checkout.expiresAt,
+      autoConfirm: issued.provider === 'ASAAS',
+    }
   }
 
   function sendError(reply: FastifyReply, err: unknown) {
     const e = err as { statusCode?: number; message?: string }
     if (!e.statusCode) throw err
     return reply.status(e.statusCode).send({ message: e.message })
+  }
+
+  // Cria as reservas de um checkout (os horários dele não contam como conflito) e grava o resultado.
+  async function createCheckoutBookings(tenant: PublicTenant, checkout: CheckoutRow, notes: string) {
+    const items = publicBookingBatchBodySchema.parse(checkout.payload)
+    const { results, coupon, couponError, createdBookings } = await createPublicBatch(tenant, items, {
+      ignoreCheckoutId: checkout.id,
+      extraNotes: notes,
+    })
+    if (createdBookings.length === 0) {
+      const first = results.find((r) => !r.ok)
+      return { ok: false as const, message: first && !first.ok ? first.message : 'Não foi possível confirmar a reserva' }
+    }
+    const result = { status: 'CONFIRMED' as const, results, coupon, couponError, paidAmount: checkout.amount ?? null }
+    await pixCheckout.finishConfirmation(checkout.id, result)
+    return { ok: true as const, result }
+  }
+
+  const REFUNDED_MESSAGE = 'O horário não estava mais disponível quando o seu Pix caiu, então o valor foi devolvido para a sua conta. Escolha outro horário.'
+  const REFUND_FAILED_MESSAGE = 'O horário não estava mais disponível quando o seu Pix caiu. Fale com a arena para combinar outro horário ou a devolução do valor.'
+
+  type SettleOutcome =
+    | { status: 'CONFIRMED'; result: unknown }
+    | { status: 'WAITING' | 'BUSY' }
+    | { status: 'REFUNDED' | 'REFUND_FAILED'; message: string }
+
+  /**
+   * Modo Asaas: confere NA API do Asaas se o Pix de algum QR Code do checkout caiu. Se caiu, cria as
+   * reservas; se o horário não está mais livre, estorna o Pix. Idempotente — o webhook e o "Já paguei"
+   * podem chegar juntos; só um passa da trava.
+   */
+  async function settleAsaasCheckout(tenant: PublicTenant, checkout: CheckoutRow): Promise<SettleOutcome> {
+    if (checkout.status === 'CONFIRMED') return { status: 'CONFIRMED', result: checkout.result }
+    if (checkout.status === 'REFUNDED') return { status: 'REFUNDED', message: REFUNDED_MESSAGE }
+    if (checkout.status === 'REFUND_FAILED') return { status: 'REFUND_FAILED', message: REFUND_FAILED_MESSAGE }
+    if (checkout.status === 'CONFIRMING') return { status: 'BUSY' }
+
+    const access = await getAsaasAccess(tenant.id)
+    if (!access || checkout.pixQrCodeIds.length === 0) return { status: 'WAITING' }
+    const payment = await asaasPix.findPaidPayment(access.creds, checkout.pixQrCodeIds, checkout.amount ?? 0)
+    if (!payment) return { status: 'WAITING' }
+
+    if (!(await pixCheckout.lockForConfirmation(checkout.id, { allowCancelled: true }))) return { status: 'BUSY' }
+    try {
+      await pixCheckout.markPaid(checkout.id, payment.id)
+      const created = await createCheckoutBookings(
+        tenant,
+        checkout,
+        `Sinal de ${formatBRL(payment.value)} pago via Pix no link público — confirmado pelo Asaas (cobrança ${payment.id}).`,
+      )
+      if (created.ok) return { status: 'CONFIRMED', result: created.result }
+
+      // Pagou, mas o horário foi pego (ex.: pagou depois de fechar a janela): devolve o dinheiro.
+      const refunded = await asaasPix.refund(access.creds, payment.id, 'Horário indisponível — reserva pelo link público')
+      await pixCheckout.finishWithRefund(checkout.id, refunded, created.message)
+      console.error('[public] Pix pago sem horário livre', { tenantId: tenant.id, checkoutId: checkout.id, paymentId: payment.id, refunded, reason: created.message })
+      return refunded ? { status: 'REFUNDED', message: REFUNDED_MESSAGE } : { status: 'REFUND_FAILED', message: REFUND_FAILED_MESSAGE }
+    } catch (err) {
+      await pixCheckout.releaseConfirmation(checkout.id)
+      throw err
+    }
+  }
+
+  function sendSettleOutcome(reply: FastifyReply, outcome: SettleOutcome) {
+    if (outcome.status === 'CONFIRMED') return reply.send(outcome.result)
+    if (outcome.status === 'REFUNDED' || outcome.status === 'REFUND_FAILED') {
+      return reply.status(409).send({ status: outcome.status, message: outcome.message })
+    }
+    return reply.status(202).send({
+      status: 'WAITING',
+      message: 'Ainda não recebemos o seu Pix. Assim que ele cair, a reserva é confirmada aqui automaticamente.',
+    })
   }
 
   app.post('/booking/:slug/checkout', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
@@ -909,13 +1019,19 @@ export async function publicRoutes(app: FastifyInstance) {
     if (!tenant) return reply.status(404).send({ message: 'Não encontrado' })
 
     try {
-      if (!(await getPublicPixSettings(tenant.id))) {
+      const settings = await getPublicPixSettings(tenant.id)
+      if (!settings) {
         throw Object.assign(new Error('Pagamento pelo link público indisponível nesta arena'), { statusCode: 400 })
       }
       const total = await quoteCheckout(tenant, items)
       const slots = items.map((i) => ({ courtId: i.courtId, date: i.date, startTime: i.startTime, endTime: i.endTime }))
-      const checkout = await pixCheckout.createCheckout(tenant.id, items, total, slots)
-      return reply.status(201).send(await checkoutResponse(tenant.id, checkout))
+      const checkout = await pixCheckout.createCheckout(tenant.id, items, total, slots, settings.autoConfirm ? 'ASAAS' : 'STATIC')
+      try {
+        return reply.status(201).send(await issueCharge(tenant.id, checkout))
+      } catch (err) {
+        await pixCheckout.cancelCheckout(tenant.id, checkout.id) // sem Pix, não segura o horário
+        throw err
+      }
     } catch (err) {
       return sendError(reply, err)
     }
@@ -932,7 +1048,7 @@ export async function publicRoutes(app: FastifyInstance) {
       // O horário pode ter sido pego enquanto o código estava expirado.
       await quoteCheckout(tenant, publicBookingBatchBodySchema.parse(checkout.payload), checkout.id)
       const renewed = await pixCheckout.renewCheckout(checkout.id)
-      return reply.send(await checkoutResponse(tenant.id, renewed))
+      return reply.send(await issueCharge(tenant.id, renewed))
     } catch (err) {
       return sendError(reply, err)
     }
@@ -944,7 +1060,18 @@ export async function publicRoutes(app: FastifyInstance) {
     if (!tenant) return reply.status(404).send({ message: 'Não encontrado' })
     const checkout = await pixCheckout.findCheckout(tenant.id, id)
     if (!checkout) return reply.status(404).send({ message: 'Pagamento não encontrado' })
-    // Clique duplo / nova tentativa depois de confirmado: devolve o mesmo resultado.
+
+    // Pix automático: quem confirma é o Asaas, não o clique.
+    if (checkout.provider === 'ASAAS') {
+      try {
+        return sendSettleOutcome(reply, await settleAsaasCheckout(tenant, checkout))
+      } catch (err) {
+        console.error('[public] falha ao conferir o Pix no Asaas', { tenantId: tenant.id, checkoutId: checkout.id, err })
+        return reply.status(202).send({ status: 'WAITING', message: 'Não conseguimos conferir o pagamento agora. Se você já pagou, aguarde: a reserva é confirmada assim que o Pix for identificado.' })
+      }
+    }
+
+    // Pix manual: clique duplo / nova tentativa depois de confirmado devolve o mesmo resultado.
     if (checkout.status === 'CONFIRMED' && checkout.result) return reply.send(checkout.result)
     if (checkout.status === 'CANCELLED') return reply.status(410).send({ message: 'Este pagamento foi cancelado. Faça a reserva de novo.' })
     if (!(await pixCheckout.lockForConfirmation(checkout.id))) {
@@ -952,33 +1079,76 @@ export async function publicRoutes(app: FastifyInstance) {
     }
 
     try {
-      const items = publicBookingBatchBodySchema.parse(checkout.payload)
-      const pix = await buildPixCharge(tenant.id, checkout.total, checkout.id)
-      const paid = pix ? formatBRL(pix.amount) : 'o valor'
-      const { results, coupon, couponError, createdBookings } = await createPublicBatch(tenant, items, {
-        ignoreCheckoutId: checkout.id,
-        extraNotes: `Pix de ${paid} informado pelo cliente no link público — conferir no extrato.`,
-      })
-      if (createdBookings.length === 0) {
+      const paid = checkout.amount != null ? formatBRL(checkout.amount) : 'o valor'
+      const created = await createCheckoutBookings(tenant, checkout, `Pix de ${paid} informado pelo cliente no link público — conferir no extrato.`)
+      if (!created.ok) {
         await pixCheckout.releaseConfirmation(checkout.id)
-        const first = results.find((r) => !r.ok)
-        return reply.status(409).send({ message: first && !first.ok ? first.message : 'Não foi possível confirmar a reserva' })
+        return reply.status(409).send({ message: created.message })
       }
-      const result = { results, coupon, couponError, paidAmount: pix?.amount ?? null }
-      await pixCheckout.finishConfirmation(checkout.id, result)
-      return reply.send(result)
+      return reply.send(created.result)
     } catch (err) {
       await pixCheckout.releaseConfirmation(checkout.id)
       throw err
     }
   })
 
+  // Consulta barata (só o banco) que a tela faz a cada poucos segundos esperando o aviso do Asaas.
+  app.get('/booking/:slug/checkout/:id/status', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug, id } = request.params as { slug: string; id: string }
+    const tenant = await checkoutTenant(slug)
+    if (!tenant) return reply.status(404).send({ message: 'Não encontrado' })
+    const checkout = await pixCheckout.findCheckout(tenant.id, id)
+    if (!checkout) return reply.status(404).send({ message: 'Pagamento não encontrado' })
+
+    if (checkout.status === 'CONFIRMED' && checkout.result) return reply.send(checkout.result)
+    if (checkout.status === 'REFUNDED') return reply.send({ status: 'REFUNDED', message: REFUNDED_MESSAGE })
+    if (checkout.status === 'REFUND_FAILED') return reply.send({ status: 'REFUND_FAILED', message: REFUND_FAILED_MESSAGE })
+    return reply.send({ status: 'WAITING' })
+  })
+
   app.post('/booking/:slug/checkout/:id/cancel', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
     const { slug, id } = request.params as { slug: string; id: string }
     const tenant = await checkoutTenant(slug)
     if (!tenant) return reply.status(404).send({ message: 'Não encontrado' })
-    await pixCheckout.cancelCheckout(tenant.id, id)
+    const cancelled = await pixCheckout.cancelCheckout(tenant.id, id)
+    // Apaga os QR Codes do Asaas para não aceitarem mais Pix. Se o cliente já tinha pago, o webhook
+    // ainda acha o checkout e reserva (ou estorna).
+    for (const qrId of cancelled?.pixQrCodeIds ?? []) void discardAsaasQrCode(tenant.id, qrId)
     return reply.status(204).send()
+  })
+
+  // Aviso do Asaas (cadastrado na conta do dono ao conectar). O corpo do aviso NÃO é usado como prova:
+  // ele só diz qual QR Code olhar; o pagamento é conferido de novo na API do Asaas.
+  app.post('/webhooks/asaas/:tenantId', { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { tenantId } = request.params as { tenantId: string }
+    const access = await getAsaasAccess(tenantId).catch(() => null)
+    const token = request.headers['asaas-access-token']
+    if (!access || !asaasPix.isValidWebhookToken(access.row, typeof token === 'string' ? token : undefined)) {
+      return reply.status(401).send({ received: false })
+    }
+
+    const body = request.body as { event?: string; payment?: { id?: string; pixQrCodeId?: string | null } } | null
+    if (body?.event !== 'PAYMENT_RECEIVED' && body?.event !== 'PAYMENT_CONFIRMED') return reply.send({ received: true })
+
+    let qrCodeId = body.payment?.pixQrCodeId ?? null
+    if (!qrCodeId && body.payment?.id) {
+      qrCodeId = (await getAsaasPayment(access.creds, body.payment.id).catch(() => null))?.pixQrCodeId ?? null
+    }
+    // Pix que não veio de um QR Code do link público (outra cobrança da conta): nada a fazer.
+    if (!qrCodeId) return reply.send({ received: true })
+    const checkout = await pixCheckout.findCheckoutByQrCode(tenantId, qrCodeId)
+    if (!checkout) return reply.send({ received: true })
+
+    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true } })
+    if (!tenant) return reply.send({ received: true })
+    try {
+      await settleAsaasCheckout(tenant, checkout)
+      return reply.send({ received: true })
+    } catch (err) {
+      // 500 faz o Asaas reenviar o aviso mais tarde.
+      request.log.error({ err, tenantId, checkoutId: checkout.id }, 'Falha ao confirmar o Pix do Asaas')
+      return reply.status(500).send({ received: false })
+    }
   })
 
   // GET /api/public/presence/:id — resumo do agendamento para a página de confirmação

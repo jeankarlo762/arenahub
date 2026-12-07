@@ -32,7 +32,10 @@ Documento de referência das funcionalidades presentes no sistema e sugestões d
 ### Agendamento automático (link público)
 - Página pública onde o cliente reserva sozinho, sem app e sem criar conta.
 - Consulta de disponibilidade em tempo real.
-- **Pagamento pelo link público (Pix):** ao clicar em "Reservar horário" abre o pagamento com QR Code e copia e cola do sinal (% em Configurações → Financeiro), direto na chave Pix da arena, sem taxa. O código vale 2 minutos (horário fica guardado); expirou, "Gerar novo código". A reserva só é criada quando o cliente clica em "Pagamento realizado". Opção de deixar pagar no local. Liga em Configurações → Geral → Link público → "Realizar pagamentos pelo link público". *(novo)*
+- **Pagamento pelo link público (Pix):** ao clicar em "Pagar e Reservar" abre o pagamento com QR Code e copia e cola do sinal (% em Configurações → Financeiro). O código vale 5 minutos (horário fica guardado); expirou, "Gerar novo código". Dois modos em Configurações → Financeiro → "Como confirmar o pagamento":
+  - **Automático (Asaas):** a cobrança é criada na conta Asaas do próprio dono (API key dele) e a reserva só é criada quando o Asaas confirma que o Pix caiu (webhook cadastrado sozinho ao conectar + conferência na API do Asaas). "Já paguei" só confere — clicar sem pagar não reserva. Pix pago com o horário já ocupado é estornado automaticamente.
+  - **Manual (chave Pix):** Pix estático na chave do dono, sem taxa; a reserva é criada quando o cliente clica em "Pagamento realizado" e o dono confere no extrato.
+  Liga em Configurações → Geral → Link público → "Realizar pagamentos pelo link público". *(novo)*
 - **Notificação automática no WhatsApp** ao confirmar a reserva. *(mensagem personalizável)*
 - **Auto-cadastro do cliente** na plataforma ao agendar. *(novo)*
 

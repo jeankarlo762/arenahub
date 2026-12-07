@@ -982,36 +982,60 @@ model TenantPaymentAccount {
   updatedAt      DateTime @updatedAt
 }
 
-// Pix da arena para o link público (Configurações → Financeiro): o ArenaHub gera o Pix copia e cola e o
-// QR Code com o valor da reserva, direto na chave do dono — sem gateway e sem taxa. Um por arena.
+// Pix da arena para o link público (Configurações → Financeiro). Um por arena. Dois modos (mode):
+// - STATIC: o ArenaHub gera o Pix copia e cola e o QR Code com a chave do dono — sem gateway e sem taxa,
+//   mas sem como saber se o Pix caiu (o cliente informa e o dono confere no extrato).
+// - ASAAS: a cobrança é criada na conta Asaas do próprio dono (API key dele) e a reserva só é confirmada
+//   quando o Asaas avisa (webhook) que o Pix foi recebido. Ver modules/pix/asaas-pix.service.ts.
 // keyType: CPF | CNPJ | EMAIL | PHONE | EVP. pixKey fica no formato do código Pix (ver modules/pix/pix-key.ts).
+// No modo ASAAS os campos da chave podem ficar vazios.
 model TenantPixConfig {
   tenantId     String   @id
-  keyType      String
-  pixKey       String
-  receiverName String
-  city         String
+  mode         String   @default("STATIC") // STATIC | ASAAS
+  keyType      String   @default("")
+  pixKey       String   @default("")
+  receiverName String   @default("")
+  city         String   @default("")
   // Quanto da reserva o cliente paga no Pix na hora (sinal): 30 = 30% do valor, 100 = valor total.
   depositPercent  Int     @default(100)
   // Desativado: o link público sempre cobra no Pix (a opção "pagar no local" saiu). Coluna mantida
   // para não perder dados no `db push`; não é mais lida.
   allowPayAtVenue Boolean @default(false)
+  // Modo ASAAS — conta Asaas do dono da arena (o dinheiro cai direto nela).
+  asaasApiKeyEnc       String? // API key da conta Asaas do dono — criptografada
+  asaasSandbox         Boolean @default(false)
+  asaasAddressKey      String? // chave Pix da conta Asaas que recebe os QR Codes
+  asaasAccountName     String? // nome da conta (mostrado ao cliente como recebedor)
+  asaasWebhookId       String?
+  asaasWebhookTokenEnc String? // token que o Asaas manda no header do webhook — criptografado
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
 
-// Checkout do link público com Pix: enquanto o cliente paga, o(s) horário(s) ficam SEGUROS por 2
-// minutos (expiresAt) — ninguém mais consegue reservar, mas nenhuma reserva existe ainda. As reservas
-// só são criadas quando o cliente clica em "Pagamento realizado" (status CONFIRMED). Se o código
-// expira, "Gerar novo código" renova o prazo. Ver modules/pix/checkout.service.ts.
+// Checkout do link público com Pix: enquanto o cliente paga, o(s) horário(s) ficam SEGUROS por alguns
+// minutos (expiresAt) — ninguém mais consegue reservar, mas nenhuma reserva existe ainda. Quando as
+// reservas nascem depende do modo do Pix da arena (provider):
+// - STATIC: quando o cliente clica em "Pagamento realizado" (autodeclarado; o dono confere).
+// - ASAAS: só quando o Asaas confirma o Pix recebido (webhook ou consulta à API). Se o Pix cai e o
+//   horário já não está livre, o valor é estornado automaticamente (status REFUNDED).
+// Ver modules/pix/checkout.service.ts.
 model PublicCheckout {
   id        String   @id @default(cuid())
   tenantId  String
   /// Itens da reserva no mesmo formato do envio em lote do link público.
   payload   Json
   total     Float    // valor da reserva, já com cupom
-  status    String   @default("PENDING") // PENDING | CONFIRMING | CONFIRMED | CANCELLED
+  /// PENDING | CONFIRMING | CONFIRMED | CANCELLED | REFUNDED (pago sem horário, estornado) | REFUND_FAILED
+  status    String   @default("PENDING")
+  provider  String   @default("STATIC") // STATIC | ASAAS
   expiresAt DateTime
+  /// Valor cobrado no Pix (sinal), gravado na criação.
+  amount    Float?
+  /// Modo ASAAS: ids dos QR Codes gerados (o atual e os de "Gerar novo código").
+  pixQrCodeIds String[] @default([])
+  /// Modo ASAAS: cobrança do Asaas que pagou este checkout e quando.
+  paymentId String?
+  paidAt    DateTime?
   /// Resposta da confirmação (reservas criadas), para repetir se o cliente clicar duas vezes.
   result    Json?
   createdAt DateTime @default(now())
