@@ -10,17 +10,20 @@ const hex = z
   .transform((v) => v.toUpperCase())
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Horário inválido (HH:MM)')
 
+// Atualização parcial: campo ausente = não mexe (a tela salva Aparência e Funcionamento separados, e uma
+// não pode sobrescrever a outra). null = limpar.
 export const establishmentSchema = z
   .object({
-    brandPrimary: hex.nullable(),
-    brandSecondary: hex.nullable(),
-    brandTertiary: hex.nullable(),
-    openTime: time.nullable(),
-    closeTime: time.nullable(),
-    bookingDuration: z.number().int().min(15, 'Mínimo 15 minutos').max(600, 'Máximo 10 horas').nullable(),
+    brandPrimary: hex.nullable().optional(),
+    brandSecondary: hex.nullable().optional(),
+    brandTertiary: hex.nullable().optional(),
+    openTime: time.nullable().optional(),
+    closeTime: time.nullable().optional(),
+    bookingDuration: z.number().int().min(15, 'Mínimo 15 minutos').max(600, 'Máximo 10 horas').nullable().optional(),
   })
   .superRefine((v, ctx) => {
-    if ((v.openTime === null) !== (v.closeTime === null)) {
+    if (v.openTime === undefined && v.closeTime === undefined) return
+    if (v.openTime === undefined || v.closeTime === undefined || (v.openTime === null) !== (v.closeTime === null)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['closeTime'], message: 'Informe o horário de abrir e o de fechar' })
       return
     }

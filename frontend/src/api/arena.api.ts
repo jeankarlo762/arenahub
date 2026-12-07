@@ -26,7 +26,8 @@ export async function getEstablishment(): Promise<Establishment> {
   return res.data
 }
 
-export async function saveEstablishment(data: Establishment): Promise<Establishment> {
+/** Atualização parcial: só os campos enviados mudam no servidor. */
+export async function saveEstablishment(data: Partial<Establishment>): Promise<Establishment> {
   const res = await api.put<Establishment>('/settings/establishment', data)
   return res.data
 }
