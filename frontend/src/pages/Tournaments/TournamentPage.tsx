@@ -34,7 +34,7 @@ export default function TournamentPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <Spinner size="lg" className="text-orange-500" />
+        <Spinner size="lg" className="text-primary-500" />
       </div>
     )
   }

@@ -45,7 +45,7 @@ export function HeaderClock({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         onClick={() => setWeekOpen(true)}
-        className="pointer-events-auto inline-flex items-center rounded-md px-1 -mx-1 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+        className="pointer-events-auto inline-flex items-center rounded-md px-1 -mx-1 hover:bg-surface-hover transition-colors cursor-pointer"
         title="Ver previsão da semana"
         aria-label="Ver previsão da semana"
       >
@@ -64,7 +64,7 @@ export function HeaderClock({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <span className="inline-flex items-center gap-1.5">
-        <span className="font-mono text-sm font-semibold tabular-nums text-gray-700 dark:text-gray-200" title="Horário de Brasília">
+        <span className="font-mono text-sm font-semibold tabular-nums text-fg" title="Horário de Brasília">
           {timeFmt(false).format(now)}
         </span>
         {rain}
@@ -75,12 +75,12 @@ export function HeaderClock({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex flex-col items-center leading-tight" title="Horário de Brasília">
       <span className="inline-flex items-center gap-2">
-        <span className="font-mono text-xl font-bold tabular-nums text-gray-900 dark:text-gray-100">
+        <span className="font-mono text-xl font-bold tabular-nums text-fg">
           {timeFmt(true).format(now)}
         </span>
         {rain}
       </span>
-      <span className="text-[11px] text-gray-500 dark:text-gray-400 capitalize">{dateFmt.format(now)} · Brasília</span>
+      <span className="text-[11px] text-fg-muted dark:text-fg-muted capitalize">{dateFmt.format(now)} · Brasília</span>
     </div>
   )
 }

@@ -259,8 +259,8 @@ export function PromotionForm({ open, promotion, onClose, onSuccess }: Promotion
                 onClick={() => setType(t)}
                 className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                   type === t
-                    ? 'border-orange-500 bg-primary-soft text-primary-soft-fg'
-                    : 'border-border text-fg-muted hover:border-orange-300'
+                    ? 'border-primary-500 bg-primary-soft text-primary-soft-fg'
+                    : 'border-border text-fg-muted hover:border-primary-500'
                 }`}
               >
                 {PROMOTION_TYPE_LABELS[t]}
@@ -307,8 +307,8 @@ export function PromotionForm({ open, promotion, onClose, onSuccess }: Promotion
                 onClick={() => changeScope(s)}
                 className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                   scope === s
-                    ? 'border-orange-500 bg-primary-soft text-primary-soft-fg'
-                    : 'border-border text-fg-muted hover:border-orange-300'
+                    ? 'border-primary-500 bg-primary-soft text-primary-soft-fg'
+                    : 'border-border text-fg-muted hover:border-primary-500'
                 }`}
               >
                 {PROMOTION_SCOPE_LABELS[s]}
@@ -330,7 +330,7 @@ export function PromotionForm({ open, promotion, onClose, onSuccess }: Promotion
           </label>
 
           {loadingCatalog ? (
-            <div className="flex justify-center py-4"><Spinner size="sm" className="text-orange-500" /></div>
+            <div className="flex justify-center py-4"><Spinner size="sm" className="text-primary-500" /></div>
           ) : catalog.length === 0 ? (
             <p className="text-xs text-fg-muted py-2">
               {scope === 'BAR_PRODUCTS' ? 'Nenhum produto ativo no bar.' : 'Nenhuma quadra ativa.'}
@@ -390,7 +390,7 @@ export function PromotionForm({ open, promotion, onClose, onSuccess }: Promotion
               onClick={() => setRecurring(true)}
               className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                 recurring
-                  ? 'border-orange-500 bg-primary-soft text-primary-soft-fg'
+                  ? 'border-primary-500 bg-primary-soft text-primary-soft-fg'
                   : 'border-border text-fg-muted'
               }`}
             >
@@ -401,7 +401,7 @@ export function PromotionForm({ open, promotion, onClose, onSuccess }: Promotion
               onClick={() => setRecurring(false)}
               className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                 !recurring
-                  ? 'border-orange-500 bg-primary-soft text-primary-soft-fg'
+                  ? 'border-primary-500 bg-primary-soft text-primary-soft-fg'
                   : 'border-border text-fg-muted'
               }`}
             >
@@ -420,8 +420,8 @@ export function PromotionForm({ open, promotion, onClose, onSuccess }: Promotion
                     onClick={() => toggleWeekday(day)}
                     className={`w-12 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors ${
                       weekdays.includes(day)
-                        ? 'border-orange-500 bg-orange-500 text-white'
-                        : 'border-border text-fg-muted hover:border-orange-300'
+                        ? 'border-primary-500 bg-primary-500 text-white'
+                        : 'border-border text-fg-muted hover:border-primary-500'
                     }`}
                   >
                     {label}

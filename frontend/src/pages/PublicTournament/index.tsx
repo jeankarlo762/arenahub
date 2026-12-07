@@ -163,7 +163,7 @@ export default function PublicTournamentPage() {
     <div className="min-h-screen bg-background px-4 py-6 sm:py-10">
       <div className="max-w-xl mx-auto flex flex-col gap-4">
         {/* Cabeçalho */}
-        <section className="rounded-3xl bg-orange-500 text-white overflow-hidden">
+        <section className="rounded-3xl bg-primary-500 text-white overflow-hidden">
           {data.imageUrl && <img src={data.imageUrl} alt="" className="w-full max-h-56 object-cover" />}
           <div className="p-5 sm:p-6">
             <p className="text-xs font-bold uppercase tracking-wider text-white/80">{data.arena} · {data.sport}</p>

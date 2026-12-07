@@ -493,7 +493,7 @@ export default function PublicBookingPage() {
   if (loading) {
     return (
       <div className={`${PAGE_FRAME} font-sans flex items-center justify-center`} style={{ background: 'rgb(var(--background))' }}>
-        <Spinner size="lg" className="text-orange-500" />
+        <Spinner size="lg" className="text-primary-500" />
       </div>
     )
   }

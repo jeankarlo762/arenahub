@@ -137,7 +137,7 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
             value={code}
             onChange={(e) => handleCodeChange(e.target.value)}
             placeholder="VERAO10"
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base font-mono font-bold tracking-widest uppercase text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-base font-mono font-bold tracking-widest uppercase text-fg focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
           />
           <p className="text-xs text-fg-muted">Sempre em maiúsculo, sem espaços.</p>
           {errors.code && <p className="text-xs text-tone-red-fg">{errors.code.message}</p>}

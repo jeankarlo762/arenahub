@@ -22,7 +22,7 @@ interface Props {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
-const INPUT_CLASS = 'flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-orange-500'
+const INPUT_CLASS = 'flex-1 min-w-0 h-9 rounded-lg border border-border px-2.5 text-sm bg-surface text-fg outline-none focus:border-primary-500'
 
 /** Editor de acréscimo/desconto: tipo, modo (R$ ou %) e prévia do novo total. */
 export function AdjustmentEditor({ base, paid, current, busy, onApply, onCancel }: Props) {

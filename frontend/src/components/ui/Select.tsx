@@ -30,9 +30,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           id={selectId}
           className={cn(
             'w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg',
-            'transition-colors focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400',
+            'transition-colors focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500',
             'disabled:bg-surface-hover disabled:cursor-not-allowed',
-            error && 'border-red-500 focus:border-red-500 focus:ring-red-500',
+            error && 'border-tone-red-solid focus:border-tone-red-solid focus:ring-tone-red-solid',
             className,
           )}
           {...props}
@@ -48,7 +48,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             </option>
           ))}
         </select>
-        {error && <p className="text-xs text-red-600">{error}</p>}
+        {error && <p className="text-xs text-tone-red-solid">{error}</p>}
       </div>
     )
   },

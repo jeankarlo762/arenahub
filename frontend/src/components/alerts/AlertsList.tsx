@@ -34,27 +34,27 @@ function AlertRow({ alert, onResolved }: { alert: SystemAlert; onResolved: (id: 
   }
 
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 p-4 flex flex-col gap-2">
+    <div className="border border-border rounded-xl bg-white p-4 flex flex-col gap-2">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${CHANNEL_STYLES[alert.channel] ?? CHANNEL_STYLES.EMAIL}`}>
             {CHANNEL_LABELS[alert.channel] ?? alert.channel}
           </span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">{alert.context}</span>
+          <span className="text-xs text-fg-muted dark:text-fg-muted">{alert.context}</span>
         </div>
-        <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0 whitespace-nowrap">
+        <span className="text-xs text-fg-muted dark:text-fg-muted shrink-0 whitespace-nowrap">
           {new Date(alert.createdAt).toLocaleString('pt-BR')}
         </span>
       </div>
 
       {alert.recipient && (
-        <p className="text-sm text-gray-700 dark:text-gray-300">
-          <span className="text-gray-400 dark:text-gray-500">Destinatário:</span> {alert.recipient}
+        <p className="text-sm text-fg">
+          <span className="text-fg-muted dark:text-fg-muted">Destinatário:</span> {alert.recipient}
         </p>
       )}
 
       {alert.error && (
-        <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/10 rounded-lg px-3 py-2">
+        <p className="text-sm text-tone-red-solid dark:text-red-400 bg-tone-red-bg dark:bg-red-900/10 rounded-lg px-3 py-2">
           {alert.error}
         </p>
       )}
@@ -94,7 +94,7 @@ export function AlertsList() {
     return (
       <div className="flex items-center justify-center py-16 gap-3">
         <Spinner size="md" />
-        <span className="text-sm text-gray-400 dark:text-gray-500">Carregando...</span>
+        <span className="text-sm text-fg-muted dark:text-fg-muted">Carregando...</span>
       </div>
     )
   }
@@ -102,8 +102,8 @@ export function AlertsList() {
   if (alerts.length === 0) {
     return (
       <div className="py-16 text-center">
-        <AlertTriangle size={40} className="mx-auto text-gray-300 dark:text-gray-600 mb-3" />
-        <p className="text-gray-500 dark:text-gray-400 text-sm">Nenhum alerta pendente</p>
+        <AlertTriangle size={40} className="mx-auto text-gray-300 dark:text-fg-muted mb-3" />
+        <p className="text-fg-muted dark:text-fg-muted text-sm">Nenhum alerta pendente</p>
       </div>
     )
   }

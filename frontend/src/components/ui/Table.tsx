@@ -40,13 +40,13 @@ export function Table<T>({ columns, data, keyExtractor, emptyMessage = 'Nenhum r
         <tbody className="bg-surface divide-y divide-divider">
           {loading ? (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-400 dark:text-gray-500 text-sm">
+              <td colSpan={columns.length} className="px-4 py-8 text-center text-fg-muted dark:text-fg-muted text-sm">
                 Carregando...
               </td>
             </tr>
           ) : data.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-400 dark:text-gray-500 text-sm">
+              <td colSpan={columns.length} className="px-4 py-8 text-center text-fg-muted dark:text-fg-muted text-sm">
                 {emptyMessage}
               </td>
             </tr>
@@ -58,7 +58,7 @@ export function Table<T>({ columns, data, keyExtractor, emptyMessage = 'Nenhum r
                 className={cn('hover:bg-surface-hover transition-colors', onRowClick && 'cursor-pointer')}
               >
                 {columns.map((col) => (
-                  <td key={col.key} className={cn('px-4 py-3 text-sm text-gray-700 dark:text-gray-300', col.className)}>
+                  <td key={col.key} className={cn('px-4 py-3 text-sm text-fg', col.className)}>
                     {col.cell(row)}
                   </td>
                 ))}

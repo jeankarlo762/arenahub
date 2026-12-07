@@ -109,7 +109,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
                     <button
                       onClick={saveName}
                       disabled={nameSaving}
-                      className="p-1.5 rounded-lg bg-orange-500 text-white hover:bg-orange-600 transition-colors disabled:opacity-50"
+                      className="p-1.5 rounded-lg bg-primary-500 text-white hover:bg-primary-600 transition-colors disabled:opacity-50"
                     >
                       {nameSaving ? <Spinner size="sm" /> : <Check size={14} />}
                     </button>

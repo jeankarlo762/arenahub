@@ -209,7 +209,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
 
           {loading ? (
             <div className="flex justify-center py-4">
-              <Spinner size="sm" className="text-orange-500" />
+              <Spinner size="sm" className="text-primary-500" />
             </div>
           ) : closed ? (
             <p className="text-xs text-center text-fg-muted py-3 bg-surface-hover rounded-lg">
@@ -258,9 +258,9 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                           }
                           className={`rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors ${
                             isSelected
-                              ? 'bg-orange-500 text-white border border-orange-500 shadow-sm'
+                              ? 'bg-primary-500 text-white border border-primary-500 shadow-sm'
                               : coveredBySelection
-                                ? 'bg-primary-soft/60 text-orange-500 border border-primary-500/40 cursor-not-allowed opacity-70'
+                                ? 'bg-primary-soft/60 text-primary-500 border border-primary-500/40 cursor-not-allowed opacity-70'
                                 : slot.available
                                   ? slot.premium
                                     ? 'bg-tone-amber-bg text-tone-amber-fg border-2 border-tone-amber-solid cursor-pointer hover:brightness-95'
@@ -278,7 +278,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
                             {slot.startTime}
                           </span>
                           {coveringSlot ? (
-                            <span className="block text-[9px] leading-tight text-orange-500 whitespace-nowrap">
+                            <span className="block text-[9px] leading-tight text-primary-500 whitespace-nowrap">
                               {coveringSlot.startTime}-{coveringSlot.endTime} sel.
                             </span>
                           ) : slot.available && displayPrice > 0 && (
@@ -352,7 +352,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-full bg-primary-soft flex items-center justify-center shrink-0">
-                <User size={13} className="text-orange-500" />
+                <User size={13} className="text-primary-500" />
               </div>
               <p className="text-sm font-semibold text-fg truncate">{popup.booking.customerName}</p>
             </div>

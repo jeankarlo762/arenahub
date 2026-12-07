@@ -59,7 +59,7 @@ function PlayerPhotoInput({
           <img src={player.photo} alt={player.name} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-surface-hover group-hover:bg-primary-soft">
-            <Camera size={16} className="text-fg-muted group-hover:text-orange-500" />
+            <Camera size={16} className="text-fg-muted group-hover:text-primary-500" />
           </div>
         )}
       </button>

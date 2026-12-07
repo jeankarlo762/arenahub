@@ -232,19 +232,19 @@ export default function BarPage() {
           <div className="flex gap-1 border-b border-border w-max min-w-full">
             <button
               onClick={() => setTab('products')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'products' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'products' ? 'border-primary-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
             >
               <Package size={15} /> Cardápio
             </button>
             <button
               onClick={() => setTab('stock')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'stock' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'stock' ? 'border-primary-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
             >
               <Boxes size={15} /> Estoque
             </button>
             <button
               onClick={() => setTab('stats')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'stats' ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${tab === 'stats' ? 'border-primary-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'}`}
             >
               <BarChart2 size={15} /> Relatório
             </button>
@@ -271,7 +271,7 @@ export default function BarPage() {
         {/* ── CARDÁPIO ── */}
         {tab === 'products' && (
           productsLoading ? (
-            <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+            <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
           ) : products.length === 0 ? (
             <div className="text-center py-16 text-fg-muted">
               <Package size={48} className="mx-auto mb-3 opacity-30" />
@@ -308,7 +308,7 @@ export default function BarPage() {
                           </div>
                         </div>
                         <div className="flex gap-1 shrink-0">
-                          <button onClick={() => { setEditingProduct(product); setProductFormOpen(true) }} className="p-1.5 text-fg-muted hover:text-orange-500 transition-colors">
+                          <button onClick={() => { setEditingProduct(product); setProductFormOpen(true) }} className="p-1.5 text-fg-muted hover:text-primary-500 transition-colors">
                             <Pencil size={15} />
                           </button>
                           <button onClick={() => setDeleteProductId(product.id)} className="p-1.5 text-fg-muted hover:text-tone-red-fg transition-colors">
@@ -327,7 +327,7 @@ export default function BarPage() {
         {/* ── ESTOQUE ── */}
         {tab === 'stock' && (
           productsLoading ? (
-            <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+            <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
           ) : products.length === 0 ? (
             <div className="text-center py-16 text-fg-muted">
               <Boxes size={48} className="mx-auto mb-3 opacity-30" />
@@ -360,7 +360,7 @@ export default function BarPage() {
                               onChange={(e) => setStockValues((prev) => ({ ...prev, [product.id]: e.target.value }))}
                               onKeyDown={(e) => e.key === 'Enter' && handleSaveStock(product.id)}
                               placeholder="Não controlado"
-                              className="w-32 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-fg focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none"
+                              className="w-32 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-fg focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
                             />
                             {qty === 0 && (
                               <span className="ml-2 inline-flex items-center gap-1 text-xs text-tone-red-fg font-medium">
@@ -414,7 +414,7 @@ export default function BarPage() {
             </div>
 
             {statsLoading || !stats ? (
-              <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+              <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
             ) : (
               <>
                 {/* Summary cards */}
@@ -447,7 +447,7 @@ export default function BarPage() {
                 {stats.topProducts.length > 0 && (
                   <Card>
                     <div className="flex items-center gap-2 mb-4">
-                      <Medal size={18} className="text-orange-500" />
+                      <Medal size={18} className="text-primary-500" />
                       <h2 className="text-base font-semibold text-fg">Produtos mais vendidos</h2>
                     </div>
                     <div className="flex flex-col gap-2">
@@ -491,7 +491,7 @@ export default function BarPage() {
               onChange={(e) => setNewCategoryName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddCategory()}
               placeholder="Nome da categoria..."
-              className="flex-1 rounded-lg border border-border px-3 py-2 text-sm bg-surface text-fg focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none"
+              className="flex-1 rounded-lg border border-border px-3 py-2 text-sm bg-surface text-fg focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
             />
             <Button onClick={handleAddCategory} loading={addingCategory} disabled={!newCategoryName.trim()}>
               <Plus size={15} />

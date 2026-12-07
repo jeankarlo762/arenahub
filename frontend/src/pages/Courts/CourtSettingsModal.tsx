@@ -97,7 +97,7 @@ export function CourtSettingsModal({ open, onClose, court, onSuccess }: CourtSet
                 onClick={() => toggleWeekday(day)}
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                   enabledWeekdays.includes(day)
-                    ? 'bg-orange-500 border-orange-500 text-white'
+                    ? 'bg-primary-500 border-primary-500 text-white'
                     : 'bg-surface border-border text-fg-muted hover:border-primary-500/40'
                 }`}
               >

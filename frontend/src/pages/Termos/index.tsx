@@ -22,8 +22,8 @@ export default function TermosPage() {
             <ArrowLeft size={16} /> Voltar
           </button>
           <div className="flex items-center gap-2 ml-2">
-            <div className="p-1.5 bg-orange-100 rounded-lg">
-              <FileText size={16} className="text-orange-600" />
+            <div className="p-1.5 bg-primary-100 rounded-lg">
+              <FileText size={16} className="text-primary-600" />
             </div>
             <span className="font-semibold text-fg">ArenaHub</span>
           </div>
@@ -36,7 +36,7 @@ export default function TermosPage() {
           <p className="text-sm text-fg-muted">Última atualização: junho de 2026 · Regidos pela legislação brasileira</p>
         </div>
 
-        <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 text-sm text-orange-800">
+        <div className="bg-primary-50 border border-primary-100 rounded-xl p-4 text-sm text-primary-700">
           Ao criar uma conta ou utilizar o ArenaHub, você declara ter lido, compreendido e aceito integralmente estes Termos de Uso e nossa <Link to="/privacidade" className="underline font-medium">Política de Privacidade</Link>.
         </div>
 

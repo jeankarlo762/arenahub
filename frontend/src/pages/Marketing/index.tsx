@@ -34,7 +34,7 @@ export default function MarketingPage() {
               onClick={() => setActiveTab(t.key)}
               className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
                 activeTab === t.key
-                  ? 'border-orange-500 text-link'
+                  ? 'border-primary-500 text-link'
                   : 'border-transparent text-fg-muted hover:text-fg'
               }`}
             >

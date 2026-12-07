@@ -67,7 +67,7 @@ export function ClientDetailModal({ client, open, onClose }: Props) {
       }
     >
       {loading ? (
-        <div className="flex justify-center py-12"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-12"><Spinner size="lg" className="text-primary-500" /></div>
       ) : (
         <div className="flex flex-col gap-6">
           {/* Client info */}
@@ -103,7 +103,7 @@ export function ClientDetailModal({ client, open, onClose }: Props) {
                 <p className="text-xs text-fg-muted">Agendamentos</p>
               </div>
               <div className="bg-surface rounded-xl border border-border p-2 sm:p-3 text-center min-w-0">
-                <ClipboardList size={16} className="mx-auto mb-1 text-orange-500" />
+                <ClipboardList size={16} className="mx-auto mb-1 text-primary-500" />
                 <p className="text-lg font-bold text-fg">{history.totalOrders}</p>
                 <p className="text-xs text-fg-muted">Comandas</p>
               </div>
@@ -141,7 +141,7 @@ export function ClientDetailModal({ client, open, onClose }: Props) {
           {history && history.orders.length > 0 && (
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <ClipboardList size={15} className="text-orange-500" />
+                <ClipboardList size={15} className="text-primary-500" />
                 <h3 className="text-sm font-semibold text-fg">Comandas do Bar</h3>
                 <span className="text-xs text-fg-muted">({history.orders.length})</span>
               </div>

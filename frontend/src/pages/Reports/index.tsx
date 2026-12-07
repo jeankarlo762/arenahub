@@ -84,7 +84,7 @@ export default function ReportsPage() {
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+          <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
         ) : (
           <>
             {/* ─── Receita total ─── */}

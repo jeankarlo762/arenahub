@@ -286,11 +286,11 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
   }
 
   return (
-    <div className="flex flex-col bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+    <div className="flex flex-col bg-white rounded-xl border border-border shadow-sm overflow-hidden">
 
       {/* ── Toolbar ── */}
-      <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-gray-100 dark:border-gray-800 flex-wrap">
-        <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shrink-0">
+      <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-border flex-wrap">
+        <div className="flex rounded-lg border border-border overflow-hidden shrink-0">
           {VIEW_OPTIONS.map((o) => (
             <button
               key={o.value}
@@ -300,8 +300,8 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
               }}
               className={`px-3 py-1.5 text-sm font-medium transition-colors ${
                 view === o.value
-                  ? 'bg-orange-500 text-white'
-                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+                  ? 'bg-primary-500 text-white'
+                  : 'text-fg hover:bg-background'
               }`}
             >
               {o.label}
@@ -312,32 +312,32 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
           <button
             onClick={() => step(-1)}
             aria-label="Anterior"
-            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-500 dark:text-gray-400"
+            className="p-2 rounded-lg hover:bg-surface-hover transition-colors text-fg-muted dark:text-fg-muted"
           >
             <ChevronLeft size={18} />
           </button>
           <button
             onClick={() => step(1)}
             aria-label="Próximo"
-            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-500 dark:text-gray-400"
+            className="p-2 rounded-lg hover:bg-surface-hover transition-colors text-fg-muted dark:text-fg-muted"
           >
             <ChevronRight size={18} />
           </button>
         </div>
         <button
           onClick={() => setAnchor(new Date())}
-          className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors shrink-0"
+          className="px-3 py-1.5 text-sm font-medium rounded-lg border border-border text-fg hover:bg-background transition-colors shrink-0"
         >
           Ir p/ hoje
         </button>
-        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 capitalize basis-full sm:basis-auto order-last sm:order-none">{rangeLabel}</span>
-        {loading && <Spinner size="sm" className="text-orange-500 ml-1" />}
+        <span className="text-sm font-semibold text-fg capitalize basis-full sm:basis-auto order-last sm:order-none">{rangeLabel}</span>
+        {loading && <Spinner size="sm" className="text-primary-500 ml-1" />}
 
         {/* Court legend */}
         <div className="sm:ml-auto flex items-center gap-x-3 gap-y-1 flex-wrap basis-full sm:basis-auto">
           <div className="flex items-center gap-1.5">
             <div className="w-2.5 h-2.5 rounded-sm border border-dashed border-gray-400" />
-            <span className="text-xs text-gray-600 dark:text-gray-400">Mensalista</span>
+            <span className="text-xs text-fg-muted dark:text-fg-muted">Mensalista</span>
           </div>
           {courts.map((court) => {
             const colorSet = courtColorMap.get(court.id)
@@ -348,7 +348,7 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
                   className="w-2.5 h-2.5 rounded-full"
                   style={{ backgroundColor: borderColor }}
                 />
-                <span className="text-xs text-gray-600 dark:text-gray-400 truncate max-w-[120px]">{court.name}</span>
+                <span className="text-xs text-fg-muted dark:text-fg-muted truncate max-w-[120px]">{court.name}</span>
               </div>
             )
           })}
@@ -358,9 +358,9 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
       {/* ── Mês ── */}
       {view === 'month' && (
         <div>
-          <div className="grid grid-cols-7 border-b border-gray-100 dark:border-gray-800">
+          <div className="grid grid-cols-7 border-b border-border">
             {DAY_NAMES_SHORT.map((n) => (
-              <p key={n} className="py-2 text-center text-[11px] sm:text-xs font-medium text-gray-400 dark:text-gray-500 uppercase">{n}</p>
+              <p key={n} className="py-2 text-center text-[11px] sm:text-xs font-medium text-fg-muted dark:text-fg-muted uppercase">{n}</p>
             ))}
           </div>
           <div className="grid grid-cols-7">
@@ -373,11 +373,11 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
                 <button
                   key={key}
                   onClick={() => openDay(day)}
-                  className={`min-h-[64px] sm:min-h-[96px] p-1 sm:p-1.5 border-b border-r border-gray-100 dark:border-gray-800 text-left flex flex-col gap-1 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors ${inMonth ? '' : 'opacity-40'}`}
+                  className={`min-h-[64px] sm:min-h-[96px] p-1 sm:p-1.5 border-b border-r border-border text-left flex flex-col gap-1 hover:bg-background transition-colors ${inMonth ? '' : 'opacity-40'}`}
                 >
                   <span
                     className={`text-xs sm:text-sm font-semibold w-6 h-6 flex items-center justify-center rounded-full ${
-                      isToday ? 'bg-orange-500 text-white' : 'text-gray-800 dark:text-gray-200'
+                      isToday ? 'bg-primary-500 text-white' : 'text-fg'
                     }`}
                   >
                     {day.getDate()}
@@ -407,11 +407,11 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
                       )
                     })}
                     {items.length > 3 && (
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400">+{items.length - 3} mais</span>
+                      <span className="text-[10px] text-fg-muted dark:text-fg-muted">+{items.length - 3} mais</span>
                     )}
                   </div>
                   {items.length > 0 && (
-                    <span className="sm:hidden text-[10px] font-semibold text-gray-500 dark:text-gray-400">{items.length}</span>
+                    <span className="sm:hidden text-[10px] font-semibold text-fg-muted dark:text-fg-muted">{items.length}</span>
                   )}
                 </button>
               )
@@ -426,20 +426,20 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
         <div className={view === 'week' ? 'min-w-[640px]' : ''}>
 
           {/* Day headers */}
-          <div className="flex border-b border-gray-100 dark:border-gray-800 sticky top-0 bg-white dark:bg-gray-900 z-20">
+          <div className="flex border-b border-border sticky top-0 bg-white z-20">
             {/* Gutter (fixo à esquerda ao rolar a semana na horizontal no celular) */}
-            <div className="w-14 shrink-0 border-r border-gray-100 dark:border-gray-800 sticky left-0 z-10 bg-white dark:bg-gray-900" />
+            <div className="w-14 shrink-0 border-r border-border sticky left-0 z-10 bg-white" />
             {days.map((day, i) => {
               const isToday = toInputDate(day) === todayStr
               return (
                 <div
                   key={i}
-                  className={`flex-1 py-2 text-center border-r border-gray-100 dark:border-gray-800 last:border-0 ${isToday ? 'bg-orange-50 dark:bg-orange-900/20' : ''}`}
+                  className={`flex-1 py-2 text-center border-r border-border last:border-0 ${isToday ? 'bg-primary-50 dark:bg-primary-900/20' : ''}`}
                 >
-                  <p className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase">{DAY_NAMES_SHORT[(day.getDay() + 6) % 7]}</p>
+                  <p className="text-xs font-medium text-fg-muted dark:text-fg-muted uppercase">{DAY_NAMES_SHORT[(day.getDay() + 6) % 7]}</p>
                   <p
                     className={`text-xl font-bold leading-tight mt-0.5 mx-auto w-9 h-9 flex items-center justify-center rounded-full ${
-                      isToday ? 'bg-orange-500 text-white' : 'text-gray-900 dark:text-gray-100'
+                      isToday ? 'bg-primary-500 text-white' : 'text-fg'
                     }`}
                   >
                     {day.getDate()}
@@ -453,14 +453,14 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
           <div className="flex" style={{ height: TOTAL_HEIGHT }}>
 
             {/* Hour labels gutter */}
-            <div className="w-14 shrink-0 border-r border-gray-100 dark:border-gray-800 sticky left-0 z-10 bg-white dark:bg-gray-900">
+            <div className="w-14 shrink-0 border-r border-border sticky left-0 z-10 bg-white">
               {HOURS.map((hour) => (
                 <div
                   key={hour}
                   className="absolute w-full flex items-start justify-end pr-2"
                   style={{ top: (hour - START_HOUR) * HOUR_HEIGHT - 8 }}
                 >
-                  <span className="text-[11px] text-gray-400 dark:text-gray-500 leading-none">
+                  <span className="text-[11px] text-fg-muted dark:text-fg-muted leading-none">
                     {String(hour).padStart(2, '0')}:00
                   </span>
                 </div>
@@ -475,13 +475,13 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
               return (
                 <div
                   key={di}
-                  className={`flex-1 relative border-r border-gray-100 dark:border-gray-800 last:border-0 ${isToday ? 'bg-orange-50/30 dark:bg-orange-900/10' : ''}`}
+                  className={`flex-1 relative border-r border-border last:border-0 ${isToday ? 'bg-primary-50/30 dark:bg-primary-900/10' : ''}`}
                 >
                   {/* Hour dividers */}
                   {HOURS.map((hour) => (
                     <div
                       key={hour}
-                      className="absolute left-0 right-0 border-t border-gray-100 dark:border-gray-800"
+                      className="absolute left-0 right-0 border-t border-border"
                       style={{ top: (hour - START_HOUR) * HOUR_HEIGHT }}
                     />
                   ))}
@@ -489,7 +489,7 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
                   {HOURS.map((hour) => (
                     <div
                       key={`h-${hour}`}
-                      className="absolute left-0 right-0 border-t border-dashed border-gray-100 dark:border-gray-800"
+                      className="absolute left-0 right-0 border-t border-dashed border-border"
                       style={{ top: (hour - START_HOUR) * HOUR_HEIGHT + HOUR_HEIGHT / 2 }}
                     />
                   ))}
@@ -561,7 +561,7 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false }
                                 startTime={item.startTime}
                                 endTime={item.endTime}
                                 size={10}
-                                className="shrink-0 rounded bg-white/80 dark:bg-gray-900/70 px-0.5"
+                                className="shrink-0 rounded bg-white/80 px-0.5"
                               />
                             </div>
                           )}

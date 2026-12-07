@@ -72,18 +72,18 @@ export function TransferBookingModal({ open, onClose, onSuccess, booking, courts
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-sm">
-          <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>
-          <p className="text-gray-500 dark:text-gray-400 text-xs mt-0.5">
+        <div className="rounded-lg bg-background p-3 text-sm">
+          <p className="font-medium text-fg">{booking.customerName}</p>
+          <p className="text-fg-muted dark:text-fg-muted text-xs mt-0.5">
             {formatDate(booking.date)} · {booking.startTime} – {booking.endTime}
           </p>
-          <p className="text-gray-500 dark:text-gray-400 text-xs">
-            Quadra atual: <span className="font-medium text-gray-700 dark:text-gray-300">{booking.court?.name ?? '—'}</span>
+          <p className="text-fg-muted dark:text-fg-muted text-xs">
+            Quadra atual: <span className="font-medium text-fg">{booking.court?.name ?? '—'}</span>
           </p>
         </div>
 
         {options.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-fg-muted dark:text-fg-muted">
             Não há outra quadra ativa disponível para transferir este agendamento.
           </p>
         ) : (
@@ -96,7 +96,7 @@ export function TransferBookingModal({ open, onClose, onSuccess, booking, courts
           />
         )}
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-tone-red-solid">{error}</p>}
       </div>
     </Modal>
   )

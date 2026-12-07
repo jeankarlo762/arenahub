@@ -57,7 +57,7 @@ function Switch({ checked, onChange, label, disabled }: { checked: boolean; onCh
   return (
     <button
       type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={onChange}
-      className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${checked ? 'bg-orange-500' : 'bg-border'}`}
+      className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${checked ? 'bg-primary-500' : 'bg-border'}`}
     >
       <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-surface rounded-full shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
     </button>

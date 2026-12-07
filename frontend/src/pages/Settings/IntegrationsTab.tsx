@@ -257,7 +257,7 @@ export function IntegrationsTab() {
               onClick={() => setMethod(opt.value)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                 method === opt.value
-                  ? 'border-orange-500 bg-orange-500 text-white'
+                  ? 'border-primary-500 bg-primary-500 text-white'
                   : 'border-border text-fg-muted hover:border-primary-500/40'
               }`}
             >

@@ -116,7 +116,7 @@ export function ProductPhotoField({ productId, photo, pending, onPendingChange, 
           <>
             <img src={previewUrl} alt="Foto do produto" className="w-full h-full object-cover" />
             {pending && (
-              <span className="absolute bottom-0 inset-x-0 bg-orange-500/90 text-white text-[10px] text-center py-0.5">
+              <span className="absolute bottom-0 inset-x-0 bg-primary-500/90 text-white text-[10px] text-center py-0.5">
                 ao salvar
               </span>
             )}
@@ -135,7 +135,7 @@ export function ProductPhotoField({ productId, photo, pending, onPendingChange, 
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={busy}
-            className="w-full h-full flex flex-col items-center justify-center gap-1 text-fg-muted hover:text-orange-500 transition-colors disabled:opacity-50"
+            className="w-full h-full flex flex-col items-center justify-center gap-1 text-fg-muted hover:text-primary-500 transition-colors disabled:opacity-50"
           >
             {busy ? <Spinner size="sm" /> : <><ImagePlus size={20} /><span className="text-[11px]">Adicionar</span></>}
           </button>

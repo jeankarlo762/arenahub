@@ -42,8 +42,8 @@ const TONES: Record<Tone, string> = {
   teal: 'text-teal-600 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/20',
   amber: 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20',
   violet: 'text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/20',
-  orange: 'text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20',
-  red: 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20',
+  orange: 'text-primary-600 dark:text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20',
+  red: 'text-tone-red-solid dark:text-red-400 hover:bg-tone-red-bg dark:hover:bg-red-900/20',
 }
 
 // Ícone compacto de ação do cabeçalho do card (dica ao passar o mouse).
@@ -245,7 +245,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
           <Trash2 size={18} />
         </IconAction>
       )}
-      <span className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-1" aria-hidden />
+      <span className="w-px h-5 bg-surface-hover mx-1" aria-hidden />
     </>
   )
 
@@ -263,7 +263,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
             <div className="flex items-center gap-2 flex-wrap min-w-0">
               <Badge label={BOOKING_STATUS_LABELS[booking.status]} status={booking.status} />
               {isRentalBooking && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-2 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-fg bg-surface-hover border border-dashed border-gray-400 px-2 py-0.5 rounded-full">
                   Mensalista
                 </span>
               )}
@@ -283,27 +283,27 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
                 </span>
               )}
             </div>
-            <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">#{booking.id.slice(-6).toUpperCase()}</span>
+            <span className="text-xs text-fg-muted dark:text-fg-muted shrink-0">#{booking.id.slice(-6).toUpperCase()}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <div>
-              <p className="text-gray-500 dark:text-gray-400 text-xs">Quadra</p>
-              <p className="font-medium text-gray-900 dark:text-gray-100">{booking.court?.name ?? '—'}</p>
+              <p className="text-fg-muted dark:text-fg-muted text-xs">Quadra</p>
+              <p className="font-medium text-fg">{booking.court?.name ?? '—'}</p>
             </div>
             <div>
-              <p className="text-gray-500 dark:text-gray-400 text-xs">Data</p>
-              <p className="font-medium text-gray-900 dark:text-gray-100">{formatDate(booking.date)}</p>
+              <p className="text-fg-muted dark:text-fg-muted text-xs">Data</p>
+              <p className="font-medium text-fg">{formatDate(booking.date)}</p>
             </div>
             <div>
-              <p className="text-gray-500 dark:text-gray-400 text-xs">Horário</p>
-              <p className="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-2">
+              <p className="text-fg-muted dark:text-fg-muted text-xs">Horário</p>
+              <p className="font-medium text-fg flex items-center gap-2">
                 {booking.startTime} – {booking.endTime}
                 <RainIndicator forecast={rainForecast} date={booking.date} startTime={booking.startTime} endTime={booking.endTime} />
               </p>
             </div>
             <div>
-              <p className="text-gray-500 dark:text-gray-400 text-xs">Valor</p>
+              <p className="text-fg-muted dark:text-fg-muted text-xs">Valor</p>
               <p className="font-semibold text-green-700 dark:text-green-400">{formatCurrency(Number(booking.totalPrice))}</p>
               {booking.couponCode && Number(booking.discountAmount) > 0 && (
                 <p className="text-xs text-teal-600 dark:text-teal-400">− {formatCurrency(Number(booking.discountAmount))} com cupom</p>
@@ -320,13 +320,13 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
             />
           )}
 
-          {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
-            <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+          {!booking.rotating && <div className="border-t border-border pt-3 text-sm">
+            <p className="font-medium text-fg">{booking.customerName}</p>
+            <p className="text-xs text-fg-muted dark:text-fg-muted mt-0.5">
               {[displayPhone(booking.customerPhone), booking.customerEmail].filter(Boolean).join(' · ') || '—'}
             </p>
             {booking.notes && (
-              <p className="text-xs text-gray-600 dark:text-gray-300 mt-2 italic">“{booking.notes}”</p>
+              <p className="text-xs text-fg-muted mt-2 italic">“{booking.notes}”</p>
             )}
           </div>}
 
@@ -340,23 +340,23 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
             />
           )}
 
-          {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 flex items-center justify-between gap-3 text-sm">
+          {!booking.rotating && <div className="border-t border-border pt-3 flex items-center justify-between gap-3 text-sm">
             {booking.payment ? (
               <>
                 <div>
-                  <p className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(Number(booking.payment.amount))}</p>
-                  <p className="text-gray-500 dark:text-gray-400 text-xs">{PAYMENT_METHOD_LABELS[booking.payment.method]}</p>
+                  <p className="font-medium text-fg">{formatCurrency(Number(booking.payment.amount))}</p>
+                  <p className="text-fg-muted dark:text-fg-muted text-xs">{PAYMENT_METHOD_LABELS[booking.payment.method]}</p>
                 </div>
                 <Badge label={booking.payment.status === 'PAID' ? 'Pago' : 'Pendente'} status={booking.payment.status} />
               </>
             ) : (
-              <p className="text-gray-500 dark:text-gray-400">
+              <p className="text-fg-muted dark:text-fg-muted">
                 {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : billedByOrder ? 'Cobrado na comanda' : 'Nenhum pagamento registrado'}
               </p>
             )}
           </div>}
 
-          <p className="text-[11px] text-gray-400 dark:text-gray-500 -mt-2">Criado em {formatDateTime(booking.createdAt)}</p>
+          <p className="text-[11px] text-fg-muted dark:text-fg-muted -mt-2">Criado em {formatDateTime(booking.createdAt)}</p>
         </div>
       </Modal>
 

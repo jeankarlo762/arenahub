@@ -70,7 +70,7 @@ export function GeneralTab() {
   return (
     <div className="flex flex-col gap-6 max-w-2xl">
       <div className="flex items-center gap-3">
-        <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 bg-primary-500 rounded-xl flex items-center justify-center shrink-0">
           <Sliders size={18} className="text-white" />
         </div>
         <div>
@@ -105,7 +105,7 @@ export function GeneralTab() {
                     disabled={savingKey === flag.key}
                     onClick={() => toggle(flag.key)}
                     className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${
-                      flags[flag.key] ? 'bg-orange-500' : 'bg-border'
+                      flags[flag.key] ? 'bg-primary-500' : 'bg-border'
                     }`}
                   >
                     <span

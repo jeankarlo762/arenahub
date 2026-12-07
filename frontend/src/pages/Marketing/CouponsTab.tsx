@@ -164,7 +164,7 @@ export function CouponsTab() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-12"><Spinner size="lg" className="text-primary-500" /></div>
       ) : coupons.length === 0 ? (
         <EmptyState
           icon={<Ticket size={44} />}

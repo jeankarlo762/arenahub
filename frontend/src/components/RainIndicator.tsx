@@ -58,7 +58,7 @@ export function RainIndicator({ forecast, date, startTime, endTime, size = 14, c
     label = 'alta chance de chuva'
   } else if (chance > RAIN_LOW_MAX) {
     Icon = Cloud
-    color = 'text-slate-500 dark:text-slate-400'
+    color = 'text-fg-muted dark:text-fg-muted'
     label = 'chance média de chuva'
   }
 

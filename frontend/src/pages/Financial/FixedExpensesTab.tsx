@@ -158,7 +158,7 @@ export default function FixedExpensesTab() {
   }
 
   if (loading) {
-    return <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+    return <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
   }
 
   return (
@@ -298,7 +298,7 @@ export default function FixedExpensesTab() {
               maxLength={500}
               value={form.notes}
               onChange={(e) => set('notes', e.target.value)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
             />
           </div>
           <label className="flex items-center gap-2 text-sm text-fg cursor-pointer">
@@ -306,7 +306,7 @@ export default function FixedExpensesTab() {
               type="checkbox"
               checked={form.active}
               onChange={(e) => set('active', e.target.checked)}
-              className="rounded border-border text-orange-500 focus:ring-orange-400"
+              className="rounded border-border text-primary-500 focus:ring-primary-500"
             />
             Despesa ativa (entra no total mensal)
           </label>

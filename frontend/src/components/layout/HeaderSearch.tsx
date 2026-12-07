@@ -85,7 +85,7 @@ export function HeaderSearch() {
           onKeyDown={onKeyDown}
           placeholder="Buscar cliente, reserva…"
           aria-label="Buscar cliente ou reserva"
-          className="flex-1 min-w-0 bg-transparent outline-none not-italic text-fg placeholder:text-fg-muted"
+          className="flex-1 min-w-0 bg-transparent outline-none not-italic text-fg placeholder:text-fg-muted/70"
         />
         <kbd className="text-[11px] px-1.5 py-0.5 rounded-[5px] bg-surface-hover font-semibold font-sans">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
       </div>

@@ -158,15 +158,15 @@ export default function LoginPage() {
     `flex items-center gap-3 h-12 pl-3.5 pr-1 rounded-xl border bg-surface shadow-sm transition-[border-color,box-shadow] focus-within:ring-4 ${
       hasErr
         ? 'border-tone-red-solid focus-within:ring-tone-red-solid/20'
-        : 'border-border focus-within:border-orange-400 focus-within:ring-orange-400/20'
+        : 'border-border focus-within:border-primary-500 focus-within:ring-primary-500/20'
     }`
-  const inputCls = 'flex-1 min-w-0 h-full bg-transparent border-0 outline-none text-sm not-italic text-fg placeholder:text-fg-muted'
+  const inputCls = 'flex-1 min-w-0 h-full bg-transparent border-0 outline-none text-sm not-italic text-fg placeholder:text-fg-muted/70'
   const labelCls = 'text-[13px] font-semibold italic text-fg'
   const iconCls = 'shrink-0 text-fg-muted'
   const eyeCls = 'size-9 shrink-0 flex items-center justify-center rounded-lg text-fg-muted hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400 transition-colors'
   const errCls = 'text-xs text-tone-red-fg'
   const submitCls =
-    'mt-1 w-full h-12 flex items-center justify-center gap-2.5 bg-gradient-to-b from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold not-italic rounded-xl transition-all text-base shadow-[0_8px_20px_-6px_rgba(184,0,0,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
+    'mt-1 w-full h-12 flex items-center justify-center gap-2.5 bg-gradient-to-b from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold not-italic rounded-xl transition-all text-base shadow-[0_8px_20px_-6px_rgba(184,0,0,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
   const linkCls = 'text-xs font-bold not-italic text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
   const backCls = 'flex items-center justify-center gap-1.5 text-sm font-semibold italic text-fg-muted hover:text-fg transition-colors'
 
@@ -202,7 +202,7 @@ export default function LoginPage() {
       <main className="h-dvh overflow-y-auto flex flex-col items-center px-6 py-4 bg-gradient-to-b from-background to-surface">
         {/* my-auto centraliza quando cabe; em telas baixas (celular deitado/teclado aberto) rola em vez de cortar o formulário */}
         <div className="w-full max-w-[400px] my-auto flex flex-col gap-[clamp(12px,2.4vh,24px)]">
-          <div role="img" aria-label="Grupo MK" className="[@media(max-height:680px)]:hidden flex flex-col italic text-orange-500 leading-none select-none">
+          <div role="img" aria-label="Grupo MK" className="[@media(max-height:680px)]:hidden flex flex-col italic text-primary-500 leading-none select-none">
             <span className="text-sm font-medium tracking-[0.02em] ml-1">GRUPO</span>
             <span className="text-5xl font-black tracking-[-0.04em] -mt-0.5">MK</span>
           </div>

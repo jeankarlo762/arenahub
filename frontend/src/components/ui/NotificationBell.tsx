@@ -57,42 +57,42 @@ export function NotificationBell() {
     <div className="relative" ref={ref}>
       <button
         onClick={handleOpen}
-        className="relative p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors"
+        className="relative p-2 rounded-lg hover:bg-surface-hover text-fg-muted dark:text-fg-muted transition-colors"
         aria-label="Notificações"
       >
         <Bell size={20} />
         {unread > 0 && (
-          <span className="absolute top-1 right-1 w-4 h-4 bg-orange-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center leading-none">
+          <span className="absolute top-1 right-1 w-4 h-4 bg-primary-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center leading-none">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-gray-900 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 z-50 overflow-hidden">
-          <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
+        <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-lg border border-border z-50 overflow-hidden">
+          <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Novos agendamentos</p>
-              <p className="text-xs text-gray-400 dark:text-gray-500">Últimas 24 horas</p>
+              <p className="text-sm font-semibold text-fg">Novos agendamentos</p>
+              <p className="text-xs text-fg-muted dark:text-fg-muted">Últimas 24 horas</p>
             </div>
             {unread > 0 && (
-              <span className="px-2 py-0.5 bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 text-xs font-semibold rounded-full whitespace-nowrap">
+              <span className="px-2 py-0.5 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-500 text-xs font-semibold rounded-full whitespace-nowrap">
                 {unread} {unread === 1 ? 'nova' : 'novas'}
               </span>
             )}
           </div>
-          <div className="max-h-80 overflow-y-auto divide-y divide-gray-50 dark:divide-gray-800">
+          <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
             {bookings.length === 0 ? (
-              <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-6">Nenhum agendamento recente</p>
+              <p className="text-sm text-fg-muted dark:text-fg-muted text-center py-6">Nenhum agendamento recente</p>
             ) : (
               bookings.map((b) => {
                 const isNew = new Date(b.createdAt) > new Date(lastSeen)
                 return (
-                  <div key={b.id} className={`px-4 py-3 flex gap-3 items-start ${isNew ? 'bg-orange-50 dark:bg-orange-900/20' : ''}`}>
-                    {isNew && <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />}
+                  <div key={b.id} className={`px-4 py-3 flex gap-3 items-start ${isNew ? 'bg-primary-50 dark:bg-primary-900/20' : ''}`}>
+                    {isNew && <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0" />}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{b.customerName}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{b.court?.name} · {formatDate(b.date)} {b.startTime}–{b.endTime}</p>
+                      <p className="text-sm font-medium text-fg truncate">{b.customerName}</p>
+                      <p className="text-xs text-fg-muted dark:text-fg-muted">{b.court?.name} · {formatDate(b.date)} {b.startTime}–{b.endTime}</p>
                     </div>
                   </div>
                 )

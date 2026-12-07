@@ -22,8 +22,8 @@ export default function PrivacidadePage() {
             <ArrowLeft size={16} /> Voltar
           </button>
           <div className="flex items-center gap-2 ml-2">
-            <div className="p-1.5 bg-orange-100 rounded-lg">
-              <Shield size={16} className="text-orange-600" />
+            <div className="p-1.5 bg-primary-100 rounded-lg">
+              <Shield size={16} className="text-primary-600" />
             </div>
             <span className="font-semibold text-fg">ArenaHub</span>
           </div>
@@ -131,7 +131,7 @@ export default function PrivacidadePage() {
             <li><strong>Informação</strong> — conhecer as entidades com quem compartilhamos seus dados</li>
             <li><strong>Petição</strong> — apresentar reclamação à ANPD (Autoridade Nacional de Proteção de Dados)</li>
           </ul>
-          <p className="mt-3 bg-orange-50 border border-orange-100 rounded-lg p-3">
+          <p className="mt-3 bg-primary-50 border border-primary-100 rounded-lg p-3">
             Para exercer qualquer direito, entre em contato pelo módulo de <strong>Suporte</strong> dentro da plataforma ou pelo e-mail <strong>privacidade@mksistemas.com.br</strong>. Responderemos em até 15 dias úteis.
           </p>
         </Section>

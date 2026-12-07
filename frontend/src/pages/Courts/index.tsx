@@ -115,7 +115,7 @@ export default function CourtsPage() {
                 aria-pressed={columns === opt.value}
                 className={`w-7 h-7 rounded-md text-xs font-semibold italic transition-colors ${
                   columns === opt.value
-                    ? 'bg-orange-500 text-white shadow-sm'
+                    ? 'bg-primary-500 text-white shadow-sm'
                     : 'text-fg-muted hover:bg-surface-hover'
                 }`}
               >
@@ -131,7 +131,7 @@ export default function CourtsPage() {
 
         {loading ? (
           <div className="flex justify-center py-16">
-            <Spinner size="lg" className="text-orange-500" />
+            <Spinner size="lg" className="text-primary-500" />
           </div>
         ) : visibleCourts.length === 0 ? (
           <EmptyState

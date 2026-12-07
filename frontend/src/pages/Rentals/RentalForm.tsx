@@ -355,8 +355,8 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                   onClick={() => (isEdit ? (setSelectedCourtIds([c.id]), setValue('courtIds', [c.id], { shouldValidate: true })) : toggleCourt(c.id))}
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                     selected
-                      ? 'border-orange-500 bg-orange-500 text-white'
-                      : 'border-border text-fg hover:border-orange-400'
+                      ? 'border-primary-500 bg-primary-500 text-white'
+                      : 'border-border text-fg hover:border-primary-500'
                   }`}
                 >
                   {c.active ? c.name : `${c.name} (inativa)`}
@@ -419,8 +419,8 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                       !isAvailable
                         ? 'bg-surface-hover text-fg-muted border-border cursor-not-allowed'
                         : isSelected
-                        ? 'bg-orange-500 text-white border-orange-500'
-                        : 'bg-surface text-fg border-border hover:border-orange-300'
+                        ? 'bg-primary-500 text-white border-primary-500'
+                        : 'bg-surface text-fg border-border hover:border-primary-500'
                     }`}
                   >
                     {label}
@@ -441,7 +441,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
             <button
               type="button"
               onClick={() => append({ startTime: '', endTime: '', price: 0 })}
-              className="flex items-center gap-1 text-xs text-orange-500 hover:text-primary-soft-fg font-medium"
+              className="flex items-center gap-1 text-xs text-primary-500 hover:text-primary-soft-fg font-medium"
             >
               <Plus size={13} /> Adicionar horário
             </button>
@@ -462,19 +462,19 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                   <input
                     type="time"
                     {...register(`slots.${i}.startTime`)}
-                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-primary-500 bg-surface text-fg"
                   />
                   <span className="text-fg-muted text-sm text-center">–</span>
                   <input
                     type="time"
                     {...register(`slots.${i}.endTime`)}
-                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-primary-500 bg-surface text-fg"
                   />
                   <MoneyInput
                     bare
                     value={watchedSlots?.[i]?.price ?? 0}
                     onValueChange={(v) => setValue(`slots.${i}.price`, v ?? 0, { shouldDirty: true })}
-                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-primary-500 bg-surface text-fg"
                   />
                   <button
                     type="button"
@@ -497,8 +497,8 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                           onClick={() => toggleSlotWeekday(i, d)}
                           className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${
                             on
-                              ? 'bg-orange-500 text-white border-orange-500'
-                              : 'bg-surface text-fg-muted border-border hover:border-orange-300'
+                              ? 'bg-primary-500 text-white border-primary-500'
+                              : 'bg-surface text-fg-muted border-border hover:border-primary-500'
                           }`}
                         >
                           {WEEKDAY_LABELS[d]}
