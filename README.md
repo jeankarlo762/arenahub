@@ -56,8 +56,11 @@ Usuários do seed:
 | back e front | `npm run lint` | lint com as regras de arquitetura |
 | back e front | `npm run typecheck` | checagem de tipos |
 | back | `npm run db:studio` | Prisma Studio |
+| back | `TEST_DATABASE_URL=... npm run test:integration` | rotas de verdade contra um Postgres descartável |
+| back | `DATABASE_URL=... npm run test:e2e-seed` | recria um Postgres descartável com a arena `arena-e2e` |
+| front | `npm run build && npm run test:e2e` | Playwright: login, telas protegidas e reserva pelo link público (precisa da API na porta 3001) |
 
-O CI do GitHub (`.github/workflows/ci.yml`) roda lint, tipos, build e testes em todo PR. O Dependabot
+O CI do GitHub (`.github/workflows/ci.yml`) roda lint, tipos, build, testes, integração com Postgres e e2e com Playwright em todo PR. O Dependabot
 (`.github/dependabot.yml`) abre PRs semanais de atualização contra a `developer`.
 
 ## Branches e deploy

@@ -20,6 +20,7 @@
     "db:normalize-names": "tsx prisma/normalize-person-names.ts",
     "db:studio": "prisma studio",
     "test": "vitest run",
+    "test:e2e-seed": "tsx src/test/e2e-seed.ts",
     "typecheck": "tsc --noEmit",
     "db:apply-migrations": "prisma/apply-pending-migrations.sh --confirm-backup",
     "db:rehearse-migration": "prisma/rehearse-migration.sh",

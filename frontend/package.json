@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "start": "node server.mjs",
-    "test": "vitest run",
+    "test": "vitest run --dir src",
+    "test:e2e": "playwright test",
     "lint": "eslint src",
     "lint:ci": "eslint src --max-warnings 622",
     "typecheck": "tsc --noEmit"
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.63.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
