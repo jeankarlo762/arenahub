@@ -9,7 +9,7 @@
     "start": "node server.mjs",
     "test": "vitest run",
     "lint": "eslint src",
-    "lint:ci": "eslint src --max-warnings 623",
+    "lint:ci": "eslint src --max-warnings 622",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

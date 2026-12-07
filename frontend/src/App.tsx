@@ -1,38 +1,51 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { PrivacyBanner } from './components/ui/PrivacyBanner'
 import { Spinner } from './components/ui/Spinner'
 import { useAuthStore } from './store/auth.store'
 import * as authApi from './api/auth.api'
+import { lazyPage } from './utils/lazyPage'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
 
-import LoginPage from './pages/Login'
-import DashboardPage from './pages/Dashboard'
-import CourtsPage from './pages/Courts'
-import BookingsPage from './pages/Bookings'
-import TournamentsPage from './pages/Tournaments'
-import TournamentPage from './pages/Tournaments/TournamentPage'
-import TournamentTVPage from './pages/Tournaments/TournamentTV'
-import TournamentBracketPage from './pages/Tournaments/TournamentBracket'
-import BarPage from './pages/Bar'
-import ComandasPage from './pages/Comandas'
-import FinancialPage from './pages/Financial'
-import SettingsPage from './pages/Settings'
-import MarketingPage from './pages/Marketing'
-import ClientsPage from './pages/Clients'
-import RentalsPage from './pages/Rentals'
-import ReportsPage from './pages/Reports'
-import AutoBookingPage from './pages/AutoBooking'
-import AuditPage from './pages/Audit'
-import SuporteUserPage from './pages/Suporte'
-import AccountPage from './pages/Account'
-import LandingPageEditorPage from './pages/LandingPageEditor'
-import PublicLandingPage from './pages/PublicLanding'
-import PublicBookingPage from './pages/PublicBooking'
-import ConfirmPresencePage from './pages/ConfirmPresence'
-import PublicTournamentPage from './pages/PublicTournament'
-import PrivacidadePage from './pages/Privacidade'
-import TermosPage from './pages/Termos'
+// Cada tela vira um arquivo JavaScript próprio, baixado só quando é aberta. Antes o app inteiro
+// (1,57 MB) era baixado de uma vez, inclusive por quem só abre o link público de reserva.
+const LoginPage = lazyPage(() => import('./pages/Login'))
+const DashboardPage = lazyPage(() => import('./pages/Dashboard'))
+const CourtsPage = lazyPage(() => import('./pages/Courts'))
+const BookingsPage = lazyPage(() => import('./pages/Bookings'))
+const TournamentsPage = lazyPage(() => import('./pages/Tournaments'))
+const TournamentPage = lazyPage(() => import('./pages/Tournaments/TournamentPage'))
+const TournamentTVPage = lazyPage(() => import('./pages/Tournaments/TournamentTV'))
+const TournamentBracketPage = lazyPage(() => import('./pages/Tournaments/TournamentBracket'))
+const BarPage = lazyPage(() => import('./pages/Bar'))
+const ComandasPage = lazyPage(() => import('./pages/Comandas'))
+const FinancialPage = lazyPage(() => import('./pages/Financial'))
+const SettingsPage = lazyPage(() => import('./pages/Settings'))
+const MarketingPage = lazyPage(() => import('./pages/Marketing'))
+const ClientsPage = lazyPage(() => import('./pages/Clients'))
+const RentalsPage = lazyPage(() => import('./pages/Rentals'))
+const ReportsPage = lazyPage(() => import('./pages/Reports'))
+const AutoBookingPage = lazyPage(() => import('./pages/AutoBooking'))
+const AuditPage = lazyPage(() => import('./pages/Audit'))
+const SuporteUserPage = lazyPage(() => import('./pages/Suporte'))
+const AccountPage = lazyPage(() => import('./pages/Account'))
+const LandingPageEditorPage = lazyPage(() => import('./pages/LandingPageEditor'))
+const PublicLandingPage = lazyPage(() => import('./pages/PublicLanding'))
+const PublicBookingPage = lazyPage(() => import('./pages/PublicBooking'))
+const ConfirmPresencePage = lazyPage(() => import('./pages/ConfirmPresence'))
+const PublicTournamentPage = lazyPage(() => import('./pages/PublicTournament'))
+const PrivacidadePage = lazyPage(() => import('./pages/Privacidade'))
+const TermosPage = lazyPage(() => import('./pages/Termos'))
+
+
+function PageLoading() {
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <Spinner size="lg" className="text-primary-500" />
+    </div>
+  )
+}
 
 function RedirectToAgendamento() {
   const { slug } = useParams<{ slug: string }>()
@@ -45,7 +58,7 @@ function RedirectToAgendamento() {
 function AuthLoading() {
   return (
     <div className="min-h-screen flex items-center justify-center">
-      <Spinner size="lg" className="text-orange-500" />
+      <Spinner size="lg" className="text-primary-500" />
     </div>
   )
 }
@@ -113,6 +126,8 @@ export default function App() {
           style: { fontSize: '14px', background: 'rgb(var(--surface))', color: 'rgb(var(--fg))', border: '1px solid rgb(var(--border))' },
         }}
       />
+      <ErrorBoundary>
+      <Suspense fallback={<PageLoading />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<RequireAuth><DashboardPage /></RequireAuth>} />
@@ -145,6 +160,8 @@ export default function App() {
         <Route path="/termos" element={<TermosPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
+      </ErrorBoundary>
     </BrowserRouter>
   )
 }

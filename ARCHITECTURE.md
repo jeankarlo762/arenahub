@@ -101,4 +101,4 @@ Uma área por PR, sem mudar comportamento. Quem mexer numa área antiga, de pref
 - [ ] Rotas que acessam o banco direto: `crm-admin`, `public` (reserva pública), `user`, `support`, `settings`, `audit`
 - [ ] Demais áreas
 
-Avisos atuais: backend 6, frontend 623 (602 cores fixas, 14 arquivos acima de 400 linhas, o resto hooks e `any`).
+Avisos atuais: backend 6, frontend 622 (601 cores fixas, 14 arquivos acima de 400 linhas, o resto hooks e `any`).
