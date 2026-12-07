@@ -10,9 +10,11 @@ interface LayoutProps {
   children: ReactNode
   title: string
   breadcrumb?: string
+  /** A página monta o próprio cabeçalho (ex.: saudação do Dashboard): não repete o título no conteúdo. */
+  hideTitle?: boolean
 }
 
-export function Layout({ children, title, breadcrumb }: LayoutProps) {
+export function Layout({ children, title, breadcrumb, hideTitle = false }: LayoutProps) {
   const { sidebarOpen } = useUIStore()
   useArenaTheme()
 
@@ -26,7 +28,16 @@ export function Layout({ children, title, breadcrumb }: LayoutProps) {
         )}
       >
         <Header title={title} breadcrumb={breadcrumb} />
-        <main className="flex-1 overflow-y-auto px-3.5 pt-4 pb-24 sm:px-7 sm:py-6 lg:pb-6">{children}</main>
+        <main className="flex-1 overflow-y-auto px-3.5 pt-4 pb-24 sm:px-7 sm:py-6 lg:pt-2 lg:pb-6">
+          {/* Visual Pulso: no desktop o título fica no conteúdo, abaixo da barra de busca (no celular segue no cabeçalho). */}
+          {!hideTitle && (
+            <div className="hidden lg:block mb-5">
+              {breadcrumb && <p className="text-xs text-fg-muted">{breadcrumb}</p>}
+              <h1 className="text-2xl font-semibold tracking-tight text-fg">{title}</h1>
+            </div>
+          )}
+          {children}
+        </main>
         <MobileTabBar />
       </div>
     </div>
