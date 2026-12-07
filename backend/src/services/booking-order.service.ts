@@ -3,6 +3,7 @@ import { tenantStore } from '../shared/config/tenant-context'
 import { findOrCreateClientByPhone } from './client.service'
 import { openOrdersForSession, rotatingLabel, todayInBrazil } from './rotating.service'
 import { chargeIntoOrder, releaseCharge } from './order-charge.service'
+import { withJobLock } from '../shared/lib/job-lock'
 
 // ─── Comanda do agendamento ──────────────────────────────────────────────────
 // Todo agendamento comum (manual ou pelo link público) gera sozinho UMA comanda
@@ -239,7 +240,7 @@ export async function openTodayBookingOrders(): Promise<number> {
 }
 
 export function startBookingOrdersScheduler(): void {
-  const run = () => openTodayBookingOrders().catch((e) => console.error('[Comanda da quadra] Erro no loop:', e))
+  const run = () => withJobLock('comandas-agendamentos', openTodayBookingOrders).catch((e) => console.error('[Comanda da quadra] Erro no loop:', e))
   run()
   setInterval(run, 5 * 60 * 1000)
   console.log('[Comanda da quadra] Agendador de comandas dos agendamentos iniciado (a cada 5 min)')

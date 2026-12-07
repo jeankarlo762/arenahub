@@ -1,9 +1,11 @@
 import { FastifyError, FastifyReply, FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
+import { captureError } from '../config/observability'
+import { getTenantId } from '../config/tenant-context'
 
 export function errorHandler(
   error: FastifyError | Error,
-  _request: FastifyRequest,
+  request: FastifyRequest,
   reply: FastifyReply,
 ): void {
   if (error instanceof ZodError) {
@@ -58,6 +60,8 @@ export function errorHandler(
     return
   }
 
-  console.error(error)
+  const tenantId = getTenantId() ?? null
+  request.log.error({ err: error, tenantId, route: request.routeOptions.url }, 'erro inesperado')
+  captureError(error, { tenantId, route: request.routeOptions.url, requestId: request.id })
   reply.status(500).send({ error: true, message: 'Erro interno do servidor', code: 'INTERNAL_ERROR' })
 }

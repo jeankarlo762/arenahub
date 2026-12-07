@@ -5,6 +5,7 @@ import { getShiftsForCourt, ShiftDTO } from './shift.service'
 import { getDayHours } from './business-hours.service'
 import { findOrCreateClientByPhone } from './client.service'
 import { chargeIntoOrder, releaseCharge } from './order-charge.service'
+import { withJobLock } from '../shared/lib/job-lock'
 
 // ─── Rotativo ────────────────────────────────────────────────────────────────
 // Faixa rotativa (CourtBand.rotating): a faixa inteira é UMA sessão, com valor
@@ -210,7 +211,7 @@ export async function openTodayRotatingOrders(): Promise<number> {
 }
 
 export function startRotatingOrdersScheduler(): void {
-  const run = () => openTodayRotatingOrders().catch((e) => console.error('[Rotativo] Erro no loop:', e))
+  const run = () => withJobLock('comandas-rotativo', openTodayRotatingOrders).catch((e) => console.error('[Rotativo] Erro no loop:', e))
   run()
   setInterval(run, 5 * 60 * 1000)
   console.log('[Rotativo] Agendador de comandas do rotativo iniciado (a cada 5 min)')

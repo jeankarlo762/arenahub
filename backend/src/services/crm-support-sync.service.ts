@@ -1,5 +1,6 @@
 import { prisma } from '../shared/config/database'
 import { env } from '../shared/config/env'
+import { withJobLock } from '../shared/lib/job-lock'
 
 /**
  * Suporte das arenas atendido no CRM MK. Os tickets continuam nascendo aqui
@@ -206,7 +207,7 @@ let timer: NodeJS.Timeout | null = null
 export function startCrmSupportSync(): void {
   if (timer || !isCrmSupportEnabled()) return
   const run = () => {
-    syncOpenTickets().catch((err) => console.error('[Suporte CRM] Falha na sincronização:', (err as Error).message))
+    withJobLock('suporte-crm', syncOpenTickets).catch((err) => console.error('[Suporte CRM] Falha na sincronização:', (err as Error).message))
   }
   run()
   timer = setInterval(run, SYNC_INTERVAL_MS)

@@ -7,8 +7,10 @@ import rateLimit from '@fastify/rate-limit'
 import { env } from './shared/config/env'
 import { registerRoutes } from './routes'
 import { errorHandler } from './shared/http/error-handler'
+import { initObservability } from './shared/config/observability'
+import { randomUUID } from 'node:crypto'
 import { prisma } from './shared/config/database'
-import { tenantStore, createStore } from './shared/config/tenant-context'
+import { tenantStore, createStore, getTenantId } from './shared/config/tenant-context'
 import { startReminderScheduler } from './services/reminder.service'
 import { startRotatingOrdersScheduler } from './services/rotating.service'
 import { startBookingOrdersScheduler } from './services/booking-order.service'
@@ -23,9 +25,16 @@ import { startSiteLeadRetry, stopSiteLeadRetry } from './services/crm-lead-forwa
 // porque a API só é alcançável pela borda do Railway. Se um dia a API ficar exposta direto,
 // defina TRUST_PROXY com o IP/CIDR do proxy. Não usar `true`: confiaria em X-Forwarded-For
 // forjado pelo cliente e permitiria burlar o rate limit por IP.
+initObservability()
+
 const app = Fastify({
-  // Em produção loga só warn/error (antes: nada), para dar para investigar falhas.
-  logger: env.NODE_ENV === 'development' ? true : env.NODE_ENV === 'test' ? false : { level: 'warn' },
+  // Log em JSON (o Railway filtra por campo). O log automático de cada requisição fica desligado:
+  // o hook onResponse abaixo registra só o que interessa (erros e respostas lentas).
+  logger: env.NODE_ENV === 'test' ? false : { level: env.NODE_ENV === 'development' ? 'debug' : env.LOG_LEVEL },
+  disableRequestLogging: true,
+  // Usa o id que a borda do Railway já gera, para cruzar com o log de HTTP do painel.
+  requestIdHeader: 'x-railway-request-id',
+  genReqId: () => randomUUID(),
   bodyLimit: 8 * 1024 * 1024,
   trustProxy: env.TRUST_PROXY ?? ((_address: string, hop: number) => hop === 0),
 })
@@ -35,6 +44,26 @@ const app = Fastify({
 // The auth middleware later fills in the tenantId via setTenant().
 app.addHook('onRequest', (_request, _reply, done) => {
   tenantStore.run(createStore(), done)
+})
+
+app.addHook('onSend', async (request, reply) => {
+  reply.header('x-request-id', request.id)
+})
+
+// Uma linha por requisição com erro ou lenta (> 1 s), com a arena: dá para achar o caso de um cliente.
+app.addHook('onResponse', async (request, reply) => {
+  const ms = Math.round(reply.elapsedTime)
+  const slow = ms > 1000
+  if (reply.statusCode < 400 && !slow) return
+  const line = {
+    method: request.method,
+    route: request.routeOptions.url ?? request.url.split('?')[0],
+    status: reply.statusCode,
+    ms,
+    tenantId: getTenantId() ?? null,
+  }
+  if (reply.statusCode >= 500) request.log.error(line, 'erro na requisição')
+  else request.log.info(line, slow ? 'requisição lenta' : 'requisição recusada')
 })
 
 // Cabeçalhos de segurança (HSTS, X-Frame-Options, etc.). CSP desligado para

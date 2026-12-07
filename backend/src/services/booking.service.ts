@@ -1,3 +1,4 @@
+import { serializableTransaction } from '../shared/lib/serializable'
 import { prisma } from '../shared/config/database'
 import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
 import { getDayHours } from './business-hours.service'
@@ -154,7 +155,7 @@ export async function createBooking(input: CreateBookingInput) {
   }
 
   try {
-    const booking = await prisma.$transaction(async (tx) => {
+    const booking = await serializableTransaction(async (tx) => {
       const court = await tx.court.findUnique({ where: { id: input.courtId } })
       if (!court || !court.active) {
         throw Object.assign(new Error('Quadra não encontrada ou inativa'), { statusCode: 404 })
@@ -226,7 +227,7 @@ export async function createBooking(input: CreateBookingInput) {
         },
         include: { court: { select: { id: true, name: true } } },
       })
-    }, { isolationLevel: 'Serializable' })
+    })
 
     // Notificação por e-mail (cliente + dono) — best-effort, não bloqueia.
     void notifyNewBookingEmail({
@@ -275,7 +276,7 @@ export async function updateBooking(
   if (priceChanged && !existing.rotating) assertPriceEditable(existing)
 
   try {
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await serializableTransaction(async (tx) => {
       let premiumUpdate: { premium: boolean; periodLabel: string | null } | undefined
       if (input.startTime !== undefined || input.endTime !== undefined || input.courtId !== undefined || input.date !== undefined) {
         const courtId = input.courtId ?? existing.courtId
@@ -332,7 +333,7 @@ export async function updateBooking(
       }
 
       return tx.booking.update({ where: { id }, data: { ...input, ...premiumUpdate } })
-    }, { isolationLevel: 'Serializable' })
+    })
     if (priceChanged && !existing.rotating) await resyncShares(id)
     return updated
   } catch (err: unknown) {
@@ -382,7 +383,7 @@ export async function updateBookingStatus(id: string, status: string) {
   }
 
   try {
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await serializableTransaction(async (tx) => {
       // Reactivating a booking (e.g. NO_SHOW → CONFIRMED) must recheck for
       // conflicts, since the slot may have been taken while it was inactive.
       if (status === 'CONFIRMED') {
@@ -400,7 +401,7 @@ export async function updateBookingStatus(id: string, status: string) {
         }
       }
       return tx.booking.update({ where: { id }, data: { status: status as never } })
-    }, { isolationLevel: 'Serializable' })
+    })
     // Cancelou / não compareceu: some a comanda sem consumo. Reativou no próprio
     // dia: a comanda volta a ser gerada agora (nos outros dias, o agendador cuida).
     if (status === 'CANCELLED' || status === 'NO_SHOW') await cancelUntouchedOrders(id)

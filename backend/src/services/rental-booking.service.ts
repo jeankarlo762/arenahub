@@ -1,6 +1,7 @@
 import { prisma, Db } from '../shared/config/database'
 import { timesOverlap } from '../shared/lib/date'
 import { slotsForWeekday } from '../utils/rental-schedule'
+import { withJobLock } from '../shared/lib/job-lock'
 
 // Cada ocorrência de um mensalista (dia da semana × horário, dentro do período
 // dele) vira um Booking real (source = 'RENTAL', rentalId preenchido) — assim
@@ -188,7 +189,7 @@ export async function syncAllActiveRentals(): Promise<void> {
 }
 
 export function startRentalBookingScheduler(): void {
-  const run = () => syncAllActiveRentals().catch((err) => console.error('[Mensalistas] Erro no agendador:', err))
+  const run = () => withJobLock('mensalistas', syncAllActiveRentals).catch((err) => console.error('[Mensalistas] Erro no agendador:', err))
   setTimeout(run, 15_000) // logo após o boot (gera as ocorrências dos já cadastrados)
   setInterval(run, SYNC_INTERVAL_MS)
   console.log('[Mensalistas] Agendador de ocorrências iniciado (a cada 6h)')

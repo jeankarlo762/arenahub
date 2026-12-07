@@ -1,5 +1,6 @@
 import { prisma } from '../shared/config/database'
 import { env } from '../shared/config/env'
+import { withJobLock } from '../shared/lib/job-lock'
 
 export type SiteLeadInput = {
   contactName: string
@@ -96,7 +97,7 @@ let timer: NodeJS.Timeout | null = null
 export function startSiteLeadRetry(): void {
   if (timer || !isCrmLeadForwardEnabled()) return
   const run = () => {
-    retryPendingSiteLeads().catch((err) => console.error('[Leads do site] Falha no reenvio:', (err as Error).message))
+    withJobLock('leads-site', retryPendingSiteLeads).catch((err) => console.error('[Leads do site] Falha no reenvio:', (err as Error).message))
   }
   run()
   timer = setInterval(run, RETRY_INTERVAL_MS)

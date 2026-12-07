@@ -1,3 +1,4 @@
+import { serializableTransaction } from '../shared/lib/serializable'
 import { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../shared/config/database'
@@ -220,7 +221,7 @@ async function runPublicBooking(
   }
 
   try {
-    const booking = await prisma.$transaction(async (tx) => {
+    const booking = await serializableTransaction(async (tx) => {
       // 1) Quadra aberta neste dia e slot dentro do horário dela (turnos que atende)
       const hours = await getDayHours(tenant.id, dayOfWeek, court)
       if (!hours.active) {
@@ -287,7 +288,7 @@ async function runPublicBooking(
           source: 'PUBLIC',
         },
       })
-    }, { isolationLevel: 'Serializable' })
+    })
 
     return { booking, court: { id: court.id, name: court.name }, totalPrice, bookingDate, premium: pricing.premium }
   } catch (err: unknown) {

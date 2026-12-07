@@ -1,3 +1,4 @@
+import { serializableTransaction } from '../shared/lib/serializable'
 import { prisma } from '../shared/config/database'
 import { isPaginationRequested, resolvePagination } from '../shared/http/pagination'
 import {
@@ -100,7 +101,7 @@ export async function addTeam(tournamentId: string, input: AddTeamInput) {
   }
 
   try {
-    return await prisma.$transaction(async (tx) => {
+    return await serializableTransaction(async (tx) => {
       const teamCount = await tx.tournamentTeam.count({ where: { tournamentId } })
       if (teamCount >= tournament.maxTeams) {
         throw Object.assign(new Error('Número máximo de equipes atingido'), { statusCode: 409 })
@@ -113,7 +114,7 @@ export async function addTeam(tournamentId: string, input: AddTeamInput) {
           players: JSON.stringify(input.players),
         },
       })
-    }, { isolationLevel: 'Serializable' })
+    })
   } catch (err: unknown) {
     const e = err as { code?: string; statusCode?: number }
     if (e.code === 'P2034') {
