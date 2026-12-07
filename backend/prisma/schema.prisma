@@ -45,6 +45,19 @@ model Tenant {
   weatherCity   String?
   weatherLat    Float?
   weatherLon    Float?
+  // Estabelecimento (Configurações → Estabelecimento). Ver services/establishment.service.ts.
+  // Cores do painel do sistema desta arena (hex #RRGGBB); null = cores padrão do ArenaHub.
+  brandPrimary   String? // botões, destaques e item ativo do menu
+  brandSecondary String? // barra lateral
+  brandTertiary  String? // gráficos e detalhes
+  // Horário em que o estabelecimento abre e fecha (HH:MM; "00:00" no fechamento = meia-noite). Limite da
+  // agenda: nenhum horário fora dele é oferecido nem aceito; as faixas/turnos valem só dentro dele.
+  // null = sem limite (vale só o que as faixas definem).
+  openTime       String?
+  closeTime      String?
+  // Duração única de cada agendamento (min), para todas as quadras. Ao salvar, é gravada em
+  // Court.slotMinutes de todas; quadra nova nasce com ela. null = cada quadra com a sua (legado).
+  bookingDuration Int?
   users         User[]
   pipelineLead  PipelineLead?
   logo          TenantLogo?

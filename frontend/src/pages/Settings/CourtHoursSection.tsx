@@ -265,14 +265,10 @@ export function CourtHoursSection() {
           <div className="px-6 py-5 flex flex-col gap-5">
             {/* Duração do serviço */}
             <div className="flex flex-col gap-3">
-              <div className="max-w-[220px]">
-                <label className={labelClass}>Duração de cada reserva (min)</label>
-                <input
-                  type="number" min={15} step={15} value={slotMinutes}
-                  onChange={(e) => setSlotMinutes(e.target.value)}
-                  className={inputClass}
-                />
-              </div>
+              <p className="text-sm text-fg">
+                Duração de cada reserva: <strong>{duration || '—'} min</strong>
+                <span className="text-xs text-fg-muted"> · única para todas as quadras, definida em Configurações → Estabelecimento</span>
+              </p>
               <div className="flex gap-2.5 rounded-lg bg-primary-soft border border-border px-3 py-2.5 text-xs text-primary-soft-fg">
                 <Info size={14} className="shrink-0 mt-0.5" />
                 <p>

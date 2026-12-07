@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { MapPin, DollarSign, Users, Plug, AlertTriangle, Clock3, Sliders, MessageCircle } from 'lucide-react'
+import { MapPin, DollarSign, Users, Plug, AlertTriangle, Clock3, Sliders, MessageCircle, Store } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { UsersTab } from './UsersTab'
 import { CourtsConfigTab } from './CourtsConfigTab'
@@ -11,6 +11,7 @@ import { IntegrationsTab } from './IntegrationsTab'
 import { SchedulesTab } from './SchedulesTab'
 import { AlertsTab } from './AlertsTab'
 import { GeneralTab } from './GeneralTab'
+import { EstablishmentTab } from './EstablishmentTab'
 import { MessagesTab } from './MessagesTab'
 import * as alertsApi from '../../api/alerts.api'
 
@@ -20,6 +21,7 @@ import * as alertsApi from '../../api/alerts.api'
 // estabelecimento atende) e Turnos (horário/preço dentro de cada dia aberto).
 const ALL_TABS = [
   { key: 'general', label: 'Geral', icon: Sliders },
+  { key: 'establishment', label: 'Estabelecimento', icon: Store },
   { key: 'courts', label: 'Quadras', icon: MapPin },
   { key: 'schedules', label: 'Horários', icon: Clock3 },
   { key: 'financial', label: 'Financeiro', icon: DollarSign },
@@ -73,6 +75,7 @@ export default function SettingsPage() {
 
         <div className="flex-1 min-w-0 w-full flex flex-col gap-5">
         {activeTab === 'general' && <GeneralTab />}
+        {activeTab === 'establishment' && <EstablishmentTab />}
         {activeTab === 'courts' && (
           <div className="flex flex-col gap-4">
             <CourtsManageSection onChange={() => setCourtsReload((n) => n + 1)} />

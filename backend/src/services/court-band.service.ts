@@ -1,6 +1,8 @@
 import { prisma } from '../shared/config/database'
 import { timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
 import { getActiveShifts, parseEnabledShiftKeys } from './shift.service'
+import { getBookingDuration } from './establishment.service'
+import { getTenantId } from '../shared/config/tenant-context'
 import type { CourtBandInput } from '../schemas/court-band.schema'
 
 // Faixas de horário por quadra (Configurações → Horários). Ver o comentário
@@ -231,9 +233,11 @@ export async function getSharedBands(): Promise<SharedBandsView> {
 
 export async function setSharedBands(slotMinutes: number, bands: CourtBandInput[]): Promise<SharedBandsView> {
   assertValid(bands)
+  // Com a duração única definida em Configurações → Estabelecimento, ela manda.
+  const duration = (await getBookingDuration(getTenantId())) ?? slotMinutes
   const courts = await prisma.court.findMany({ where: { deletedAt: null }, select: { id: true } })
   for (const c of courts) {
-    await prisma.court.update({ where: { id: c.id }, data: { slotMinutes } })
+    await prisma.court.update({ where: { id: c.id }, data: { slotMinutes: duration } })
     await setCourtBands(c.id, bands)
   }
   return getSharedBands()
@@ -248,7 +252,8 @@ export async function applyBandTemplateToNewCourt(courtId: string): Promise<void
     select: { id: true, slotMinutes: true },
   })
   if (!template) return
-  await prisma.court.update({ where: { id: courtId }, data: { slotMinutes: template.slotMinutes } })
+  const duration = (await getBookingDuration(getTenantId())) ?? template.slotMinutes
+  await prisma.court.update({ where: { id: courtId }, data: { slotMinutes: duration } })
   const { bands } = await getCourtBands(template.id)
   await setCourtBands(courtId, bands.map(toInput))
 }

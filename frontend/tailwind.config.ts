@@ -1,5 +1,8 @@
 import type { Config } from 'tailwindcss'
 
+const brandScale = (steps: number[]) =>
+  Object.fromEntries(steps.map((n) => [n, `rgb(var(--brand-${n}) / <alpha-value>)`]))
+
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   darkMode: 'class',
@@ -37,29 +40,11 @@ export default {
         gray: { bg: 'rgb(var(--tone-gray-bg) / <alpha-value>)', fg: 'rgb(var(--tone-gray-fg) / <alpha-value>)', solid: 'rgb(var(--tone-gray-solid) / <alpha-value>)' },
         pink: { bg: 'rgb(var(--tone-pink-bg) / <alpha-value>)', fg: 'rgb(var(--tone-pink-fg) / <alpha-value>)', solid: 'rgb(var(--tone-pink-solid) / <alpha-value>)' },
       },
-        // Paleta da marca MK — vermelho #B80000 como primária (era âmbar #F2B705).
-        // Mantemos a CHAVE "orange" para não precisar renomear ~66 telas que já
-        // usam classes orange-*; os valores agora são tons de vermelho.
-        orange: {
-          50:  '#fef2f2',
-          100: '#fde0e0',
-          200: '#f9b8b8',
-          300: '#f08a8a',
-          400: '#dd4b4b',
-          500: '#B80000',
-          600: '#9f0000',
-          700: '#8f0000',
-          800: '#750000',
-          900: '#5c0000',
-        },
-        primary: {
-          50:  '#fef2f2',
-          100: '#fde0e0',
-          500: '#B80000',
-          600: '#9f0000',
-          700: '#8f0000',
-          900: '#5c0000',
-        },
+        // Paleta da marca — padrão vermelho MK #B80000, trocada pela cor primária da arena
+        // (Configurações → Estabelecimento) via CSS variables (--brand-*, ver index.css e utils/arenaTheme.ts).
+        // Mantemos a CHAVE "orange" para não precisar renomear ~66 telas que já usam classes orange-*.
+        orange: brandScale([50, 100, 200, 300, 400, 500, 600, 700, 800, 900]),
+        primary: brandScale([50, 100, 500, 600, 700, 900]),
       },
     },
   },
