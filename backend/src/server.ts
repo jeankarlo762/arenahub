@@ -18,14 +18,16 @@ import { startCrmSupportSync, stopCrmSupportSync } from './services/crm-support-
 import { startSiteLeadRetry, stopSiteLeadRetry } from './services/crm-lead-forward.service'
 
 // bodyLimit raised to 8MB so base64 image payloads (player/team photos) fit.
-// trustProxy: 1 — confia apenas no primeiro proxy (a borda do Railway) para
-// obter o IP real do cliente. Não usar `true` para não confiar em headers
-// X-Forwarded-For forjados pelo cliente (evita burlar o rate limit por IP).
+// trustProxy: confia só no primeiro proxy (a borda do Railway) para obter o IP real do
+// cliente. O Fastify 5 não aceita mais o número `1`; a função abaixo faz o mesmo. É seguro
+// porque a API só é alcançável pela borda do Railway. Se um dia a API ficar exposta direto,
+// defina TRUST_PROXY com o IP/CIDR do proxy. Não usar `true`: confiaria em X-Forwarded-For
+// forjado pelo cliente e permitiria burlar o rate limit por IP.
 const app = Fastify({
   // Em produção loga só warn/error (antes: nada), para dar para investigar falhas.
   logger: env.NODE_ENV === 'development' ? true : env.NODE_ENV === 'test' ? false : { level: 'warn' },
   bodyLimit: 8 * 1024 * 1024,
-  trustProxy: 1,
+  trustProxy: env.TRUST_PROXY ?? ((_address: string, hop: number) => hop === 0),
 })
 
 // Establish the tenant context at the very root of every request so it
@@ -56,6 +58,8 @@ const allowedOrigins = env.CORS_ORIGINS
   : null
 app.register(cors, {
   origin: allowedOrigins ?? true,
+  // @fastify/cors 10+ libera por padrão só GET/HEAD/POST; o painel usa PUT, PATCH e DELETE.
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 })
 
 app.setErrorHandler(errorHandler)

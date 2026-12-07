@@ -46,6 +46,18 @@ export function errorHandler(
     return
   }
 
+  if (statusCode === 429) {
+    reply.status(429).send({ error: true, message: 'Muitas tentativas. Aguarde um minuto e tente de novo.', code: 'RATE_LIMITED' })
+    return
+  }
+
+  // Demais erros 4xx (corpo grande demais, tipo de conteúdo não suportado...) mantêm o status:
+  // antes viravam 500 e apareciam como falha do servidor.
+  if (statusCode >= 400 && statusCode < 500) {
+    reply.status(statusCode).send({ error: true, message: error.message, code: 'CLIENT_ERROR' })
+    return
+  }
+
   console.error(error)
   reply.status(500).send({ error: true, message: 'Erro interno do servidor', code: 'INTERNAL_ERROR' })
 }

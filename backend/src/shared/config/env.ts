@@ -26,6 +26,9 @@ const envSchema = z.object({
   // Lista de origens permitidas no CORS, separadas por vírgula. Se vazio,
   // libera todas (dev). Em produção, defina com os domínios do seu frontend.
   CORS_ORIGINS: z.string().optional(),
+  // Proxies confiáveis (IP/CIDR separados por vírgula) para ler o IP real do cliente.
+  // Sem valor: confia só no salto imediato (a borda do Railway), como era no Fastify 4.
+  TRUST_PROXY: z.string().optional(),
   // SMS (Twilio) — optional; recovery SMS will fail gracefully if not set
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
