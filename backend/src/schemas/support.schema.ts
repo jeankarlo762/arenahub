@@ -13,6 +13,8 @@ const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/
 // Anexa validação de attachmentBase64/attachmentName a um schema de objeto:
 // os dois campos devem vir juntos, a extensão não pode estar na lista de
 // risco, o conteúdo precisa ser base64 válido e caber no limite de tamanho.
+type AttachmentFields = { attachmentBase64?: string | null; attachmentName?: string | null }
+
 export function withAttachment<T extends z.ZodRawShape>(shape: T) {
   return z
     .object({
@@ -20,29 +22,30 @@ export function withAttachment<T extends z.ZodRawShape>(shape: T) {
       attachmentBase64: z.string().optional().nullable(),
       attachmentName: z.string().max(200).optional().nullable(),
     })
-    .superRefine((data, ctx) => {
+    .superRefine((raw, ctx) => {
+      const data = raw as AttachmentFields
       if (!data.attachmentBase64 && !data.attachmentName) return
 
       if (!data.attachmentName) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['attachmentName'], message: 'Nome do anexo obrigatório' })
+        ctx.addIssue({ code: 'custom', path: ['attachmentName'], message: 'Nome do anexo obrigatório' })
         return
       }
       const ext = data.attachmentName.split('.').pop()?.toLowerCase() ?? ''
       if (DANGEROUS_ATTACHMENT_EXTENSIONS.has(ext)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['attachmentName'], message: 'Tipo de arquivo não permitido' })
+        ctx.addIssue({ code: 'custom', path: ['attachmentName'], message: 'Tipo de arquivo não permitido' })
       }
 
       if (!data.attachmentBase64) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['attachmentBase64'], message: 'Conteúdo do anexo obrigatório' })
+        ctx.addIssue({ code: 'custom', path: ['attachmentBase64'], message: 'Conteúdo do anexo obrigatório' })
         return
       }
       if (!BASE64_RE.test(data.attachmentBase64)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['attachmentBase64'], message: 'Anexo inválido (base64 malformado)' })
+        ctx.addIssue({ code: 'custom', path: ['attachmentBase64'], message: 'Anexo inválido (base64 malformado)' })
         return
       }
       const approxBytes = (data.attachmentBase64.length * 3) / 4
       if (approxBytes > MAX_ATTACHMENT_BYTES) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['attachmentBase64'], message: 'Anexo maior que 2MB' })
+        ctx.addIssue({ code: 'custom', path: ['attachmentBase64'], message: 'Anexo maior que 2MB' })
       }
     })
 }

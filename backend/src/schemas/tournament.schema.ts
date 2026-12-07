@@ -69,7 +69,7 @@ export const drawTeamGroupsSchema = z.object({
   playersPerTeam: z.number().int().min(2).default(5),
 })
 
-const money = z.number({ invalid_type_error: 'Informe o valor' }).positive('O desconto deve ser maior que zero')
+const money = z.number({ error: 'Informe o valor' }).positive('O desconto deve ser maior que zero')
 
 export const tournamentCouponSchema = z.object({
   code: z.string().trim().min(2, 'Código muito curto').max(30).regex(/^[A-Za-z0-9_-]+$/, 'Use só letras, números, - ou _').transform((v) => v.toUpperCase()),

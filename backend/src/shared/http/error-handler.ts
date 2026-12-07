@@ -9,8 +9,15 @@ export function errorHandler(
   reply: FastifyReply,
 ): void {
   if (error instanceof ZodError) {
-    const fieldErrors = error.flatten().fieldErrors
-    const [field, messages] = Object.entries(fieldErrors).find(([, m]) => m && m.length > 0) ?? []
+    // Mesmo formato de antes (`{ campo: ['mensagem'] }`), que o front usa para
+    // marcar o campo com erro. Issues sem campo (do objeto todo) ficam fora.
+    const fieldErrors: Record<string, string[]> = {}
+    for (const issue of error.issues) {
+      const field = issue.path[0]
+      if (field === undefined) continue
+      ;(fieldErrors[String(field)] ??= []).push(issue.message)
+    }
+    const [field, messages] = Object.entries(fieldErrors)[0] ?? []
     const message = field && messages?.[0] ? `${field}: ${messages[0]}` : 'Dados inválidos'
     reply.status(400).send({
       error: true,

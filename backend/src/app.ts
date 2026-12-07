@@ -1,3 +1,4 @@
+import { configureZodMessages } from './shared/validation/zod-pt-br'
 import Fastify, { FastifyInstance, LogController } from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
@@ -15,6 +16,7 @@ import { tenantStore, createStore, getTenantId } from './shared/config/tenant-co
  * subir em produção; os testes de integração usam para chamar as rotas com app.inject().
  */
 export async function buildApp(): Promise<FastifyInstance> {
+  configureZodMessages()
   // bodyLimit raised to 8MB so base64 image payloads (player/team photos) fit.
   // trustProxy: confia só no primeiro proxy (a borda do Railway) para obter o IP real do
   // cliente. O Fastify 5 não aceita mais o número `1`; a função abaixo faz o mesmo. É seguro

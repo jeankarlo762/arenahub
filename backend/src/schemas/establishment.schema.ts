@@ -21,12 +21,12 @@ export const establishmentSchema = z
   })
   .superRefine((v, ctx) => {
     if ((v.openTime === null) !== (v.closeTime === null)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['closeTime'], message: 'Informe o horário de abrir e o de fechar' })
+      ctx.addIssue({ code: 'custom', path: ['closeTime'], message: 'Informe o horário de abrir e o de fechar' })
       return
     }
     // "00:00" no fechamento é meia-noite (fim do dia).
     if (v.openTime && v.closeTime && timeToMinutes(v.openTime) >= closingTimeToMinutes(v.closeTime)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['closeTime'], message: 'O fechamento precisa ser depois da abertura' })
+      ctx.addIssue({ code: 'custom', path: ['closeTime'], message: 'O fechamento precisa ser depois da abertura' })
     }
   })
 

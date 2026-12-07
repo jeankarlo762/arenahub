@@ -5,7 +5,7 @@ import { isValidBrPhone } from '../shared/lib/phone'
 export const whatsAppMessageSchema = z.object({
   name: z.string().trim().min(1, 'Dê um nome à mensagem').max(80),
   trigger: z.enum(TRIGGER_KEYS as [WhatsAppTrigger, ...WhatsAppTrigger[]], {
-    errorMap: () => ({ message: 'Escolha o gatilho da mensagem' }),
+    error: 'Escolha o gatilho da mensagem',
   }),
   recipient: z.enum(['CLIENT', 'OWNER']),
   template: z.string().trim().min(1, 'Escreva o texto da mensagem').max(4000),

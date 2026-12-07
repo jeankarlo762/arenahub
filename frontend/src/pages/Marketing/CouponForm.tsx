@@ -36,7 +36,8 @@ const schema = z.object({
   active: z.boolean(),
 })
 
-type FormData = z.infer<typeof schema>
+type FormData = z.output<typeof schema>
+type FormInput = z.input<typeof schema>
 
 interface CouponFormProps {
   open: boolean
@@ -56,7 +57,7 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
     setValue,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({ resolver: zodResolver(schema) })
+  } = useForm<FormInput, unknown, FormData>({ resolver: zodResolver(schema) })
 
   const active = watch('active')
 
@@ -166,7 +167,7 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
             optional
             placeholder="Sem mínimo"
             error={errors.minAmount?.message}
-            value={watch('minAmount')}
+            value={watch('minAmount') as number | null | undefined}
             onValueChange={(v) => setValue('minAmount', v, { shouldDirty: true })}
           />
           <MoneyInput
@@ -174,7 +175,7 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
             optional
             placeholder="Sem teto"
             error={errors.maxDiscount?.message}
-            value={watch('maxDiscount')}
+            value={watch('maxDiscount') as number | null | undefined}
             onValueChange={(v) => setValue('maxDiscount', v, { shouldDirty: true })}
           />
         </div>

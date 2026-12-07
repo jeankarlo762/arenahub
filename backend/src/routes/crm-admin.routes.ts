@@ -43,7 +43,7 @@ const createTenantUserSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
   email: z.string().email('Email inválido').transform((v) => v.toLowerCase().trim()),
   password: z.string().min(6, 'Senha mínima 6 caracteres'),
-  role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).default('OPERATOR'),
+  role: z.enum(['ADMIN', 'OPERATOR'], { error: 'Cargo inválido. Use ADMIN ou OPERATOR' }).default('OPERATOR'),
 })
 
 // Paginação opcional: sem page/pageSize, devolve o array completo (formato que
@@ -249,7 +249,7 @@ export async function crmAdminRoutes(app: FastifyInstance) {
   app.patch<{ Params: { id: string } }>('/users/:id', async (req, reply: FastifyReply) => {
     const input = z.object({
       name: z.string().min(1, 'Nome não pode ser vazio').optional(),
-      role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).optional(),
+      role: z.enum(['ADMIN', 'OPERATOR'], { error: 'Cargo inválido. Use ADMIN ou OPERATOR' }).optional(),
       active: z.boolean().optional(),
       password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres').optional(),
     }).parse(req.body)

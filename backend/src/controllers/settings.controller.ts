@@ -12,7 +12,7 @@ import { z } from 'zod'
 import { resetTenantData } from '../services/tenant.service'
 
 const paymentMethodParamSchema = z.object({
-  method: z.enum(settingsService.PAYMENT_METHODS, { errorMap: () => ({ message: 'Método de pagamento inválido' }) }),
+  method: z.enum(settingsService.PAYMENT_METHODS, { error: 'Método de pagamento inválido' }),
 })
 
 const businessHoursSchema = z.object({
@@ -32,7 +32,7 @@ const businessHoursSchema = z.object({
       hours.forEach((h, i) => {
         if (seen.has(h.dayOfWeek)) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: [i, 'dayOfWeek'],
             message: `Dia da semana ${h.dayOfWeek} informado mais de uma vez`,
           })
@@ -43,7 +43,7 @@ const businessHoursSchema = z.object({
         // por string direto.
         if (h.active && timeToMinutes(h.openTime) >= closingTimeToMinutes(h.closeTime)) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: [i, 'closeTime'],
             message: `Horário de fechamento deve ser depois do horário de abertura (dia da semana ${h.dayOfWeek})`,
           })
@@ -52,7 +52,7 @@ const businessHoursSchema = z.object({
       for (let d = 0; d <= 6; d++) {
         if (!seen.has(d)) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: [],
             message: `Faltando configuração para o dia da semana ${d}`,
           })
@@ -194,7 +194,7 @@ export async function upsertPaymentFee(
 }
 
 const resetSystemSchema = z.object({
-  confirm: z.literal('RESETAR', { errorMap: () => ({ message: 'Digite RESETAR para confirmar' }) }),
+  confirm: z.literal('RESETAR', { error: 'Digite RESETAR para confirmar' }),
 })
 
 // RESET SYSTEM — só o admin da própria arena; exige a palavra de confirmação no corpo.

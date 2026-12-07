@@ -21,7 +21,7 @@ const schema = z.object({
   date: z.string().min(1, 'Data obrigatória'),
   startTime: z.string().min(1, 'Horário de início obrigatório'),
   endTime: z.string().min(1, 'Horário de término obrigatório'),
-  totalPrice: z.coerce.number().min(0, 'Valor deve ser >= 0'),
+  totalPrice: z.coerce.number<number>().min(0, 'Valor deve ser >= 0'),
   clientName: z.string().min(1, 'Cliente obrigatório'),
   clientId: z.string().optional(),
   clientPhone: z.string().refine((v) => v.replace(/\D/g, '').length >= 10, 'Telefone obrigatório — informe DDD + número'),

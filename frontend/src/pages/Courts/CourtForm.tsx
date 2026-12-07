@@ -33,7 +33,8 @@ const schema = z.object({
   description: z.string().optional(),
 })
 
-type FormData = z.infer<typeof schema>
+type FormData = z.output<typeof schema>
+type FormInput = z.input<typeof schema>
 
 interface CourtFormProps {
   open: boolean
@@ -53,7 +54,7 @@ export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({ resolver: zodResolver(schema) })
+  } = useForm<FormInput, unknown, FormData>({ resolver: zodResolver(schema) })
 
   useEffect(() => {
     if (open) {

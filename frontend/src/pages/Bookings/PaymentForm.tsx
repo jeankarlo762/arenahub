@@ -17,7 +17,7 @@ import { PAYMENT_METHOD_LABELS } from '../../utils/format'
 import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const schema = z.object({
-  amount: z.coerce.number().positive('Valor obrigatório'),
+  amount: z.coerce.number<number>().positive('Valor obrigatório'),
   method: z.enum(['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'TRANSFER']),
   paidAt: z.string().optional(),
   notes: z.string().optional(),

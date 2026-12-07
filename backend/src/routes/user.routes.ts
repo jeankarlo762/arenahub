@@ -8,13 +8,13 @@ const createUserSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
   email: z.string().email('Email inválido').transform((v) => v.toLowerCase().trim()),
   password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres'),
-  role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).default('OPERATOR'),
+  role: z.enum(['ADMIN', 'OPERATOR'], { error: 'Cargo inválido. Use ADMIN ou OPERATOR' }).default('OPERATOR'),
 })
 
 const updateUserSchema = z.object({
   active: z.boolean().optional(),
   name: z.string().min(1, 'Nome não pode ser vazio').optional(),
-  role: z.enum(['ADMIN', 'OPERATOR'], { errorMap: () => ({ message: 'Cargo inválido. Use ADMIN ou OPERATOR' }) }).optional(),
+  role: z.enum(['ADMIN', 'OPERATOR'], { error: 'Cargo inválido. Use ADMIN ou OPERATOR' }).optional(),
   password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres').optional(),
 })
 

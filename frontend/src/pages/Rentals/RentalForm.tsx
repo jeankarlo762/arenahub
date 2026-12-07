@@ -77,7 +77,7 @@ const schema = z.object({
   slots: z.array(z.object({
     startTime: z.string().min(1, 'Horário de início obrigatório'),
     endTime: z.string().min(1, 'Horário de término obrigatório'),
-    price: z.coerce.number().min(0).default(0),
+    price: z.coerce.number<number>().min(0).default(0),
     // Dias em que este horário vale; ausente = todos os dias marcados.
     weekdays: z.array(z.number()).optional(),
   }).refine((s) => !s.startTime || !s.endTime || s.endTime > s.startTime, {
@@ -126,7 +126,8 @@ const schema = z.object({
     }
   }
 })
-type FormData = z.infer<typeof schema>
+type FormData = z.output<typeof schema>
+type FormInput = z.input<typeof schema>
 
 interface RentalFormProps {
   open: boolean
@@ -144,7 +145,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
   const {
     register, handleSubmit, reset, setValue, watch, control,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({
+  } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(schema),
     defaultValues: { courtIds: [], weekdays: [], slots: [{ startTime: '', endTime: '', price: 0 }], plan: '' },
   })

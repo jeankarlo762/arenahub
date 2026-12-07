@@ -28,13 +28,13 @@ const schema = z.object({
   startDate: z.string().min(1, 'Data início obrigatória'),
   endDate: z.string().min(1, 'Data fim obrigatória'),
   matchType: z.enum(['INDIVIDUAL', 'DOUBLES', 'TEAM']),
-  maxTeams: z.coerce.number().int().positive('Mínimo 1'),
+  maxTeams: z.coerce.number<number>().int().positive('Mínimo 1'),
   courtId: z.string().optional().nullable(),
   description: z.string().optional(),
   prizeInfo: z.string().optional(),
-  pointsFirst: z.coerce.number().int().min(0).default(3),
-  pointsSecond: z.coerce.number().int().min(0).default(2),
-  pointsThird: z.coerce.number().int().min(0).default(1),
+  pointsFirst: z.coerce.number<number>().int().min(0).default(3),
+  pointsSecond: z.coerce.number<number>().int().min(0).default(2),
+  pointsThird: z.coerce.number<number>().int().min(0).default(1),
   publicSignup: z.boolean().default(false),
   // Valor da inscrição em R$ (opcional) — texto com vírgula ou ponto.
   entryFee: z.string().optional().refine((v) => !v?.trim() || /^\d+([.,]\d{1,2})?$/.test(v.trim()), 'Valor inválido'),
@@ -43,7 +43,8 @@ const schema = z.object({
   path: ['endDate'],
 })
 
-type FormData = z.infer<typeof schema>
+type FormData = z.output<typeof schema>
+type FormInput = z.input<typeof schema>
 
 interface TournamentFormProps {
   open: boolean
@@ -66,7 +67,7 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
     watch,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({
+  } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(schema),
     defaultValues: { matchType: 'TEAM', courtId: null },
   })

@@ -23,7 +23,7 @@ export const timePeriodSchema = z
     // minutos, nunca como string.
     if (timeToMinutes(data.startTime) >= closingTimeToMinutes(data.endTime)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['endTime'],
         message: 'Horário final deve ser depois do inicial',
       })
@@ -39,7 +39,7 @@ export const timePeriodSchema = z
       data.promoPrice >= data.price
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['promoPrice'],
         message: 'Valor promocional deve ser menor que o valor do horário',
       })
