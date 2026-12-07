@@ -10,6 +10,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import * as authApi from '../../api/auth.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { formatPhone } from '../../utils/format'
+import { MTLogo } from '../../components/ui/MTLogo'
 
 const schema = z.object({
   email: z.string().email('Email inválido'),
@@ -166,29 +167,20 @@ export default function LoginPage() {
   const eyeCls = 'size-9 shrink-0 flex items-center justify-center rounded-lg text-fg-muted hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400 transition-colors'
   const errCls = 'text-xs text-tone-red-fg'
   const submitCls =
-    'mt-1 w-full h-12 flex items-center justify-center gap-2.5 bg-gradient-to-b from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold not-italic rounded-xl transition-all text-base shadow-[0_8px_20px_-6px_rgba(184,0,0,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
+    'mt-1 w-full h-12 flex items-center justify-center gap-2.5 bg-orange-500 hover:bg-orange-600 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-full transition-all text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
   const linkCls = 'text-xs font-bold not-italic text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
   const backCls = 'flex items-center justify-center gap-1.5 text-sm font-semibold italic text-fg-muted hover:text-fg transition-colors'
 
   return (
     <div className="h-dvh overflow-hidden grid grid-cols-1 min-[960px]:grid-cols-[58fr_42fr] bg-background">
       {/* Painel esquerdo: marca (some abaixo de 960px) */}
-      <aside className="hidden min-[960px]:flex relative overflow-hidden bg-[#0a0a0c] text-white flex-col justify-between px-[clamp(32px,4vw,64px)] py-[clamp(28px,6vh,56px)]">
-        <div aria-hidden className="absolute -top-[10%] left-[62%] w-0.5 h-[70%] bg-[#b80000] rotate-[32deg] origin-top-left" />
-        <div aria-hidden className="absolute -top-[20%] -right-[18%] w-[34%] h-[140%] bg-gradient-to-b from-[#d10000] via-[#8f0000] to-[#5c0000]/0 -skew-x-[32deg]" />
-        <div aria-hidden className="absolute top-[10%] right-[10%] w-[14%] h-[110%] bg-gradient-to-b from-[#b80000]/55 via-[#5c0000]/25 to-[#5c0000]/0 -skew-x-[32deg]" />
-        <div aria-hidden className="absolute -right-[4%] -bottom-[12%] text-[440px] leading-[0.8] font-black italic tracking-[-0.04em] text-[#6e0000] opacity-85 select-none">MK</div>
-        <div aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#0a0a0c]/75 to-transparent" />
-
-        <div className="relative flex items-center gap-6">
-          <span aria-hidden className="w-[52px] h-1 bg-[#d10000] rounded-sm" />
-          <span className="text-lg font-bold tracking-[0.32em] not-italic">MK ARENA</span>
-        </div>
+      <aside className="hidden min-[960px]:flex relative overflow-hidden m-3 rounded-[28px] border border-white/10 bg-[#14171c] text-white flex-col justify-between px-[clamp(32px,4vw,64px)] py-[clamp(28px,6vh,56px)]">
+        <MTLogo size="lg" />
 
         <div className="relative flex flex-col gap-6 max-w-[640px]">
-          <h2 className="text-[clamp(40px,min(5vw,8vh),64px)] leading-[1.05] font-black italic tracking-[-0.02em]">
+          <h2 className="text-[clamp(40px,min(5vw,8vh),64px)] leading-[1.05] font-semibold tracking-[-0.04em]">
             <span className="block text-white">Sua arena.</span>
-            <span className="block text-[#e10000]">Seu próximo nível.</span>
+            <span className="block text-[#f05a5a]">Seu próximo nível.</span>
           </h2>
           <p className="text-[clamp(16px,2vh,22px)] leading-relaxed text-gray-300">
             Mais controle na gestão.<br />Mais tempo para crescer.
@@ -202,9 +194,9 @@ export default function LoginPage() {
       <main className="h-dvh overflow-y-auto flex flex-col items-center px-6 py-4 bg-gradient-to-b from-background to-surface">
         {/* my-auto centraliza quando cabe; em telas baixas (celular deitado/teclado aberto) rola em vez de cortar o formulário */}
         <div className="w-full max-w-[400px] my-auto flex flex-col gap-[clamp(12px,2.4vh,24px)]">
-          <div role="img" aria-label="Grupo MK" className="[@media(max-height:680px)]:hidden flex flex-col italic text-orange-500 leading-none select-none">
-            <span className="text-sm font-medium tracking-[0.02em] ml-1">GRUPO</span>
-            <span className="text-5xl font-black tracking-[-0.04em] -mt-0.5">MK</span>
+          <div role="img" aria-label="Grupo MK" className="[@media(max-height:680px)]:hidden flex items-center gap-2.5 leading-none select-none">
+            <span className="text-3xl font-light tracking-tight text-fg">grupo</span>
+            <span className="rounded-full bg-orange-500 px-3.5 py-1.5 text-xl font-extrabold tracking-tight text-white">MK</span>
           </div>
 
           <div className="flex flex-col gap-1.5">

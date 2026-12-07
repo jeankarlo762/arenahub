@@ -8,8 +8,10 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
-      fontFamily: { sans: ['Montserrat', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] },
+      fontFamily: { sans: ['Sora', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] },
       boxShadow: { card: 'var(--shadow)' },
+      // Visual Pulso: cantos mais amplos em toda a escala (campos 12px, cartões 20px).
+      borderRadius: { md: '10px', lg: '12px', xl: '16px', '2xl': '20px', '3xl': '28px' },
       // Qualquer `border`/`divide` sem cor explícita usa o token (evita o gray-200 padrão do Tailwind, que fica branco no dark).
       borderColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },
       divideColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },

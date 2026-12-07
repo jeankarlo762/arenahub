@@ -129,14 +129,14 @@ let savedNavScrollTop = 0
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg text-sm font-semibold italic transition-colors',
+    'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg text-sm font-medium transition-colors',
     isActive ? 'bg-nav-active text-nav-active-fg' : 'text-rail-fg hover:bg-rail-2',
   )
 
 // Item dentro de um grupo aberto: um pouco recuado, como na referência.
 const subNavClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex items-center gap-3 pl-5 pr-3 py-2 ml-3 mr-2 rounded-lg text-sm font-semibold italic transition-colors',
+    'flex items-center gap-3 pl-5 pr-3 py-2 ml-3 mr-2 rounded-lg text-sm font-medium transition-colors',
     isActive ? 'bg-nav-active text-nav-active-fg' : 'text-rail-fg hover:bg-rail-2',
   )
 
@@ -199,7 +199,9 @@ export function Sidebar() {
           if (!isLgViewport() && (e.target as HTMLElement).closest('a')) setSidebarOpen(false)
         }}
         className={cn(
+          // Visual Pulso: no desktop a barra lateral flutua, com cantos arredondados e borda.
           'fixed top-0 left-0 h-screen h-dvh z-30 flex flex-col bg-rail text-rail-fg transition-all duration-200 overflow-hidden',
+          'lg:top-3 lg:left-3 lg:h-[calc(100dvh-1.5rem)] lg:rounded-[22px] lg:border lg:border-border',
           sidebarOpen ? 'w-[248px]' : 'w-0 overflow-hidden lg:w-16',
         )}
       >
@@ -210,7 +212,7 @@ export function Sidebar() {
           >
             <Menu size={20} />
           </button>
-          {sidebarOpen && <MTLogo size="lg" />}
+          {sidebarOpen && <MTLogo size="sm" />}
         </div>
 
         <ArenaSwitcher collapsed={!sidebarOpen} />

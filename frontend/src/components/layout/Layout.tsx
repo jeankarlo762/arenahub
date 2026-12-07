@@ -22,7 +22,7 @@ export function Layout({ children, title, breadcrumb }: LayoutProps) {
       <div
         className={cn(
           'flex flex-col flex-1 min-w-0 transition-all duration-200',
-          sidebarOpen ? 'lg:ml-[248px]' : 'lg:ml-16',
+          sidebarOpen ? 'lg:ml-[272px]' : 'lg:ml-[88px]',
         )}
       >
         <Header title={title} breadcrumb={breadcrumb} />

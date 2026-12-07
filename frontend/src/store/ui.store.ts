@@ -26,7 +26,8 @@ function readSaved(): ThemePreference {
     if (legacy === 'true') return 'dark'
     if (legacy === 'false') return 'light'
   } catch { /* localStorage indisponível */ }
-  return 'system'
+  // Visual Pulso: escuro por padrão para quem ainda não escolheu um tema.
+  return 'dark'
 }
 
 function resolveDark(theme: ThemePreference): boolean {
