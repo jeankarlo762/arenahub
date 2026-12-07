@@ -97,15 +97,16 @@ const groups: { title: string; bar: string; items: NavItem[] }[] = [
   },
 ]
 
+// Sem preferência salva, todos os grupos começam abertos (como no visual Pulso).
 // Grupos abertos pelo usuário — guardados para continuarem abertos ao trocar de página (a sidebar
 // remonta a cada rota) e depois de recarregar.
 const OPEN_GROUPS_KEY = 'arenahub:menu-open-groups'
 function loadOpenGroups(): string[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) ?? 'null')
-    return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === 'string') : ['Principal', 'Operação']
+    return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === 'string') : groups.map((g) => g.title)
   } catch {
-    return ['Principal', 'Operação']
+    return groups.map((g) => g.title)
   }
 }
 function saveOpenGroups(groups: string[]) {
@@ -136,8 +137,8 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 // Item dentro de um grupo aberto: um pouco recuado, como na referência.
 const subNavClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex items-center gap-3 pl-5 pr-3 py-2 ml-3 mr-2 rounded-lg text-sm font-medium transition-colors',
-    isActive ? 'bg-nav-active text-nav-active-fg' : 'text-rail-fg hover:bg-rail-2',
+    'flex items-center gap-3 px-3 h-9 rounded-[10px] text-[13px] font-medium transition-colors',
+    isActive ? 'bg-nav-active text-nav-active-fg font-semibold' : 'text-rail-muted hover:bg-rail-2 hover:text-rail-fg',
   )
 
 export function Sidebar() {
@@ -205,7 +206,7 @@ export function Sidebar() {
           sidebarOpen ? 'w-[248px]' : 'w-0 overflow-hidden lg:w-16',
         )}
       >
-        <div className="flex items-center gap-3 px-4 h-20 border-b border-rail-2 shrink-0">
+        <div className="flex items-center gap-3 px-4 h-[68px] shrink-0">
           <button
             onClick={toggleSidebar}
             className="p-1 rounded-lg hover:bg-rail-2 transition-colors lg:flex hidden shrink-0"
@@ -220,7 +221,7 @@ export function Sidebar() {
         <nav
           ref={navRef}
           onScroll={(e) => { savedNavScrollTop = e.currentTarget.scrollTop }}
-          className="flex-1 py-4 flex flex-col gap-1.5 overflow-y-auto [&::-webkit-scrollbar]:hidden"
+          className="flex-1 py-3 flex flex-col gap-2 overflow-y-auto [&::-webkit-scrollbar]:hidden"
           style={{ scrollbarWidth: 'none' }}
         >
           {visibleGroups.map((group, index) => {
@@ -241,29 +242,26 @@ export function Sidebar() {
             const open = openGroups.includes(group.title)
             const panelId = `menu-group-${group.title}`
             return (
-              <div key={group.title} className="flex flex-col gap-0.5 px-2">
+              <div key={group.title} className="flex flex-col gap-0.5 px-3">
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.title)}
                   aria-expanded={open}
                   aria-controls={panelId}
-                  className={cn(
-                    'flex items-center gap-2.5 w-full h-9 pl-2 pr-2.5 rounded-lg border text-left transition-colors',
-                    open ? 'border-rail-muted/40 bg-rail-2' : 'border-transparent bg-rail-2/50 hover:bg-rail-2',
-                  )}
+                  // Visual Pulso: rótulo pequeno em caixa alta, sem caixa nem faixa colorida; continua abrindo e fechando.
+                  className="flex items-center gap-2 w-full h-7 px-3 rounded-lg text-left text-rail-muted hover:text-rail-fg transition-colors"
                 >
-                  <span className={cn('w-1 h-4 rounded-full shrink-0', group.bar)} aria-hidden />
-                  <span className="flex-1 min-w-0 truncate text-[11px] font-bold uppercase tracking-wider text-rail-fg">
+                  <span className="flex-1 min-w-0 truncate text-[10px] font-medium uppercase tracking-[0.12em]">
                     {group.title}
                   </span>
                   <ChevronRight
-                    size={15}
-                    className={cn('shrink-0 text-rail-muted transition-transform duration-200', open && 'rotate-90')}
+                    size={13}
+                    className={cn('shrink-0 transition-transform duration-200', open && 'rotate-90')}
                     aria-hidden
                   />
                 </button>
                 {open && (
-                  <div id={panelId} className="flex flex-col gap-0.5 py-1">
+                  <div id={panelId} className="flex flex-col gap-0.5 pb-1">
                     {group.items.map(({ to, icon: Icon, label, end }) => (
                       <NavLink key={to} to={to} end={end} className={subNavClass}>
                         <Icon size={17} className="shrink-0" />

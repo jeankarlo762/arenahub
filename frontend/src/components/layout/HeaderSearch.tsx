@@ -73,8 +73,8 @@ export function HeaderSearch() {
   const showPanel = open && query.trim().length >= 2
 
   return (
-    <div ref={wrapRef} className="relative w-[300px]">
-      <div className="flex items-center gap-2 h-[38px] px-3 rounded-lg border border-border bg-surface text-fg-muted text-[13px] focus-within:border-primary-500">
+    <div ref={wrapRef} className="relative w-[300px] xl:w-[360px]">
+      <div className="flex items-center gap-2 h-10 px-4 rounded-full border border-border bg-surface text-fg-muted text-[13px] focus-within:border-primary-500">
         <Search size={15} className="shrink-0" />
         <input
           ref={inputRef}
@@ -90,7 +90,7 @@ export function HeaderSearch() {
         <kbd className="text-[11px] px-1.5 py-0.5 rounded-[5px] bg-surface-hover font-semibold font-sans">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
       </div>
       {showPanel && (
-        <div className="absolute left-0 right-0 top-11 rounded-xl border border-border bg-surface shadow-card p-1 z-30">
+        <div className="absolute left-0 right-0 top-12 rounded-xl border border-border bg-surface shadow-card p-1 z-30">
           {results.length === 0 ? (
             <p className="px-3 py-2 text-sm text-fg-muted">Nenhum cliente encontrado</p>
           ) : results.map((c, i) => (
