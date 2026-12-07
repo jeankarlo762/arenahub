@@ -39,7 +39,7 @@ export function NewMenu() {
             <button
               key={to}
               onClick={() => { setOpen(false); navigate(to) }}
-              className="flex w-full items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold italic text-fg hover:bg-surface-hover transition-colors"
+              className="flex w-full items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-fg hover:bg-surface-hover transition-colors"
             >
               <Icon size={16} className="text-fg-muted" /> {label}
             </button>

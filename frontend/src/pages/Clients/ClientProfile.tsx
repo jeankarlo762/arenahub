@@ -65,10 +65,10 @@ export function ClientProfile({ client, onEdit, onDelete }: Props) {
     <div className="flex flex-col gap-4">
       <div className="flex items-start gap-3">
         <div className="w-12 h-12 rounded-full bg-primary-soft flex items-center justify-center shrink-0">
-          <span className="text-base font-extrabold italic text-primary-soft-fg">{client.firstName[0]}{client.lastName[0]}</span>
+          <span className="text-base font-semibold text-primary-soft-fg">{client.firstName[0]}{client.lastName[0]}</span>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-base font-extrabold italic text-fg truncate">{client.firstName} {client.lastName}</p>
+          <p className="text-base font-semibold text-fg truncate">{client.firstName} {client.lastName}</p>
           {client.phone && (
             <p className="flex items-center gap-1 text-sm text-fg-muted"><Phone size={12} />{displayPhone(client.phone)}</p>
           )}
@@ -93,18 +93,18 @@ export function ClientProfile({ client, onEdit, onDelete }: Props) {
             ].map((k) => (
               <div key={k.l} className="bg-surface-hover rounded-[10px] px-3 py-2.5 min-w-0">
                 <p className="text-[11px] text-fg-muted">{k.l}</p>
-                <p className="text-sm font-extrabold italic text-fg truncate">{k.v}</p>
+                <p className="text-sm font-semibold text-fg truncate">{k.v}</p>
               </div>
             ))}
           </div>
 
           <div className="flex items-end justify-between border-y border-border py-3">
             <span className="text-sm text-fg-muted">Total gasto</span>
-            <span className="text-[24px] leading-none font-extrabold italic tracking-[-.02em] text-fg">{formatCurrency(history.totalSpent)}</span>
+            <span className="text-[24px] leading-none font-semibold tracking-[-.02em] text-fg">{formatCurrency(history.totalSpent)}</span>
           </div>
 
           <div>
-            <h3 className="text-sm font-bold italic text-fg mb-2">Últimas reservas</h3>
+            <h3 className="text-sm font-semibold text-fg mb-2">Últimas reservas</h3>
             {history.bookings.length === 0 ? (
               <p className="text-sm text-fg-muted">Nenhuma reserva registrada</p>
             ) : (
@@ -118,7 +118,7 @@ export function ClientProfile({ client, onEdit, onDelete }: Props) {
                         <p className="text-xs text-fg-muted">{formatDate(b.date)} · {b.startTime}–{b.endTime}</p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-sm font-bold italic text-fg">{formatCurrency(b.totalPrice)}</p>
+                        <p className="text-sm font-semibold text-fg">{formatCurrency(b.totalPrice)}</p>
                         {st && <Badge label={st.label} variant={st.variant} />}
                       </div>
                     </li>
@@ -133,7 +133,7 @@ export function ClientProfile({ client, onEdit, onDelete }: Props) {
       <div className="flex gap-2">
         {wa ? (
           <a href={wa} target="_blank" rel="noopener noreferrer"
-            className="flex-1 inline-flex items-center justify-center gap-2 h-[38px] rounded-lg text-sm font-semibold italic bg-surface border border-border text-fg hover:bg-surface-hover transition-colors">
+            className="flex-1 inline-flex items-center justify-center gap-2 h-[38px] rounded-lg text-sm font-semibold bg-surface border border-border text-fg hover:bg-surface-hover transition-colors">
             <MessageCircle size={15} /> WhatsApp
           </a>
         ) : null}

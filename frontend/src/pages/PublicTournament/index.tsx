@@ -167,7 +167,7 @@ export default function PublicTournamentPage() {
           {data.imageUrl && <img src={data.imageUrl} alt="" className="w-full max-h-56 object-cover" />}
           <div className="p-5 sm:p-6">
             <p className="text-xs font-bold uppercase tracking-wider text-white/80">{data.arena} · {data.sport}</p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold italic leading-tight mt-1">{data.name}</h1>
+            <h1 className="text-2xl sm:text-3xl font-semibold leading-tight mt-1">{data.name}</h1>
             {data.description && <p className="text-sm text-white/90 mt-2 whitespace-pre-line">{data.description}</p>}
           </div>
         </section>
@@ -250,7 +250,7 @@ export default function PublicTournamentPage() {
                 ))}
                 {players.length < 30 && (
                   <button type="button" onClick={() => setPlayers((prev) => [...prev, ''])}
-                    className="self-start inline-flex items-center gap-1.5 text-sm font-semibold italic text-link">
+                    className="self-start inline-flex items-center gap-1.5 text-sm font-semibold text-link">
                     <Plus size={15} /> Adicionar jogador
                   </button>
                 )}

@@ -65,7 +65,7 @@ export function CourtsConfigTab({ reloadSignal }: { reloadSignal?: number }) {
       {/* Cabeçalho com botão de atualizar */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <p className="text-base font-bold italic text-fg">Quadras</p>
+          <p className="text-base font-semibold text-fg">Quadras</p>
           <p className="text-xs text-fg-muted">Duração, faixas de horário e valores ficam em Configurações → Horários.</p>
         </div>
         <button

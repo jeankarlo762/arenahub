@@ -153,20 +153,20 @@ export default function ManualEntriesTab() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <p className="text-xs text-fg-muted mb-1">Receitas no período</p>
-          <p className="text-xl sm:text-2xl font-extrabold italic tracking-tight text-tone-green-fg">{formatCurrency(totals.income)}</p>
+          <p className="text-xl sm:text-2xl font-semibold tracking-tight text-tone-green-fg">{formatCurrency(totals.income)}</p>
         </Card>
         <Card>
           <p className="text-xs text-fg-muted mb-1">Despesas no período</p>
-          <p className="text-xl sm:text-2xl font-extrabold italic tracking-tight text-tone-red-fg">{formatCurrency(totals.expense)}</p>
+          <p className="text-xl sm:text-2xl font-semibold tracking-tight text-tone-red-fg">{formatCurrency(totals.expense)}</p>
         </Card>
         <Card>
           <p className="text-xs text-fg-muted mb-1">Saldo dos lançamentos</p>
-          <p className={`text-xl sm:text-2xl font-extrabold italic tracking-tight ${totals.balance >= 0 ? 'text-fg' : 'text-tone-red-fg'}`}>{formatCurrency(totals.balance)}</p>
+          <p className={`text-xl sm:text-2xl font-semibold tracking-tight ${totals.balance >= 0 ? 'text-fg' : 'text-tone-red-fg'}`}>{formatCurrency(totals.balance)}</p>
         </Card>
       </div>
 
       <Card>
-        <h2 className="text-base font-bold italic text-fg mb-1">Lançamentos</h2>
+        <h2 className="text-base font-semibold text-fg mb-1">Lançamentos</h2>
         <p className="text-xs text-fg-muted mb-4">Receitas adicionais e despesas avulsas já ocorridas. As receitas também aparecem em Receitas › Tudo.</p>
         {loading ? (
           <div className="flex justify-center py-10"><Spinner className="text-orange-500" /></div>
@@ -181,7 +181,7 @@ export default function ManualEntriesTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] italic uppercase tracking-[.05em] text-fg-muted border-b border-border">
+                <tr className="text-left text-[11px] italic  text-fg-muted border-b border-border">
                   <th className="py-2 pr-4 font-semibold">Data</th>
                   <th className="py-2 pr-4 font-semibold">Descrição</th>
                   <th className="py-2 pr-4 font-semibold">Forma</th>

@@ -169,7 +169,7 @@ export default function LoginPage() {
   const submitCls =
     'mt-1 w-full h-11 flex items-center justify-center gap-2.5 bg-orange-500 hover:bg-orange-600 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-full transition-all text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
   const linkCls = 'text-xs font-medium text-fg underline underline-offset-4 hover:text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
-  const backCls = 'flex items-center justify-center gap-1.5 text-sm font-semibold italic text-fg-muted hover:text-fg transition-colors'
+  const backCls = 'flex items-center justify-center gap-1.5 text-sm font-semibold text-fg-muted hover:text-fg transition-colors'
 
   // Visual Pulso: o login é sempre escuro, qualquer que seja o tema escolhido no painel.
   return (

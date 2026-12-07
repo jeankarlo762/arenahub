@@ -50,14 +50,14 @@ export default function SettingsPage() {
   }, [activeTab])
 
   return (
-    <Layout title="Configurações">
+    <Layout title="Configurações" subtitle="Cada opção liga ou desliga um comportamento do sistema">
       <div className="flex flex-col md:flex-row gap-5 md:gap-6 items-start">
         <nav className="w-full md:w-56 shrink-0 bg-surface border border-border rounded-xl shadow-card p-2 flex md:flex-col gap-1 overflow-x-auto md:overflow-visible">
           {ALL_TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex items-center gap-2.5 px-3 h-10 rounded-lg text-sm font-semibold italic whitespace-nowrap transition-colors ${
+              className={`flex items-center gap-2.5 px-3 h-10 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
                 activeTab === t.key
                   ? 'bg-primary-500 text-white'
                   : 'text-fg-muted hover:bg-surface-hover hover:text-fg'

@@ -96,7 +96,7 @@ export function CouponsTab() {
       header: 'Desconto',
       cell: (c: Coupon) => (
         <div className="flex flex-col">
-          <span className="font-extrabold italic text-tone-green-fg">{Number(c.discountPercent)}%</span>
+          <span className="font-semibold text-tone-green-fg">{Number(c.discountPercent)}%</span>
           {c.maxDiscount != null && (
             <span className="text-[11px] text-fg-muted">até {formatCurrency(Number(c.maxDiscount))}</span>
           )}

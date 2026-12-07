@@ -148,7 +148,7 @@ export function MessagesTab() {
       <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
         <div className="px-5 sm:px-6 py-4 border-b border-border flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <p className="text-base font-bold italic text-fg">Mensagens do WhatsApp</p>
+            <p className="text-base font-semibold text-fg">Mensagens do WhatsApp</p>
             <p className="text-xs text-fg-muted mt-0.5">
               Mensagens enviadas automaticamente quando algo acontece na arena. Crie quantas quiser para cada gatilho.
             </p>
@@ -214,7 +214,7 @@ export function MessagesTab() {
 
       {/* Número do dono */}
       <div className="bg-surface border border-border rounded-xl shadow-card px-5 sm:px-6 py-5 space-y-2">
-        <p className="text-base font-bold italic text-fg">Número do dono</p>
+        <p className="text-base font-semibold text-fg">Número do dono</p>
         <p className="text-xs text-fg-muted">Recebe as mensagens com destinatário "Dono da arena".</p>
         {ownerMissing && (
           <p className="flex items-center gap-1.5 text-xs text-tone-amber-fg">

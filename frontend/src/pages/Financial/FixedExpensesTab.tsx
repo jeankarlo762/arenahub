@@ -166,15 +166,15 @@ export default function FixedExpensesTab() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <p className="text-xs text-fg-muted mb-1">Total mensal (ativas)</p>
-          <p className="text-xl sm:text-2xl font-extrabold italic tracking-tight text-tone-red-fg">{formatCurrency(monthlyTotal)}</p>
+          <p className="text-xl sm:text-2xl font-semibold tracking-tight text-tone-red-fg">{formatCurrency(monthlyTotal)}</p>
         </Card>
         <Card>
           <p className="text-xs text-fg-muted mb-1">Projeção em 12 meses</p>
-          <p className="text-xl sm:text-2xl font-extrabold italic tracking-tight text-fg">{formatCurrency(monthlyTotal * 12)}</p>
+          <p className="text-xl sm:text-2xl font-semibold tracking-tight text-fg">{formatCurrency(monthlyTotal * 12)}</p>
         </Card>
         <Card>
           <p className="text-xs text-fg-muted mb-1">Despesas ativas</p>
-          <p className="text-xl sm:text-2xl font-extrabold italic tracking-tight text-link">
+          <p className="text-xl sm:text-2xl font-semibold tracking-tight text-link">
             {activeCount}
             <span className="text-sm font-normal text-fg-muted"> de {expenses.length}</span>
           </p>
@@ -183,7 +183,7 @@ export default function FixedExpensesTab() {
 
       <Card>
         <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="text-base font-bold italic text-fg">Despesas fixas</h2>
+          <h2 className="text-base font-semibold text-fg">Despesas fixas</h2>
           <Button onClick={openCreate}><Plus size={16} /> Nova despesa</Button>
         </div>
 
@@ -198,7 +198,7 @@ export default function FixedExpensesTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] italic uppercase tracking-[.05em] text-fg-muted border-b border-border">
+                <tr className="text-left text-[11px] italic  text-fg-muted border-b border-border">
                   <th className="py-2 pr-4 font-semibold">Despesa</th>
                   <th className="py-2 pr-4 font-semibold">Categoria</th>
                   <th className="py-2 pr-4 font-semibold">Vencimento</th>

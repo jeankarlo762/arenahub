@@ -74,7 +74,7 @@ export function GeneralTab() {
           <Sliders size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-base font-bold italic text-fg">Configurações gerais</p>
+          <p className="text-base font-semibold text-fg">Configurações gerais</p>
           <p className="text-xs text-fg-muted">Todas as opções do sistema, por módulo: ligue ou desligue funções específicas</p>
         </div>
       </div>
@@ -83,7 +83,7 @@ export function GeneralTab() {
         {modulesWithFlags.map((module) => (
           <section key={module.key} aria-labelledby={`flags-${module.key}`}>
             <div className="px-5 py-2.5 bg-surface-hover/60 flex items-center justify-between gap-2">
-              <h3 id={`flags-${module.key}`} className="text-xs font-bold italic uppercase tracking-wider text-fg-muted">
+              <h3 id={`flags-${module.key}`} className="text-xs font-semibold uppercase tracking-wider text-fg-muted">
                 {module.label}
               </h3>
               <span className="text-[11px] text-fg-muted">
@@ -127,7 +127,7 @@ export function GeneralTab() {
       <div className="border border-tone-red-fg/30 rounded-xl shadow-card overflow-hidden">
         <div className="px-5 py-3 bg-tone-red-bg border-b border-tone-red-fg/30 flex items-center gap-2">
           <AlertTriangle size={15} className="text-tone-red-fg" />
-          <p className="text-base font-bold italic text-tone-red-fg">Zona de perigo</p>
+          <p className="text-base font-semibold text-tone-red-fg">Zona de perigo</p>
         </div>
         <div className="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
           <div className="min-w-0">

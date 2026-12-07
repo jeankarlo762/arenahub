@@ -370,7 +370,7 @@ export default function ComandasPage() {
                         key={c}
                         onClick={() => setCategory(c)}
                         className={cn(
-                          'px-3 h-8 rounded-full text-xs font-semibold italic transition-colors',
+                          'px-3 h-8 rounded-full text-xs font-semibold transition-colors',
                           category === c
                             ? 'bg-fg text-background'
                             : 'bg-surface-hover text-fg-muted hover:text-fg',
@@ -400,13 +400,13 @@ export default function ComandasPage() {
                             className="relative text-left rounded-[10px] border border-border bg-surface hover:bg-surface-hover transition-colors p-3 flex flex-col gap-1 min-h-[84px] disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {qty > 0 && (
-                              <span className="absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full bg-orange-500 text-white text-xs font-bold italic flex items-center justify-center">
+                              <span className="absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold flex items-center justify-center">
                                 {qty}
                               </span>
                             )}
                             <span className="text-sm font-semibold text-fg line-clamp-2">{p.name}</span>
-                            <span className="mt-auto text-sm font-extrabold italic text-fg">{formatCurrency(p.price)}</span>
-                            {soldOut && <span className="text-[11px] font-semibold italic text-tone-red-fg">Esgotado</span>}
+                            <span className="mt-auto text-sm font-semibold text-fg">{formatCurrency(p.price)}</span>
+                            {soldOut && <span className="text-[11px] font-semibold text-tone-red-fg">Esgotado</span>}
                           </button>
                         )
                       })}
@@ -433,7 +433,7 @@ export default function ComandasPage() {
                       <button
                         onClick={() => openDetail(ticket.id)}
                         title="Detalhes / cancelar / excluir"
-                        className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold italic text-link hover:underline"
+                        className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
                       >
                         Detalhes <ExternalLink size={12} />
                       </button>
@@ -460,7 +460,7 @@ export default function ComandasPage() {
                                   >
                                     {it.quantity <= 1 ? <Trash2 size={13} /> : <Minus size={13} />}
                                   </button>
-                                  <span className="w-6 text-center text-sm font-bold italic text-fg">{it.quantity}</span>
+                                  <span className="w-6 text-center text-sm font-semibold text-fg">{it.quantity}</span>
                                   <button
                                     onClick={() => addProduct(it.product)}
                                     disabled={busyKey === `p:${it.productId}` || busyKey === `i:${it.id}`}
@@ -471,7 +471,7 @@ export default function ComandasPage() {
                                   </button>
                                 </div>
                               )}
-                              <span className="w-20 text-right text-sm font-bold italic text-fg shrink-0">
+                              <span className="w-20 text-right text-sm font-semibold text-fg shrink-0">
                                 {formatCurrency(Number(it.subtotal))}
                               </span>
                             </li>
@@ -513,14 +513,14 @@ export default function ComandasPage() {
                       </div>
                       <div className="flex items-end justify-between border-t border-divider pt-3">
                         <span className="text-sm text-fg-muted">Total</span>
-                        <span className="text-[26px] leading-none font-extrabold italic tracking-[-.02em] text-fg">
+                        <span className="text-[26px] leading-none font-semibold tracking-[-.02em] text-fg">
                           {formatCurrency(ticketTotal)}
                         </span>
                       </div>
 
                       {(ticket.transactions?.length ?? 0) > 0 && (
                         <div className="flex flex-col gap-1 rounded-lg bg-surface-hover px-3 py-2">
-                          <span className="text-[11px] font-semibold italic text-fg-muted uppercase tracking-wide">Recebido</span>
+                          <span className="text-[11px] font-semibold text-fg-muted uppercase tracking-wide">Recebido</span>
                           {ticket.transactions!.map((t) => (
                             <div key={t.id} className="flex items-center justify-between text-xs text-fg">
                               <span>{METHOD_LABELS[t.paymentMethod] ?? t.paymentMethod} · {new Date(t.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
@@ -539,7 +539,7 @@ export default function ComandasPage() {
                               </span>
                             </div>
                           ))}
-                          <div className="flex justify-between text-xs font-semibold italic text-tone-amber-fg border-t border-border pt-1 mt-0.5">
+                          <div className="flex justify-between text-xs font-semibold text-tone-amber-fg border-t border-border pt-1 mt-0.5">
                             <span>Restante</span>
                             <span>{formatCurrency(ticketRemaining)}</span>
                           </div>
@@ -560,7 +560,7 @@ export default function ComandasPage() {
                           ) : (
                             <button
                               onClick={() => setAdjustOpen(true)}
-                              className="self-start text-xs font-semibold italic text-link hover:underline"
+                              className="self-start text-xs font-semibold text-link hover:underline"
                             >
                               {ticketAdjustment !== 0 ? 'Alterar acréscimo/desconto' : '+ Acréscimo ou desconto'}
                             </button>
@@ -572,7 +572,7 @@ export default function ComandasPage() {
                                 key={m}
                                 onClick={() => setPayMethod(m)}
                                 className={cn(
-                                  'h-9 rounded-lg text-xs font-semibold italic transition-colors',
+                                  'h-9 rounded-lg text-xs font-semibold transition-colors',
                                   payMethod === m ? 'bg-fg text-background' : 'bg-surface-hover text-fg-muted hover:text-fg',
                                 )}
                               >
@@ -612,7 +612,7 @@ export default function ComandasPage() {
                 filteredClosed.length === 0 ? (
                   <p className="text-sm text-fg-muted text-center py-6">Nenhuma comanda paga ainda</p>
                 ) : (
-                  <div className="bg-surface rounded-xl border border-border shadow-card divide-y divide-divider overflow-hidden">
+                  <div className="bg-surface rounded-2xl border border-border divide-y divide-divider overflow-hidden">
                     {filteredClosed.map((order) => (
                       <button
                         key={order.id}
@@ -620,7 +620,7 @@ export default function ComandasPage() {
                         className="w-full flex items-center gap-4 px-4 py-3 hover:bg-surface-hover transition-colors text-left"
                       >
                         <div className="w-10 h-10 rounded-full bg-surface-hover flex items-center justify-center shrink-0">
-                          <p className="text-xs font-bold italic text-fg-muted">#{order.number}</p>
+                          <p className="text-xs font-semibold text-fg-muted">#{order.number}</p>
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-fg truncate">{order.customerName}</p>
@@ -631,7 +631,7 @@ export default function ComandasPage() {
                             {Number(order.adjustment ?? 0) !== 0 && ` · ${Number(order.adjustment) > 0 ? 'acréscimo' : 'desconto'} ${formatCurrency(Math.abs(Number(order.adjustment)))}`}
                           </p>
                         </div>
-                        <p className="text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(order.total))}</p>
+                        <p className="text-sm font-semibold text-fg shrink-0">{formatCurrency(Number(order.total))}</p>
                       </button>
                     ))}
                   </div>

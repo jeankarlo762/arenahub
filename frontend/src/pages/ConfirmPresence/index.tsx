@@ -74,9 +74,9 @@ export default function ConfirmPresencePage() {
         {/* Header */}
         <div className="bg-rail px-6 py-6 text-center flex flex-col items-center gap-2">
           <div className="bg-white rounded-lg px-2 py-1 flex">
-            <span className="font-black italic text-lg text-orange-500 tracking-[-0.05em] leading-none select-none">MK</span>
+            <span className="font-semibold text-lg text-orange-500 tracking-[-0.05em] leading-none select-none">MK</span>
           </div>
-          <p className="text-rail-fg font-extrabold italic text-xl tracking-tight">ArenaHub</p>
+          <p className="text-rail-fg font-semibold text-xl tracking-tight">ArenaHub</p>
           <p className="text-rail-muted text-sm">Confirmação de presença</p>
         </div>
 
@@ -86,7 +86,7 @@ export default function ConfirmPresencePage() {
           ) : networkError ? (
             <div className="text-center py-8">
               <XCircle size={44} className="mx-auto text-fg-muted mb-3" />
-              <p className="text-fg font-bold italic">Erro de conexão</p>
+              <p className="text-fg font-semibold">Erro de conexão</p>
               <p className="text-sm text-fg-muted mt-1">Não foi possível conectar ao servidor. Tente novamente em instantes.</p>
               <Button className="mt-4" onClick={() => setRetryKey((k) => k + 1)}>
                 Tentar novamente
@@ -95,7 +95,7 @@ export default function ConfirmPresencePage() {
           ) : notFound ? (
             <div className="text-center py-8">
               <XCircle size={44} className="mx-auto text-fg-muted mb-3" />
-              <p className="text-fg font-bold italic">Agendamento não encontrado</p>
+              <p className="text-fg font-semibold">Agendamento não encontrado</p>
               <p className="text-sm text-fg-muted mt-1">O link pode ter expirado ou o agendamento foi removido.</p>
             </div>
           ) : (
@@ -120,25 +120,25 @@ export default function ConfirmPresencePage() {
               {result === 'confirmed' ? (
                 <div className="text-center py-4 bg-tone-green-bg rounded-[10px]">
                   <CheckCircle size={40} className="mx-auto text-tone-green-fg mb-2" />
-                  <p className="text-tone-green-fg font-bold italic">Presença confirmada!</p>
+                  <p className="text-tone-green-fg font-semibold">Presença confirmada!</p>
                   <p className="text-sm text-tone-green-fg mt-1">Te esperamos no horário. Até lá! 👋</p>
                 </div>
               ) : result === 'no_show' ? (
                 <div className="text-center py-4 bg-surface-hover rounded-[10px]">
                   <XCircle size={40} className="mx-auto text-fg-muted mb-2" />
-                  <p className="text-fg font-bold italic">Agendamento cancelado</p>
+                  <p className="text-fg font-semibold">Agendamento cancelado</p>
                   <p className="text-sm text-fg-muted mt-1">Tudo bem! O horário foi liberado. Esperamos você numa próxima. 🙌</p>
                 </div>
               ) : result === 'cancelled' ? (
                 <div className="text-center py-4 bg-surface-hover rounded-[10px]">
                   <XCircle size={40} className="mx-auto text-fg-muted mb-2" />
-                  <p className="text-fg font-bold italic">Este agendamento foi cancelado</p>
+                  <p className="text-fg font-semibold">Este agendamento foi cancelado</p>
                   <p className="text-sm text-fg-muted mt-1">Não é mais possível confirmar presença para este horário.</p>
                 </div>
               ) : result === 'completed' ? (
                 <div className="text-center py-4 bg-surface-hover rounded-[10px]">
                   <CheckCircle size={40} className="mx-auto text-fg-muted mb-2" />
-                  <p className="text-fg font-bold italic">Este agendamento já ocorreu</p>
+                  <p className="text-fg font-semibold">Este agendamento já ocorreu</p>
                   <p className="text-sm text-fg-muted mt-1">Não é mais possível confirmar presença para este horário.</p>
                 </div>
               ) : (

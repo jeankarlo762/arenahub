@@ -48,12 +48,12 @@ export function AdjustmentEditor({ base, paid, current, busy, onApply, onCancel 
   }
 
   const seg = (active: boolean) =>
-    cn('flex-1 h-8 text-xs font-semibold italic transition-colors', active ? 'bg-fg text-background' : 'text-fg-muted hover:text-fg')
+    cn('flex-1 h-8 text-xs font-semibold transition-colors', active ? 'bg-fg text-background' : 'text-fg-muted hover:text-fg')
 
   return (
     <div className="rounded-lg border border-border bg-surface-hover p-3 flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold italic text-fg-muted uppercase tracking-wide">Acréscimo / desconto</span>
+        <span className="text-[11px] font-semibold text-fg-muted uppercase tracking-wide">Acréscimo / desconto</span>
         <button onClick={onCancel} className="text-fg-muted hover:text-fg" title="Cancelar"><X size={14} /></button>
       </div>
 
@@ -93,7 +93,7 @@ export function AdjustmentEditor({ base, paid, current, busy, onApply, onCancel 
           <button
             key={p}
             onClick={() => { setMode('percent'); setInput(String(p)) }}
-            className="px-2.5 h-7 rounded-full text-xs font-semibold italic bg-surface text-fg-muted hover:text-fg border border-border"
+            className="px-2.5 h-7 rounded-full text-xs font-semibold bg-surface text-fg-muted hover:text-fg border border-border"
           >
             {p}%
           </button>
@@ -104,7 +104,7 @@ export function AdjustmentEditor({ base, paid, current, busy, onApply, onCancel 
         <span className="text-fg-muted">
           {amount > 0 ? `${sign > 0 ? '+' : '−'} ${formatCurrency(amount)} → novo total` : 'Novo total'}
         </span>
-        <span className={cn('font-bold italic text-sm', error ? 'text-tone-red-fg' : 'text-fg')}>{formatCurrency(Math.max(0, newTotal))}</span>
+        <span className={cn('font-semibold text-sm', error ? 'text-tone-red-fg' : 'text-fg')}>{formatCurrency(Math.max(0, newTotal))}</span>
       </div>
       {error && <p className="text-[11px] text-tone-red-fg -mt-1">{error}</p>}
 

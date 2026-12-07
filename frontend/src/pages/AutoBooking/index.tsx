@@ -105,7 +105,7 @@ export default function AutoBookingPage() {
 
   if (loading) {
     return (
-      <Layout title="Link de reserva">
+      <Layout title="Link de reserva" subtitle="Agendamento automático pelo cliente">
         <div className="flex justify-center py-16"><Spinner size="lg" className="text-link" /></div>
       </Layout>
     )
@@ -115,13 +115,13 @@ export default function AutoBookingPage() {
   const slugChanged = !!slug && slugInput.trim() !== slug
 
   return (
-    <Layout title="Link de reserva">
+    <Layout title="Link de reserva" subtitle="Agendamento automático pelo cliente">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 max-w-5xl">
         <div className="flex flex-col gap-5 min-w-0">
           {/* Link display */}
           {slug && publicUrl ? (
             <Card>
-              <h2 className="text-base font-bold italic text-fg mb-3">Link para clientes</h2>
+              <h2 className="text-base font-semibold text-fg mb-3">Link para clientes</h2>
               <div className="flex items-center gap-2 p-3 bg-surface-hover rounded-[10px] border border-border">
                 <p className="flex-1 min-w-0 text-sm text-fg font-mono truncate">{publicUrl}</p>
                 <Button variant="secondary" size="sm" onClick={handleCopy} title="Copiar link">
@@ -132,7 +132,7 @@ export default function AutoBookingPage() {
                   href={publicUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-lg text-sm font-semibold italic bg-surface text-fg border border-border hover:bg-surface-hover transition-colors shrink-0"
+                  className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-lg text-sm font-semibold bg-surface text-fg border border-border hover:bg-surface-hover transition-colors shrink-0"
                   title="Abrir link"
                 >
                   <ExternalLink size={14} /> Abrir
@@ -144,7 +144,7 @@ export default function AutoBookingPage() {
               <div className="flex items-start gap-3">
                 <Link size={20} className="text-link mt-0.5 shrink-0" />
                 <div>
-                  <h2 className="text-base font-bold italic text-fg mb-1">Como funciona</h2>
+                  <h2 className="text-base font-semibold text-fg mb-1">Como funciona</h2>
                   <p className="text-sm text-fg-muted">
                     Gere um link personalizado e compartilhe com seus clientes. Eles poderão ver as quadras disponíveis,
                     escolher data e horário e fazer um agendamento sem precisar entrar em contato.
@@ -156,7 +156,7 @@ export default function AutoBookingPage() {
 
           {/* Slug config */}
           <Card>
-            <h2 className="text-base font-bold italic text-fg mb-4">Configurar link</h2>
+            <h2 className="text-base font-semibold text-fg mb-4">Configurar link</h2>
             <div className="flex flex-col gap-4">
               <div>
                 <Input
@@ -191,7 +191,7 @@ export default function AutoBookingPage() {
         </div>
 
         <Card className="self-start">
-          <h2 className="text-base font-bold italic text-fg mb-3">O cliente poderá</h2>
+          <h2 className="text-base font-semibold text-fg mb-3">O cliente poderá</h2>
           <ul className="flex flex-col gap-2.5 text-sm text-fg-muted">
             {[
               'Ver todas as quadras ativas da sua arena',

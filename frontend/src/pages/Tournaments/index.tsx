@@ -85,12 +85,12 @@ export default function TournamentsPage() {
   ]
 
   return (
-    <Layout title="Torneios">
+    <Layout title="Torneios" subtitle="Inscrições, chaveamento e modo TV">
       <div className="flex flex-col gap-6 max-w-[1400px]">
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold italic tracking-tight text-fg">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-fg">
               {tab === 'list' ? 'Seus torneios' : 'Jogadores'}
             </h1>
             <p className="mt-1 text-sm text-fg-muted">
@@ -282,7 +282,7 @@ function TournamentCard({
       {/* Corpo */}
       <div className="p-5 flex flex-col gap-4 flex-1">
         <div className="min-w-0">
-          <h3 className="text-lg font-extrabold italic text-fg truncate">{t.name}</h3>
+          <h3 className="text-lg font-semibold text-fg truncate">{t.name}</h3>
           <p className="text-sm text-fg-muted truncate">
             {MATCH_TYPE_LABELS[t.matchType] ?? 'Equipes'}
             {t.court ? ` · ${t.court.name}` : ''}

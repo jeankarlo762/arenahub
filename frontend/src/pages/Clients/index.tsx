@@ -264,7 +264,7 @@ export default function ClientsPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="flex items-center gap-1.5 text-xs font-semibold italic text-fg-muted hover:text-tone-red-fg transition-colors"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-fg-muted hover:text-tone-red-fg transition-colors"
                 >
                   <RotateCcw size={13} /> Limpar
                 </button>
@@ -301,7 +301,7 @@ export default function ClientsPage() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
                             <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${avatarColor(c.firstName + c.lastName)}`}>
-                              <span className="text-xs font-extrabold italic">{c.firstName[0]}{c.lastName[0]}</span>
+                              <span className="text-xs font-semibold">{c.firstName[0]}{c.lastName[0]}</span>
                             </div>
                             <span className="text-sm font-semibold text-fg">{c.firstName} {c.lastName}</span>
                           </div>
@@ -309,7 +309,7 @@ export default function ClientsPage() {
                         <td className="px-4 py-3 text-sm text-fg-muted whitespace-nowrap">{displayPhone(c.phone) || '—'}</td>
                         <td className="px-4 py-3 text-sm text-fg text-right">{c.totalBookings ?? 0}</td>
                         <td className="px-4 py-3 text-sm text-fg text-right">{c.totalOrders ?? 0}</td>
-                        <td className="px-4 py-3 text-sm font-bold italic text-fg text-right whitespace-nowrap">{formatCurrency(c.totalSpent ?? 0)}</td>
+                        <td className="px-4 py-3 text-sm font-semibold text-fg text-right whitespace-nowrap">{formatCurrency(c.totalSpent ?? 0)}</td>
                       </tr>
                     ))}
                   </tbody>

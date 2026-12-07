@@ -222,7 +222,7 @@ export function CourtHoursSection() {
           <Clock3 size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-base font-bold italic text-fg">Faixas de horário</p>
+          <p className="text-base font-semibold text-fg">Faixas de horário</p>
           <p className="text-xs text-fg-muted">
             {perCourt
               ? 'Cada quadra com as próprias faixas, intervalos e valores.'
@@ -252,7 +252,7 @@ export function CourtHoursSection() {
                     setCourtId(c.id)
                   }}
                   className={cn(
-                    'px-3 h-8 rounded-full text-xs font-semibold italic transition-colors',
+                    'px-3 h-8 rounded-full text-xs font-semibold transition-colors',
                     c.id === courtId ? 'bg-fg text-background' : 'bg-surface-hover text-fg-muted hover:text-fg',
                   )}
                 >

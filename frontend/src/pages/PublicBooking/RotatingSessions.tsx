@@ -97,7 +97,7 @@ function RotatingCard({
           <Users size={20} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[15px] font-extrabold italic leading-tight" style={{ color: 'rgb(var(--fg))' }}>
+          <p className="text-[15px] font-semibold leading-tight" style={{ color: 'rgb(var(--fg))' }}>
             Rotativo · {slot.startTime} às {slot.endTime}
           </p>
           <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fg-muted))' }}>
@@ -111,14 +111,14 @@ function RotatingCard({
           </p>
         </div>
         {soldOut ? (
-          <span className="text-xs font-bold italic px-3 py-1.5 rounded-full shrink-0" style={{ background: 'rgb(var(--surface-hover))', color: 'rgb(var(--fg-muted))' }}>
+          <span className="text-xs font-semibold px-3 py-1.5 rounded-full shrink-0" style={{ background: 'rgb(var(--surface-hover))', color: 'rgb(var(--fg-muted))' }}>
             Esgotado
           </span>
         ) : !open && (
           <button
             type="button"
             onClick={() => { setOpen(true); setDone(null) }}
-            className="h-10 px-4 rounded-xl text-sm font-bold italic shrink-0"
+            className="h-10 px-4 rounded-xl text-sm font-semibold shrink-0"
             style={{ background: 'var(--accent)', color: 'var(--accent-fg)' }}
           >
             Participar
@@ -180,7 +180,7 @@ function RotatingCard({
             type="button"
             disabled={spotsLeft !== null && people >= spotsLeft}
             onClick={() => setFriends((prev) => [...prev, ''])}
-            className="self-start inline-flex items-center gap-1.5 text-sm font-semibold italic disabled:opacity-40"
+            className="self-start inline-flex items-center gap-1.5 text-sm font-semibold disabled:opacity-40"
             style={{ color: 'var(--accent)' }}
           >
             <Plus size={15} /> Levar um amigo
@@ -200,7 +200,7 @@ function RotatingCard({
               </button>
               <button
                 type="button" onClick={submit} disabled={sending || tooMany}
-                className="h-11 px-5 rounded-xl text-sm font-bold italic disabled:opacity-50"
+                className="h-11 px-5 rounded-xl text-sm font-semibold disabled:opacity-50"
                 style={{ background: 'var(--accent)', color: 'var(--accent-fg)' }}
               >
                 {sending ? 'Enviando…' : 'Confirmar inscrição'}

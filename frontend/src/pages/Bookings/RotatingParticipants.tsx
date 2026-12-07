@@ -148,7 +148,7 @@ export function RotatingParticipants({ booking, onChange, onOpenOrder, refreshKe
             </div>
           </div>
         ) : (
-          <button onClick={() => setAdding(true)} className="self-start inline-flex items-center gap-1 text-xs font-semibold italic text-link hover:underline">
+          <button onClick={() => setAdding(true)} className="self-start inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline">
             <Plus size={13} /> Adicionar participante
           </button>
         )

@@ -435,7 +435,7 @@ export default function BookingsPage() {
 
         {/* List filters card */}
         {viewMode === 'list' && (
-          <div className="bg-surface rounded-xl border border-border shadow-card p-4 flex flex-col gap-4">
+          <div className="bg-surface rounded-2xl border border-border p-4 flex flex-col gap-4">
             <div className="flex items-end gap-4 flex-wrap">
               <label className="flex flex-col gap-1 flex-1 basis-64 min-w-0">
                 <span className="text-xs font-medium text-fg-muted">Cliente</span>
@@ -461,7 +461,7 @@ export default function BookingsPage() {
                       key={label}
                       type="button"
                       onClick={() => setFilterCreatedDate(value)}
-                      className={`px-3.5 text-[13px] rounded-md font-semibold italic transition-colors ${
+                      className={`px-3.5 text-[13px] rounded-md font-semibold transition-colors ${
                         filterCreatedDate === value
                           ? 'bg-orange-500 text-white'
                           : 'text-fg-muted hover:text-fg'
@@ -528,7 +528,7 @@ export default function BookingsPage() {
                 action={{ label: 'Novo Agendamento', onClick: () => setFormOpen(true) }}
               />
             ) : (
-              <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+              <div className="bg-surface rounded-2xl border border-border overflow-hidden">
                 {/* Resumo + filtros ativos */}
                 {!loading && (
                   <div className="flex items-center justify-between gap-3 flex-wrap p-4">
@@ -537,7 +537,7 @@ export default function BookingsPage() {
                         <CalendarDays size={18} />
                       </div>
                       <div>
-                        <p className="text-[28px] leading-[30px] font-extrabold italic text-fg">{bookings.length}</p>
+                        <p className="text-[28px] leading-[30px] font-semibold text-fg">{bookings.length}</p>
                         <p className="text-xs text-fg-muted">
                           agendamento{bookings.length !== 1 ? 's' : ''}
                           {filterCreatedDate
@@ -560,7 +560,7 @@ export default function BookingsPage() {
 
                 <ScrollX className="border-t border-border">
                   <div role="table" aria-label="Lista de agendamentos" className="min-w-[960px]">
-                    <div role="row" className={`${LIST_GRID} h-10 bg-surface-hover border-b border-border text-[11px] font-semibold italic uppercase tracking-[.06em] text-fg-muted`}>
+                    <div role="row" className={`${LIST_GRID} h-10 bg-surface-hover border-b border-border text-[11px] font-semibold uppercase tracking-[.06em] text-fg-muted`}>
                       <span role="columnheader">Data e horário</span>
                       <span role="columnheader">Quadra</span>
                       <span role="columnheader">Cliente</span>
@@ -590,7 +590,7 @@ export default function BookingsPage() {
                           </div>
                           <div role="cell" className="text-fg">{b.court?.name ?? '—'}</div>
                           <div role="cell" className="flex items-center gap-3 min-w-0">
-                            <span aria-hidden="true" className="w-9 h-9 shrink-0 rounded-full bg-primary-soft text-primary-soft-fg inline-flex items-center justify-center text-[13px] font-bold italic">
+                            <span aria-hidden="true" className="w-9 h-9 shrink-0 rounded-full bg-primary-soft text-primary-soft-fg inline-flex items-center justify-center text-[13px] font-semibold">
                               {initials(b.customerName)}
                             </span>
                             <div className="min-w-0">
