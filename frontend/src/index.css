@@ -153,6 +153,9 @@ body {
 h1, h2, h3, h4 { font-style: italic; font-weight: 800; }
 input, textarea, select, td { font-style: normal; }
 .pulse-live { animation: pulse-live 1.6s ease-in-out infinite; }
+@keyframes login-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.login-float-card { animation: login-float 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .login-float-card { animation: none; } }
 @keyframes pulse-live { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
 /* ── Rolagem horizontal visível ─────────────────────────────────────────────
