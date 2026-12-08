@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
+import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -28,6 +31,7 @@ export default function AutoBookingPage() {
   const [confirmGenerateOpen, setConfirmGenerateOpen] = useState(false)
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false)
 
+  const navigate = useNavigate()
   const publicUrl = slug ? `${window.location.origin}/agendamento/${slug}` : null
 
   useEffect(() => {
@@ -105,46 +109,55 @@ export default function AutoBookingPage() {
 
   if (loading) {
     return (
-      <Layout title="Link de reserva">
+      <Layout title="Link de reserva" subtitle="Agendamento automático pelo cliente">
         <div className="flex justify-center py-16"><Spinner size="lg" className="text-link" /></div>
       </Layout>
     )
   }
 
   const slugValid = /^[a-z0-9-]{3,}$/.test(slugInput.trim())
+  const hasLink = !!slug && !!publicUrl
   const slugChanged = !!slug && slugInput.trim() !== slug
 
   return (
-    <Layout title="Link de reserva">
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 max-w-5xl">
-        <div className="flex flex-col gap-5 min-w-0">
-          {/* Link display */}
-          {slug && publicUrl ? (
+    <Layout title="Link de reserva" hideTitle>
+      <div className="flex flex-col gap-4">
+      <PageHead title="Link de reserva" subtitle="Agendamento automático pelo cliente">
+        <Badge label={hasLink ? 'No ar' : 'Sem link'} variant={hasLink ? 'green' : 'gray'} />
+        {hasLink && (
+          <a
+            href={publicUrl ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full text-sm font-semibold bg-surface text-fg border border-border hover:bg-surface-hover transition-colors"
+          >
+            <ExternalLink size={14} /> Abrir link
+          </a>
+        )}
+      </PageHead>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-4 min-w-0">
+          {/* Seu link */}
+          {hasLink ? (
             <Card>
-              <h2 className="text-base font-bold italic text-fg mb-3">Link para clientes</h2>
-              <div className="flex items-center gap-2 p-3 bg-surface-hover rounded-[10px] border border-border">
-                <p className="flex-1 min-w-0 text-sm text-fg font-mono truncate">{publicUrl}</p>
-                <Button variant="secondary" size="sm" onClick={handleCopy} title="Copiar link">
+              <h2 className="text-sm font-semibold tracking-tight text-fg mb-3">Seu link</h2>
+              <div className="flex items-center gap-2">
+                <p className="flex-1 min-w-0 h-10 px-4 flex items-center text-sm text-fg truncate bg-surface-hover rounded-xl border border-border">{publicUrl}</p>
+                <Button onClick={handleCopy} title="Copiar link">
                   {copied ? <Check size={14} /> : <Copy size={14} />}
                   {copied ? 'Copiado' : 'Copiar'}
                 </Button>
-                <a
-                  href={publicUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded-lg text-sm font-semibold italic bg-surface text-fg border border-border hover:bg-surface-hover transition-colors shrink-0"
-                  title="Abrir link"
-                >
-                  <ExternalLink size={14} /> Abrir
-                </a>
               </div>
+              <p className="text-sm text-fg-muted mt-3">
+                Coloque o link na recepção e na bio do Instagram. O cliente escolhe a quadra, o horário e paga o sinal pelo Pix.
+              </p>
             </Card>
           ) : (
             <Card>
               <div className="flex items-start gap-3">
                 <Link size={20} className="text-link mt-0.5 shrink-0" />
                 <div>
-                  <h2 className="text-base font-bold italic text-fg mb-1">Como funciona</h2>
+                  <h2 className="text-sm font-semibold tracking-tight text-fg mb-1">Como funciona</h2>
                   <p className="text-sm text-fg-muted">
                     Gere um link personalizado e compartilhe com seus clientes. Eles poderão ver as quadras disponíveis,
                     escolher data e horário e fazer um agendamento sem precisar entrar em contato.
@@ -156,7 +169,7 @@ export default function AutoBookingPage() {
 
           {/* Slug config */}
           <Card>
-            <h2 className="text-base font-bold italic text-fg mb-4">Configurar link</h2>
+            <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Configurar link</h2>
             <div className="flex flex-col gap-4">
               <div>
                 <Input
@@ -191,21 +204,26 @@ export default function AutoBookingPage() {
         </div>
 
         <Card className="self-start">
-          <h2 className="text-base font-bold italic text-fg mb-3">O cliente poderá</h2>
-          <ul className="flex flex-col gap-2.5 text-sm text-fg-muted">
+          <h2 className="text-sm font-semibold tracking-tight text-fg mb-3">Regras do link</h2>
+          <ul className="flex flex-col divide-y divide-border text-sm">
             {[
-              'Ver todas as quadras ativas da sua arena',
-              'Escolher a data e horário desejado',
-              'Verificar a disponibilidade em tempo real',
-              'Confirmar o agendamento com nome e telefone',
-            ].map((t) => (
-              <li key={t} className="flex items-start gap-2">
-                <Check size={14} className="text-tone-green-fg shrink-0 mt-0.5" />
-                {t}
+              ['Pagamento pelo link', 'Sinal em % do valor, pago pelo Pix'],
+              ['Confirmação do Pix', 'Automática (Asaas) ou manual, pela chave Pix'],
+              ['Modo rotativo', 'Venda por vaga nas quadras configuradas'],
+              ['Quadras e horários', 'As quadras ativas e a grade de cada uma'],
+            ].map(([title, sub]) => (
+              <li key={title} className="flex items-start gap-2.5 py-2.5 first:pt-0">
+                <Check size={14} className="text-tone-green-fg shrink-0 mt-1" />
+                <span className="min-w-0">
+                  <span className="block font-medium text-fg">{title}</span>
+                  <span className="block text-xs text-fg-muted">{sub}</span>
+                </span>
               </li>
             ))}
           </ul>
+          <Button variant="secondary" className="mt-3 self-start" onClick={() => navigate('/settings')}>Ajustar em Configurações</Button>
         </Card>
+      </div>
       </div>
 
       <ConfirmDialog

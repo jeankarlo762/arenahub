@@ -13,6 +13,9 @@ Documento de referência das funcionalidades presentes no sistema e sugestões d
 - **Login seguro:** autenticação com JWT e sessão persistente.
 - **Recuperação de senha:** via código enviado por SMS.
 - **Modo escuro / claro.**
+- **Menu lateral em grupos que abrem e fecham** (Principal, Operação, Pessoas, Arena, Crescimento, Gestão, Ajuda), cada um com sua cor; o grupo da página atual abre sozinho e o sistema lembra quais ficaram abertos. *(novo)*
+- **Configurações → Estabelecimento:** logo da arena; **Aparência** com as cores da arena no sistema (temas prontos, "Usar as cores da logo", ajuste de cada cor, prévia ao vivo nos modos claro e escuro e correção automática de leitura: texto sobre a cor, links e item selecionado do menu sempre legíveis); horário em que a arena abre e fecha (limite da agenda, no painel e no link público) e duração única de cada agendamento para todas as quadras. *(novo)*
+- **Configurações → Geral** lista todas as opções liga/desliga de uma vez, separadas por módulo. *(novo)*
 - **PWA:** instala como aplicativo no celular e no computador.
 
 ### Quadras
@@ -32,6 +35,10 @@ Documento de referência das funcionalidades presentes no sistema e sugestões d
 ### Agendamento automático (link público)
 - Página pública onde o cliente reserva sozinho, sem app e sem criar conta.
 - Consulta de disponibilidade em tempo real.
+- **Pagamento pelo link público (Pix):** ao clicar em "Pagar e Reservar" abre o pagamento com QR Code e copia e cola do sinal (% em Configurações → Financeiro). O código vale 5 minutos (horário fica guardado); expirou, "Gerar novo código". Dois modos em Configurações → Financeiro → "Como confirmar o pagamento":
+  - **Automático (Asaas):** a cobrança é criada na conta Asaas do próprio dono (API key dele) e a reserva só é criada quando o Asaas confirma que o Pix caiu (webhook cadastrado sozinho ao conectar + conferência na API do Asaas). "Já paguei" só confere — clicar sem pagar não reserva. Pix pago com o horário já ocupado é estornado automaticamente.
+  - **Manual (chave Pix):** Pix estático na chave do dono, sem taxa; a reserva é criada quando o cliente clica em "Pagamento realizado" e o dono confere no extrato.
+  Liga em Configurações → Geral → Link público → "Realizar pagamentos pelo link público". *(novo)*
 - **Notificação automática no WhatsApp** ao confirmar a reserva. *(mensagem personalizável)*
 - **Auto-cadastro do cliente** na plataforma ao agendar. *(novo)*
 

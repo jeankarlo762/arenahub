@@ -20,15 +20,15 @@ interface TableProps<T> {
 
 export function Table<T>({ columns, data, keyExtractor, emptyMessage = 'Nenhum registro encontrado', loading, onRowClick }: TableProps<T>) {
   return (
-    <ScrollX className="rounded-xl border border-border">
+    <ScrollX className="rounded-2xl border border-border bg-surface">
       <table className="min-w-full divide-y divide-border">
-        <thead className="bg-surface-hover">
+        <thead>
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
                 className={cn(
-                  'px-4 py-3 text-left text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]',
+                  'px-4 pt-4 pb-2.5 text-left text-[11px] font-medium text-fg-muted',
                   col.className,
                 )}
               >
@@ -37,7 +37,7 @@ export function Table<T>({ columns, data, keyExtractor, emptyMessage = 'Nenhum r
             ))}
           </tr>
         </thead>
-        <tbody className="bg-surface divide-y divide-divider">
+        <tbody className="divide-y divide-border">
           {loading ? (
             <tr>
               <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-400 dark:text-gray-500 text-sm">
@@ -58,7 +58,7 @@ export function Table<T>({ columns, data, keyExtractor, emptyMessage = 'Nenhum r
                 className={cn('hover:bg-surface-hover transition-colors', onRowClick && 'cursor-pointer')}
               >
                 {columns.map((col) => (
-                  <td key={col.key} className={cn('px-4 py-3 text-sm text-gray-700 dark:text-gray-300', col.className)}>
+                  <td key={col.key} className={cn('px-4 py-2.5 text-[13px] text-fg', col.className)}>
                     {col.cell(row)}
                   </td>
                 ))}

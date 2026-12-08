@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import { Modal } from '../../components/ui/Modal'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, displayPhone } from '../../utils/format'
 import type { Rental, RentalPayment } from '../../types/rental'
 import * as rentalsApi from '../../api/rentals.api'
 import { errMsg } from '../../utils/apiError'
@@ -101,7 +101,7 @@ export function RentalDetailModal({ open, onClose, rental }: RentalDetailModalPr
             <Phone size={16} className="text-orange-500 shrink-0" />
             <div className="min-w-0">
               <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-wide">Telefone</p>
-              <p className="text-sm font-semibold text-fg">{rental.clientPhone ?? '—'}</p>
+              <p className="text-sm font-semibold text-fg">{displayPhone(rental.clientPhone) || '—'}</p>
             </div>
           </div>
           <div className="flex items-center gap-3 bg-surface-hover rounded-xl px-4 py-3">

@@ -1,9 +1,11 @@
 ﻿import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { Plus, Search, Pencil, Trash2, CalendarRange, Power, PowerOff, MapPin, ChevronRight, Check, MessageCircle } from 'lucide-react'
+import { Search, Pencil, Trash2, CalendarRange, Power, PowerOff, MapPin, ChevronRight, Check, MessageCircle } from 'lucide-react'
 import { RentalDetailModal } from './RentalDetailModal'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, displayPhone } from '../../utils/format'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
+import { StatCard, StatRow } from '../../components/ui/StatCard'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
@@ -220,50 +222,41 @@ export default function RentalsPage() {
   function openNew() { setSelected(null); setFormOpen(true) }
 
   return (
-    <Layout title="Mensalistas">
-      <div className="flex flex-col gap-5">
-        {/* Tabs */}
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex gap-1 border-b border-border">
-            {(['list', 'report'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`px-4 py-2.5 text-sm font-semibold italic border-b-2 -mb-px transition-colors ${
-                  tab === t ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg'
-                }`}
-              >
-                {t === 'list' ? 'Mensalistas' : 'Relatório'}
-              </button>
-            ))}
-          </div>
-          {tab === 'list' && (
-            <Button onClick={openNew}>
-              <Plus size={16} /> Novo mensalista
-            </Button>
-          )}
+    <Layout title="Mensalistas" hideTitle>
+      <div className="flex flex-col gap-4">
+        <PageHead title="Mensalistas" subtitle="Horários fixos com cobrança mensal">
+          <Button onClick={openNew}>Novo mensalista</Button>
+        </PageHead>
+
+        {/* Abas */}
+        <div className="inline-flex self-start gap-0.5 p-1 rounded-full border border-border bg-surface">
+          {(['list', 'report'] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`px-4 h-8 text-[13px] font-medium rounded-full transition-colors ${
+                tab === t ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'
+              }`}
+            >
+              {t === 'list' ? 'Mensalistas' : 'Relatório'}
+            </button>
+          ))}
         </div>
 
         {tab === 'list' && (
           <>
-            {/* Resumo */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Card className="!p-4">
-                <p className="text-xs text-fg-muted mb-1">Mensalistas ativos</p>
-                <p className="text-[26px] leading-tight font-extrabold italic tracking-[-.02em] text-fg">{activeRentals.length}</p>
-              </Card>
-              <Card className="!p-4">
-                <p className="text-xs text-fg-muted mb-1">Receita prevista / mês</p>
-                <p className="text-[26px] leading-tight font-extrabold italic tracking-[-.02em] text-fg">{formatCurrency(forecast)}</p>
-              </Card>
-              <Card className="!p-4">
-                <p className="text-xs text-fg-muted mb-1">Em atraso</p>
-                <p className="text-[26px] leading-tight font-extrabold italic tracking-[-.02em] text-tone-red-fg">
-                  {overdueRentals.length}
-                  {overdueTotal > 0 && <span className="text-sm font-semibold text-fg-muted ml-2">{formatCurrency(overdueTotal)}</span>}
-                </p>
-              </Card>
-            </div>
+            {/* Indicadores */}
+            <StatRow>
+              <StatCard accent label="Mensalistas ativos" value={activeRentals.length} hint={`${rentals.length} ${rentals.length === 1 ? 'contrato' : 'contratos'} no total`} />
+              <StatCard label="Receita recorrente" value={formatCurrency(forecast)} hint="por mês" />
+              <StatCard
+                label="Em atraso"
+                value={formatCurrency(overdueTotal)}
+                hint={`${overdueRentals.length} ${overdueRentals.length === 1 ? 'contrato' : 'contratos'}`}
+                hintTone={overdueRentals.length > 0 ? 'down' : undefined}
+              />
+              <StatCard label="Inativos" value={rentals.length - activeRentals.length} hint="contratos pausados" />
+            </StatRow>
 
             {/* Filtros */}
             <div className="flex items-center gap-3 flex-wrap">
@@ -272,18 +265,18 @@ export default function RentalsPage() {
                   <button
                     key={f.value}
                     onClick={() => setPayFilter(f.value)}
-                    className={`px-3.5 h-8 rounded-full text-xs font-semibold italic transition-colors ${
-                      payFilter === f.value ? 'bg-fg text-background' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
+                    className={`px-3.5 h-8 rounded-full text-xs border transition-colors ${
+                      payFilter === f.value ? 'bg-primary-500 border-primary-500 text-on-brand font-semibold' : 'bg-surface border-border text-fg-muted font-medium hover:text-fg'
                     }`}
                   >
                     {f.label}
                   </button>
                 ))}
               </div>
-              <div className="flex rounded-lg border border-border overflow-hidden shrink-0 ml-auto">
+              <div className="flex rounded-full border border-border overflow-hidden shrink-0 ml-auto">
                 {(['all', 'active', 'inactive'] as const).map((f) => (
                   <button key={f} onClick={() => setFilterActive(f)}
-                    className={`px-3 h-8 text-xs font-semibold italic transition-colors ${filterActive === f ? 'bg-fg text-background' : 'bg-surface text-fg-muted hover:bg-surface-hover'} ${f !== 'all' ? 'border-l border-border' : ''}`}
+                    className={`px-3 h-8 text-xs font-semibold transition-colors ${filterActive === f ? 'bg-primary-500 text-on-brand' : 'bg-surface text-fg-muted hover:bg-surface-hover'} ${f !== 'all' ? 'border-l border-border' : ''}`}
                   >
                     {f === 'all' ? 'Todos' : f === 'active' ? 'Ativos' : 'Inativos'}
                   </button>
@@ -292,7 +285,7 @@ export default function RentalsPage() {
               <div className="relative w-full sm:w-64">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
                 <input type="text" placeholder="Buscar cliente ou quadra..." value={search} onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted" />
+                  className="w-full pl-9 pr-4 h-10 text-sm rounded-full border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted" />
               </div>
             </div>
 
@@ -334,7 +327,7 @@ export default function RentalsPage() {
                     <div
                       key={r.id}
                       onClick={() => setDetailRental(r)}
-                      className={`bg-surface rounded-xl border border-border shadow-card px-4 sm:px-5 py-3.5 cursor-pointer hover:bg-surface-hover transition-colors ${r.active ? '' : 'opacity-60'}`}
+                      className={`bg-surface rounded-2xl border border-border px-4 sm:px-5 py-3.5 cursor-pointer hover:bg-surface-hover transition-colors ${r.active ? '' : 'opacity-60'}`}
                     >
                       <div className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
                         {/* Cliente + quadra */}
@@ -353,13 +346,13 @@ export default function RentalsPage() {
                                 <span className="font-semibold">{g.days}:</span> {g.slots.map((s) => `${s.startTime}–${s.endTime}`).join(', ')}
                               </span>
                             ))}
-                            <span className={`px-2 py-0.5 text-[11px] font-semibold italic rounded-full ${toneClass}`}>{exp.text}</span>
+                            <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full ${toneClass}`}>{exp.text}</span>
                           </div>
                         </div>
 
                         {/* Valor + vencimento */}
                         <div className="shrink-0 lg:w-36">
-                          <p className="text-base font-extrabold italic tracking-[-.02em] text-fg">
+                          <p className="text-base font-semibold tracking-[-.02em] text-fg">
                             {formatCurrency(amount)}
                             {!target && <span className="text-xs font-normal not-italic text-fg-muted">/mês</span>}
                           </p>
@@ -382,7 +375,7 @@ export default function RentalsPage() {
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap" onClick={e => e.stopPropagation()}>
                           {wa && (
                             <a href={wa} target="_blank" rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold italic bg-surface border border-border text-fg hover:bg-surface-hover transition-colors">
+                              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold bg-surface border border-border text-fg hover:bg-surface-hover transition-colors">
                               <MessageCircle size={14} /> Cobrar no WhatsApp
                             </a>
                           )}
@@ -479,19 +472,19 @@ function RentalReportTab() {
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             <Card>
               <p className="text-xs text-fg-muted mb-1">Mensalistas Ativos</p>
-              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg">{report.activeCount}</p>
+              <p className="text-2xl font-semibold tracking-[-.02em] text-tone-green-fg">{report.activeCount}</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">Mensalistas Inativos</p>
-              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-fg-muted">{report.inactiveCount}</p>
+              <p className="text-2xl font-semibold tracking-[-.02em] text-fg-muted">{report.inactiveCount}</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">Total de Mensalistas</p>
-              <p className="text-2xl font-extrabold italic tracking-[-.02em] text-fg">{report.totalCount}</p>
+              <p className="text-2xl font-semibold tracking-[-.02em] text-fg">{report.totalCount}</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">Receita prevista</p>
-              <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] break-words text-primary-soft-fg">{formatCurrency(report.estimatedRevenue)}</p>
+              <p className="text-lg min-[400px]:text-xl sm:text-2xl font-semibold tracking-[-.02em] break-words text-primary-soft-fg">{formatCurrency(report.estimatedRevenue)}</p>
               <p className="text-xs text-fg-muted mt-1">No período selecionado</p>
             </Card>
           </div>
@@ -499,7 +492,7 @@ function RentalReportTab() {
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             {/* Top courts */}
             <Card>
-              <h2 className="text-base font-semibold text-fg mb-4">Quadras com mais mensalistas</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Quadras com mais mensalistas</h2>
               {report.topCourts.length === 0 ? (
                 <p className="text-sm text-fg-muted text-center py-8">Sem dados</p>
               ) : (
@@ -524,7 +517,7 @@ function RentalReportTab() {
 
             {/* Weekday activity chart */}
             <Card>
-              <h2 className="text-base font-semibold text-fg mb-4">Atividade por Dia da Semana</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Atividade por Dia da Semana</h2>
               {weekdayData.length === 0 ? (
                 <p className="text-sm text-fg-muted text-center py-8">Sem dados</p>
               ) : (
@@ -534,7 +527,7 @@ function RentalReportTab() {
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="mensalistas" fill="#B80000" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="mensalistas" fill="rgb(var(--primary))" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )}
@@ -545,17 +538,17 @@ function RentalReportTab() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             <Card>
               <p className="text-xs text-fg-muted mb-1">Recebido</p>
-              <p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-tone-green-fg">{formatCurrency(report.paidInPeriod ?? 0)}</p>
+              <p className="text-xl sm:text-2xl font-semibold tracking-[-.02em] text-tone-green-fg">{formatCurrency(report.paidInPeriod ?? 0)}</p>
               <p className="text-xs text-fg-muted mt-1">Mensalidades com vencimento no período</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">A receber</p>
-              <p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-fg">{formatCurrency(report.pendingInPeriod ?? 0)}</p>
+              <p className="text-xl sm:text-2xl font-semibold tracking-[-.02em] text-fg">{formatCurrency(report.pendingInPeriod ?? 0)}</p>
               <p className="text-xs text-fg-muted mt-1">Em aberto no período</p>
             </Card>
             <Card>
               <p className="text-xs text-fg-muted mb-1">Em atraso (total)</p>
-              <p className="text-xl sm:text-2xl font-extrabold italic tracking-[-.02em] text-tone-red-fg">{formatCurrency(report.overdueTotal ?? 0)}</p>
+              <p className="text-xl sm:text-2xl font-semibold tracking-[-.02em] text-tone-red-fg">{formatCurrency(report.overdueTotal ?? 0)}</p>
               <p className="text-xs text-fg-muted mt-1">Vencidas e não pagas, até hoje</p>
             </Card>
           </div>
@@ -591,7 +584,7 @@ function RentalReportTable({ rows }: { rows: RentalReportRow[] }) {
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 className="text-base font-semibold text-fg">Por mensalista</h2>
+        <h2 className="text-sm font-semibold tracking-tight text-fg">Por mensalista</h2>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted" />
@@ -619,7 +612,7 @@ function RentalReportTable({ rows }: { rows: RentalReportRow[] }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-[11px] italic uppercase tracking-[.05em] text-fg-muted border-b border-border">
+              <tr className="text-left text-[11px] italic  text-fg-muted border-b border-border">
                 <th className="py-2 pr-4 font-semibold">Mensalista</th>
                 <th className="py-2 pr-4 font-semibold">Horários</th>
                 <th className="py-2 pr-4 font-semibold">Plano</th>
@@ -634,7 +627,7 @@ function RentalReportTable({ rows }: { rows: RentalReportRow[] }) {
                 <tr key={r.id} className={`border-b border-divider last:border-0 align-top ${r.active ? '' : 'opacity-60'}`}>
                   <td className="py-3 pr-4">
                     <p className="font-medium text-fg">{r.clientName}</p>
-                    <p className="text-xs text-fg-muted">{[r.court, r.clientPhone].filter(Boolean).join(' · ') || '—'}</p>
+                    <p className="text-xs text-fg-muted">{[r.court, displayPhone(r.clientPhone)].filter(Boolean).join(' · ') || '—'}</p>
                   </td>
                   <td className="py-3 pr-4 text-xs text-fg-muted">
                     {scheduleGroups(r.weekdays, r.slots).map((g, i) => (

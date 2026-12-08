@@ -57,7 +57,7 @@ export function NotificationBell() {
     <div className="relative" ref={ref}>
       <button
         onClick={handleOpen}
-        className="relative p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors"
+        className="relative p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-fg-muted transition-colors"
         aria-label="Notificações"
       >
         <Bell size={20} />
@@ -92,7 +92,7 @@ export function NotificationBell() {
                     {isNew && <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{b.customerName}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{b.court?.name} · {formatDate(b.date)} {b.startTime}–{b.endTime}</p>
+                      <p className="text-xs text-fg-muted">{b.court?.name} · {formatDate(b.date)} {b.startTime}–{b.endTime}</p>
                     </div>
                   </div>
                 )

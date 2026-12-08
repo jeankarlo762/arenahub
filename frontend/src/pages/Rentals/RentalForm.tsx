@@ -17,6 +17,7 @@ import * as rentalsApi from '../../api/rentals.api'
 import { errMsg } from '../../utils/apiError'
 import { WEEKDAY_LABELS } from '../../constants/shared'
 import { slotsForWeekday } from '../../utils/rentalSchedule'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const PLAN_OPTIONS = [
   { value: '', label: 'Selecione um plano' },
@@ -450,7 +451,7 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
               <span className="text-xs font-semibold text-fg-muted">Início</span>
               <span className="text-xs text-fg-muted w-4 text-center">–</span>
               <span className="text-xs font-semibold text-fg-muted">Fim</span>
-              <span className="text-xs font-semibold text-fg-muted">Valor (R$)</span>
+              <span className="text-xs font-semibold text-fg-muted">Valor</span>
               <span className="w-6" />
             </div>
 
@@ -468,17 +469,12 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
                     {...register(`slots.${i}.endTime`)}
                     className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
                   />
-                  <div className="relative">
-                    <span className="absolute left-2 top-1/2 -translate-y-1/2 text-fg-muted text-xs pointer-events-none">R$</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.01}
-                      placeholder="0,00"
-                      {...register(`slots.${i}.price`)}
-                      className="w-full pl-7 pr-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
-                    />
-                  </div>
+                  <MoneyInput
+                    bare
+                    value={watchedSlots?.[i]?.price ?? 0}
+                    onValueChange={(v) => setValue(`slots.${i}.price`, v ?? 0, { shouldDirty: true })}
+                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                  />
                   <button
                     type="button"
                     onClick={() => remove(i)}
@@ -584,12 +580,13 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
             </div>
             {!isDaily && (
               <div className="flex flex-col gap-1">
-                <Input
+                <MoneyInput
                   label="Valor mensal fixo (opcional)"
-                  placeholder="ex: 380,00"
-                  inputMode="decimal"
+                  optional
+                  placeholder="ex: R$ 380,00"
                   error={errors.monthlyPrice?.message}
-                  {...register('monthlyPrice')}
+                  value={watch('monthlyPrice')}
+                  onValueChange={(v) => setValue('monthlyPrice', v === null ? '' : v.toFixed(2).replace('.', ','), { shouldDirty: true })}
                 />
                 <p className="text-xs text-fg-muted">
                   Preenchido, cada mês cobra este valor, tenha 4 ou 5 jogos. Vazio, cobra os jogos do mês × valor do horário.

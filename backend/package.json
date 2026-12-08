@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "npx prisma generate && ./node_modules/.bin/tsc",
-    "start": "npx prisma db push --skip-generate && node dist/server.js",
+    "start": "npx prisma db push --skip-generate && sh prisma/demo-reseed.sh && node dist/server.js",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
@@ -17,6 +17,7 @@
     "db:repair-rental-payments": "tsx prisma/repair-rental-payments.ts",
     "db:clear-tenants": "tsx prisma/clear-tenants.ts",
     "db:backfill-units": "tsx prisma/backfill-units.ts",
+    "db:normalize-names": "tsx prisma/normalize-person-names.ts",
     "db:studio": "prisma studio",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

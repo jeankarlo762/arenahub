@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
 import type { Booking } from '../../types/booking'
 import * as bookingsApi from '../../api/bookings.api'
-import { formatCurrency, formatPhone } from '../../utils/format'
+import { formatCurrency, formatPhone, displayPhone, formatPersonName } from '../../utils/format'
 import { errMsg } from '../../utils/apiError'
 
 // Sessão rotativa na agenda: lista de inscritos, vagas, adicionar e remover.
@@ -110,7 +110,7 @@ export function RotatingParticipants({ booking, onChange, onOpenOrder, refreshKe
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-fg truncate">{p.name}</p>
                 <p className="text-[11px] text-fg-muted truncate">
-                  {[p.phone, p.bookedByName ? `amigo de ${p.bookedByName}` : null].filter(Boolean).join(' · ') || '—'}
+                  {[displayPhone(p.phone), p.bookedByName ? `amigo de ${p.bookedByName}` : null].filter(Boolean).join(' · ') || '—'}
                 </p>
               </div>
               {p.orderId && (
@@ -137,7 +137,7 @@ export function RotatingParticipants({ booking, onChange, onOpenOrder, refreshKe
       {open && !full && (
         adding ? (
           <div className="flex flex-col sm:flex-row gap-2">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" className={inputClass} />
+            <input value={name} onChange={(e) => setName(e.target.value)} onBlur={(e) => setName(formatPersonName(e.target.value))} placeholder="Nome" className={inputClass} />
             <input
               value={phone} inputMode="tel" placeholder="WhatsApp (opcional)"
               onChange={(e) => setPhone(formatPhone(e.target.value))} className={inputClass}
@@ -148,7 +148,7 @@ export function RotatingParticipants({ booking, onChange, onOpenOrder, refreshKe
             </div>
           </div>
         ) : (
-          <button onClick={() => setAdding(true)} className="self-start inline-flex items-center gap-1 text-xs font-semibold italic text-link hover:underline">
+          <button onClick={() => setAdding(true)} className="self-start inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline">
             <Plus size={13} /> Adicionar participante
           </button>
         )

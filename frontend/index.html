@@ -2,9 +2,9 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=2" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=2" />
+    <link rel="icon" href="/favicon.ico?v=3" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=3" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#B80000" />
     <meta name="description" content="Sistema de gestão de quadras esportivas" />
@@ -12,20 +12,22 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="ArenaHub" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
-    <link rel="manifest" href="/manifest.json?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
+    <link rel="manifest" href="/manifest.json?v=3" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300..800&display=swap" rel="stylesheet" />
     <title>ArenaHub</title>
     <script>
       // Aplica o tema antes do primeiro paint (sem flash). Mesma lógica de src/store/ui.store.ts.
       (function () {
         try {
+          // Visual Pulso: na primeira visita depois da troca, volta para o escuro (ver ui.store.ts).
+          if (localStorage.getItem('arenahub:visual') !== 'pulso') localStorage.setItem('theme', 'dark');
           var t = localStorage.getItem('theme');
           if (t !== 'light' && t !== 'dark' && t !== 'system') {
             var legacy = localStorage.getItem('darkMode');
-            t = legacy === 'true' ? 'dark' : legacy === 'false' ? 'light' : 'system';
+            t = legacy === 'true' ? 'dark' : legacy === 'false' ? 'light' : 'dark'; // visual Pulso: escuro por padrão
           }
           var dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var el = document.documentElement;

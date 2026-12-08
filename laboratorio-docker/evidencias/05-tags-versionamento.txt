@@ -1,0 +1,14 @@
+++ set -x
+++ docker images unisenai-app
+IMAGE              ID             DISK USAGE   CONTENT SIZE   EXTRA
+unisenai-app:1.0   456b9a21435b        239MB         61.3MB        
+++ docker tag unisenai-app:1.0 unisenai-app:1.1
+++ docker images unisenai-app --format 'table {{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.Size}}'
+REPOSITORY     TAG       IMAGE ID       SIZE
+unisenai-app   1.0       456b9a21435b   239MB
+unisenai-app   1.1       456b9a21435b   239MB
+++ docker image inspect -f '{{.Id}}' unisenai-app:1.0 unisenai-app:1.1
+sha256:456b9a21435b3f0aabd9954bc078cb243d1d9f6a818019a9c3120c2f96a56a3d
+sha256:456b9a21435b3f0aabd9954bc078cb243d1d9f6a818019a9c3120c2f96a56a3d
+++ echo 'CONCLUSAO: os IDs sao identicos; tag e apenas um apontador (alias) para a mesma imagem, nenhuma camada nova foi criada.'
+CONCLUSAO: os IDs sao identicos; tag e apenas um apontador (alias) para a mesma imagem, nenhuma camada nova foi criada.

@@ -1,0 +1,32 @@
+++ cat ../Dockerfile
+# Aplicação HTTP Node.js do laboratório UniSENAI.
+FROM node:22-alpine
+WORKDIR /app
+
+COPY server.js .
+
+# A imagem node já traz o usuário não-root "node" (uid 1000).
+USER node
+
+EXPOSE 3000
+CMD ["node", "server.js"]
+++ tail -15
+++ docker build -t unisenai-app:1.0 ..
+#6 [2/3] WORKDIR /app
+#6 DONE 0.2s
+
+#7 [3/3] COPY server.js .
+#7 DONE 0.0s
+
+#8 exporting to image
+#8 exporting layers 0.0s done
+#8 exporting manifest sha256:833d54de24b6b01061a7d07ff4bce7e5cd5a930cdab0268328f8513273060c3c done
+#8 exporting config sha256:9cfa6807a97941b1fc22ae8ecea83c063f5606cdace8b498e8272e663e2c5108 done
+#8 exporting attestation manifest sha256:249a614daba2b3c77bd2a80b9440c70e02c694a7a346adb9cac09279dd664cb9 done
+#8 exporting manifest list sha256:5faf8f73152681f6368b4a51b6fb8c5dd9656ddd0b6fe2fbef0ea1c6c3eb8117 done
+#8 naming to docker.io/library/unisenai-app:1.0 done
+#8 unpacking to docker.io/library/unisenai-app:1.0 0.0s done
+#8 DONE 0.1s
+++ docker images unisenai-app
+IMAGE              ID             DISK USAGE   CONTENT SIZE   EXTRA
+unisenai-app:1.0   5faf8f731526        239MB         61.3MB        

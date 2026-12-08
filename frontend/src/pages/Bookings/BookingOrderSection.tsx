@@ -4,7 +4,7 @@ import { Receipt, Users, Plus, X } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import type { Booking } from '../../types/booking'
 import * as bookingsApi from '../../api/bookings.api'
-import { formatCurrency, formatPhone } from '../../utils/format'
+import { formatCurrency, formatPhone, formatPersonName } from '../../utils/format'
 import { errMsg } from '../../utils/apiError'
 
 // Cobrança da quadra na comanda: todo agendamento gera uma comanda com o valor
@@ -102,7 +102,7 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow,
           <Receipt size={15} /> Comanda da quadra
         </p>
         {canEdit && !editing && (
-          <button onClick={startEdit} className="inline-flex items-center gap-1 text-xs font-semibold italic text-link hover:underline">
+          <button onClick={startEdit} className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline">
             <Users size={13} /> {split ? 'Editar divisão' : 'Dividir valor'}
           </button>
         )}
@@ -123,7 +123,7 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow,
             {rows.map((r, i) => (
               <li key={i} className="flex items-center gap-2">
                 <span className="w-5 text-xs text-fg-muted shrink-0">{i + 1}.</span>
-                <input value={r.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Nome" className={inputClass} />
+                <input value={r.name} onChange={(e) => patch(i, { name: e.target.value })} onBlur={(e) => patch(i, { name: formatPersonName(e.target.value) })} placeholder="Nome" className={inputClass} />
                 <input
                   value={r.phone} inputMode="tel" placeholder="WhatsApp (opcional)"
                   onChange={(e) => patch(i, { phone: formatPhone(e.target.value) })} className={`${inputClass} hidden sm:block`}
@@ -139,7 +139,7 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow,
           </ul>
           <button
             onClick={() => setCount(rows.length + 1)}
-            className="self-start inline-flex items-center gap-1 text-xs font-semibold italic text-link hover:underline"
+            className="self-start inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
           >
             <Plus size={13} /> Adicionar pessoa
           </button>
@@ -167,7 +167,7 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow,
             ))}
           </ul>
           {canEdit && (
-            <button onClick={undo} disabled={saving} className="self-start text-xs font-semibold italic text-fg-muted hover:text-tone-red-fg disabled:opacity-50">
+            <button onClick={undo} disabled={saving} className="self-start text-xs font-semibold text-fg-muted hover:text-tone-red-fg disabled:opacity-50">
               Desfazer divisão
             </button>
           )}
@@ -175,7 +175,7 @@ export function BookingOrderSection({ booking, onChange, onOpenOrder, onOpenNow,
       ) : booking.orderId ? (
         <div className="flex items-center justify-between gap-3 text-sm">
           <p className="text-fg">{formatCurrency(total)} lançados na comanda</p>
-          <button onClick={() => onOpenOrder(booking.orderId as string)} className="text-xs font-semibold italic text-link hover:underline">
+          <button onClick={() => onOpenOrder(booking.orderId as string)} className="text-xs font-semibold text-link hover:underline">
             Abrir comanda
           </button>
         </div>

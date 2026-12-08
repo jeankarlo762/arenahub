@@ -98,28 +98,27 @@ export default function AuditPage() {
   useEffect(() => { setPage(1) }, [entity, action, search, startDate, endDate])
 
   return (
-    <Layout title="Auditoria">
-      <div className="flex flex-col gap-5">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-primary-soft text-primary-soft-fg flex items-center justify-center">
-            <ScrollText size={20} />
+    <Layout title="Auditoria" subtitle={`Tudo o que foi feito no painel, por quem e quando · ${total} registro(s)`}>
+      <div className="flex flex-col gap-4">
+        {/* Busca + filtro por tipo (visual Pulso) */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative w-full sm:w-[340px] sm:mr-2">
+            <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-fg-muted" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por usuário, ação ou número"
+              className="w-full pl-10 pr-4 h-10 text-sm rounded-full border border-border bg-surface text-fg placeholder:text-fg-muted focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+            />
           </div>
-          <div>
-            <p className="text-sm text-fg-muted">Registro completo de todas as ações realizadas no sistema</p>
-            <p className="text-xs text-fg-muted">{total} registro(s)</p>
-          </div>
-        </div>
-
-        {/* Filtro por tipo */}
-        <div className="flex flex-wrap gap-2">
           {[{ v: '', l: 'Todos' }, ...ACTIONS.map((a) => ({ v: a, l: actionLabel(a) }))].map((c) => (
             <button
               key={c.v}
               onClick={() => setAction(c.v)}
-              className={`px-3 py-1.5 rounded-full text-sm font-semibold italic transition-colors ${
+              className={`px-3.5 h-8 rounded-full text-xs border transition-colors ${
                 action === c.v
-                  ? 'bg-fg text-background'
-                  : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
+                  ? 'bg-primary-500 border-primary-500 text-on-brand font-semibold'
+                  : 'bg-surface border-border text-fg-muted font-medium hover:text-fg'
               }`}
             >
               {c.l}
@@ -128,18 +127,9 @@ export default function AuditPage() {
         </div>
 
         {/* Filters */}
-        <div className="bg-surface rounded-xl border border-border p-4 flex flex-col gap-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="relative lg:col-span-1 md:col-span-2">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Responsável ou descrição..."
-                className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-border bg-surface text-fg focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
-              />
-            </div>
-            <select value={entity} onChange={(e) => setEntity(e.target.value)} className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <select value={entity} onChange={(e) => setEntity(e.target.value)} className="text-sm rounded-xl border border-border px-3 h-10 bg-surface-hover text-fg focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none">
               <option value="">Toda área</option>
               {entities.map((e) => <option key={e} value={e}>{entityLabel(e)}</option>)}
             </select>
@@ -148,18 +138,18 @@ export default function AuditPage() {
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               aria-label="Data início"
-              className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+              className="text-sm rounded-xl border border-border px-3 h-10 bg-surface-hover text-fg focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
             />
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               aria-label="Data fim"
-              className="text-sm rounded-lg border border-border px-3 py-2 bg-surface focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+              className="text-sm rounded-xl border border-border px-3 h-10 bg-surface-hover text-fg focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
             />
           </div>
           {(search || entity || action || startDate || endDate) && (
-            <div className="flex justify-end">
+            <div className="flex justify-end ml-auto">
               <button
                 onClick={() => { setSearch(''); setEntity(''); setAction(''); setStartDate(''); setEndDate('') }}
                 className="text-xs text-link hover:underline transition-colors"
@@ -171,7 +161,7 @@ export default function AuditPage() {
         </div>
 
         {/* Linha do tempo agrupada por dia */}
-        <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+        <div className="bg-surface rounded-2xl border border-border overflow-hidden">
           {loading ? (
             <div className="flex items-center justify-center py-16 gap-3">
               <Spinner size="md" />
@@ -183,42 +173,41 @@ export default function AuditPage() {
               <p className="text-sm">Nenhum registro encontrado</p>
             </div>
           ) : (
-            groupByDay(logs).map((group) => (
-              <section key={group.key}>
-                <h3 className="px-5 py-2 bg-surface-hover border-b border-border text-[11px] font-semibold italic uppercase tracking-[.05em] text-fg-muted">
-                  {group.label}
-                </h3>
-                <ul>
-                  {group.items.map((log) => (
-                    <li key={log.id} className="flex items-start gap-3 px-5 py-3 border-b border-divider last:border-0 hover:bg-surface-hover transition-colors">
-                      <span className="w-12 shrink-0 pt-1 text-xs font-semibold italic text-fg-muted tabular-nums">{fmtTime(log.createdAt)}</span>
-                      <div className="w-8 h-8 rounded-full bg-surface-hover border border-border flex items-center justify-center shrink-0 text-fg-muted">
-                        {log.userRole === 'ADMIN'
-                          ? <Shield size={14} className="text-link" />
-                          : <UserIcon size={14} />}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm text-fg">
-                          <span className="font-semibold">{log.userName ?? 'Sistema'}</span>
-                          <span className="text-fg-muted"> · {actionLabel(log.action).toLowerCase()}</span>
-                        </p>
-                        <p className="text-sm text-fg-muted">
-                          {entityLabel(log.entity)}
-                          {log.summary ? ` · ${log.summary}` : ''}
-                        </p>
-                        {log.entityId && (
-                          <p className="text-[11px] font-mono text-fg-muted truncate max-w-[220px]" title={log.entityId}>{log.entityId}</p>
-                        )}
-                        {log.userEmail && <p className="text-[11px] text-fg-muted truncate hidden sm:block">{log.userEmail}</p>}
-                      </div>
-                      <span className={`shrink-0 inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold italic ${ACTION_STYLES[log.action] ?? 'bg-surface-hover text-fg-muted'}`}>
-                        {actionLabel(log.action)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))
+            <div className="overflow-x-auto">
+              <table className="min-w-full">
+                <thead>
+                  <tr>
+                    {['Data e hora', 'Usuário', 'Ação', 'Detalhe'].map((h) => (
+                      <th key={h} className="px-5 pt-4 pb-2.5 text-left text-[11px] font-medium text-fg-muted">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {groupByDay(logs).flatMap((group) =>
+                    group.items.map((log) => (
+                      <tr key={log.id} className="border-t border-border hover:bg-surface-hover transition-colors align-top">
+                        <td className="px-5 py-2.5 text-[13px] text-fg whitespace-nowrap tabular-nums">{group.label} · {fmtTime(log.createdAt)}</td>
+                        <td className="px-5 py-2.5 text-[13px] text-fg whitespace-nowrap">
+                          <span className="inline-flex items-center gap-2">
+                            {log.userRole === 'ADMIN' ? <Shield size={14} className="text-link" /> : <UserIcon size={14} className="text-fg-muted" />}
+                            {log.userName ?? 'Sistema'}
+                          </span>
+                        </td>
+                        <td className="px-5 py-2.5">
+                          <span className={`inline-flex px-2.5 py-[3px] rounded-full text-[11px] font-medium whitespace-nowrap ${ACTION_STYLES[log.action] ?? 'bg-surface-hover text-fg-muted'}`}>
+                            {actionLabel(log.action)}
+                          </span>
+                        </td>
+                        <td className="px-5 py-2.5 text-[13px] text-fg min-w-[240px]">
+                          {entityLabel(log.entity)}{log.summary ? ` · ${log.summary}` : ''}
+                          {log.entityId && <span className="block text-[11px] font-mono text-fg-muted truncate max-w-[260px]" title={log.entityId}>{log.entityId}</span>}
+                        </td>
+                      </tr>
+                    )),
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
 

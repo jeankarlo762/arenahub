@@ -5,7 +5,7 @@ import { Modal } from '../../components/ui/Modal'
 import { Spinner } from '../../components/ui/Spinner'
 import type { Client } from '../../types/client'
 import * as clientsApi from '../../api/clients.api'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, displayPhone } from '../../utils/format'
 import { formatDate } from '../../utils/date'
 
 interface ClientHistory {
@@ -81,7 +81,7 @@ export function ClientDetailModal({ client, open, onClose }: Props) {
                 {client.phone && (
                   <div className="flex items-center gap-1 text-sm text-fg-muted">
                     <Phone size={12} />
-                    <span>{client.phone}</span>
+                    <span>{displayPhone(client.phone)}</span>
                   </div>
                 )}
                 <p className="text-xs text-fg-muted">Cliente desde {formatDate(client.createdAt)}</p>

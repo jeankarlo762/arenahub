@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify'
+import { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../shared/config/database'
 import * as courtsApi from '../services/court.service'
@@ -29,6 +29,21 @@ import * as landingPageService from '../services/landing-page.service'
 import * as arenaLogoService from '../services/arena-logo.service'
 import { submitSiteLead } from '../services/crm-lead-forward.service'
 import { landingSiteFilesRoutes } from './landing-site-files.routes'
+import {
+  ASAAS_QR_EXPIRATION_SECONDS,
+  CHECKOUT_TTL_SECONDS,
+  asaasPix,
+  buildPixCharge,
+  createCheckoutCharge,
+  discardAsaasQrCode,
+  getAsaasAccess,
+  getPublicPixSettings,
+  listActiveHolds,
+  pixCheckout,
+  getAsaasPayment,
+  type PixCharge,
+} from '../modules/pix'
+import { formatBRL } from '../shared/lib/money'
 
 const publicBookingBodySchema = z.object({
   courtId: z.string().min(1),
@@ -101,15 +116,49 @@ interface CreatedBooking {
  * validação/conflito, para o chamador decidir como reportar (resposta única
  * na rota individual, item da lista de resultados na rota em lote).
  */
+interface PublicBookingRunOptions {
+  /** Só valida e calcula o preço, sem criar a reserva (checkout do Pix). */
+  dryRun?: boolean
+  /** Checkout do próprio cliente: os horários que ele segura não contam como conflito. */
+  ignoreCheckoutId?: string
+  /** Texto somado às observações da reserva (ex.: aviso do Pix informado pelo cliente). */
+  extraNotes?: string
+}
+
+type PublicBookingRun = Omit<CreatedBooking, 'booking'> & { booking: CreatedBooking['booking'] | null }
+
 async function createValidatedPublicBooking(
+  tenant: PublicTenant,
+  body: PublicBookingBody,
+  shiftCountOverride?: number | Record<string, number>,
+  opts: Omit<PublicBookingRunOptions, 'dryRun'> = {},
+): Promise<CreatedBooking> {
+  const run = await runPublicBooking(tenant, body, shiftCountOverride, { ...opts, dryRun: false })
+  if (!run.booking) throw new Error('Reserva não criada')
+  return { ...run, booking: run.booking }
+}
+
+/** Valida um horário do link público e devolve o preço, sem criar a reserva (checkout do Pix). */
+async function quotePublicBooking(
+  tenant: PublicTenant,
+  body: PublicBookingBody,
+  shiftCountOverride?: number | Record<string, number>,
+  ignoreCheckoutId?: string,
+): Promise<{ totalPrice: number; court: { id: string; name: string } }> {
+  const run = await runPublicBooking(tenant, body, shiftCountOverride, { dryRun: true, ignoreCheckoutId })
+  return { totalPrice: run.totalPrice, court: run.court }
+}
+
+async function runPublicBooking(
   tenant: PublicTenant,
   body: PublicBookingBody,
   // Envio em lote (vários horários no mesmo request): quantos deles caem no
   // mesmo turno deste item, calculado pelo chamador sobre o lote inteiro —
   // sem isso, cada item seria validado isoladamente e nunca veria 2+.
   // Mapa chave-do-turno → quantos horários do lote caem nele.
-  shiftCountOverride?: number | Record<string, number>,
-): Promise<CreatedBooking> {
+  shiftCountOverride: number | Record<string, number> | undefined,
+  opts: PublicBookingRunOptions,
+): Promise<PublicBookingRun> {
   const [dateYear, dateMonth, dateDay] = body.date.split('-').map(Number)
   const parsedDate = new Date(body.date + 'T00:00:00')
   if (
@@ -162,10 +211,12 @@ async function createValidatedPublicBooking(
   // Vincula o cliente pelo telefone (best-effort): casa com um cadastro
   // existente ou cria um novo — um erro aqui não pode derrubar a reserva.
   let clientId: string | null = null
-  try {
-    clientId = await findOrCreateClientByPhone(tenant.id, body.customerPhone, body.customerName)
-  } catch (err) {
-    console.error('[Booking] Erro ao vincular cliente pelo telefone:', err)
+  if (!opts.dryRun) {
+    try {
+      clientId = await findOrCreateClientByPhone(tenant.id, body.customerPhone, body.customerName)
+    } catch (err) {
+      console.error('[Booking] Erro ao vincular cliente pelo telefone:', err)
+    }
   }
 
   try {
@@ -206,6 +257,17 @@ async function createValidatedPublicBooking(
         throw Object.assign(new Error('Horário já reservado'), { statusCode: 409 })
       }
 
+      // 4) Horário seguro por outro cliente que está pagando o Pix agora (checkout de 2 minutos).
+      const holds = await listActiveHolds(tx, body.courtId, bookingDate, opts.ignoreCheckoutId)
+      if (holds.some((h) => timesOverlap(body.startTime, body.endTime, h.startTime, h.endTime))) {
+        throw Object.assign(
+          new Error('Outra pessoa está finalizando a reserva deste horário. Escolha outro ou tente de novo em 2 minutos.'),
+          { statusCode: 409 },
+        )
+      }
+
+      if (opts.dryRun) return null
+
       return tx.booking.create({
         data: {
           tenantId: tenant.id,
@@ -220,7 +282,7 @@ async function createValidatedPublicBooking(
           totalPrice,
           premium: pricing.premium,
           periodLabel: pricing.periodLabel,
-          notes: body.notes,
+          notes: [body.notes, opts.extraNotes].filter(Boolean).join('\n') || undefined,
           status: 'CONFIRMED',
           source: 'PUBLIC',
         },
@@ -314,6 +376,145 @@ async function applyCouponToBookings(
   }
 }
 
+/**
+ * Quantos horários do lote caem em cada turno, por quadra+dia (chave `courtId|date`).
+ */
+async function countBatchShifts(tenant: PublicTenant, items: PublicBookingBody[]): Promise<Map<string, Record<string, number>>> {
+  // Turnos (Manhã/Tarde/Noite): cada item do lote vira uma reserva
+  // independente, mas a promoção de um turno só prevalece com 2+ horários
+  // dentro dele NO MESMO envio — conta aqui, por quadra+turno, antes do
+  // loop (a validação de cada item roda isolada e não veria os outros).
+  // Um item pode cobrir vários horários seguidos (a página junta 10:00 e
+  // 11:00 numa reserva só, 10:00–12:00), então a contagem percorre cada
+  // horário dentro do intervalo do item, no passo da duração da quadra.
+  // Cada quadra pode ter as próprias faixas (Configurações → Horários) —
+  // a contagem usa as faixas/turnos DA quadra de cada item.
+  const courtIds = [...new Set(items.map((b) => b.courtId))]
+  const lotCourts = await prisma.court.findMany({
+    where: { id: { in: courtIds }, tenantId: tenant.id },
+    select: { id: true, slotMinutes: true, enabledShiftKeys: true },
+  })
+  const courtSteps = new Map(lotCourts.map((c) => [c.id, c.slotMinutes > 0 ? c.slotMinutes : 60] as const))
+  const courtShifts = new Map(
+    await Promise.all(
+      lotCourts.map(async (c) => [c.id, await getShiftsForCourt({ id: c.id, tenantId: tenant.id, enabledShiftKeys: c.enabledShiftKeys })] as const),
+    ),
+  )
+  const shiftCountByCourtDay = new Map<string, Record<string, number>>()
+  for (const body of items) {
+    const step = courtSteps.get(body.courtId) ?? 60
+    const shifts = courtShifts.get(body.courtId) ?? []
+    const dayKey = `${body.courtId}|${body.date}`
+    const counts = shiftCountByCourtDay.get(dayKey) ?? {}
+    for (let t = timeToMinutes(body.startTime); t < timeToMinutes(body.endTime); t += step) {
+      const shift = findShiftForTime(shifts, minutesToTime(t))
+      if (shift) counts[shift.key] = (counts[shift.key] ?? 0) + 1
+    }
+    shiftCountByCourtDay.set(dayKey, counts)
+  }
+  return shiftCountByCourtDay
+}
+
+type BatchItemResult =
+  | { ok: true; startTime: string; endTime: string; booking: Awaited<ReturnType<typeof prisma.booking.create>> }
+  | { ok: false; startTime: string; endTime: string; message: string }
+
+/**
+ * Cria as reservas de um envio em lote do link público (cada item vira uma reserva), aplica o cupom
+ * na soma e dispara e-mail/WhatsApp. Usada pelo envio em lote e pela confirmação do checkout do Pix.
+ */
+async function createPublicBatch(
+  tenant: PublicTenant,
+  items: PublicBookingBody[],
+  opts: Omit<PublicBookingRunOptions, 'dryRun'> = {},
+): Promise<{ results: BatchItemResult[]; coupon: AppliedCoupon | null; couponError: string | null; createdBookings: { id: string; totalPrice: number }[] }> {
+  const results: BatchItemResult[] = []
+  const confirmed: ConfirmedItem[] = []
+  // Reservas criadas no lote — o cupom vale para a soma delas, uma vez só.
+  const createdBookings: { id: string; totalPrice: number }[] = []
+  const shiftCountByCourtDay = await countBatchShifts(tenant, items)
+
+  for (const body of items) {
+    try {
+      const shiftCounts = shiftCountByCourtDay.get(`${body.courtId}|${body.date}`) ?? {}
+      const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body, shiftCounts, opts)
+
+      results.push({ ok: true, startTime: body.startTime, endTime: body.endTime, booking })
+      createdBookings.push({ id: booking.id, totalPrice })
+      confirmed.push({
+        customerName: body.customerName,
+        customerPhone: body.customerPhone,
+        courtName: court.name,
+        date: bookingDate,
+        startTime: body.startTime,
+        endTime: body.endTime,
+        totalPrice,
+        premium,
+      })
+
+      // Notificação por e-mail — mesma lógica do endpoint individual,
+      // best-effort e por reserva (só o WhatsApp é consolidado).
+      void notifyNewBookingEmail({
+        tenantId: tenant.id,
+        customerName: body.customerName,
+        customerEmail: body.customerEmail || null,
+        courtName: court.name,
+        date: bookingDate,
+        startTime: body.startTime,
+        endTime: body.endTime,
+        totalPrice,
+      })
+    } catch (err: unknown) {
+      const e = err as { statusCode?: number; message?: string }
+      results.push({ ok: false, startTime: body.startTime, endTime: body.endTime, message: e.message ?? 'Erro interno' })
+    }
+  }
+
+  // Cupom do lote: validado contra a soma das reservas confirmadas e
+  // distribuído entre elas. O cupom vem no primeiro item do envio.
+  const batchCouponCode = items.find((i) => i.couponCode)?.couponCode
+  let coupon: AppliedCoupon | null = null
+  let couponError: string | null = null
+  if (batchCouponCode && createdBookings.length > 0) {
+    try {
+      coupon = await applyCouponToBookings(tenant.id, batchCouponCode, createdBookings, {
+        name: items[0].customerName,
+        phone: items[0].customerPhone,
+      })
+    } catch (err: unknown) {
+      couponError = (err as { message?: string }).message ?? 'Cupom inválido'
+    }
+  }
+
+  // Mensagens de WhatsApp do gatilho "Novo agendamento pelo link" —
+  // fire-and-forget. Uma por cliente (agrupado por telefone), com todos os
+  // horários dele na variável {agendamentos}.
+  if (confirmed.length > 0) {
+    const byPhone = new Map<string, ConfirmedItem[]>()
+    for (const c of confirmed) byPhone.set(c.customerPhone, [...(byPhone.get(c.customerPhone) ?? []), c])
+    for (const [phone, customerItems] of byPhone) {
+      const vars = bookingVars(tenant.name, customerItems)
+      // Cupom do lote: o total da mensagem já sai com o desconto.
+      if (coupon && byPhone.size === 1) vars.total = money(coupon.totalAfter)
+      void dispatchWhatsApp(tenant.id, 'BOOKING_CREATED_PUBLIC', phone, vars)
+    }
+  }
+
+  return { results, coupon, couponError, createdBookings }
+}
+
+// Pix da arena (copia e cola + QR Code) da inscrição no rotativo, que é criada antes do pagamento (a
+// reserva normal usa o checkout com prazo de 2 minutos). Só existe com "Realizar pagamentos pelo link
+// público" ligado e chave cadastrada. Uma falha aqui nunca derruba a inscrição já criada.
+async function pixForBooking(tenantId: string, total: number, reference: string): Promise<PixCharge | null> {
+  try {
+    return await buildPixCharge(tenantId, total, reference)
+  } catch (err) {
+    console.error('[public] falha ao gerar o Pix da reserva', { tenantId, reference, err })
+    return null
+  }
+}
+
 export async function publicRoutes(app: FastifyInstance) {
   // Arquivos do site estático importado para a landing page (/site-files/:slug/*, /site-preview/:token/*)
   await landingSiteFilesRoutes(app)
@@ -357,6 +558,8 @@ export async function publicRoutes(app: FastifyInstance) {
         // endereço e um botão de WhatsApp quando a arena preencheu.
         whatsapp: landingPage?.whatsapp ?? null,
         address: landingPage?.address ?? null,
+        // Cobrança via Pix na reserva (sinal em % e se pode pagar no local); null = sem Pix no link.
+        payment: await getPublicPixSettings(tenant.id).catch(() => null),
       },
       courts,
     })
@@ -567,7 +770,8 @@ export async function publicRoutes(app: FastifyInstance) {
       valor_pessoa: money(result.pricePerPerson),
       amigos: body.friends.map((f) => f.trim()).filter(Boolean).join(', ') || '—',
     })
-    return reply.status(201).send(result)
+    const pix = await pixForBooking(tenant.id, result.total, result.bookingId)
+    return reply.status(201).send({ ...result, pix })
   })
 
   // Rate limit rígido: evita spam de reservas (e de mensagens WhatsApp).
@@ -577,6 +781,12 @@ export async function publicRoutes(app: FastifyInstance) {
 
     const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, name: true, active: true } })
     if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Não encontrado' })
+
+    // Com pagamento pelo link público, a reserva passa pelo checkout do Pix (ver /checkout abaixo).
+    const payment = await getPublicPixSettings(tenant.id).catch(() => null)
+    if (payment) {
+      return reply.status(409).send({ message: 'Esta arena pede o pagamento via Pix para reservar. Atualize a página e tente de novo.' })
+    }
 
     try {
       const { booking, court, totalPrice: fullPrice, bookingDate } = await createValidatedPublicBooking(tenant, body)
@@ -645,115 +855,300 @@ export async function publicRoutes(app: FastifyInstance) {
     const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, name: true, active: true } })
     if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Não encontrado' })
 
-    type ItemResult =
-      | { ok: true; startTime: string; endTime: string; booking: Awaited<ReturnType<typeof prisma.booking.create>> }
-      | { ok: false; startTime: string; endTime: string; message: string }
-
-    const results: ItemResult[] = []
-    const confirmed: ConfirmedItem[] = []
-    // Reservas criadas no lote — o cupom vale para a soma delas, uma vez só.
-    const createdBookings: { id: string; totalPrice: number }[] = []
-
-    // Turnos (Manhã/Tarde/Noite): cada item do lote vira uma reserva
-    // independente, mas a promoção de um turno só prevalece com 2+ horários
-    // dentro dele NO MESMO envio — conta aqui, por quadra+turno, antes do
-    // loop (a validação de cada item roda isolada e não veria os outros).
-    // Um item pode cobrir vários horários seguidos (a página junta 10:00 e
-    // 11:00 numa reserva só, 10:00–12:00), então a contagem percorre cada
-    // horário dentro do intervalo do item, no passo da duração da quadra.
-    // Cada quadra pode ter as próprias faixas (Configurações → Horários) —
-    // a contagem usa as faixas/turnos DA quadra de cada item.
-    const courtIds = [...new Set(items.map((b) => b.courtId))]
-    const lotCourts = await prisma.court.findMany({
-      where: { id: { in: courtIds }, tenantId: tenant.id },
-      select: { id: true, slotMinutes: true, enabledShiftKeys: true },
-    })
-    const courtSteps = new Map(lotCourts.map((c) => [c.id, c.slotMinutes > 0 ? c.slotMinutes : 60] as const))
-    const courtShifts = new Map(
-      await Promise.all(
-        lotCourts.map(async (c) => [c.id, await getShiftsForCourt({ id: c.id, tenantId: tenant.id, enabledShiftKeys: c.enabledShiftKeys })] as const),
-      ),
-    )
-    const shiftCountByCourtDay = new Map<string, Record<string, number>>()
-    for (const body of items) {
-      const step = courtSteps.get(body.courtId) ?? 60
-      const shifts = courtShifts.get(body.courtId) ?? []
-      const dayKey = `${body.courtId}|${body.date}`
-      const counts = shiftCountByCourtDay.get(dayKey) ?? {}
-      for (let t = timeToMinutes(body.startTime); t < timeToMinutes(body.endTime); t += step) {
-        const shift = findShiftForTime(shifts, minutesToTime(t))
-        if (shift) counts[shift.key] = (counts[shift.key] ?? 0) + 1
-      }
-      shiftCountByCourtDay.set(dayKey, counts)
+    // Pagamento no link público com Pix: o caminho é o checkout (abaixo), em que a reserva só nasce
+    // depois do "Pagamento realizado". O lote direto vale só para arenas sem pagamento no link.
+    const payment = await getPublicPixSettings(tenant.id).catch(() => null)
+    if (payment) {
+      return reply.status(409).send({ message: 'Esta arena pede o pagamento via Pix para reservar. Atualize a página e tente de novo.' })
     }
 
-    for (const body of items) {
+    const { results, coupon, couponError } = await createPublicBatch(tenant, items)
+    return reply.status(200).send({ results, coupon, couponError })
+  })
+
+  // ─── Checkout com Pix (link público) ─────────────────────────────────────
+  // 1) POST checkout: valida os horários, calcula o valor e SEGURA os horários (CHECKOUT_TTL_SECONDS),
+  //    devolvendo o Pix (copia e cola + QR) do sinal. Nenhuma reserva é criada aqui.
+  // 2) POST checkout/:id/renew: "Gerar novo código" — revalida e renova o prazo com um Pix novo.
+  // 3) POST checkout/:id/confirm: botão "Pagamento realizado" / "Já paguei".
+  //    - Pix manual (STATIC): cria as reservas na palavra do cliente; o dono confere no extrato.
+  //    - Pix automático (ASAAS): o clique NÃO vale como prova — o ArenaHub consulta o Asaas e só cria as
+  //      reservas se o Pix caiu; senão responde 202 { status: 'WAITING' }.
+  // 4) GET checkout/:id/status: a tela consulta enquanto espera o aviso do Asaas (só lê o banco).
+  // 5) POST checkout/:id/cancel: cliente fechou a janela — libera os horários na hora.
+  // 6) POST webhooks/asaas/:tenantId: aviso do Asaas de Pix recebido — autenticado pelo token no header e
+  //    conferido de novo na API do Asaas antes de confirmar qualquer reserva.
+
+  async function checkoutTenant(slug: string) {
+    const tenant = await prisma.tenant.findUnique({ where: { bookingSlug: slug }, select: { id: true, name: true, active: true } })
+    return tenant && tenant.active ? tenant : null
+  }
+
+  // Valida todos os itens (sem criar) e devolve o total já com cupom. Lança 409/400 com a mensagem.
+  async function quoteCheckout(tenant: PublicTenant, items: PublicBookingBody[], ignoreCheckoutId?: string): Promise<number> {
+    const shiftCountByCourtDay = await countBatchShifts(tenant, items)
+    let total = 0
+    for (const item of items) {
+      const shiftCounts = shiftCountByCourtDay.get(`${item.courtId}|${item.date}`) ?? {}
       try {
-        const shiftCounts = shiftCountByCourtDay.get(`${body.courtId}|${body.date}`) ?? {}
-        const { booking, court, totalPrice, bookingDate, premium } = await createValidatedPublicBooking(tenant, body, shiftCounts)
-
-        results.push({ ok: true, startTime: body.startTime, endTime: body.endTime, booking })
-        createdBookings.push({ id: booking.id, totalPrice })
-        confirmed.push({
-          customerName: body.customerName,
-          customerPhone: body.customerPhone,
-          courtName: court.name,
-          date: bookingDate,
-          startTime: body.startTime,
-          endTime: body.endTime,
-          totalPrice,
-          premium,
-        })
-
-        // Notificação por e-mail — mesma lógica do endpoint individual,
-        // best-effort e por reserva (só o WhatsApp é consolidado).
-        void notifyNewBookingEmail({
-          tenantId: tenant.id,
-          customerName: body.customerName,
-          customerEmail: body.customerEmail || null,
-          courtName: court.name,
-          date: bookingDate,
-          startTime: body.startTime,
-          endTime: body.endTime,
-          totalPrice,
-        })
+        total += (await quotePublicBooking(tenant, item, shiftCounts, ignoreCheckoutId)).totalPrice
       } catch (err: unknown) {
         const e = err as { statusCode?: number; message?: string }
-        results.push({ ok: false, startTime: body.startTime, endTime: body.endTime, message: e.message ?? 'Erro interno' })
+        throw Object.assign(new Error(`${item.startTime} às ${item.endTime}: ${e.message ?? 'horário indisponível'}`), { statusCode: e.statusCode ?? 409 })
       }
     }
-
-    // Cupom do lote: validado contra a soma das reservas confirmadas e
-    // distribuído entre elas. O cupom vem no primeiro item do envio.
-    const batchCouponCode = items.find((i) => i.couponCode)?.couponCode
-    let coupon: AppliedCoupon | null = null
-    let couponError: string | null = null
-    if (batchCouponCode && createdBookings.length > 0) {
+    const couponCode = items.find((i) => i.couponCode)?.couponCode
+    if (couponCode) {
       try {
-        coupon = await applyCouponToBookings(tenant.id, batchCouponCode, createdBookings, {
-          name: items[0].customerName,
-          phone: items[0].customerPhone,
-        })
+        total = (await resolveCoupon(tenant.id, couponCode, total)).finalAmount
       } catch (err: unknown) {
-        couponError = (err as { message?: string }).message ?? 'Cupom inválido'
+        throw Object.assign(new Error(`Cupom: ${(err as { message?: string }).message ?? 'inválido'}`), { statusCode: 400 })
+      }
+    }
+    return round2(total)
+  }
+
+  type CheckoutRow = NonNullable<Awaited<ReturnType<typeof pixCheckout.findCheckout>>>
+
+  // Gera a cobrança Pix do checkout (no modo Asaas, um QR Code novo na conta do dono) e devolve o que a tela mostra.
+  async function issueCharge(tenantId: string, checkout: { id: string; total: number; expiresAt: Date; provider: string }) {
+    let issued: Awaited<ReturnType<typeof createCheckoutCharge>>
+    try {
+      issued = await createCheckoutCharge(tenantId, checkout.total, checkout.id, pixCheckout.checkoutTxid(checkout.id), ASAAS_QR_EXPIRATION_SECONDS)
+    } catch (err) {
+      console.error('[public] falha ao gerar o Pix do checkout', { tenantId, checkoutId: checkout.id, err })
+      throw Object.assign(new Error('Não foi possível gerar o Pix agora. Tente de novo em instantes.'), { statusCode: 502 })
+    }
+    if (!issued) throw Object.assign(new Error('Pagamento pelo link público indisponível nesta arena'), { statusCode: 400 })
+    // A arena trocou o modo do Pix no meio do pagamento: recomeça do zero, com as regras novas.
+    if (issued.provider !== checkout.provider) {
+      throw Object.assign(new Error('A forma de pagamento desta arena mudou. Faça a reserva de novo.'), { statusCode: 410 })
+    }
+    await pixCheckout.attachCharge(checkout.id, issued.charge.amount, issued.qrCodeId)
+    return {
+      checkoutId: checkout.id,
+      pix: issued.charge,
+      expiresInSeconds: CHECKOUT_TTL_SECONDS,
+      expiresAt: checkout.expiresAt,
+      autoConfirm: issued.provider === 'ASAAS',
+    }
+  }
+
+  function sendError(reply: FastifyReply, err: unknown) {
+    const e = err as { statusCode?: number; message?: string }
+    if (!e.statusCode) throw err
+    return reply.status(e.statusCode).send({ message: e.message })
+  }
+
+  // Cria as reservas de um checkout (os horários dele não contam como conflito) e grava o resultado.
+  async function createCheckoutBookings(tenant: PublicTenant, checkout: CheckoutRow, notes: string) {
+    const items = publicBookingBatchBodySchema.parse(checkout.payload)
+    const { results, coupon, couponError, createdBookings } = await createPublicBatch(tenant, items, {
+      ignoreCheckoutId: checkout.id,
+      extraNotes: notes,
+    })
+    if (createdBookings.length === 0) {
+      const first = results.find((r) => !r.ok)
+      return { ok: false as const, message: first && !first.ok ? first.message : 'Não foi possível confirmar a reserva' }
+    }
+    const result = { status: 'CONFIRMED' as const, results, coupon, couponError, paidAmount: checkout.amount ?? null }
+    await pixCheckout.finishConfirmation(checkout.id, result)
+    return { ok: true as const, result }
+  }
+
+  const REFUNDED_MESSAGE = 'O horário não estava mais disponível quando o seu Pix caiu, então o valor foi devolvido para a sua conta. Escolha outro horário.'
+  const REFUND_FAILED_MESSAGE = 'O horário não estava mais disponível quando o seu Pix caiu. Fale com a arena para combinar outro horário ou a devolução do valor.'
+
+  type SettleOutcome =
+    | { status: 'CONFIRMED'; result: unknown }
+    | { status: 'WAITING' | 'BUSY' }
+    | { status: 'REFUNDED' | 'REFUND_FAILED'; message: string }
+
+  /**
+   * Modo Asaas: confere NA API do Asaas se o Pix de algum QR Code do checkout caiu. Se caiu, cria as
+   * reservas; se o horário não está mais livre, estorna o Pix. Idempotente — o webhook e o "Já paguei"
+   * podem chegar juntos; só um passa da trava.
+   */
+  async function settleAsaasCheckout(tenant: PublicTenant, checkout: CheckoutRow): Promise<SettleOutcome> {
+    if (checkout.status === 'CONFIRMED') return { status: 'CONFIRMED', result: checkout.result }
+    if (checkout.status === 'REFUNDED') return { status: 'REFUNDED', message: REFUNDED_MESSAGE }
+    if (checkout.status === 'REFUND_FAILED') return { status: 'REFUND_FAILED', message: REFUND_FAILED_MESSAGE }
+    if (checkout.status === 'CONFIRMING') return { status: 'BUSY' }
+
+    const access = await getAsaasAccess(tenant.id)
+    if (!access || checkout.pixQrCodeIds.length === 0) return { status: 'WAITING' }
+    const payment = await asaasPix.findPaidPayment(access.creds, checkout.pixQrCodeIds, checkout.amount ?? 0)
+    if (!payment) return { status: 'WAITING' }
+
+    if (!(await pixCheckout.lockForConfirmation(checkout.id, { allowCancelled: true }))) return { status: 'BUSY' }
+    try {
+      await pixCheckout.markPaid(checkout.id, payment.id)
+      const created = await createCheckoutBookings(
+        tenant,
+        checkout,
+        `Sinal de ${formatBRL(payment.value)} pago via Pix no link público — confirmado pelo Asaas (cobrança ${payment.id}).`,
+      )
+      if (created.ok) return { status: 'CONFIRMED', result: created.result }
+
+      // Pagou, mas o horário foi pego (ex.: pagou depois de fechar a janela): devolve o dinheiro.
+      const refunded = await asaasPix.refund(access.creds, payment.id, 'Horário indisponível — reserva pelo link público')
+      await pixCheckout.finishWithRefund(checkout.id, refunded, created.message)
+      console.error('[public] Pix pago sem horário livre', { tenantId: tenant.id, checkoutId: checkout.id, paymentId: payment.id, refunded, reason: created.message })
+      return refunded ? { status: 'REFUNDED', message: REFUNDED_MESSAGE } : { status: 'REFUND_FAILED', message: REFUND_FAILED_MESSAGE }
+    } catch (err) {
+      await pixCheckout.releaseConfirmation(checkout.id)
+      throw err
+    }
+  }
+
+  function sendSettleOutcome(reply: FastifyReply, outcome: SettleOutcome) {
+    if (outcome.status === 'CONFIRMED') return reply.send(outcome.result)
+    if (outcome.status === 'REFUNDED' || outcome.status === 'REFUND_FAILED') {
+      return reply.status(409).send({ status: outcome.status, message: outcome.message })
+    }
+    return reply.status(202).send({
+      status: 'WAITING',
+      message: 'Ainda não recebemos o seu Pix. Assim que ele cair, a reserva é confirmada aqui automaticamente.',
+    })
+  }
+
+  app.post('/booking/:slug/checkout', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug } = request.params as { slug: string }
+    const items = publicBookingBatchBodySchema.parse(request.body)
+    const tenant = await checkoutTenant(slug)
+    if (!tenant) return reply.status(404).send({ message: 'Não encontrado' })
+
+    try {
+      const settings = await getPublicPixSettings(tenant.id)
+      if (!settings) {
+        throw Object.assign(new Error('Pagamento pelo link público indisponível nesta arena'), { statusCode: 400 })
+      }
+      const total = await quoteCheckout(tenant, items)
+      const slots = items.map((i) => ({ courtId: i.courtId, date: i.date, startTime: i.startTime, endTime: i.endTime }))
+      const checkout = await pixCheckout.createCheckout(tenant.id, items, total, slots, settings.autoConfirm ? 'ASAAS' : 'STATIC')
+      try {
+        return reply.status(201).send(await issueCharge(tenant.id, checkout))
+      } catch (err) {
+        await pixCheckout.cancelCheckout(tenant.id, checkout.id) // sem Pix, não segura o horário
+        throw err
+      }
+    } catch (err) {
+      return sendError(reply, err)
+    }
+  })
+
+  app.post('/booking/:slug/checkout/:id/renew', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug, id } = request.params as { slug: string; id: string }
+    const tenant = await checkoutTenant(slug)
+    if (!tenant) return reply.status(404).send({ message: 'Não encontrado' })
+    const checkout = await pixCheckout.findCheckout(tenant.id, id)
+    if (!checkout || checkout.status !== 'PENDING') return reply.status(410).send({ message: 'Este pagamento não está mais disponível. Faça a reserva de novo.' })
+
+    try {
+      // O horário pode ter sido pego enquanto o código estava expirado.
+      await quoteCheckout(tenant, publicBookingBatchBodySchema.parse(checkout.payload), checkout.id)
+      const renewed = await pixCheckout.renewCheckout(checkout.id)
+      return reply.send(await issueCharge(tenant.id, renewed))
+    } catch (err) {
+      return sendError(reply, err)
+    }
+  })
+
+  app.post('/booking/:slug/checkout/:id/confirm', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug, id } = request.params as { slug: string; id: string }
+    const tenant = await checkoutTenant(slug)
+    if (!tenant) return reply.status(404).send({ message: 'Não encontrado' })
+    const checkout = await pixCheckout.findCheckout(tenant.id, id)
+    if (!checkout) return reply.status(404).send({ message: 'Pagamento não encontrado' })
+
+    // Pix automático: quem confirma é o Asaas, não o clique.
+    if (checkout.provider === 'ASAAS') {
+      try {
+        return sendSettleOutcome(reply, await settleAsaasCheckout(tenant, checkout))
+      } catch (err) {
+        console.error('[public] falha ao conferir o Pix no Asaas', { tenantId: tenant.id, checkoutId: checkout.id, err })
+        return reply.status(202).send({ status: 'WAITING', message: 'Não conseguimos conferir o pagamento agora. Se você já pagou, aguarde: a reserva é confirmada assim que o Pix for identificado.' })
       }
     }
 
-    // Mensagens de WhatsApp do gatilho "Novo agendamento pelo link" —
-    // fire-and-forget. Uma por cliente (agrupado por telefone), com todos os
-    // horários dele na variável {agendamentos}.
-    if (confirmed.length > 0) {
-      const byPhone = new Map<string, ConfirmedItem[]>()
-      for (const c of confirmed) byPhone.set(c.customerPhone, [...(byPhone.get(c.customerPhone) ?? []), c])
-      for (const [phone, customerItems] of byPhone) {
-        const vars = bookingVars(tenant.name, customerItems)
-        // Cupom do lote: o total da mensagem já sai com o desconto.
-        if (coupon && byPhone.size === 1) vars.total = money(coupon.totalAfter)
-        void dispatchWhatsApp(tenant.id, 'BOOKING_CREATED_PUBLIC', phone, vars)
-      }
+    // Pix manual: clique duplo / nova tentativa depois de confirmado devolve o mesmo resultado.
+    if (checkout.status === 'CONFIRMED' && checkout.result) return reply.send(checkout.result)
+    if (checkout.status === 'CANCELLED') return reply.status(410).send({ message: 'Este pagamento foi cancelado. Faça a reserva de novo.' })
+    if (!(await pixCheckout.lockForConfirmation(checkout.id))) {
+      return reply.status(409).send({ message: 'Já estamos confirmando esta reserva. Aguarde um instante.' })
     }
 
-    return reply.status(200).send({ results, coupon, couponError })
+    try {
+      const paid = checkout.amount != null ? formatBRL(checkout.amount) : 'o valor'
+      const created = await createCheckoutBookings(tenant, checkout, `Pix de ${paid} informado pelo cliente no link público — conferir no extrato.`)
+      if (!created.ok) {
+        await pixCheckout.releaseConfirmation(checkout.id)
+        return reply.status(409).send({ message: created.message })
+      }
+      return reply.send(created.result)
+    } catch (err) {
+      await pixCheckout.releaseConfirmation(checkout.id)
+      throw err
+    }
+  })
+
+  // Consulta barata (só o banco) que a tela faz a cada poucos segundos esperando o aviso do Asaas.
+  app.get('/booking/:slug/checkout/:id/status', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug, id } = request.params as { slug: string; id: string }
+    const tenant = await checkoutTenant(slug)
+    if (!tenant) return reply.status(404).send({ message: 'Não encontrado' })
+    const checkout = await pixCheckout.findCheckout(tenant.id, id)
+    if (!checkout) return reply.status(404).send({ message: 'Pagamento não encontrado' })
+
+    if (checkout.status === 'CONFIRMED' && checkout.result) return reply.send(checkout.result)
+    if (checkout.status === 'REFUNDED') return reply.send({ status: 'REFUNDED', message: REFUNDED_MESSAGE })
+    if (checkout.status === 'REFUND_FAILED') return reply.send({ status: 'REFUND_FAILED', message: REFUND_FAILED_MESSAGE })
+    return reply.send({ status: 'WAITING' })
+  })
+
+  app.post('/booking/:slug/checkout/:id/cancel', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { slug, id } = request.params as { slug: string; id: string }
+    const tenant = await checkoutTenant(slug)
+    if (!tenant) return reply.status(404).send({ message: 'Não encontrado' })
+    const cancelled = await pixCheckout.cancelCheckout(tenant.id, id)
+    // Apaga os QR Codes do Asaas para não aceitarem mais Pix. Se o cliente já tinha pago, o webhook
+    // ainda acha o checkout e reserva (ou estorna).
+    for (const qrId of cancelled?.pixQrCodeIds ?? []) void discardAsaasQrCode(tenant.id, qrId)
+    return reply.status(204).send()
+  })
+
+  // Aviso do Asaas (cadastrado na conta do dono ao conectar). O corpo do aviso NÃO é usado como prova:
+  // ele só diz qual QR Code olhar; o pagamento é conferido de novo na API do Asaas.
+  app.post('/webhooks/asaas/:tenantId', { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { tenantId } = request.params as { tenantId: string }
+    const access = await getAsaasAccess(tenantId).catch(() => null)
+    const token = request.headers['asaas-access-token']
+    if (!access || !asaasPix.isValidWebhookToken(access.row, typeof token === 'string' ? token : undefined)) {
+      return reply.status(401).send({ received: false })
+    }
+
+    const body = request.body as { event?: string; payment?: { id?: string; pixQrCodeId?: string | null } } | null
+    if (body?.event !== 'PAYMENT_RECEIVED' && body?.event !== 'PAYMENT_CONFIRMED') return reply.send({ received: true })
+
+    let qrCodeId = body.payment?.pixQrCodeId ?? null
+    if (!qrCodeId && body.payment?.id) {
+      qrCodeId = (await getAsaasPayment(access.creds, body.payment.id).catch(() => null))?.pixQrCodeId ?? null
+    }
+    // Pix que não veio de um QR Code do link público (outra cobrança da conta): nada a fazer.
+    if (!qrCodeId) return reply.send({ received: true })
+    const checkout = await pixCheckout.findCheckoutByQrCode(tenantId, qrCodeId)
+    if (!checkout) return reply.send({ received: true })
+
+    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true } })
+    if (!tenant) return reply.send({ received: true })
+    try {
+      await settleAsaasCheckout(tenant, checkout)
+      return reply.send({ received: true })
+    } catch (err) {
+      // 500 faz o Asaas reenviar o aviso mais tarde.
+      request.log.error({ err, tenantId, checkoutId: checkout.id }, 'Falha ao confirmar o Pix do Asaas')
+      return reply.status(500).send({ received: false })
+    }
   })
 
   // GET /api/public/presence/:id — resumo do agendamento para a página de confirmação

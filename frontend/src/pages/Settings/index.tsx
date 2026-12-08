@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { MapPin, DollarSign, Users, Plug, AlertTriangle, Clock3, Sliders, MessageCircle } from 'lucide-react'
+import { MapPin, DollarSign, Users, Plug, AlertTriangle, Clock3, Sliders, MessageCircle, Store } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { UsersTab } from './UsersTab'
 import { CourtsConfigTab } from './CourtsConfigTab'
 import { CourtsManageSection } from './CourtsManageSection'
 import { PaymentFeesTab } from './PaymentFeesTab'
+import { PixReceiverCard } from './PixReceiverCard'
 import { IntegrationsTab } from './IntegrationsTab'
 import { SchedulesTab } from './SchedulesTab'
 import { AlertsTab } from './AlertsTab'
 import { GeneralTab } from './GeneralTab'
+import { EstablishmentTab } from './EstablishmentTab'
 import { MessagesTab } from './MessagesTab'
 import * as alertsApi from '../../api/alerts.api'
 
@@ -19,6 +21,7 @@ import * as alertsApi from '../../api/alerts.api'
 // estabelecimento atende) e Turnos (horário/preço dentro de cada dia aberto).
 const ALL_TABS = [
   { key: 'general', label: 'Geral', icon: Sliders },
+  { key: 'establishment', label: 'Estabelecimento', icon: Store },
   { key: 'courts', label: 'Quadras', icon: MapPin },
   { key: 'schedules', label: 'Horários', icon: Clock3 },
   { key: 'financial', label: 'Financeiro', icon: DollarSign },
@@ -47,14 +50,14 @@ export default function SettingsPage() {
   }, [activeTab])
 
   return (
-    <Layout title="Configurações">
+    <Layout title="Configurações" subtitle="Cada opção liga ou desliga um comportamento do sistema">
       <div className="flex flex-col md:flex-row gap-5 md:gap-6 items-start">
         <nav className="w-full md:w-56 shrink-0 bg-surface border border-border rounded-xl shadow-card p-2 flex md:flex-col gap-1 overflow-x-auto md:overflow-visible">
           {ALL_TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex items-center gap-2.5 px-3 h-10 rounded-lg text-sm font-semibold italic whitespace-nowrap transition-colors ${
+              className={`flex items-center gap-2.5 px-3 h-10 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
                 activeTab === t.key
                   ? 'bg-primary-500 text-white'
                   : 'text-fg-muted hover:bg-surface-hover hover:text-fg'
@@ -72,6 +75,7 @@ export default function SettingsPage() {
 
         <div className="flex-1 min-w-0 w-full flex flex-col gap-5">
         {activeTab === 'general' && <GeneralTab />}
+        {activeTab === 'establishment' && <EstablishmentTab />}
         {activeTab === 'courts' && (
           <div className="flex flex-col gap-4">
             <CourtsManageSection onChange={() => setCourtsReload((n) => n + 1)} />
@@ -79,7 +83,12 @@ export default function SettingsPage() {
           </div>
         )}
         {activeTab === 'schedules' && <SchedulesTab />}
-        {activeTab === 'financial' && <PaymentFeesTab />}
+        {activeTab === 'financial' && (
+          <div className="flex flex-col gap-6">
+            <PixReceiverCard />
+            <PaymentFeesTab />
+          </div>
+        )}
         {activeTab === 'users' && <UsersTab />}
         {activeTab === 'messages' && <MessagesTab />}
         {activeTab === 'integrations' && <IntegrationsTab />}

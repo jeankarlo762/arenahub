@@ -30,7 +30,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             type={isPassword ? (showPassword ? 'text' : 'password') : type}
             className={cn(
-              'w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-fg not-italic',
+              'w-full rounded-lg border border-border bg-surface-hover px-3 py-2 text-base text-fg not-italic',
               'placeholder:text-gray-400 dark:placeholder:text-gray-500 transition-colors',
               'focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400',
               'disabled:bg-surface-hover disabled:cursor-not-allowed',

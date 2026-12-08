@@ -1,9 +1,9 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh'
-import { Plus, Search, History, Trash2, Minus, CheckCircle, Receipt, ExternalLink, Package, X, BarChart3 } from 'lucide-react'
+import { Plus, Search, Trash2, Minus, CheckCircle, Receipt, ExternalLink, Package, X } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
 import { Button } from '../../components/ui/Button'
-import { Badge } from '../../components/ui/Badge'
 import { Spinner } from '../../components/ui/Spinner'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import type { BarOrder, BarProduct } from '../../types/bar'
@@ -19,6 +19,7 @@ import { OrderDetail } from '../Bar/OrderDetail'
 import { OrderForm } from '../Bar/OrderForm'
 import { OrdersReportModal } from './OrdersReportModal'
 import { AdjustmentEditor } from './AdjustmentEditor'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const PAYMENT_METHODS = ['CASH', 'PIX', 'CREDIT_CARD', 'DEBIT_CARD', 'TRANSFER']
 
@@ -268,87 +269,99 @@ export default function ComandasPage() {
   for (const it of ticket?.items ?? []) qtyByProduct.set(it.productId, (qtyByProduct.get(it.productId) ?? 0) + it.quantity)
 
   return (
-    <Layout title="Comandas">
-      <div className="flex flex-col gap-5">
-        {/* Toolbar */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-36">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Buscar por nome ou número..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none"
-            />
-          </div>
+    <Layout title="Comandas" hideTitle>
+      <div className="flex flex-col gap-4">
+        <PageHead
+          title="Comandas"
+          subtitle={`${openOrders.length} ${openOrders.length === 1 ? 'aberta' : 'abertas'} · ${formatCurrency(openOrders.reduce((sum, o) => sum + Number(o.total), 0))} em aberto`}
+        >
           {openOrders.length > 0 && (
-            <Button variant="secondary" onClick={() => setConfirmClear(true)}>
+            <Button variant="ghost" onClick={() => setConfirmClear(true)}>
               <Trash2 size={16} /> Remover todas
             </Button>
           )}
-          <Button variant="secondary" onClick={() => setReportOpen(true)}>
-            <BarChart3 size={16} /> Relatório
-          </Button>
-          <Button onClick={openNew}>
-            <Plus size={16} /> Nova comanda
-          </Button>
+          <Button variant="secondary" onClick={() => setReportOpen(true)}>Relatório</Button>
+          <Button onClick={openNew}>Nova comanda</Button>
+        </PageHead>
+
+        {/* Abas + busca */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface">
+            {[
+              { history: false, label: `Abertas (${openOrders.length})` },
+              { history: true, label: `Fechadas (${closedOrders.length})` },
+            ].map((t) => (
+              <button
+                key={t.label}
+                onClick={() => setShowHistory(t.history)}
+                className={cn(
+                  'px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap',
+                  showHistory === t.history ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg',
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative w-full sm:w-80">
+            <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Buscar por nome ou número"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 h-10 text-sm rounded-full border border-border bg-surface text-fg placeholder:text-fg-muted focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none"
+            />
+          </div>
         </div>
 
         {loading ? (
           <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
         ) : (
           <>
-            <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_340px] gap-4 items-start">
-              {/* ── Coluna 1: comandas abertas ── */}
-              <section className="bg-surface border border-border rounded-xl shadow-card flex flex-col lg:max-h-[calc(100vh-190px)]">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-                  <h2 className="text-base font-bold italic text-fg">Abertas</h2>
-                  <Badge label={String(openOrders.length)} variant="orange" />
-                </div>
-                <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1.5 min-h-[120px]">
-                  {filteredOpen.length === 0 ? (
-                    <p className="text-sm text-fg-muted text-center py-8">
-                      {searchNum ? `Nenhuma comanda em aberto para "${search}"` : 'Nenhuma comanda aberta'}
-                    </p>
-                  ) : (
-                    filteredOpen.map((o) => (
+            {!showHistory && (
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)] gap-4 items-start">
+              <div className="flex flex-col gap-4 min-w-0">
+              {/* ── Comandas abertas em blocos ── */}
+              {filteredOpen.length === 0 ? (
+                <p className="text-sm text-fg-muted text-center py-10 rounded-2xl border border-dashed border-border">
+                  {searchNum ? `Nenhuma comanda em aberto para "${search}"` : 'Nenhuma comanda aberta'}
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 xl:grid-cols-3 gap-3">
+                  {filteredOpen.map((o) => {
+                    const minutes = Math.max(0, Math.floor((Date.now() - new Date(o.createdAt).getTime()) / 60000))
+                    const elapsed = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+                    return (
                       <button
                         key={o.id}
                         onClick={() => setSelectedOrderId(o.id)}
                         className={cn(
-                          'w-full text-left rounded-[10px] px-3 py-2.5 border transition-colors flex items-center gap-3',
-                          selectedOrderId === o.id
-                            ? 'border-orange-500 bg-primary-soft'
-                            : 'border-transparent bg-surface-hover hover:border-border',
+                          'text-left rounded-2xl border bg-surface p-4 flex flex-col gap-1 min-w-0 transition-colors',
+                          selectedOrderId === o.id ? 'border-primary-500' : 'border-border hover:border-fg-muted',
                         )}
                       >
-                        <span className="w-9 h-9 rounded-lg bg-surface border border-border flex items-center justify-center text-sm font-extrabold italic text-fg shrink-0">
-                          {o.number}
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-fg">nº {o.number}</span>
+                          <span className="text-xs text-fg-muted tabular-nums" title="Tempo aberta">{elapsed}</span>
                         </span>
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-semibold text-fg truncate">{o.customerName}</span>
-                          <span className="block text-xs text-fg-muted">
-                            {o.items.length} {o.items.length === 1 ? 'item' : 'itens'}
-                            {Number(o.adjustment ?? 0) !== 0 && (
-                              <span className={cn('ml-1.5 font-semibold', Number(o.adjustment) > 0 ? 'text-tone-amber-fg' : 'text-tone-green-fg')}>
-                                {Number(o.adjustment) > 0 ? '+ acréscimo' : '− desconto'}
-                              </span>
-                            )}
-                          </span>
+                        <span className="text-sm font-semibold text-fg truncate">{o.customerName}</span>
+                        <span className="text-xs text-fg-muted">
+                          {o.items.length} {o.items.length === 1 ? 'item' : 'itens'}
+                          {Number(o.adjustment ?? 0) !== 0 && (Number(o.adjustment) > 0 ? ' · acréscimo' : ' · desconto')}
                         </span>
-                        <span className="text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(o.total))}</span>
+                        <span className="mt-1.5 text-lg font-semibold tracking-tight text-fg">{formatCurrency(Number(o.total))}</span>
                       </button>
-                    ))
-                  )}
+                    )
+                  })}
                 </div>
-              </section>
+              )}
 
               {/* ── Coluna 2: produtos ── */}
-              <section className="bg-surface border border-border rounded-xl shadow-card flex flex-col lg:max-h-[calc(100vh-190px)]">
+              <section className="bg-surface border border-border rounded-2xl flex flex-col lg:max-h-[calc(100vh-190px)]">
                 <div className="px-4 py-3 border-b border-border flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-base font-bold italic text-fg shrink-0">Produtos</h2>
+                    <h2 className="text-sm font-semibold tracking-tight text-fg shrink-0">Adicionar item</h2>
                     {!ticket && <span className="text-xs text-fg-muted text-right min-w-0">Selecione uma comanda para lançar itens</span>}
                   </div>
                   <div className="flex gap-1.5 flex-wrap">
@@ -357,9 +370,9 @@ export default function ComandasPage() {
                         key={c}
                         onClick={() => setCategory(c)}
                         className={cn(
-                          'px-3 h-8 rounded-full text-xs font-semibold italic transition-colors',
+                          'px-3 h-8 rounded-full text-xs font-semibold transition-colors',
                           category === c
-                            ? 'bg-fg text-background'
+                            ? 'bg-primary-500 text-on-brand'
                             : 'bg-surface-hover text-fg-muted hover:text-fg',
                         )}
                       >
@@ -387,13 +400,13 @@ export default function ComandasPage() {
                             className="relative text-left rounded-[10px] border border-border bg-surface hover:bg-surface-hover transition-colors p-3 flex flex-col gap-1 min-h-[84px] disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {qty > 0 && (
-                              <span className="absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full bg-orange-500 text-white text-xs font-bold italic flex items-center justify-center">
+                              <span className="absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold flex items-center justify-center">
                                 {qty}
                               </span>
                             )}
                             <span className="text-sm font-semibold text-fg line-clamp-2">{p.name}</span>
-                            <span className="mt-auto text-sm font-extrabold italic text-fg">{formatCurrency(p.price)}</span>
-                            {soldOut && <span className="text-[11px] font-semibold italic text-tone-red-fg">Esgotado</span>}
+                            <span className="mt-auto text-sm font-semibold text-fg">{formatCurrency(p.price)}</span>
+                            {soldOut && <span className="text-[11px] font-semibold text-tone-red-fg">Esgotado</span>}
                           </button>
                         )
                       })}
@@ -401,9 +414,10 @@ export default function ComandasPage() {
                   )}
                 </div>
               </section>
+              </div>
 
-              {/* ── Coluna 3: ticket ── */}
-              <section className="bg-surface border border-border rounded-xl shadow-card flex flex-col lg:max-h-[calc(100vh-190px)]">
+              {/* ── Comanda selecionada ── */}
+              <section className="bg-surface border border-border rounded-2xl flex flex-col lg:max-h-[calc(100vh-190px)]">
                 {!ticket ? (
                   <div className="flex flex-col items-center justify-center text-center py-16 px-6 text-fg-muted">
                     <Receipt size={40} className="mb-3 opacity-40" />
@@ -413,13 +427,13 @@ export default function ComandasPage() {
                   <>
                     <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-border">
                       <div className="min-w-0">
-                        <h2 className="text-base font-bold italic text-fg">Comanda #{ticket.number}</h2>
+                        <h2 className="text-sm font-semibold tracking-tight text-fg">Comanda nº {ticket.number}</h2>
                         <p className="text-sm text-fg-muted truncate">{ticket.customerName}</p>
                       </div>
                       <button
                         onClick={() => openDetail(ticket.id)}
                         title="Detalhes / cancelar / excluir"
-                        className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold italic text-link hover:underline"
+                        className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
                       >
                         Detalhes <ExternalLink size={12} />
                       </button>
@@ -446,7 +460,7 @@ export default function ComandasPage() {
                                   >
                                     {it.quantity <= 1 ? <Trash2 size={13} /> : <Minus size={13} />}
                                   </button>
-                                  <span className="w-6 text-center text-sm font-bold italic text-fg">{it.quantity}</span>
+                                  <span className="w-6 text-center text-sm font-semibold text-fg">{it.quantity}</span>
                                   <button
                                     onClick={() => addProduct(it.product)}
                                     disabled={busyKey === `p:${it.productId}` || busyKey === `i:${it.id}`}
@@ -457,7 +471,7 @@ export default function ComandasPage() {
                                   </button>
                                 </div>
                               )}
-                              <span className="w-20 text-right text-sm font-bold italic text-fg shrink-0">
+                              <span className="w-20 text-right text-sm font-semibold text-fg shrink-0">
                                 {formatCurrency(Number(it.subtotal))}
                               </span>
                             </li>
@@ -499,14 +513,14 @@ export default function ComandasPage() {
                       </div>
                       <div className="flex items-end justify-between border-t border-divider pt-3">
                         <span className="text-sm text-fg-muted">Total</span>
-                        <span className="text-[26px] leading-none font-extrabold italic tracking-[-.02em] text-fg">
+                        <span className="text-[26px] leading-none font-semibold tracking-[-.02em] text-fg">
                           {formatCurrency(ticketTotal)}
                         </span>
                       </div>
 
                       {(ticket.transactions?.length ?? 0) > 0 && (
                         <div className="flex flex-col gap-1 rounded-lg bg-surface-hover px-3 py-2">
-                          <span className="text-[11px] font-semibold italic text-fg-muted uppercase tracking-wide">Recebido</span>
+                          <span className="text-[11px] font-semibold text-fg-muted uppercase tracking-wide">Recebido</span>
                           {ticket.transactions!.map((t) => (
                             <div key={t.id} className="flex items-center justify-between text-xs text-fg">
                               <span>{METHOD_LABELS[t.paymentMethod] ?? t.paymentMethod} · {new Date(t.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
@@ -525,7 +539,7 @@ export default function ComandasPage() {
                               </span>
                             </div>
                           ))}
-                          <div className="flex justify-between text-xs font-semibold italic text-tone-amber-fg border-t border-border pt-1 mt-0.5">
+                          <div className="flex justify-between text-xs font-semibold text-tone-amber-fg border-t border-border pt-1 mt-0.5">
                             <span>Restante</span>
                             <span>{formatCurrency(ticketRemaining)}</span>
                           </div>
@@ -546,7 +560,7 @@ export default function ComandasPage() {
                           ) : (
                             <button
                               onClick={() => setAdjustOpen(true)}
-                              className="self-start text-xs font-semibold italic text-link hover:underline"
+                              className="self-start text-xs font-semibold text-link hover:underline"
                             >
                               {ticketAdjustment !== 0 ? 'Alterar acréscimo/desconto' : '+ Acréscimo ou desconto'}
                             </button>
@@ -558,8 +572,8 @@ export default function ComandasPage() {
                                 key={m}
                                 onClick={() => setPayMethod(m)}
                                 className={cn(
-                                  'h-9 rounded-lg text-xs font-semibold italic transition-colors',
-                                  payMethod === m ? 'bg-fg text-background' : 'bg-surface-hover text-fg-muted hover:text-fg',
+                                  'h-9 rounded-lg text-xs font-semibold transition-colors',
+                                  payMethod === m ? 'bg-primary-500 text-on-brand' : 'bg-surface-hover text-fg-muted hover:text-fg',
                                 )}
                               >
                                 {METHOD_LABELS[m] ?? m}
@@ -568,11 +582,11 @@ export default function ComandasPage() {
                           </div>
                           <div>
                             <label className="text-xs font-medium text-fg-muted block mb-1">Valor recebido agora</label>
-                            <input
-                              type="number" min={0} step={0.01}
+                            <MoneyInput
+                              bare optional
                               placeholder={formatCurrency(ticketRemaining)}
                               value={receiveAmount}
-                              onChange={(e) => setReceiveAmount(e.target.value)}
+                              onValueChange={(v) => setReceiveAmount(v === null ? '' : String(v))}
                               className="w-full h-10 rounded-lg border border-border px-3 text-sm bg-surface text-fg outline-none focus:border-orange-500"
                             />
                             <p className="text-[11px] text-fg-muted mt-1">Deixe vazio para receber o restante. Valor menor deixa a comanda aberta com o saldo.</p>
@@ -590,24 +604,15 @@ export default function ComandasPage() {
                 )}
               </section>
             </div>
+            )}
 
-            {/* ── Histórico (CLOSED) ── */}
+            {/* ── Fechadas (aba) ── */}
             <div>
-              <button
-                onClick={() => setShowHistory((v) => !v)}
-                className="flex items-center gap-2 mb-3 text-fg"
-              >
-                <History size={16} className="text-fg-muted" />
-                <h2 className="text-base font-bold italic">Histórico de pagamentos</h2>
-                {filteredClosed.length > 0 && <Badge label={String(filteredClosed.length)} variant="gray" />}
-                <span className="text-xs italic font-semibold text-fg-muted">{showHistory ? 'ocultar' : 'mostrar'}</span>
-              </button>
-
               {showHistory && (
                 filteredClosed.length === 0 ? (
                   <p className="text-sm text-fg-muted text-center py-6">Nenhuma comanda paga ainda</p>
                 ) : (
-                  <div className="bg-surface rounded-xl border border-border shadow-card divide-y divide-divider overflow-hidden">
+                  <div className="bg-surface rounded-2xl border border-border divide-y divide-divider overflow-hidden">
                     {filteredClosed.map((order) => (
                       <button
                         key={order.id}
@@ -615,7 +620,7 @@ export default function ComandasPage() {
                         className="w-full flex items-center gap-4 px-4 py-3 hover:bg-surface-hover transition-colors text-left"
                       >
                         <div className="w-10 h-10 rounded-full bg-surface-hover flex items-center justify-center shrink-0">
-                          <p className="text-xs font-bold italic text-fg-muted">#{order.number}</p>
+                          <p className="text-xs font-semibold text-fg-muted">#{order.number}</p>
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-fg truncate">{order.customerName}</p>
@@ -626,7 +631,7 @@ export default function ComandasPage() {
                             {Number(order.adjustment ?? 0) !== 0 && ` · ${Number(order.adjustment) > 0 ? 'acréscimo' : 'desconto'} ${formatCurrency(Math.abs(Number(order.adjustment)))}`}
                           </p>
                         </div>
-                        <p className="text-sm font-bold italic text-fg shrink-0">{formatCurrency(Number(order.total))}</p>
+                        <p className="text-sm font-semibold text-fg shrink-0">{formatCurrency(Number(order.total))}</p>
                       </button>
                     ))}
                   </div>

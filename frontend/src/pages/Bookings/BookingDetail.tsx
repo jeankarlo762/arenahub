@@ -18,7 +18,7 @@ import type { Court } from '../../types/court'
 import type { BarOrder } from '../../types/bar'
 import * as bookingsApi from '../../api/bookings.api'
 import { useAuthStore } from '../../store/auth.store'
-import { formatCurrency, BOOKING_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '../../utils/format'
+import { formatCurrency, BOOKING_STATUS_LABELS, PAYMENT_METHOD_LABELS, displayPhone } from '../../utils/format'
 import { formatDate, formatDateTime } from '../../utils/date'
 import { errMsg } from '../../utils/apiError'
 
@@ -263,7 +263,7 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
             <div className="flex items-center gap-2 flex-wrap min-w-0">
               <Badge label={BOOKING_STATUS_LABELS[booking.status]} status={booking.status} />
               {isRentalBooking && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-2 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-fg bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-2 py-0.5 rounded-full">
                   Mensalista
                 </span>
               )}
@@ -288,22 +288,22 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
 
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <div>
-              <p className="text-gray-500 dark:text-gray-400 text-xs">Quadra</p>
+              <p className="text-fg-muted text-xs">Quadra</p>
               <p className="font-medium text-gray-900 dark:text-gray-100">{booking.court?.name ?? '—'}</p>
             </div>
             <div>
-              <p className="text-gray-500 dark:text-gray-400 text-xs">Data</p>
+              <p className="text-fg-muted text-xs">Data</p>
               <p className="font-medium text-gray-900 dark:text-gray-100">{formatDate(booking.date)}</p>
             </div>
             <div>
-              <p className="text-gray-500 dark:text-gray-400 text-xs">Horário</p>
+              <p className="text-fg-muted text-xs">Horário</p>
               <p className="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-2">
                 {booking.startTime} – {booking.endTime}
                 <RainIndicator forecast={rainForecast} date={booking.date} startTime={booking.startTime} endTime={booking.endTime} />
               </p>
             </div>
             <div>
-              <p className="text-gray-500 dark:text-gray-400 text-xs">Valor</p>
+              <p className="text-fg-muted text-xs">Valor</p>
               <p className="font-semibold text-green-700 dark:text-green-400">{formatCurrency(Number(booking.totalPrice))}</p>
               {booking.couponCode && Number(booking.discountAmount) > 0 && (
                 <p className="text-xs text-teal-600 dark:text-teal-400">− {formatCurrency(Number(booking.discountAmount))} com cupom</p>
@@ -322,11 +322,11 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
 
           {!booking.rotating && <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
             <p className="font-medium text-gray-900 dark:text-gray-100">{booking.customerName}</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              {[booking.customerPhone, booking.customerEmail].filter(Boolean).join(' · ') || '—'}
+            <p className="text-xs text-fg-muted mt-0.5">
+              {[displayPhone(booking.customerPhone), booking.customerEmail].filter(Boolean).join(' · ') || '—'}
             </p>
             {booking.notes && (
-              <p className="text-xs text-gray-600 dark:text-gray-300 mt-2 italic">“{booking.notes}”</p>
+              <p className="text-xs text-fg mt-2 italic">“{booking.notes}”</p>
             )}
           </div>}
 
@@ -345,12 +345,12 @@ export function BookingDetail({ open, onClose, booking, onSuccess, courts = [], 
               <>
                 <div>
                   <p className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(Number(booking.payment.amount))}</p>
-                  <p className="text-gray-500 dark:text-gray-400 text-xs">{PAYMENT_METHOD_LABELS[booking.payment.method]}</p>
+                  <p className="text-fg-muted text-xs">{PAYMENT_METHOD_LABELS[booking.payment.method]}</p>
                 </div>
                 <Badge label={booking.payment.status === 'PAID' ? 'Pago' : 'Pendente'} status={booking.payment.status} />
               </>
             ) : (
-              <p className="text-gray-500 dark:text-gray-400">
+              <p className="text-fg-muted">
                 {isRentalBooking ? 'Cobrado pela mensalidade (Mensalistas)' : billedByOrder ? 'Cobrado na comanda' : 'Nenhum pagamento registrado'}
               </p>
             )}

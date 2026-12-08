@@ -4,13 +4,15 @@ import {
   MapPin, ChevronLeft, ChevronRight, CalendarDays, Check, Flame, Tag, Clock, ArrowRight, MessageCircle, Navigation,
 } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
+import { MTLogo } from '../../components/ui/MTLogo'
 import toast, { Toaster } from 'react-hot-toast'
-import { formatPhone, formatDuration } from '../../utils/format'
+import { formatPhone, formatDuration, formatCurrency, formatPersonName } from '../../utils/format'
 import { isSlotPast, timesOverlap } from '../../utils/date'
 import { usePublicSiteDarkMode } from '../../hooks/usePublicSiteDarkMode'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 import { whatsappLink } from '../../components/landing/sections/utils'
 import { RotatingSessions } from './RotatingSessions'
+import { PixCheckoutModal } from './PixCheckoutModal'
 import {
   publicApi,
   createBookingBatchWithCoupon,
@@ -18,7 +20,12 @@ import {
   listPublicPromotions,
   type PublicCouponResult,
   type PublicPromotion,
+  type PublicPaymentSettings,
+  type PixCheckout,
+  type BatchBookingResponse,
+  startPixCheckout,
 } from '../../api/public.api'
+import { DepositSummary, depositAmount } from './PaymentChoice'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -55,6 +62,8 @@ interface TenantInfo {
   /** Contato preenchido na Landing Page (opcional) — mostrado no cabeçalho. */
   whatsapp?: string | null
   address?: string | null
+  /** Cobrança via Pix na reserva (sinal em %, pagar no local); null = o link não cobra. */
+  payment?: PublicPaymentSettings | null
 }
 
 // Vermelho da marca ArenaHub — usado enquanto a arena não escolheu uma cor
@@ -116,9 +125,6 @@ function minToTime(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 }
 
-function brl(v: number): string {
-  return `R$ ${Number(v).toFixed(2).replace('.', ',')}`
-}
 
 /** "Sáb, 10 out" a partir de "2026-10-10". */
 function shortDateLabel(iso: string): string {
@@ -190,6 +196,11 @@ export default function PublicBookingPage() {
   const [courts, setCourts] = useState<PublicCourt[]>([])
 
   const [step, setStep] = useState<Step>('booking')
+  // Pix da reserva (copia e cola + QR Code), quando a arena cobra via Pix no link público.
+  // Pagamento aberto (popup do Pix com prazo); a reserva só nasce quando o pagamento é confirmado.
+  const [checkout, setCheckout] = useState<PixCheckout | null>(null)
+  // Valor do Pix que o cliente informou ter pago (para a mensagem de sucesso).
+  const [paidAmount, setPaidAmount] = useState<number | null>(null)
   const [selectedCourt, setSelectedCourt] = useState<PublicCourt | null>(null)
   const [selectedDate, setSelectedDate] = useState('')
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
@@ -422,17 +433,34 @@ export default function PublicBookingPage() {
     return Object.keys(errors).length === 0
   }
 
+  // Resultado do envio (lote direto ou confirmação do Pix): mostra o que foi reservado.
+  function showBookingResult({ results, couponError: batchCouponError }: BatchBookingResponse): boolean {
+    // O cupom pode ter expirado/esgotado entre a conferência e o envio: a
+    // reserva continua confirmada, mas pelo valor cheio.
+    if (batchCouponError) toast.error(`Cupom não aplicado: ${batchCouponError}`)
+    // Mostra o intervalo completo (não só o início) — o cliente reservou o
+    // serviço inteiro (ex.: 1h), não só o horário em que ele começa.
+    const confirmed = results.filter((r) => r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
+    const failed = results.filter((r) => !r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
+    setConfirmedTimes(confirmed)
+    setFailedTimes(failed)
+    if (confirmed.length === 0) {
+      const firstFailed = results.find((r) => !r.ok)
+      toast.error(firstFailed?.message || 'Não foi possível confirmar os horários. Tente novamente.')
+      return false
+    }
+    if (failed.length > 0) toast.error(`Horário(s) não reservado(s): ${failed.join(', ')}`)
+    setStep('success')
+    return true
+  }
+
   async function handleSubmit() {
     if (!validateForm()) return
     if (blocksWithAddons.length === 0 || !selectedCourt || !slug) return
     setSubmitting(true)
     try {
-      // Uma única chamada cobrindo todos os horários selecionados — cada
-      // bloco de horários seguidos vira UM agendamento (10:00–12:00); o
-      // backend valida/cria cada um e manda uma notificação consolidada.
-      const { results, couponError: batchCouponError } = await createBookingBatchWithCoupon(
-        slug,
-        blocksWithAddons.map((item, index) => ({
+      // Cada bloco de horários seguidos vira UM agendamento (10:00–12:00).
+      const items = blocksWithAddons.map((item, index) => ({
           courtId: selectedCourt.id,
           date: selectedDate,
           startTime: item.startTime,
@@ -443,24 +471,18 @@ export default function PublicBookingPage() {
           totalPrice: item.price,
           // O cupom vale para o lote inteiro — vai só no primeiro item.
           ...(index === 0 && coupon ? { couponCode: coupon.code } : {}),
-        })),
-      )
-      // O cupom pode ter expirado/esgotado entre a conferência e o envio: a
-      // reserva continua confirmada, mas pelo valor cheio.
-      if (batchCouponError) toast.error(`Cupom não aplicado: ${batchCouponError}`)
-      // Mostra o intervalo completo (não só o início) — o cliente reservou o
-      // serviço inteiro (ex.: 1h), não só o horário em que ele começa.
-      const confirmed = results.filter((r) => r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
-      const failed = results.filter((r) => !r.ok).map((r) => `${r.startTime} às ${r.endTime}`)
-      setConfirmedTimes(confirmed)
-      setFailedTimes(failed)
-      if (confirmed.length === 0) {
-        const firstFailed = results.find((r) => !r.ok)
-        toast.error(firstFailed?.message || 'Não foi possível confirmar os horários. Tente novamente.')
+        }))
+
+      // Pagamento pelo link público: abre o Pix com prazo; a reserva só é criada quando o pagamento é confirmado.
+      const paysNow = !!tenant?.payment && totalWithCoupon > 0
+      if (paysNow) {
+        setCheckout(await startPixCheckout(slug, items))
         return
       }
-      if (failed.length > 0) toast.error(`Horário(s) não reservado(s): ${failed.join(', ')}`)
-      setStep('success')
+
+      // Sem pagamento no link: uma chamada cobrindo todos os horários; o backend
+      // valida/cria cada um e manda uma notificação consolidada.
+      showBookingResult(await createBookingBatchWithCoupon(slug, items))
     } catch (err) {
       const reason = err as { response?: { data?: { message?: string } } }
       toast.error(reason?.response?.data?.message || 'Erro ao confirmar agendamento')
@@ -511,7 +533,7 @@ export default function PublicBookingPage() {
   function resetAll() {
     setStep('booking'); setSlots([])
     setSelectedTimes([]); setName(''); setPhone(''); setEmail(''); setFormErrors({})
-    setConfirmedTimes([]); setFailedTimes([])
+    setConfirmedTimes([]); setFailedTimes([]); setPaidAmount(null); setCheckout(null)
   }
 
   // Cor da própria arena (mesma escolhida na Landing Page) em vez do vermelho
@@ -529,7 +551,12 @@ export default function PublicBookingPage() {
   const showBookingBar = step === 'booking' && selectionItems.length > 0
   const showFormBar = step === 'form' && selectionItems.length > 0
 
-  const submitLabel = `Confirmar ${blocksWithAddons.length > 1 ? `${blocksWithAddons.length} horários` : 'reserva'}`
+  // Com pagamento pelo link: "Pagar e Reservar" (abre o Pix do valor da reserva).
+  const paymentActive = !!tenant.payment && totalWithCoupon > 0
+  const reservationAmount = paymentActive && tenant.payment ? depositAmount(totalWithCoupon, tenant.payment.depositPercent) : totalWithCoupon
+  const submitLabel = paymentActive
+    ? 'Pagar e Reservar'
+    : blocksWithAddons.length > 1 ? `Reservar ${blocksWithAddons.length} horários` : 'Reservar horário'
 
   return (
     <div
@@ -564,9 +591,9 @@ export default function PublicBookingPage() {
 
         {/* Step: Choose court + date + slots (multi) */}
         {step === 'booking' && selectedCourt && selectedDate && (
-          <div className="flex flex-col gap-7">
+          <div className="flex flex-col gap-3.5">
             {sports.length > 1 && (
-              <Section title="1. Esporte">
+              <Section title="1. Escolha o esporte">
                 <div className="flex gap-2 flex-wrap">
                   {sports.map((sport) => {
                     const active = sport === selectedCourt.type
@@ -576,8 +603,8 @@ export default function PublicBookingPage() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => { const c = courts.find((x) => x.type === sport); if (c) switchCourt(c) }}
-                        className={`h-10 px-4 rounded-full border text-[13.5px] font-semibold italic transition-colors ${
-                          active ? 'bg-fg text-background border-fg' : 'bg-surface text-fg border-border hover:bg-surface-hover'
+                        className={`h-10 px-4 rounded-full border text-[13.5px] font-semibold transition-colors ${
+                          active ? 'bg-primary-500 text-on-brand border-fg' : 'bg-surface text-fg border-border hover:bg-surface-hover'
                         }`}
                       >
                         {sport}
@@ -589,18 +616,18 @@ export default function PublicBookingPage() {
             )}
 
             {sportCourts.length > 1 ? (
-              <Section title={sports.length > 1 ? 'Quadra' : '1. Quadra'}>
+              <Section title={sports.length > 1 ? 'Escolha a quadra' : '1. Escolha a quadra'}>
                 <CourtSwitcher courts={sportCourts} selectedId={selectedCourt.id} onSelect={switchCourt} />
                 <CourtDetails court={selectedCourt} />
               </Section>
             ) : (
               <div className="flex flex-col gap-3">
-                <h2 className="italic font-extrabold leading-tight text-[26px] break-words" style={{ color: 'rgb(var(--fg))' }}>{selectedCourt.name}</h2>
+                <h2 className="font-semibold leading-tight text-[26px] break-words" style={{ color: 'rgb(var(--fg))' }}>{selectedCourt.name}</h2>
                 <CourtDetails court={selectedCourt} />
               </div>
             )}
 
-            <Section title="2. Dia">
+            <Section title="2. Escolha o dia">
               <DateStrip
                 value={selectedDate}
                 minDate={today}
@@ -611,7 +638,7 @@ export default function PublicBookingPage() {
             <PromotionsBanner promotions={promotions} />
 
             <Section
-              title="3. Horário"
+              title="3. Escolha o horário"
               aside={
                 <span className="text-xs text-right" style={{ color: 'rgb(var(--fg-muted))' }}>
                   {formatDuration(selectedCourt.slotMinutes)} cada · pode escolher mais de um
@@ -658,7 +685,7 @@ export default function PublicBookingPage() {
                   {groupSlotsByShift(visibleSlots).map((group) => (
                     <div key={group.key} className="flex flex-col gap-2.5">
                       {(group.key !== 'OUTROS' || visibleSlots.some((s) => s.shiftKey)) && (
-                        <p className="text-xs font-bold italic uppercase tracking-[0.08em]" style={{ color: 'rgb(var(--fg-muted))' }}>{group.label}</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: 'rgb(var(--fg-muted))' }}>{group.label}</p>
                       )}
                       <div className="grid grid-cols-3 gap-2">
                         {group.slots.map((slot) => {
@@ -692,7 +719,7 @@ export default function PublicBookingPage() {
 
               {blocksWithAddons.some((b) => b.addonOptions.length > 0) && (
                 <div className="flex flex-col gap-3 rounded-xl p-4" style={{ border: '1px solid rgb(var(--border))', background: 'rgb(var(--surface))' }}>
-                  <p className="text-sm font-bold italic" style={{ color: 'rgb(var(--fg))' }}>Quer mais tempo?</p>
+                  <p className="text-sm font-semibold" style={{ color: 'rgb(var(--fg))' }}>Quer mais tempo?</p>
                   {blocksWithAddons.filter((b) => b.addonOptions.length > 0).map((b) => (
                     <div key={b.startTime} className="flex flex-col gap-2">
                       <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>
@@ -707,12 +734,12 @@ export default function PublicBookingPage() {
                               type="button"
                               aria-pressed={active}
                               onClick={() => setAddonByBlock((prev) => ({ ...prev, [b.startTime]: active ? 0 : a.minutes }))}
-                              className="h-9 px-3 rounded-full text-[13px] font-semibold italic border transition-colors"
+                              className="h-9 px-3 rounded-full text-[13px] font-semibold border transition-colors"
                               style={active
                                 ? { background: 'var(--accent)', color: 'var(--accent-fg)', borderColor: 'var(--accent)' }
                                 : { background: 'rgb(var(--surface))', color: 'rgb(var(--fg))', borderColor: 'rgb(var(--border))' }}
                             >
-                              +{formatDuration(a.minutes)} · {brl(a.price)}
+                              +{formatDuration(a.minutes)} · {formatCurrency(a.price)}
                             </button>
                           )
                         })}
@@ -730,7 +757,7 @@ export default function PublicBookingPage() {
           <div className="grid gap-6 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start">
             <section className="order-2 lg:order-1 flex flex-col gap-5 min-w-0">
               <div>
-                <h2 className="italic font-extrabold text-2xl leading-tight" style={{ color: 'rgb(var(--fg))' }}>Quase lá! Quem vai jogar?</h2>
+                <h2 className="font-semibold text-2xl leading-tight" style={{ color: 'rgb(var(--fg))' }}>Quase lá! Quem vai jogar?</h2>
                 <p className="text-sm mt-2" style={{ color: 'rgb(var(--fg-muted))' }}>A arena usa esses dados para identificar sua reserva e falar com você se precisar.</p>
               </div>
 
@@ -740,6 +767,7 @@ export default function PublicBookingPage() {
                     id="pb-name"
                     value={name}
                     onChange={(e) => { setName(e.target.value); setFormErrors((prev) => ({ ...prev, name: undefined })) }}
+                    onBlur={(e) => setName(formatPersonName(e.target.value))}
                     placeholder="Ex.: João da Silva"
                     autoComplete="name"
                     maxLength={100}
@@ -823,26 +851,26 @@ export default function PublicBookingPage() {
                       <span className="flex items-center gap-1.5 tabular-nums" style={{ color: 'rgb(var(--fg-muted))' }}>
                         {s.premium && <Flame size={12} className="text-tone-amber-solid" />}
                         {s.startTime} – {s.endTime}
-                        {s.promo && s.promoLabel && <span className="text-[10px] font-bold italic uppercase text-tone-green-fg">· {s.promoLabel}</span>}
+                        {s.promo && s.promoLabel && <span className="text-[10px] font-semibold uppercase text-tone-green-fg">· {s.promoLabel}</span>}
                       </span>
                       <span className="tabular-nums font-medium" style={{ color: 'rgb(var(--fg))' }}>
                         {s.promo && s.basePrice > s.price && (
-                          <span className="mr-1.5 text-xs line-through" style={{ color: 'rgb(var(--fg-muted))' }}>{brl(s.basePrice)}</span>
+                          <span className="mr-1.5 text-xs line-through" style={{ color: 'rgb(var(--fg-muted))' }}>{formatCurrency(s.basePrice)}</span>
                         )}
-                        {brl(s.price)}
+                        {formatCurrency(s.price)}
                       </span>
                     </div>
                   ))}
                   {promoSavings > 0 && (
                     <div className="flex justify-between">
                       <span style={{ color: 'rgb(var(--fg-muted))' }}>Economia</span>
-                      <span className="font-medium text-tone-green-fg tabular-nums">{brl(promoSavings)}</span>
+                      <span className="font-medium text-tone-green-fg tabular-nums">{formatCurrency(promoSavings)}</span>
                     </div>
                   )}
                   {coupon && (
                     <div className="flex justify-between">
                       <span style={{ color: 'rgb(var(--fg-muted))' }}>Cupom {coupon.code} ({coupon.discountPercent}%)</span>
-                      <span className="font-medium text-tone-green-fg tabular-nums">− {brl(couponDiscount)}</span>
+                      <span className="font-medium text-tone-green-fg tabular-nums">− {formatCurrency(couponDiscount)}</span>
                     </div>
                   )}
                 </div>
@@ -854,7 +882,7 @@ export default function PublicBookingPage() {
                       <div className="min-w-0">
                         <p className="font-mono font-bold tracking-wide text-tone-green-fg">{coupon.code}</p>
                         <p className="text-xs text-tone-green-fg">
-                          {coupon.discountPercent}% de desconto · você economiza {brl(couponDiscount)}
+                          {coupon.discountPercent}% de desconto · você economiza {formatCurrency(couponDiscount)}
                         </p>
                       </div>
                       <button type="button" onClick={clearCoupon} className="h-11 px-1 text-xs font-semibold hover:text-tone-red-solid" style={{ color: 'rgb(var(--fg-muted))' }}>
@@ -907,11 +935,15 @@ export default function PublicBookingPage() {
                     <span className="text-base font-semibold pb-1" style={{ color: 'rgb(var(--fg-muted))' }}>Total</span>
                     <span className="text-right">
                       {coupon && couponDiscount > 0 && (
-                        <span className="block text-sm line-through tabular-nums" style={{ color: 'rgb(var(--fg-muted))' }}>{brl(totalPrice)}</span>
+                        <span className="block text-sm line-through tabular-nums" style={{ color: 'rgb(var(--fg-muted))' }}>{formatCurrency(totalPrice)}</span>
                       )}
-                      <span className={`text-[40px] leading-none tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{brl(totalWithCoupon)}</span>
+                      <span className={`text-[40px] leading-none tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{formatCurrency(totalWithCoupon)}</span>
                     </span>
                   </div>
+                )}
+
+                {tenant.payment && totalWithCoupon > 0 && (
+                  <DepositSummary payment={tenant.payment} total={totalWithCoupon} />
                 )}
 
                 <div className="hidden lg:flex flex-col gap-2">
@@ -934,11 +966,13 @@ export default function PublicBookingPage() {
               <Check size={30} strokeWidth={3} />
             </div>
             <div>
-              <h2 className="italic font-black text-[28px] leading-tight mb-3" style={{ color: 'rgb(var(--fg))' }}>
+              <h2 className="font-semibold text-[28px] leading-tight mb-3" style={{ color: 'rgb(var(--fg))' }}>
                 {confirmedTimes.length > 1 ? `${confirmedTimes.length} reservas confirmadas!` : 'Reserva confirmada!'}
               </h2>
               <p className="text-sm max-w-sm mx-auto" style={{ color: 'rgb(var(--fg-muted))' }}>
-                Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.
+                {paidAmount !== null
+                  ? `Seu horário está reservado. Pagamento via Pix de ${formatCurrency(paidAmount)} informado — a arena confere no extrato.`
+                  : 'Seu horário foi reservado com sucesso. Em breve entraremos em contato para confirmar.'}
               </p>
             </div>
             {selectedCourt && (
@@ -1002,7 +1036,7 @@ export default function PublicBookingPage() {
 
       {/* Footer LGPD */}
       <footer className={`py-5 text-center space-y-1 ${showBookingBar || showFormBar ? 'pb-32 lg:pb-5' : ''}`} style={{ borderTop: '1px solid rgb(var(--border))' }}>
-        <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>Powered by <span className="font-semibold">ArenaHub</span> · MK Sistemas</p>
+        <p className="text-xs flex items-center justify-center gap-2" style={{ color: 'rgb(var(--fg-muted))' }}>Reservas por <MTLogo size="xs" /></p>
         <p className="text-xs space-x-2" style={{ color: 'rgb(var(--fg-muted))' }}>
           <Link to="/privacidade" target="_blank" rel="noopener noreferrer" className="hover:opacity-80 underline transition-opacity">Política de Privacidade</Link>
           <span>·</span>
@@ -1020,7 +1054,7 @@ export default function PublicBookingPage() {
                 ? `${blocksWithAddons[0].startTime} – ${blocksWithAddons[0].endTime}`
                 : `${blocksWithAddons.length} horários (${blocksWithAddons.map((s) => `${s.startTime}–${s.endTime}`).join(', ')})`}
             </p>
-            <p className="text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{brl(totalPrice)}</p>
+            <p className="text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums" style={{ ...DISPLAY, color: 'rgb(var(--fg))' }}>{formatCurrency(totalPrice)}</p>
           </div>
           <PrimaryButton onClick={() => setStep('form')} className="h-[52px] px-5 min-[400px]:px-6 text-base">
             Continuar <ArrowRight size={18} />
@@ -1028,12 +1062,31 @@ export default function PublicBookingPage() {
         </BottomBar>
       )}
 
+      {checkout && slug && (
+        <PixCheckoutModal
+          slug={slug}
+          checkout={checkout}
+          onConfirmed={(result) => {
+            setPaidAmount(checkout.pix.amount)
+            setCheckout(null)
+            showBookingResult(result)
+          }}
+          onClose={() => setCheckout(null)}
+        />
+      )}
+
       {/* Barra fixa — etapa de dados, só no celular (no desktop o botão fica no resumo) */}
       {showFormBar && (
         <BottomBar className="lg:hidden">
           <div className="flex-1 min-w-0">
-            <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>{canSubmit ? 'Total' : 'Preencha nome, WhatsApp e aceite a política'}</p>
-            <p className={`text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{brl(totalWithCoupon)}</p>
+            <p className="text-xs" style={{ color: 'rgb(var(--fg-muted))' }}>
+              {!canSubmit
+                ? 'Preencha nome, WhatsApp e aceite a política'
+                : paymentActive && tenant.payment && tenant.payment.depositPercent < 100
+                  ? `Valor da reserva (${tenant.payment.depositPercent}%)`
+                  : paymentActive ? 'Valor da reserva' : 'Total'}
+            </p>
+            <p className={`text-[22px] min-[400px]:text-[26px] leading-tight tabular-nums ${ACCENT_TEXT}`} style={DISPLAY}>{formatCurrency(reservationAmount)}</p>
           </div>
           <PrimaryButton onClick={handleSubmit} disabled={!canSubmit} loading={submitting} className="h-[52px] px-4 min-[400px]:px-5 text-base">
             {submitLabel}
@@ -1047,7 +1100,7 @@ export default function PublicBookingPage() {
 // Totais em destaque usam a cor de texto padrão (contraste garantido em qualquer cor de arena).
 const ACCENT_TEXT = 'text-fg'
 const INPUT_CLASS = 'w-full h-[52px] rounded-xl px-4 text-base outline-none focus:ring-2 focus:ring-[color:var(--accent)]'
-const SECONDARY_BUTTON = 'h-[50px] rounded-[10px] text-sm font-semibold italic flex items-center justify-center gap-2 hover:border-[color:var(--accent)]'
+const SECONDARY_BUTTON = 'h-[50px] rounded-[10px] text-sm font-semibold flex items-center justify-center gap-2 hover:border-[color:var(--accent)]'
 
 function inputStyle(hasError: boolean): CSSProperties {
   return {
@@ -1060,29 +1113,22 @@ function inputStyle(hasError: boolean): CSSProperties {
 // ─── Cabeçalho da arena ─────────────────────────────────────────────────────
 // Capa com foto (da primeira quadra com foto, ou foto padrão) + gradiente, logo,
 // nome, endereço e botões de WhatsApp / Como chegar (só se preenchidos na Landing).
-function ArenaHeader({ tenant, courts }: { tenant: TenantInfo; courts: PublicCourt[] }) {
-  const withPhoto = courts.find((c) => c.photos?.[0] || c.imageUrl)
-  const cover = withPhoto?.photos?.[0] ? publicCourtPhotoUrl(withPhoto.photos[0].id) : withPhoto?.imageUrl ?? '/sport/volei-de-areia.jpg'
-  const heroBtn = 'shrink-0 flex items-center justify-center gap-2 h-10 px-3.5 rounded-lg border border-white/35 bg-white/15 text-sm font-semibold italic text-white hover:bg-white/25 transition-colors'
+function ArenaHeader({ tenant }: { tenant: TenantInfo; courts: PublicCourt[] }) {
+  const headBtn = 'shrink-0 flex items-center justify-center gap-2 h-9 px-3.5 rounded-full border border-border bg-surface text-[13px] font-medium text-fg hover:bg-surface-hover transition-colors'
   return (
-    <header className="relative overflow-hidden bg-rail text-white min-h-[200px] sm:min-h-[230px] flex">
-      <img src={cover} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60" />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-rail/90 to-rail/10" />
-      <div className="relative max-w-5xl w-full mx-auto px-4 py-6 flex items-end gap-4 flex-wrap">
-        <ArenaLogo tenant={tenant} size={64} shadow />
-        <div className="flex-1 min-w-[220px]">
-          <h1 className="italic font-black leading-[1.05] tracking-[-0.02em] break-words" style={{ fontSize: 'clamp(1.6rem, 5vw, 2.1rem)' }}>{tenant.name}</h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-white/85">
-            {tenant.address && (
-              <span className="flex items-center gap-1.5 min-w-0"><MapPin size={13} className="shrink-0" /><span className="truncate">{tenant.address}</span></span>
-            )}
-            <span className="flex items-center gap-1.5"><CalendarDays size={13} className="shrink-0" />Agendamento online</span>
-          </div>
+    <header className="border-b border-border bg-background">
+      <div className="max-w-5xl w-full mx-auto px-4 py-4 flex items-center gap-3 flex-wrap">
+        <ArenaLogo tenant={tenant} size={40} />
+        <div className="flex-1 min-w-[180px]">
+          <h1 className="text-base font-semibold tracking-tight leading-tight break-words text-fg">{tenant.name}</h1>
+          <p className="text-xs text-fg-muted flex items-center gap-1.5 min-w-0">
+            {tenant.address ? (<><MapPin size={12} className="shrink-0" /><span className="truncate">{tenant.address}</span></>) : (<><CalendarDays size={12} className="shrink-0" />Reserva online</>)}
+          </p>
         </div>
         <div className="flex gap-2">
           {tenant.whatsapp && (
-            <a href={whatsappLink(tenant.whatsapp)} target="_blank" rel="noopener noreferrer" aria-label="Falar com a arena no WhatsApp" className={heroBtn}>
-              <MessageCircle size={15} /> WhatsApp
+            <a href={whatsappLink(tenant.whatsapp)} target="_blank" rel="noopener noreferrer" aria-label="Falar com a arena no WhatsApp" className={headBtn}>
+              <MessageCircle size={14} /> WhatsApp
             </a>
           )}
           {tenant.address && (
@@ -1090,9 +1136,9 @@ function ArenaHeader({ tenant, courts }: { tenant: TenantInfo; courts: PublicCou
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tenant.address)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className={heroBtn}
+              className={headBtn}
             >
-              <Navigation size={15} /> Como chegar
+              <Navigation size={14} /> Como chegar
             </a>
           )}
         </div>
@@ -1154,9 +1200,9 @@ function StepIndicator({ step }: { step: Step }) {
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3 rounded-[20px] border border-border bg-surface p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="italic font-extrabold text-base leading-none" style={{ color: 'rgb(var(--fg))' }}>{title}</h2>
+        <h2 className="font-semibold text-sm tracking-tight leading-none" style={{ color: 'rgb(var(--fg))' }}>{title}</h2>
         {aside}
       </div>
       {children}
@@ -1231,7 +1277,7 @@ function SlotButton({
           {slot.startTime} – {slot.endTime}
         </span>
         {displayPrice > 0 && (
-          <span className="text-[11px] font-semibold mt-1.5 opacity-90 tabular-nums">{brl(displayPrice)}</span>
+          <span className="text-[11px] font-semibold mt-1.5 opacity-90 tabular-nums">{formatCurrency(displayPrice)}</span>
         )}
         {promoLabel && <span className="absolute -top-2 right-1.5 max-w-[72%] truncate text-[9px] font-bold uppercase text-white bg-tone-green-solid px-1.5 py-0.5 rounded-full italic">{promoLabel}</span>}
       </button>
@@ -1255,8 +1301,8 @@ function SlotButton({
       </span>
       {displayPrice > 0 && (
         <span className="text-[11px] mt-1 tabular-nums px-1 text-center leading-tight">
-          {promoLabel && <span className="line-through mr-1" style={{ color: 'rgb(var(--fg-muted))' }}>{brl(Number(slot.basePrice ?? slot.price))}</span>}
-          <span className={promoLabel ? 'font-bold text-tone-green-fg' : ''} style={!promoLabel ? { color: 'rgb(var(--fg-muted))' } : undefined}>{brl(displayPrice)}</span>
+          {promoLabel && <span className="line-through mr-1" style={{ color: 'rgb(var(--fg-muted))' }}>{formatCurrency(Number(slot.basePrice ?? slot.price))}</span>}
+          <span className={promoLabel ? 'font-bold text-tone-green-fg' : ''} style={!promoLabel ? { color: 'rgb(var(--fg-muted))' } : undefined}>{formatCurrency(displayPrice)}</span>
         </span>
       )}
       {promoLabel && <span className="absolute -top-2 right-1.5 max-w-[90%] truncate text-[9px] font-bold uppercase text-white bg-tone-green-solid px-1.5 py-0.5 rounded-full italic">{promoLabel}</span>}
@@ -1351,7 +1397,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled || loading}
-      className={`shrink-0 rounded-[10px] font-bold italic flex items-center justify-center gap-2 transition-transform active:scale-[0.98] hover:brightness-95 disabled:cursor-not-allowed disabled:active:scale-100 ${className}`}
+      className={`shrink-0 rounded-[10px] font-semibold flex items-center justify-center gap-2 transition-transform active:scale-[0.98] hover:brightness-95 disabled:cursor-not-allowed disabled:active:scale-100 ${className}`}
       style={
         disabled && !loading
           ? { background: 'rgb(var(--border))', color: 'rgb(var(--fg-muted))' }
@@ -1381,13 +1427,13 @@ function PromotionsBanner({ promotions }: { promotions: PublicPromotion[] }) {
 
   const benefit = (p: PublicPromotion) => {
     if (p.type === 'DISCOUNT') return `${p.discountPercent}% de desconto`
-    if (p.type === 'BUNDLE') return `Combo por ${brl(Number(p.bundlePrice ?? 0))}`
+    if (p.type === 'BUNDLE') return `Combo por ${formatCurrency(Number(p.bundlePrice ?? 0))}`
     return `Compre ${p.buyQuantity} leve ${p.getQuantity}`
   }
 
   return (
     <div className="rounded-xl bg-tone-amber-bg p-4 flex flex-col gap-2">
-      <p className="flex items-center gap-1.5 text-sm font-bold italic text-tone-amber-fg">
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-tone-amber-fg">
         <Tag size={14} /> Promoções do dia
       </p>
       {promotions.map((p) => (
@@ -1449,7 +1495,7 @@ function CourtSwitcher({
               <span className="block text-sm font-semibold leading-tight line-clamp-2">{court.name}</span>
               {Number(court.pricePerSlot) > 0 && (
                 <span className="block text-xs mt-0.5" style={{ color: 'rgb(var(--fg-muted))' }}>
-                  {brl(Number(court.pricePerSlot))} / {formatDuration(court.slotMinutes)}
+                  {formatCurrency(Number(court.pricePerSlot))} / {formatDuration(court.slotMinutes)}
                 </span>
               )}
             </span>
@@ -1593,7 +1639,7 @@ function DateStrip({
                   : { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--border))', color: 'rgb(var(--fg))' }
               }
             >
-              <span className="text-[10px] font-bold italic uppercase tracking-wide" style={!selected ? { color: 'rgb(var(--fg-muted))' } : undefined}>
+              <span className="text-[10px] font-semibold uppercase tracking-wide" style={!selected ? { color: 'rgb(var(--fg-muted))' } : undefined}>
                 {isToday ? 'HOJE' : WEEKDAY_SHORT[d.getDay()]}
               </span>
               <span className="text-[24px] leading-none tabular-nums" style={DISPLAY}>{d.getDate()}</span>

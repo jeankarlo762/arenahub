@@ -1,3 +1,4 @@
+import { MTLogo } from '../../components/ui/MTLogo'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { useParams } from 'react-router-dom'
@@ -148,7 +149,7 @@ export default function PublicTournamentPage() {
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="max-w-sm text-center bg-surface border border-border rounded-2xl p-6 shadow-card">
           <Trophy size={28} className="mx-auto text-fg-muted" />
-          <p className="font-extrabold text-fg mt-3">Inscrições indisponíveis</p>
+          <p className="font-semibold text-fg mt-3">Inscrições indisponíveis</p>
           <p className="text-sm text-fg-muted mt-1">Este link de inscrição não existe ou foi desativado pela arena.</p>
         </div>
       </div>
@@ -163,12 +164,12 @@ export default function PublicTournamentPage() {
     <div className="min-h-screen bg-background px-4 py-6 sm:py-10">
       <div className="max-w-xl mx-auto flex flex-col gap-4">
         {/* Cabeçalho */}
-        <section className="rounded-3xl bg-orange-500 text-white overflow-hidden">
+        <section className="rounded-[20px] border border-border bg-surface text-fg overflow-hidden">
           {data.imageUrl && <img src={data.imageUrl} alt="" className="w-full max-h-56 object-cover" />}
           <div className="p-5 sm:p-6">
-            <p className="text-xs font-bold uppercase tracking-wider text-white/80">{data.arena} · {data.sport}</p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold italic leading-tight mt-1">{data.name}</h1>
-            {data.description && <p className="text-sm text-white/90 mt-2 whitespace-pre-line">{data.description}</p>}
+            <span className="inline-flex rounded-full bg-primary-soft text-primary-soft-fg text-[11px] font-medium px-3 py-1">{data.arena} · {data.sport}</span>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight leading-[1.05] mt-3">{data.name}</h1>
+            {data.description && <p className="text-sm text-fg mt-2 whitespace-pre-line">{data.description}</p>}
           </div>
         </section>
 
@@ -185,9 +186,9 @@ export default function PublicTournamentPage() {
         </div>
 
         {done ? (
-          <div className="rounded-2xl border border-border bg-surface p-6 text-center shadow-card">
+          <div className="rounded-[20px] border border-border bg-surface p-6 text-center shadow-card">
             <CheckCircle size={36} className="mx-auto text-tone-green-fg" />
-            <p className="text-lg font-extrabold text-fg mt-3">Inscrição confirmada!</p>
+            <p className="text-lg font-semibold text-fg mt-3">Inscrição confirmada!</p>
             <p className="text-sm text-fg-muted mt-1"><strong className="text-fg">{done.name}</strong> está inscrito(a) no {data.name}.</p>
             {done.fee !== null && (
               <p className="text-sm text-fg mt-3">
@@ -197,13 +198,13 @@ export default function PublicTournamentPage() {
             )}
           </div>
         ) : !data.open ? (
-          <div className="rounded-2xl border border-border bg-surface p-6 text-center">
-            <p className="font-extrabold text-fg">{data.spotsLeft === 0 ? 'Vagas esgotadas' : 'Inscrições fechadas'}</p>
+          <div className="rounded-[20px] border border-border bg-surface p-6 text-center">
+            <p className="font-semibold text-fg">{data.spotsLeft === 0 ? 'Vagas esgotadas' : 'Inscrições fechadas'}</p>
             <p className="text-sm text-fg-muted mt-1">Fale com a arena para mais informações.</p>
           </div>
         ) : (
-          <div className="rounded-2xl border border-border bg-surface p-5 flex flex-col gap-4 shadow-card">
-            <p className="font-extrabold text-fg">
+          <div className="rounded-[20px] border border-border bg-surface p-5 flex flex-col gap-4 shadow-card">
+            <p className="font-semibold text-fg">
               {data.matchType === 'INDIVIDUAL' ? 'Sua inscrição' : data.matchType === 'DOUBLES' ? 'Inscrição da dupla' : 'Inscrição da equipe'}
             </p>
 
@@ -250,7 +251,7 @@ export default function PublicTournamentPage() {
                 ))}
                 {players.length < 30 && (
                   <button type="button" onClick={() => setPlayers((prev) => [...prev, ''])}
-                    className="self-start inline-flex items-center gap-1.5 text-sm font-semibold italic text-link">
+                    className="self-start inline-flex items-center gap-1.5 text-sm font-semibold text-link">
                     <Plus size={15} /> Adicionar jogador
                   </button>
                 )}
@@ -289,7 +290,7 @@ export default function PublicTournamentPage() {
           </div>
         )}
 
-        <p className="text-center text-[11px] text-fg-muted">ArenaHub · {data.arena}</p>
+        <p className="flex items-center justify-center gap-2 text-xs text-fg-muted">Torneios por <MTLogo size="xs" /></p>
       </div>
     </div>
   )
@@ -297,9 +298,9 @@ export default function PublicTournamentPage() {
 
 function Info({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface p-3.5">
-      <p className="text-[11px] font-bold uppercase tracking-wider text-fg-muted flex items-center gap-1.5">{icon} {label}</p>
-      <p className="text-sm font-bold text-fg mt-1 whitespace-pre-line">{children}</p>
+    <div className="rounded-[20px] border border-border bg-surface p-3.5">
+      <p className="text-[11px] text-fg-muted flex items-center gap-1.5">{icon} {label}</p>
+      <p className="text-sm font-semibold text-fg mt-1 whitespace-pre-line">{children}</p>
     </div>
   )
 }

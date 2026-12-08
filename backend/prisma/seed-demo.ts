@@ -131,22 +131,25 @@ async function main() {
 
   // ── Limpa dados de negócio deste tenant (ordem respeita FKs sem cascade) ──
   console.log('🧹 Limpando dados anteriores...')
+  // Registros antigos podem ter ficado sem tenantId: apaga também pelo pai (quadra, comanda, torneio...).
+  const byCourt = { OR: [{ tenantId }, { court: { tenantId } }] }
+  const byOrder = { OR: [{ tenantId }, { order: { tenantId } }] }
   await prisma.landingPage.deleteMany({ where: { tenantId } }) // cascade -> assets
-  await prisma.tournamentTeam.deleteMany({ where: { tenantId } })
-  await prisma.tournament.deleteMany({ where: { tenantId } })
-  await prisma.barOrderItem.deleteMany({ where: { tenantId } })
-  await prisma.barTransaction.deleteMany({ where: { tenantId } })
+  await prisma.tournamentTeam.deleteMany({ where: { OR: [{ tenantId }, { tournament: byCourt }] } })
+  await prisma.tournament.deleteMany({ where: byCourt })
+  await prisma.barOrderItem.deleteMany({ where: { OR: [...byOrder.OR, { product: { tenantId } }] } })
+  await prisma.barTransaction.deleteMany({ where: byOrder })
   await prisma.barOrder.deleteMany({ where: { tenantId } })
   await prisma.barProduct.deleteMany({ where: { tenantId } })
   await prisma.barCategory.deleteMany({ where: { tenantId } })
-  await prisma.rentalPayment.deleteMany({ where: { tenantId } })
-  await prisma.rental.deleteMany({ where: { tenantId } })
-  await prisma.payment.deleteMany({ where: { tenantId } })
-  await prisma.booking.deleteMany({ where: { tenantId } })
+  await prisma.rentalPayment.deleteMany({ where: { OR: [{ tenantId }, { rental: byCourt }] } })
+  await prisma.payment.deleteMany({ where: { OR: [{ tenantId }, { booking: byCourt }] } })
+  await prisma.booking.deleteMany({ where: byCourt })
+  await prisma.rental.deleteMany({ where: { OR: [...byCourt.OR, { client: { tenantId } }] } })
   await prisma.courtSlotPrice.deleteMany({ where: { tenantId } })
   await prisma.courtPhoto.deleteMany({ where: { tenantId } })
-  await prisma.timePeriod.deleteMany({ where: { tenantId } })
-  await prisma.schedule.deleteMany({ where: { tenantId } })
+  await prisma.timePeriod.deleteMany({ where: byCourt })
+  await prisma.schedule.deleteMany({ where: byCourt })
   await prisma.court.deleteMany({ where: { tenantId } })
   await prisma.shift.deleteMany({ where: { tenantId } })
   await prisma.client.deleteMany({ where: { tenantId } })

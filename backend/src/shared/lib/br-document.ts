@@ -36,3 +36,22 @@ export function isValidBrazilianPhone(value: string): boolean {
   if (/^(\d)\1+$/.test(digits)) return false // todos os dígitos iguais
   return true
 }
+
+/** Valida CPF pelo algoritmo oficial dos dois dígitos verificadores. */
+export function isValidCPF(value: string): boolean {
+  const digits = onlyDigits(value)
+  if (digits.length !== 11) return false
+  if (/^(\d)\1{10}$/.test(digits)) return false // todos os dígitos iguais
+
+  const calcCheckDigit = (base: string): number => {
+    const firstWeight = base.length + 1
+    const sum = base.split('').reduce((acc, digit, i) => acc + Number(digit) * (firstWeight - i), 0)
+    const rest = (sum * 10) % 11
+    return rest === 10 ? 0 : rest
+  }
+
+  const base = digits.slice(0, 9)
+  const d1 = calcCheckDigit(base)
+  const d2 = calcCheckDigit(base + d1)
+  return digits === base + String(d1) + String(d2)
+}

@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Download, AlertTriangle } from 'lucide-react'
 import { Layout } from '../../components/layout/Layout'
 import { Card } from '../../components/ui/Card'
+import { StatCard, StatRow } from '../../components/ui/StatCard'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
@@ -15,7 +16,7 @@ import * as financialApi from '../../api/financial.api'
 import * as barApi from '../../api/bar.api'
 import type { BarStats } from '../../api/bar.api'
 import type { FinancialSummary, DailyRevenue, RevenueItem } from '../../types/financial'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, formatCurrencyAxis } from '../../utils/format'
 import { formatDate } from '../../utils/date'
 import { METHOD_LABELS } from '../../constants/shared'
 import { errMsg } from '../../utils/apiError'
@@ -253,9 +254,9 @@ function RevenueView() {
                     key={p}
                     onClick={() => applyQuickPeriod(p)}
                     disabled={loading}
-                    className={`px-3 py-1.5 rounded-full text-sm font-semibold italic transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       quickPeriod === p
-                        ? 'bg-fg text-background'
+                        ? 'bg-primary-500 text-on-brand'
                         : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
                     }`}
                   >
@@ -279,9 +280,9 @@ function RevenueView() {
                     key={val}
                     onClick={() => setSource(val)}
                     disabled={loading}
-                    className={`px-3 py-1.5 rounded-full text-sm font-semibold italic transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       source === val
-                        ? 'bg-fg text-background'
+                        ? 'bg-primary-500 text-on-brand'
                         : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
                     }`}
                   >
@@ -301,23 +302,23 @@ function RevenueView() {
           <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
         ) : (
           <>
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-              {summaryCards.map((c) => (
-                <Card key={c.label} className={c.cardClass}>
-                  <p className="text-xs text-fg-muted mb-1">{c.label}</p>
-                  <p className={`text-xl sm:text-2xl font-extrabold italic tracking-tight ${c.color}`}>{c.value}</p>
-                  {c.delta && (
-                    <p className={`text-xs mt-1 font-medium ${c.deltaColor}`}>
-                      {c.delta} vs. período anterior
-                    </p>
-                  )}
-                </Card>
+            {/* Indicadores (visual Pulso): o primeiro vai na cor da marca */}
+            <StatRow>
+              {summaryCards.map((c, i) => (
+                <StatCard
+                  key={c.label}
+                  accent={i === 0}
+                  label={c.label}
+                  value={c.value}
+                  hint={c.delta ? `${c.delta} vs. período anterior` : undefined}
+                  hintTone={c.deltaColor.includes('green') ? 'up' : 'down'}
+                />
               ))}
-            </div>
+            </StatRow>
 
             <Card>
               <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-                <h2 className="text-base font-bold italic text-fg">Receita Diária</h2>
+                <h2 className="text-sm font-semibold tracking-tight text-fg">Receita Diária</h2>
                 {source === 'all' && (
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-primary-500" />Quadras</span>
@@ -333,7 +334,7 @@ function RevenueView() {
                   <BarChart data={stacked}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgb(var(--border))" />
                     <XAxis dataKey="date" tickFormatter={(d) => formatDate(d, 'dd/MM')} tick={{ fontSize: 11 }} />
-                    <YAxis tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11 }} width={55} />
+                    <YAxis tickFormatter={(v: number) => formatCurrencyAxis(v)} tick={{ fontSize: 11 }} width={55} />
                     <Tooltip
                       formatter={(v, n) => [formatCurrency(Number(v)), n]}
                       labelFormatter={(l) => formatDate(l as string)}
@@ -348,7 +349,7 @@ function RevenueView() {
                   <BarChart data={daily}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgb(var(--border))" />
                     <XAxis dataKey="date" tickFormatter={(d) => formatDate(d, 'dd/MM')} tick={{ fontSize: 11 }} />
-                    <YAxis tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11 }} width={55} />
+                    <YAxis tickFormatter={(v: number) => formatCurrencyAxis(v)} tick={{ fontSize: 11 }} width={55} />
                     <Tooltip formatter={(v) => [formatCurrency(Number(v)), 'Receita']} labelFormatter={(l) => formatDate(l as string)} />
                     <Bar
                       dataKey="revenue"
@@ -363,14 +364,14 @@ function RevenueView() {
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
               {(source === 'courts' || source === 'all') && (
                 <Card>
-                  <h2 className="text-base font-bold italic text-fg mb-4">Receita por Quadra</h2>
+                  <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Receita por Quadra</h2>
                   {byCourt.length === 0 ? (
                     <p className="text-sm text-fg-muted text-center py-8">Sem dados</p>
                   ) : (
                     <ResponsiveContainer width="100%" height={200}>
                       <BarChart data={byCourt} layout="vertical">
                         <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgb(var(--border))" />
-                        <XAxis type="number" tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11 }} />
+                        <XAxis type="number" tickFormatter={(v: number) => formatCurrencyAxis(v)} tick={{ fontSize: 11 }} />
                         <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={120} />
                         <Tooltip formatter={(v) => [formatCurrency(Number(v)), 'Receita']} />
                         <Bar dataKey="revenue" fill="rgb(var(--primary))" radius={[0, 4, 4, 0]} />
@@ -381,7 +382,7 @@ function RevenueView() {
               )}
 
               <Card>
-                <h2 className="text-base font-bold italic text-fg mb-4">De onde vem</h2>
+                <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">De onde vem</h2>
                 {byMethod.length === 0 ? (
                   <p className="text-sm text-fg-muted text-center py-8">Sem dados no período</p>
                 ) : (
@@ -395,7 +396,7 @@ function RevenueView() {
                             <div className="flex items-baseline justify-between gap-2 text-sm">
                               <span className="font-semibold text-fg">{METHOD_LABELS[m.method ?? ''] ?? (m.method || 'Outro')}</span>
                               <span className="text-fg">
-                                <span className="font-bold italic">{formatCurrency(m.revenue)}</span>
+                                <span className="font-semibold">{formatCurrency(m.revenue)}</span>
                                 <span className="text-xs text-fg-muted"> · {pct.toFixed(0)}% · {m.count} transações</span>
                               </span>
                             </div>
@@ -415,7 +416,7 @@ function RevenueView() {
               <div className="flex flex-col gap-6">
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                   <Card>
-                    <h2 className="text-base font-bold italic text-fg mb-4">Produtos Mais Vendidos</h2>
+                    <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Produtos Mais Vendidos</h2>
                     {barStats.topProducts.length === 0 ? (
                       <p className="text-sm text-fg-muted text-center py-8">Sem dados no período</p>
                     ) : (
@@ -433,7 +434,7 @@ function RevenueView() {
                 </div>
 
                 <Card>
-                  <h2 className="text-base font-bold italic text-fg mb-4">Maior Margem de Lucro (produtos vendidos no período)</h2>
+                  <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Maior Margem de Lucro (produtos vendidos no período)</h2>
                   {barStats.byMargin.length === 0 ? (
                     <p className="text-sm text-fg-muted text-center py-8">Sem dados no período</p>
                   ) : (
@@ -441,12 +442,12 @@ function RevenueView() {
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="border-b border-border">
-                            <th className="text-left py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">#</th>
-                            <th className="text-left py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Produto</th>
-                            <th className="text-right py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Custo</th>
-                            <th className="text-right py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Venda</th>
-                            <th className="text-right py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Qtd</th>
-                            <th className="text-right py-2 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Margem</th>
+                            <th className="text-left py-2 pr-4 text-[11px] font-semibold text-fg-muted ">#</th>
+                            <th className="text-left py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Produto</th>
+                            <th className="text-right py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Custo</th>
+                            <th className="text-right py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Venda</th>
+                            <th className="text-right py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Qtd</th>
+                            <th className="text-right py-2 text-[11px] font-semibold text-fg-muted ">Margem</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -497,19 +498,19 @@ export default function FinancialPage() {
   }
 
   return (
-    <Layout title="Financeiro">
+    <Layout title="Financeiro" subtitle="Receitas, despesas e lançamentos">
       <div className="flex flex-col gap-6">
-        <div className="flex gap-2 border-b border-border" role="tablist">
+        <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface self-start max-w-full overflow-x-auto" role="tablist">
           {TABS.map((t) => (
             <button
               key={t.key}
               role="tab"
               aria-selected={tab === t.key}
               onClick={() => selectTab(t.key)}
-              className={`px-4 py-2 text-sm font-semibold italic -mb-px border-b-2 transition-colors ${
+              className={`px-4 shrink-0 whitespace-nowrap h-8 text-[13px] font-medium rounded-full transition-colors ${
                 tab === t.key
-                  ? 'border-orange-500 text-link'
-                  : 'border-transparent text-fg-muted hover:text-fg'
+                  ? 'bg-surface-hover text-fg font-semibold'
+                  : 'text-fg-muted hover:text-fg'
               }`}
             >
               {t.label}
