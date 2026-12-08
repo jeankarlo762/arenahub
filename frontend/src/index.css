@@ -182,6 +182,14 @@ body {
 h1, h2, h3, h4 { font-style: normal; font-weight: 600; letter-spacing: -0.02em; }
 .italic { font-style: normal; }
 .pulse-live { animation: pulse-live 1.6s ease-in-out infinite; }
+/* Login sempre claro, mesmo com o tema escuro ativo no painel. */
+.login-light {
+  color-scheme: light;
+  --background: 244 245 247; --surface: 255 255 255; --surface-hover: 238 240 244;
+  --border: 222 226 232; --divider: 232 235 240; --fg: 17 20 26; --fg-muted: 28 32 40;
+  --link: 184 0 0;
+  --tone-red-fg: 127 29 29; --tone-red-solid: 185 28 28;
+}
 @keyframes login-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 .login-float-card { animation: login-float 6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .login-float-card { animation: none; } }

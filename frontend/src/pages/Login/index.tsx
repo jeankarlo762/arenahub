@@ -4,13 +4,14 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
-import { Lock, ArrowLeft, Eye, EyeOff, Phone, KeyRound } from 'lucide-react'
+import { Mail, Lock, ArrowLeft, Eye, EyeOff, Phone, KeyRound } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { Spinner } from '../../components/ui/Spinner'
 import * as authApi from '../../api/auth.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { formatPhone } from '../../utils/format'
 import { MTLogo } from '../../components/ui/MTLogo'
+import courtImg from '../../assets/landing/court-beachtennis.jpg'
 
 const schema = z.object({
   email: z.string().email('Email inválido'),
@@ -167,36 +168,47 @@ export default function LoginPage() {
   const eyeCls = 'size-9 shrink-0 flex items-center justify-center rounded-lg text-fg-muted hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400 transition-colors'
   const errCls = 'text-xs text-tone-red-fg'
   const submitCls =
-    'mt-1 w-full h-11 flex items-center justify-center gap-2.5 bg-orange-500 hover:bg-orange-600 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-full transition-all text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
+    'mt-1 w-full h-11 flex items-center justify-center gap-2.5 bg-[#c00000] hover:bg-[#a30000] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-full transition-all text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
   const linkCls = 'text-xs font-medium text-fg underline underline-offset-4 hover:text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
   const backCls = 'flex items-center justify-center gap-1.5 text-sm font-semibold text-fg-muted hover:text-fg transition-colors'
 
-  // Visual Pulso: o login é sempre escuro, qualquer que seja o tema escolhido no painel.
+  // Tela clara, com faixas vermelhas nos cantos e painel de marca "vidro" sobre a foto da quadra.
   return (
-    <div className="dark h-dvh overflow-hidden grid grid-cols-1 min-[960px]:grid-cols-2 bg-background text-fg">
-      {/* Painel esquerdo: marca (some abaixo de 960px) */}
-      <aside className="hidden min-[960px]:flex m-3.5 rounded-[28px] border border-border bg-surface flex-col justify-between gap-6 px-[clamp(32px,4.5vw,64px)] py-[clamp(28px,7vh,64px)]">
-        <MTLogo size="lg" />
+    <div className="login-light relative h-dvh overflow-hidden grid grid-cols-1 min-[960px]:grid-cols-[1.45fr_1fr] bg-gradient-to-br from-white via-[#f3f4f6] to-[#e9eaee] text-fg">
+      {/* Decoração: faixas vermelhas nos cantos */}
+      <div aria-hidden className="pointer-events-none absolute -top-24 -left-24 w-[340px] h-[240px] bg-gradient-to-br from-[#d10000] to-[#7a0000] -rotate-[32deg] opacity-95" />
+      <div aria-hidden className="pointer-events-none absolute top-0 left-[18%] w-px h-[38%] bg-[#d10000]/50 rotate-[32deg] origin-top" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-28 -right-24 w-[360px] h-[220px] bg-gradient-to-tl from-[#d10000] to-[#8f0000] -rotate-[32deg]" />
 
-        <div className="flex flex-col gap-5 max-w-[420px]">
-          <h2 className="text-[clamp(32px,min(3.4vw,6vh),44px)] leading-[1.08] font-semibold tracking-[-0.04em] text-[#f05a5a]">
-            O braço direito do dono da arena.
+      {/* Painel esquerdo: marca (some abaixo de 960px) */}
+      <aside className="relative z-10 hidden min-[960px]:flex m-[clamp(24px,6vh,72px)] mr-0 rounded-[28px] overflow-hidden border border-white/70 bg-white/55 backdrop-blur-md shadow-[0_30px_60px_-20px_rgba(0,0,0,0.25)] flex-col justify-between gap-6 px-[clamp(32px,4.5vw,64px)] py-[clamp(28px,7vh,64px)]">
+        <img
+          src={courtImg}
+          alt=""
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 w-full h-[55%] object-cover grayscale opacity-45 [mask-image:linear-gradient(to_top,black_40%,transparent)]"
+        />
+        <div className="relative text-[#111]"><MTLogo size="lg" /></div>
+
+        <div className="relative flex flex-col gap-5 max-w-[480px]">
+          <h2 className="text-[clamp(32px,min(3.6vw,6vh),52px)] leading-[1.08] font-bold tracking-[-0.03em] text-[#111]">
+            O braço direito do <span className="text-[#d10000]">dono da arena.</span>
           </h2>
-          <p className="text-[15px] leading-relaxed text-fg-muted">
+          <p className="text-[15px] leading-relaxed text-[#333]">
             Agenda, comandas, mensalistas, torneios e financeiro em um só lugar.
           </p>
         </div>
 
-        <div role="img" aria-label="Grupo MK" className="flex items-center gap-2 leading-none select-none">
-          <span className="text-xl font-light tracking-tight text-fg">grupo</span>
-          <span className="rounded-full bg-orange-500 px-3 py-1 text-sm font-extrabold tracking-tight text-white">MK</span>
+        <div role="img" aria-label="Grupo MK" className="relative flex items-center gap-2 leading-none select-none">
+          <span className="text-xl font-light tracking-tight text-[#111]">grupo</span>
+          <span className="rounded-full bg-[#d10000] px-3 py-1 text-sm font-extrabold tracking-tight text-white">MK</span>
         </div>
       </aside>
 
       {/* Painel direito: formulário */}
-      <main className="h-dvh overflow-y-auto flex flex-col items-center px-6 py-4 bg-background">
+      <main className="relative z-10 h-dvh overflow-y-auto flex flex-col items-center px-6 py-4">
         {/* my-auto centraliza quando cabe; em telas baixas (celular deitado/teclado aberto) rola em vez de cortar o formulário */}
-        <div className="login-float-card w-full max-w-[440px] my-auto flex flex-col gap-[clamp(12px,2.4vh,20px)] rounded-[28px] border border-border bg-surface p-[clamp(24px,4vh,40px)] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.55),0_10px_24px_-8px_rgba(0,0,0,0.35)]">
+        <div className="login-float-card w-full max-w-[440px] my-auto flex flex-col gap-[clamp(12px,2.4vh,20px)] rounded-[28px] border border-border bg-surface p-[clamp(24px,4vh,40px)] shadow-[0_30px_60px_-20px_rgba(0,0,0,0.25),0_8px_20px_-8px_rgba(0,0,0,0.12)]">
           {/* No celular o painel da marca some: o logo aparece aqui. */}
           <div className="min-[960px]:hidden"><MTLogo size="md" /></div>
 
@@ -210,6 +222,7 @@ export default function LoginPage() {
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="login-email" className={labelCls}>E-mail</label>
                 <div className={fieldCls(!!errors.email)}>
+                  <Mail size={18} strokeWidth={1.75} className={iconCls} aria-hidden />
                   <input
                     id="login-email"
                     type="email"
@@ -225,6 +238,7 @@ export default function LoginPage() {
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="login-password" className={labelCls}>Senha</label>
                 <div className={fieldCls(!!errors.password)}>
+                  <Lock size={18} strokeWidth={1.75} className={iconCls} aria-hidden />
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
