@@ -1,140 +1,105 @@
 @import "tailwindcss";
 
-@theme {
-  --color-brand-red: #B80000;
-  --color-ink: #0A0A0A;
-  --color-graphite: #2D2E33;
-  --color-champagne: #DEB966;
-  --color-paper: #F8F8F8;
-
-  --font-archivo: "Archivo", sans-serif;
-  --font-inter: "Inter", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
-}
-
-/* Tema claro/escuro — aplicado às seções "de apresentação do grupo"
-   (Navbar, Footer, Home, Sobre). As páginas de marca (BrandPage) mantêm
-   sempre o fundo escuro de identidade, independente do tema escolhido. */
+/* Tokens do Grupo MK (skill de design): vermelho MK #B80000 + neutros por tema.
+   As cores de tema ficam em variáveis RGB para funcionarem com opacidade (bg-surface/60). */
 :root {
-  --gm-bg: #0A0A0A;
-  --gm-bg-alt: #0F1012;
-  --gm-surface: rgba(255, 255, 255, 0.02);
-  --gm-surface-2: rgba(255, 255, 255, 0.04);
-  --gm-border: rgba(255, 255, 255, 0.08);
-  --gm-border-strong: rgba(255, 255, 255, 0.15);
-  --gm-border-soft: rgba(255, 255, 255, 0.05);
-  --gm-text: #F8F8F8;
-  --gm-text-70: #F8F8F8;
-  --gm-text-60: #F8F8F8;
-  --gm-text-40: #F8F8F8;
-  --gm-text-30: #F8F8F8;
-  --gm-navbar-bg: rgba(10, 10, 10, 0.9);
+  --c-bg: 11 11 13;
+  --c-bg-alt: 15 15 18;
+  --c-surface: 20 20 23;
+  --c-surface-hover: 28 28 33;
+  --c-border: 38 38 43;
+  --c-text: 243 244 246;
+  --c-text-2: 214 217 223;
+  --c-nav: 11 11 13;
+  color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --gm-bg: #F8F8F8;
-  --gm-bg-alt: #EFEFEF;
-  --gm-surface: rgba(10, 10, 10, 0.03);
-  --gm-surface-2: rgba(10, 10, 10, 0.05);
-  --gm-border: rgba(10, 10, 10, 0.1);
-  --gm-border-strong: rgba(10, 10, 10, 0.18);
-  --gm-border-soft: rgba(10, 10, 10, 0.08);
-  --gm-text: #0A0A0A;
-  --gm-text-70: #0A0A0A;
-  --gm-text-60: #0A0A0A;
-  --gm-text-40: #0A0A0A;
-  --gm-text-30: #0A0A0A;
-  --gm-navbar-bg: rgba(248, 248, 248, 0.9);
+  --c-bg: 247 247 248;
+  --c-bg-alt: 239 239 241;
+  --c-surface: 255 255 255;
+  --c-surface-hover: 241 241 243;
+  --c-border: 231 231 234;
+  --c-text: 17 24 39;
+  --c-text-2: 45 52 64;
+  --c-nav: 247 247 248;
+  color-scheme: light;
 }
 
-.gm-text { color: var(--gm-text); }
-.gm-text-70 { color: var(--gm-text-70); }
-.gm-text-60 { color: var(--gm-text-60); }
-.gm-text-40 { color: var(--gm-text-40); }
-.gm-text-30 { color: var(--gm-text-30); }
-.gm-border { border-color: var(--gm-border); }
-.gm-border-strong { border-color: var(--gm-border-strong); }
-.gm-border-soft { border-color: var(--gm-border-soft); }
-.gm-surface { background: var(--gm-surface); }
-.gm-surface-2 { background: var(--gm-surface-2); }
-
-/* Tag "(exemplo)" em conteúdo placeholder — precisa de um amber diferente
-   por tema pra manter contraste (claro no escuro, escuro no claro). */
-.gm-example { color: #FBBF24; }
-:root[data-theme="light"] .gm-example { color: #B45309; }
-
-* {
-  box-sizing: border-box;
+@theme inline {
+  --color-bg: rgb(var(--c-bg));
+  --color-bg-alt: rgb(var(--c-bg-alt));
+  --color-surface: rgb(var(--c-surface));
+  --color-surface-hover: rgb(var(--c-surface-hover));
+  --color-line: rgb(var(--c-border));
+  --color-fg: rgb(var(--c-text));
+  --color-fg-2: rgb(var(--c-text-2));
+  --color-nav: rgb(var(--c-nav));
 }
 
-html {
-  scroll-behavior: smooth;
+@theme {
+  --color-mk-50: #FEF2F2;
+  --color-mk-100: #FDE0E0;
+  --color-mk-300: #F08A8A;
+  --color-mk-400: #DD4B4B;
+  --color-mk-500: #B80000;
+  --color-mk-600: #9F0000;
+  --color-mk-700: #8F0000;
+  --color-mk-900: #5C0000;
+
+  --font-sans: "Montserrat", -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
 
 body {
   margin: 0;
-  background-color: var(--gm-bg);
-  color: var(--gm-text);
-  font-family: "Inter", sans-serif;
+  background: rgb(var(--c-bg));
+  color: rgb(var(--c-text));
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-#root {
-  width: 100%;
-  overflow-x: hidden;
+#root { width: 100%; overflow-x: clip; }
+
+section[id] { scroll-margin-top: 72px; }
+
+/* Identidade: títulos, chamadas, botões e números em Montserrat itálico. */
+.mk-display { font-style: italic; font-weight: 800; letter-spacing: -0.025em; }
+.mk-eyebrow { font-style: italic; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+
+.mk-grid-bg {
+  background-image:
+    linear-gradient(rgb(var(--c-border) / 0.6) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--c-border) / 0.6) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(60% 60% at 70% 35%, #000, transparent 80%);
+  -webkit-mask-image: radial-gradient(60% 60% at 70% 35%, #000, transparent 80%);
 }
 
+:focus-visible { outline: 2px solid #DD4B4B; outline-offset: 2px; }
+
+@keyframes mk-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.mk-float { animation: mk-float 5s ease-in-out infinite; }
+.mk-float-slow { animation: mk-float 7s ease-in-out infinite; }
+
+@keyframes mk-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.mk-pulse { animation: mk-pulse 1.8s ease-in-out infinite; }
+
+/* FAQ com <details>: some o marcador padrão e gira o ícone quando aberto. */
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details[open] .mk-faq-icon { transform: rotate(45deg); }
+
 @media (prefers-reduced-motion: reduce) {
-  * {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* ---- Home: seções por operação ---- */
-section[id] { scroll-margin-top: 64px; }
-
-.gm-btn-ghost:hover { background: var(--gm-surface-2); }
-
-.gm-grid-bg {
-  background-image:
-    linear-gradient(var(--gm-border-soft) 1px, transparent 1px),
-    linear-gradient(90deg, var(--gm-border-soft) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(70% 70% at 70% 30%, #000, transparent 75%);
-  -webkit-mask-image: radial-gradient(70% 70% at 70% 30%, #000, transparent 75%);
-}
-
-@keyframes gm-dash { to { stroke-dashoffset: -24; } }
-.gm-flow { stroke-dasharray: 5 7; animation: gm-dash 1.4s linear infinite; }
-
-@keyframes gm-pulse-kf { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-.gm-pulse { animation: gm-pulse-kf 1.8s ease-in-out infinite; }
-
-@keyframes gm-float-kf { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-.gm-float { animation: gm-float-kf 5s ease-in-out infinite; }
-
-@keyframes gm-spin { to { transform: rotate(360deg); } }
-.gm-orbit { transform-origin: 220px 220px; animation: gm-spin 60s linear infinite; }
-.gm-orbit-rev { transform-origin: 220px 220px; animation: gm-spin 90s linear infinite reverse; }
-
-/* Carrossel infinito de depoimentos: trilha com 2 metades idênticas, anda -50% em loop. */
-.gm-marquee {
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-}
-.gm-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: gm-marquee-kf linear infinite;
-}
-.gm-marquee:hover .gm-marquee-track { animation-play-state: paused; }
-@keyframes gm-marquee-kf { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) {
-  .gm-marquee { overflow-x: auto; mask-image: none; -webkit-mask-image: none; }
-  .gm-marquee-track { animation: none !important; }
 }
