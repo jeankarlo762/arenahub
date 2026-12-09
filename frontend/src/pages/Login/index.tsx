@@ -6,6 +6,7 @@ import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { Mail, Lock, ArrowRight, ArrowLeft, Eye, EyeOff, Phone, KeyRound } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
+import { ArenaHubLogo } from '../../components/ui/ArenaHubLogo'
 import { Spinner } from '../../components/ui/Spinner'
 import * as authApi from '../../api/auth.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
@@ -227,10 +228,7 @@ export default function LoginPage() {
       <main className="flex items-center justify-center">
         <div className="w-full max-w-[480px] rounded-3xl bg-surface shadow-sm border border-border px-[clamp(20px,5vw,40px)] py-10 flex flex-col gap-7">
           <div className="flex flex-col items-center gap-3 text-center">
-            <div role="img" aria-label="Grupo MK" className="size-[72px] rounded-[22px] bg-gradient-to-br from-[#d10000] to-[#8f0000] flex flex-col items-center justify-center italic text-white leading-none select-none shadow-lg shadow-red-900/20">
-              <span className="text-[9px] font-medium tracking-[0.1em]">GRUPO</span>
-              <span className="text-[28px] font-black tracking-[-0.04em] -mt-0.5">MK</span>
-            </div>
+            <ArenaHubLogo className="mb-2" />
             <h1 className="text-lg font-medium text-fg">{headerText[step].title}</h1>
             <p className="text-sm leading-5 text-fg-muted max-w-[340px]">{headerText[step].subtitle}</p>
           </div>
