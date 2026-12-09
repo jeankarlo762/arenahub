@@ -164,3 +164,24 @@ export async function getOverduePayments(): Promise<OverduePayment[]> {
   const res = await api.get<OverduePayment[]>('/rentals/overdue')
   return res.data
 }
+
+export interface RentalSlotOption {
+  startTime: string
+  endTime: string
+  free: boolean
+}
+
+export interface RentalSlotOptionsDay {
+  weekday: number
+  open: boolean
+  slots: RentalSlotOption[]
+}
+
+/** Grade da quadra (duração/passo configurados) por dia da semana, com o que já está ocupado. */
+export async function getSlotOptions(
+  courtId: string,
+  excludeRentalId?: string,
+): Promise<{ slotMinutes: number; days: RentalSlotOptionsDay[] }> {
+  const res = await api.get('/rentals/slot-options', { params: { courtId, excludeRentalId } })
+  return res.data
+}

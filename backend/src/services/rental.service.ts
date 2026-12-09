@@ -1,6 +1,7 @@
 import { prisma, Db } from '../shared/config/database'
 import { CreateRentalInput, UpdateRentalInput } from '../schemas/rental.schema'
-import { timesOverlap, timeToMinutes, closingTimeToMinutes } from '../shared/lib/date'
+import { timesOverlap, timeToMinutes, closingTimeToMinutes, minutesToTime } from '../shared/lib/date'
+import { getCourt, getCourtDayGrid } from './court.service'
 import { getDayHours } from './business-hours.service'
 import { getShiftsForCourt, overlapsRotating } from './shift.service'
 import { slotsForWeekday, dayRevenue, normalizeRentalSlots } from '../utils/rental-schedule'
@@ -730,4 +731,58 @@ export async function getRentalsForDate(courtId: string, date: string) {
     },
     select: { clientName: true, weekdays: true, slots: true },
   })
+}
+
+// Horários que o formulário de mensalista oferece: a MESMA grade da agenda da
+// quadra (duração/passo configurados), por dia da semana, já marcando o que
+// está ocupado por outro mensalista ou por agendamento avulso de hoje em
+// diante. O cadastro continua validando tudo no servidor (assertNoRentalConflict
+// e assertNoBookingConflict) — isto só evita escolher um horário que vai falhar.
+export async function getRentalSlotOptions(courtId: string, excludeRentalId?: string) {
+  const court = await getCourt(courtId)
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const [rentals, bookings] = await Promise.all([
+    prisma.rental.findMany({
+      where: { courtId, active: true, ...(excludeRentalId ? { id: { not: excludeRentalId } } : {}) },
+      select: { weekdays: true, slots: true },
+    }),
+    prisma.booking.findMany({
+      where: {
+        courtId,
+        status: { in: ['CONFIRMED', 'COMPLETED'] },
+        date: { gte: today },
+        ...(excludeRentalId ? { OR: [{ rentalId: null }, { rentalId: { not: excludeRentalId } }] } : {}),
+      },
+      select: { date: true, startTime: true, endTime: true },
+    }),
+  ])
+
+  const parsed = rentals.flatMap((r) => {
+    try {
+      return [{ weekdays: JSON.parse(r.weekdays) as number[], slots: JSON.parse(r.slots) as { startTime: string; endTime: string; weekdays?: number[] }[] }]
+    } catch {
+      return []
+    }
+  })
+
+  const days = []
+  let slotMinutes = court.slotMinutes
+  for (let weekday = 0; weekday < 7; weekday++) {
+    const grid = await getCourtDayGrid(court, weekday)
+    slotMinutes = grid.slotMinutes
+    const slots = grid.allSlots.map((startTime) => {
+      const endTime = minutesToTime(timeToMinutes(startTime) + grid.slotMinutes)
+      const busy =
+        parsed.some((r) =>
+          slotsForWeekday(r.weekdays, r.slots, weekday).some((os) => timesOverlap(startTime, endTime, os.startTime, os.endTime)),
+        ) ||
+        bookings.some((b) => b.date.getDay() === weekday && timesOverlap(startTime, endTime, b.startTime, b.endTime))
+      return { startTime, endTime, free: !busy }
+    })
+    days.push({ weekday, open: grid.hours.active, slots })
+  }
+  return { slotMinutes, days }
 }

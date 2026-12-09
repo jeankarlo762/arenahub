@@ -136,6 +136,38 @@ interface RentalFormProps {
   rental?: Rental
 }
 
+/** Seletor de bloco livre. Mantém o horário atual na lista (edição) mesmo que ele não esteja mais na grade. */
+function SlotBlockSelect({ value, blocks, disabled, onPick }: {
+  value: string
+  blocks: { startTime: string; endTime: string }[]
+  disabled: boolean
+  onPick: (block: { startTime: string; endTime: string } | null) => void
+}) {
+  const options = [...blocks]
+  if (value && !options.some((b) => `${b.startTime}-${b.endTime}` === value)) {
+    const [startTime, endTime] = value.split('-')
+    options.unshift({ startTime, endTime })
+  }
+  const placeholder = disabled
+    ? 'Marque a quadra e os dias'
+    : options.length === 0 ? 'Nenhum horário livre' : 'Selecione o horário'
+  return (
+    <select
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onPick(options.find((b) => `${b.startTime}-${b.endTime}` === e.target.value) ?? null)}
+      className="col-span-3 w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg disabled:opacity-60"
+    >
+      <option value="">{placeholder}</option>
+      {options.map((b) => (
+        <option key={`${b.startTime}-${b.endTime}`} value={`${b.startTime}-${b.endTime}`}>
+          {b.startTime} – {b.endTime}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalFormProps) {
   const isEdit = !!rental
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([])
@@ -151,9 +183,13 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
 
   const { fields, append, remove } = useFieldArray({ control, name: 'slots' })
 
+  // Grade de horários livres por quadra (a mesma da agenda: duração/passo da quadra).
+  const [optionsByCourt, setOptionsByCourt] = useState<Record<string, rentalsApi.RentalSlotOptionsDay[]>>({})
+
   const plan = watch('plan')
   const watchedSlots = watch('slots')
   const startDate = watch('startDate')
+  const allowAnyTime = !!watch('allowAnyTime')
 
   const isDaily = plan === 'DAILY'
   const planSelected = !!plan && plan !== ''
@@ -204,6 +240,62 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
       })
     }
   }, [open, rental, reset])
+
+  // Busca os horários livres das quadras marcadas (ignora o próprio mensalista na edição).
+  useEffect(() => {
+    if (!open || selectedCourtIds.length === 0) return
+    let cancelled = false
+    Promise.all(
+      selectedCourtIds.map((id) =>
+        rentalsApi.getSlotOptions(id, rental?.id).then((r) => [id, r.days] as const).catch(() => null),
+      ),
+    ).then((res) => {
+      if (cancelled) return
+      setOptionsByCourt(Object.fromEntries(res.filter((r): r is NonNullable<typeof r> => r !== null)))
+    })
+    return () => { cancelled = true }
+  }, [open, selectedCourtIds, rental?.id])
+
+  // Dias em que o horário da linha `i` vale.
+  function rowDays(i: number): number[] {
+    if (isDaily) return [0, 1, 2, 3, 4, 5, 6]
+    const own = watchedSlots?.[i]?.weekdays
+    return own && own.length > 0 ? own.filter((d) => selectedWeekdays.includes(d)) : selectedWeekdays
+  }
+
+  // Blocos livres para a linha `i`: só os que estão livres em TODOS os dias da
+  // linha e em TODAS as quadras marcadas, e que não batem com outra linha.
+  function blocksForRow(i: number): { startTime: string; endTime: string }[] {
+    const days = rowDays(i)
+    const loaded = selectedCourtIds.map((id) => optionsByCourt[id]).filter(Boolean)
+    if (days.length === 0 || loaded.length === 0 || loaded.length < selectedCourtIds.length) return []
+
+    const blocks = new Map<string, { startTime: string; endTime: string }>()
+    for (const day of loaded[0].find((d) => d.weekday === days[0])?.slots ?? []) {
+      blocks.set(`${day.startTime}-${day.endTime}`, { startTime: day.startTime, endTime: day.endTime })
+    }
+    for (const courtDays of loaded) {
+      for (const wd of days) {
+        const info = courtDays.find((d) => d.weekday === wd)
+        // Mensalista diário não é barrado nos dias em que a quadra fecha.
+        if (!info || !info.open) {
+          if (isDaily) continue
+          return []
+        }
+        for (const key of [...blocks.keys()]) {
+          if (!info.slots.some((s) => `${s.startTime}-${s.endTime}` === key && s.free)) blocks.delete(key)
+        }
+      }
+    }
+
+    // Já escolhido em outra linha com dia em comum → não oferece de novo (nem sobreposto).
+    const taken = (watchedSlots ?? []).flatMap((s, j) =>
+      j !== i && s.startTime && s.endTime && rowDays(j).some((d) => days.includes(d)) ? [s] : [],
+    )
+    return [...blocks.values()]
+      .filter((b) => !taken.some((t) => b.startTime < t.endTime && b.endTime > t.startTime))
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+  }
 
   function toggleCourt(id: string) {
     const updated = selectedCourtIds.includes(id)
@@ -448,9 +540,15 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
 
           <div className="bg-surface-hover rounded-xl p-3 flex flex-col gap-2">
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1fr)_auto] gap-1.5 sm:gap-2 items-center px-1">
-              <span className="text-xs font-semibold text-fg-muted">Início</span>
-              <span className="text-xs text-fg-muted w-4 text-center">–</span>
-              <span className="text-xs font-semibold text-fg-muted">Fim</span>
+              {allowAnyTime ? (
+                <>
+                  <span className="text-xs font-semibold text-fg-muted">Início</span>
+                  <span className="text-xs text-fg-muted w-4 text-center">–</span>
+                  <span className="text-xs font-semibold text-fg-muted">Fim</span>
+                </>
+              ) : (
+                <span className="col-span-3 text-xs font-semibold text-fg-muted">Horário livre</span>
+              )}
               <span className="text-xs font-semibold text-fg-muted">Valor</span>
               <span className="w-6" />
             </div>
@@ -458,17 +556,31 @@ export function RentalForm({ open, onClose, onSuccess, courts, rental }: RentalF
             {fields.map((field, i) => (
               <div key={field.id} className="flex flex-col gap-1">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1fr)_auto] gap-1.5 sm:gap-2 items-center">
-                  <input
-                    type="time"
-                    {...register(`slots.${i}.startTime`)}
-                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
-                  />
-                  <span className="text-fg-muted text-sm text-center">–</span>
-                  <input
-                    type="time"
-                    {...register(`slots.${i}.endTime`)}
-                    className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
-                  />
+                  {allowAnyTime ? (
+                    <>
+                      <input
+                        type="time"
+                        {...register(`slots.${i}.startTime`)}
+                        className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                      />
+                      <span className="text-fg-muted text-sm text-center">–</span>
+                      <input
+                        type="time"
+                        {...register(`slots.${i}.endTime`)}
+                        className="w-full min-w-0 px-2 py-1.5 text-sm border border-border rounded-lg outline-none focus:border-orange-500 bg-surface text-fg"
+                      />
+                    </>
+                  ) : (
+                    <SlotBlockSelect
+                      value={watchedSlots?.[i]?.startTime && watchedSlots?.[i]?.endTime ? `${watchedSlots[i].startTime}-${watchedSlots[i].endTime}` : ''}
+                      blocks={blocksForRow(i)}
+                      disabled={selectedCourtIds.length === 0 || rowDays(i).length === 0}
+                      onPick={(b) => {
+                        setValue(`slots.${i}.startTime`, b?.startTime ?? '', { shouldValidate: true, shouldDirty: true })
+                        setValue(`slots.${i}.endTime`, b?.endTime ?? '', { shouldValidate: true, shouldDirty: true })
+                      }}
+                    />
+                  )}
                   <MoneyInput
                     bare
                     value={watchedSlots?.[i]?.price ?? 0}

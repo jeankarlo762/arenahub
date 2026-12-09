@@ -52,3 +52,12 @@ export async function updatePayment(
   const { paid } = updateRentalPaymentSchema.parse(request.body)
   return reply.send(await rentalService.toggleRentalPayment(request.params.pid, paid))
 }
+
+export async function getSlotOptions(
+  request: FastifyRequest<{ Querystring: { courtId?: string; excludeRentalId?: string } }>,
+  reply: FastifyReply,
+) {
+  const { courtId, excludeRentalId } = request.query
+  if (!courtId) return reply.status(400).send({ message: 'courtId é obrigatório' })
+  return reply.send(await rentalService.getRentalSlotOptions(courtId, excludeRentalId))
+}

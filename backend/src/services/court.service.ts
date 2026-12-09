@@ -183,49 +183,52 @@ export async function getCourtsOccupancy() {
   }))
 }
 
+// Grade de horários de uma quadra num dia da semana: a mesma que a agenda e o
+// link público mostram (duração/passo da quadra, turnos, faixa rotativa e
+// horário de funcionamento). `allSlots` vem vazio com a quadra fechada.
+export async function getCourtDayGrid(court: Awaited<ReturnType<typeof getCourt>>, dayOfWeek: number) {
+  // Horário desta quadra — a união dos turnos que ela atende
+  // (Court.enabledShiftKeys; "[]" = todos os turnos ativos do tenant).
+  const hours = await getDayHours(court.tenantId, dayOfWeek, court)
+  const shifts = await getShiftsForCourt(court)
+  const slotMinutes = court.slotMinutes
+  // Passo entre os horários mostrados — pode ser menor que a duração da
+  // reserva (ex.: de 30 em 30 min, cada reserva ocupando 1h).
+  const slotInterval = court.slotInterval ?? slotMinutes
+  if (!hours.active) return { hours, shifts, slotMinutes, slotInterval, allSlots: [] as string[] }
+
+  const openMin = timeToMinutes(hours.openTime)
+  const closeMin = closingTimeToMinutes(hours.closeTime)
+  const withinOpening = (startMin: number, endMin: number) => startMin >= openMin && endMin <= closeMin
+
+  // `hours` é a união dos turnos ativos — se eles não forem contíguos, o
+  // intervalo cobre o buraco entre os dois; filtra pra só sobrar horário que
+  // cai de fato dentro de algum turno ativo. Faixa rotativa vira uma sessão
+  // só (montada à parte) — nenhum horário normal pode invadi-la.
+  const allSlots = (shifts.some((s) => s.intervalMinutes || s.rotating)
+    ? generateShiftSlots(shifts, hours.closeTime, slotMinutes, slotInterval)
+    : generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
+        .filter((slotStart) => findShiftForTime(shifts, slotStart) !== null)
+  ).filter((slotStart) => !overlapsRotating(shifts, timeToMinutes(slotStart), timeToMinutes(slotStart) + slotMinutes))
+    .filter((slotStart) => withinOpening(timeToMinutes(slotStart), timeToMinutes(slotStart) + slotMinutes))
+
+  return { hours, shifts, slotMinutes, slotInterval, allSlots }
+}
+
 export async function getCourtAvailability(courtId: string, date: string, options: { publicMode?: boolean } = {}) {
   const court = await getCourt(courtId)
 
   const dateObj = new Date(date + 'T00:00:00')
   const dayOfWeek = dateObj.getDay()
 
-  // Horário desta quadra — a união dos turnos que ela atende
-  // (Court.enabledShiftKeys; "[]" = todos os turnos ativos do tenant).
-  const hours = await getDayHours(court.tenantId, dayOfWeek, court)
-
-  if (!hours.active) {
+  const grid = await getCourtDayGrid(court, dayOfWeek)
+  if (!grid.hours.active) {
     return { available: false, reason: 'Estabelecimento fechado neste dia', slots: [] }
   }
+  const { hours, shifts, slotMinutes, slotInterval, allSlots } = grid
   const openMin = timeToMinutes(hours.openTime)
   const closeMin = closingTimeToMinutes(hours.closeTime)
   const withinOpening = (startMin: number, endMin: number) => startMin >= openMin && endMin <= closeMin
-
-  // Turnos (Manhã/Tarde/Noite) que valem pra esta quadra, com preço/promoção próprios.
-  const shifts = await getShiftsForCourt(court)
-
-  const slotMinutes = court.slotMinutes
-  // Passo entre os horários mostrados — pode ser menor que a duração da
-  // reserva (ex.: mostrar de 30 em 30 min, cada reserva ocupando 1h). Sem
-  // configurar, cai no comportamento de sempre (passo = duração).
-  const slotInterval = court.slotInterval ?? slotMinutes
-  // `hours` é a união (menor início ao maior fim) dos turnos ativos — se eles
-  // não forem contíguos (ex.: Manhã até 12:00, Tarde só a partir de 14:00),
-  // esse intervalo cobre o buraco entre os dois. Filtra pra só sobrar horário
-  // que cai de fato dentro de algum turno ativo — sem isso, o buraco vira
-  // horário "solto" (fora de qualquer turno) na grade, sem preço nem grupo.
-  // Faixas da quadra com passo próprio (Configurações → Horários) geram os
-  // horários faixa a faixa; sem nenhum passo próprio, mantém a grade de
-  // sempre (um passo único a partir da abertura).
-  // Faixa rotativa vira uma sessão só (montada mais abaixo) — nenhum horário
-  // normal pode invadi-la.
-  const allSlots = (shifts.some((s) => s.intervalMinutes || s.rotating)
-    ? generateShiftSlots(shifts, hours.closeTime, slotMinutes, slotInterval)
-    : generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
-        .filter((slotStart) => findShiftForTime(shifts, slotStart) !== null)
-  ).filter((slotStart) => !overlapsRotating(shifts, timeToMinutes(slotStart), timeToMinutes(slotStart) + slotMinutes))
-    // Horário do estabelecimento (limite da agenda): a grade por faixa parte do início de cada faixa, então
-    // o corte pela abertura/fechamento é feito aqui — `hours` já vem com a interseção.
-    .filter((slotStart) => withinOpening(timeToMinutes(slotStart), timeToMinutes(slotStart) + slotMinutes))
 
   // Faixas de horário foram removidas — preço/promoção agora só vêm dos
   // Turnos (acima). `periods` fica vazio pra não quebrar as assinaturas de
