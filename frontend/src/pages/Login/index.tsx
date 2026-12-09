@@ -6,6 +6,7 @@ import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { Mail, Lock, ArrowRight, ArrowLeft, Eye, EyeOff, Phone, KeyRound } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
+import natalArt from '../../assets/login/natal-grupo-mk.webp'
 import { ArenaHubLogo } from '../../components/ui/ArenaHubLogo'
 import { Spinner } from '../../components/ui/Spinner'
 import * as authApi from '../../api/auth.api'
@@ -175,53 +176,15 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-dvh grid grid-cols-1 min-[960px]:grid-cols-[1fr_1fr] gap-6 p-3 min-[960px]:p-4 bg-background">
-      {/* Painel esquerdo: vitrine da marca (some abaixo de 960px) */}
-      <aside className="hidden min-[960px]:flex relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#d10000] via-[#a30000] to-[#5c0000] text-white flex-col justify-between p-[clamp(32px,4vw,56px)] min-h-[calc(100dvh-32px)]">
-        <div aria-hidden className="absolute -top-[10%] -right-[20%] w-[40%] h-[140%] bg-white/5 -skew-x-[24deg]" />
-        <div aria-hidden className="absolute -bottom-[30%] -left-[10%] w-[60%] h-[60%] rounded-full bg-black/20 blur-3xl" />
-
-        <div className="relative flex flex-col gap-2">
-          <h2 className="text-[clamp(36px,3.6vw,52px)] leading-[1.05] font-semibold tracking-[-0.02em]">Sua arena, no próximo nível</h2>
-          <p className="text-[clamp(20px,2vw,28px)] leading-tight font-normal text-white/90">Mais controle na gestão, mais tempo para crescer!</p>
-        </div>
-
-        {/* Celulares ilustrativos (CSS puro) */}
-        <div aria-hidden className="relative flex-1 min-h-[300px] select-none">
-          <div className="absolute left-[6%] top-[8%] w-[46%] max-w-[250px] aspect-[9/18] rotate-[-8deg] rounded-[28px] border-[6px] border-[#1a1a1d] bg-white shadow-2xl p-3 flex flex-col gap-2">
-            <div className="h-1.5 w-12 mx-auto rounded-full bg-[#1a1a1d]" />
-            <span className="text-[11px] font-bold text-gray-900 mt-1">Agenda de hoje</span>
-            {[
-              ['18:00', 'Quadra 1 · Futevôlei', 'bg-red-600'],
-              ['19:00', 'Quadra 2 · Beach Tennis', 'bg-orange-500'],
-              ['20:00', 'Quadra 1 · Vôlei', 'bg-rose-800'],
-              ['21:00', 'Quadra 3 · Society', 'bg-red-500'],
-            ].map(([hour, label, color]) => (
-              <div key={hour} className={`${color} rounded-lg px-2 py-1.5 text-white`}>
-                <div className="text-[9px] opacity-80">{hour}</div>
-                <div className="text-[10px] font-semibold leading-tight">{label}</div>
-              </div>
-            ))}
-            <div className="mt-auto rounded-lg bg-gray-100 px-2 py-1.5 text-[10px] text-gray-700">4 reservas confirmadas</div>
-          </div>
-
-          <div className="absolute right-[4%] top-[22%] w-[46%] max-w-[250px] aspect-[9/18] rotate-[7deg] rounded-[28px] border-[6px] border-[#1a1a1d] bg-white shadow-2xl p-3 flex flex-col gap-2">
-            <div className="h-1.5 w-12 mx-auto rounded-full bg-[#1a1a1d]" />
-            <span className="text-[11px] font-bold text-gray-900 mt-1">Financeiro</span>
-            <div className="rounded-lg bg-gray-100 p-2">
-              <div className="text-[9px] text-gray-500">Receita do mês</div>
-              <div className="text-[15px] font-black text-gray-900">R$ 28.450</div>
-            </div>
-            <div className="flex items-end gap-1.5 h-20 px-1">
-              {[40, 62, 48, 80, 66, 92, 74].map((h, i) => (
-                <div key={i} className="flex-1 rounded-t bg-gradient-to-t from-[#b80000] to-orange-400" style={{ height: `${h}%` }} />
-              ))}
-            </div>
-            <div className="rounded-lg bg-green-100 px-2 py-1.5 text-[10px] font-semibold text-green-800">+18% vs. mês anterior</div>
-            <div className="mt-auto rounded-lg bg-gray-100 px-2 py-1.5 text-[10px] text-gray-700">Comandas abertas: 6</div>
-          </div>
-        </div>
-
-        <div className="relative text-sm text-white/80">MK ARENA · Uma solução Grupo MK</div>
+      {/* Painel esquerdo: arte de Natal (some abaixo de 960px). A mensagem já faz
+          parte da imagem; o fundo escuro cobre as sobras quando o painel é mais alto. */}
+      <aside className="hidden min-[960px]:flex items-center justify-center overflow-hidden rounded-3xl bg-[#0a0a0c] min-h-[calc(100dvh-32px)]">
+        <img
+          src={natalArt}
+          alt="Papai Noel deseja Feliz Natal e boas festas. O Grupo MK deseja a você e à sua arena um Natal cheio de alegria."
+          className="w-full h-full object-contain select-none"
+          draggable={false}
+        />
       </aside>
 
       {/* Painel direito: card do formulário */}
