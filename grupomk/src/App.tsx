@@ -1,44 +1,49 @@
-import { RouterProvider, useRouter } from './router';
+import { useEffect } from 'react';
 import { ThemeProvider } from './theme';
-import Navbar from './components/sections/Navbar';
-import Footer from './components/sections/Footer';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
-import Home from './pages/Home';
-import Sobre from './pages/Sobre';
-import ArenaHub from './pages/ArenaHub';
-import MkCore from './pages/MkCore';
-import MkScale from './pages/MkScale';
-import MkSportStore from './pages/MkSportStore';
+import { Navbar, Footer } from './components/landing/Layout';
+import {
+  Hero, Sports, Problem, Features, PublicLink, Video, HowItWorks, Benefits, AboutGroup, Faq, FinalCta,
+} from './components/landing/Sections';
 
-function Pages() {
-  const { path } = useRouter();
-  switch (path) {
-    case '/sobre':
-      return <Sobre />;
-    case '/mk-arena':
-    case '/arenahub':
-      return <ArenaHub />;
-    case '/mk-core':
-      return <MkCore />;
-    case '/mk-growth':
-    case '/mk-scale':
-      return <MkScale />;
-    case '/mk-sport-store':
-      return <MkSportStore />;
-    default:
-      return <Home />;
-  }
+// O site agora é uma página única. Endereços antigos (/mk-arena, /sobre, /mk-core...) continuam
+// funcionando: voltam para "/" e rolam até a seção que faz mais sentido.
+const LEGACY_PATHS: Record<string, string> = {
+  '/mk-arena': 'arena-hub',
+  '/arenahub': 'arena-hub',
+  '/sobre': 'grupo-mk',
+};
+
+function useLegacyRedirect() {
+  useEffect(() => {
+    const { pathname, hash } = window.location;
+    if (pathname === '/' || pathname === '') return;
+    const target = LEGACY_PATHS[pathname.replace(/\/$/, '')];
+    window.history.replaceState({}, '', target ? `/#${target}` : `/${hash}`);
+    if (target) window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ block: 'start' }), 60);
+  }, []);
 }
 
 export default function App() {
+  useLegacyRedirect();
   return (
     <ThemeProvider>
-      <RouterProvider>
-        <Navbar />
-        <Pages />
-        <Footer />
-        <FloatingWhatsApp />
-      </RouterProvider>
+      <Navbar />
+      <main>
+        <Hero />
+        <Sports />
+        <Problem />
+        <Features />
+        <PublicLink />
+        <Video />
+        <HowItWorks />
+        <Benefits />
+        <AboutGroup />
+        <Faq />
+        <FinalCta />
+      </main>
+      <Footer />
+      <FloatingWhatsApp />
     </ThemeProvider>
   );
 }

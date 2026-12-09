@@ -1,243 +1,123 @@
 // ============================================================
-// Grupo MK — Conteúdo centralizado
-// Edite aqui para atualizar textos e dados.
+// Grupo MK + Arena Hub — conteúdo centralizado da landing page.
+// Edite aqui para atualizar textos, links e listas.
 //
-// IMPORTANTE: os itens marcados com `placeholder: true` (depoimentos e
-// resultados) são conteúdo de EXEMPLO — não são reais. Substitua pelos
-// depoimentos e números verdadeiros de cada operação antes de considerar
-// essas seções prontas para o público. Publicar depoimento ou resultado
-// fabricado como se fosse real é propaganda enganosa.
+// Regra: só publique número, resultado ou depoimento que seja real.
 // ============================================================
 
+const WHATSAPP_NUMBER = '5548991221256';
+
+export function waLink(text: string): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+}
+
 export const LINKS = {
-  whatsapp: 'https://wa.me/5548991221256?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20o%20Grupo%20MK.',
-  whatsappReuniao: `https://wa.me/5548991221256?text=${encodeURIComponent('Olá! Quero agendar uma reunião com o Grupo MK para conhecer as soluções. Quais horários vocês têm disponíveis?')}`,
+  whatsapp: waLink('Olá! Quero conhecer o Arena Hub do Grupo MK.'),
+  demo: waLink('Olá! Quero agendar uma demonstração do Arena Hub para a minha arena. Quais horários vocês têm?'),
+  app: 'https://arenahub.grupomksistemas.com.br',
   email: 'contato@mksistemas.com.br',
-  instagram: '@mksistemas.com.br',
+  instagramHandle: '@grupomk.com.br',
+  instagramUrl: 'https://www.instagram.com/grupomk.com.br/',
+  video: 'https://www.youtube-nocookie.com/embed/4n8Fc88jMEQ',
 };
 
-export interface Brand {
-  slug: string;
-  name: string;
-  /** Estilo do wordmark (imita as duas cores da logo real, enquanto o
-   *  arquivo de imagem não é adicionado — ver public/logos/). `stroke1`
-   *  contorna a parte 1 (ex.: preto sobre fundo escuro precisa de contorno
-   *  claro pra não sumir). */
-  wordmark: {
-    part1: string;
-    part2: string;
-    color1: string;
-    color2: string;
-    stroke1?: string;
-    /** Variantes pro tema claro. Sem elas, cai no valor do tema escuro —
-     *  o que quebra pra marcas com part1/part2 claros (branco), por isso
-     *  arenahub/mk-core/mk-sport-store definem a sua. */
-    color1Light?: string;
-    color2Light?: string;
-    stroke1Light?: string;
-  };
-  tagline: string;
-  description: string;
-  category: string;
-  services: string[];
-  href: string | null; // null = sem link próprio ainda
-  accent: string;
-  /** Cor de texto legível sobre `accent` (branco pra acentos escuros/saturados, preto pra acentos claros). */
-  ctaText: string;
-  /** Fundo da página dedicada da marca no tema escuro — combina com a logo real. */
-  pageBg: string;
-  /** Fundo da página dedicada da marca no tema claro. */
-  pageBgLight: string;
-  /** Variante do `accent` usada como cor de TEXTO/ícone sobre o fundo claro,
-   *  quando o accent original não tem contraste suficiente em cima de branco
-   *  (ex.: prata/ciano claro). Se ausente, usa `accent` mesmo. */
-  accentTextLight?: string;
-}
-
-/** Cor do accent pra usar como TEXTO/ícone, considerando o tema ativo. */
-export function accentText(brand: Brand, theme: 'light' | 'dark'): string {
-  return theme === 'light' ? (brand.accentTextLight ?? brand.accent) : brand.accent;
-}
-
-/** Fundo da página dedicada da marca, considerando o tema ativo. */
-export function pageBg(brand: Brand, theme: 'light' | 'dark'): string {
-  return theme === 'light' ? brand.pageBgLight : brand.pageBg;
-}
-
-export const BRANDS: Brand[] = [
-  {
-    slug: 'arenahub',
-    name: 'MK Arena',
-    wordmark: { part1: 'MK', part2: 'Arena', color1: '#F8F8F8', color2: '#B80000', color1Light: '#0A0A0A' },
-    tagline: 'Gestão para arenas e quadras esportivas',
-    description: 'Sistema completo de agendamento, comandas, financeiro e mensalistas para donos de arena — a quadra no automático, do agendamento online ao caixa do bar.',
-    category: 'Software para arenas',
-    services: ['Agendamento online', 'Comandas e bar', 'Financeiro', 'Mensalistas'],
-    href: 'https://www.grupomksistemas.com.br',
-    accent: '#B80000',
-    ctaText: '#F8F8F8',
-    pageBg: '#0A0A0A',
-    pageBgLight: '#F8F8F8',
-  },
-  {
-    slug: 'mk-core',
-    name: 'MK Core',
-    wordmark: { part1: 'MK', part2: 'Core', color1: '#F8F8F8', color2: '#22D3EE', color1Light: '#0A0A0A', color2Light: '#0E7490' },
-    tagline: 'Posicionamento digital',
-    description: 'Sites, presença digital e automação com IA para negócios que precisam de uma operação online que realmente converte — do site à automação de atendimento.',
-    category: 'Tecnologia & Inteligência Artificial',
-    services: ['CRMs personalizados', 'Sites e landing pages', 'Identidade visual', 'Automação com IA', 'Agentes de IA', 'SaaS'],
-    href: null,
-    accent: '#22D3EE',
-    accentTextLight: '#0E7490',
-    ctaText: '#0A0A0A',
-    pageBg: '#060B1A',
-    pageBgLight: '#F3FBFD',
-  },
-  {
-    slug: 'mk-scale',
-    name: 'MK Growth',
-    wordmark: { part1: 'MK', part2: 'Growth', color1: '#0A0A0A', color2: '#E8262F', stroke1: '#F8F8F8' },
-    tagline: 'Tráfego pago e marketing digital',
-    description: 'Gestão de tráfego pago (Meta Ads, Google Ads) e marketing digital para escalar aquisição de cliente com previsibilidade.',
-    category: 'Marketing & Growth',
-    services: ['Meta Ads', 'Google Ads', 'Marketing digital', 'Otimização de conversão'],
-    href: null,
-    accent: '#E8262F',
-    ctaText: '#F8F8F8',
-    pageBg: '#111214',
-    pageBgLight: '#FCF4F4',
-  },
-  {
-    slug: 'mk-sport-store',
-    name: 'MK Sport Store',
-    wordmark: { part1: 'MK-Sport', part2: 'Store', color1: '#F8F8F8', color2: '#F8F8F8', color1Light: '#0A0A0A', color2Light: '#0A0A0A' },
-    tagline: 'E-commerce esportivo e fitness',
-    description: 'Loja online de artigos esportivos e fitness para atletas — do equipamento ao suplemento, numa experiência de compra pensada pra quem treina.',
-    category: 'Sports Commerce',
-    services: ['Artigos esportivos', 'Linha fitness', 'Curadoria pra atleta', 'Entrega nacional'],
-    href: null,
-    accent: '#D4D4D8',
-    accentTextLight: '#0A0A0A',
-    ctaText: '#0A0A0A',
-    pageBg: '#1C1C1E',
-    pageBgLight: '#F5F5F6',
-  },
+export const NAV = [
+  { label: 'Arena Hub', id: 'arena-hub' },
+  { label: 'Funcionalidades', id: 'funcionalidades' },
+  { label: 'Reserva online', id: 'reserva-online' },
+  { label: 'Como funciona', id: 'como-funciona' },
+  { label: 'Grupo MK', id: 'grupo-mk' },
+  { label: 'Dúvidas', id: 'duvidas' },
 ];
 
-export interface ResultItem {
-  brandSlug: string;
-  stat: string;
-  label: string;
-  /** true = número de EXEMPLO, ainda sem dado real por trás. false = número
-   *  já publicado hoje na comunicação real da operação. */
-  placeholder: boolean;
-}
+export const HERO_POINTS = ['Sem app pra instalar', 'Funciona no celular', 'Sem fidelidade'];
 
-// Resultados por operação. Os marcados como `placeholder: false` já são
-// números reais usados na comunicação atual do ArenaHub (landing page). Os
-// demais são EXEMPLO — troque pelos números reais de cada operação antes
-// de divulgar.
-export const RESULTS: ResultItem[] = [
-  { brandSlug: 'arenahub', stat: '+45', label: 'clientes ativos', placeholder: false },
-  { brandSlug: 'arenahub', stat: '+65%', label: 'aumento médio de faturamento', placeholder: false },
-  { brandSlug: 'arenahub', stat: '+89%', label: 'de confirmação de agendamento', placeholder: false },
-  { brandSlug: 'arenahub', stat: '+89%', label: 'ocupação das quadras', placeholder: false },
-  { brandSlug: 'arenahub', stat: '5min', label: 'é o tempo médio para agendamento', placeholder: false },
-  { brandSlug: 'mk-core', stat: '+25', label: 'clientes ativos', placeholder: false },
-  { brandSlug: 'mk-core', stat: '+80%', label: 'aumento na visibilidade das quadras', placeholder: false },
-  { brandSlug: 'mk-core', stat: '+98%', label: 'tempo de resposta reduzido com autoatendimento', placeholder: false },
-  { brandSlug: 'mk-scale', stat: '+35', label: 'clientes ativos', placeholder: false },
-  { brandSlug: 'mk-scale', stat: '+78%', label: 'aumento de reconhecimento em redes sociais', placeholder: false },
-  { brandSlug: 'mk-scale', stat: '+68%', label: 'aumento de lucro em 3 meses', placeholder: false },
-  { brandSlug: 'mk-sport-store', stat: '+25', label: 'clientes com o combo MK — contrataram todas as nossas áreas', placeholder: false },
-  { brandSlug: 'mk-sport-store', stat: '+45', label: 'arenas clientes', placeholder: false },
-  { brandSlug: 'mk-sport-store', stat: '+120', label: 'atletas usando produtos MK Sport', placeholder: false },
+export const PROBLEMS = [
+  'Dois times confirmados no mesmo horário',
+  'Cliente que "confirmou" no WhatsApp e não apareceu',
+  'Comanda perdida no fim de uma noite cheia',
+  'Agenda que só você entende — e para quando você some',
 ];
 
-export interface Testimonial {
-  name: string;
-  role: string;
-  brandSlug: string;
-  quote: string;
-  /** true = depoimento de EXEMPLO. false = depoimento real já usado hoje
-   *  na comunicação da operação. */
-  placeholder: boolean;
-}
+export const SOLUTIONS = [
+  'Agenda por quadra que bloqueia conflito sozinha',
+  'Reserva com sinal pago no Pix antes de ocupar o horário',
+  'Comanda no celular, ligada ao caixa e ao bar',
+  'Tudo no painel: qualquer pessoa da equipe opera',
+];
 
-// Depoimentos por operação. O(s) do ArenaHub marcados `placeholder: false`
-// já são depoimentos reais usados na landing page atual (anonimizados por
-// tipo de negócio, como já eram lá). Os demais são EXEMPLO — troque pelos
-// depoimentos reais de clientes antes de publicar.
-export const TESTIMONIALS: Testimonial[] = [
+export type FeatureIcon =
+  | 'CalendarDays' | 'Link2' | 'MessageCircle' | 'LayoutGrid' | 'Users' | 'Repeat'
+  | 'Receipt' | 'Trophy' | 'Wallet' | 'BarChart3' | 'Palette' | 'ShieldCheck';
+
+export const FEATURES: { icon: FeatureIcon; title: string; text: string }[] = [
+  { icon: 'CalendarDays', title: 'Agendamentos', text: 'Agenda por quadra, sem conflito de horário, com modo padrão e rotativo (várias pessoas no mesmo horário).' },
+  { icon: 'Link2', title: 'Link público de reserva', text: 'O cliente escolhe quadra e horário e reserva sozinho, sem app e sem criar conta.' },
+  { icon: 'MessageCircle', title: 'WhatsApp automático', text: 'Confirmação enviada na hora com quadra, dia, horário e valor.' },
+  { icon: 'LayoutGrid', title: 'Quadras', text: 'Modalidade, preço por horário, duração, foto e horário de funcionamento de cada quadra.' },
+  { icon: 'Users', title: 'Clientes', text: 'Cadastro automático ao reservar, com histórico de reservas, consumo e total gasto.' },
+  { icon: 'Repeat', title: 'Mensalistas', text: 'Horário fixo, planos e controle de mensalidade com alerta de quem está em atraso.' },
+  { icon: 'Receipt', title: 'Comandas e bar', text: 'Produtos, comandas por cliente ou mesa e pagamento dividido, tudo ligado ao caixa.' },
+  { icon: 'Trophy', title: 'Torneios', text: 'Individual, duplas ou times, com chaveamento automático e Modo TV para o telão.' },
+  { icon: 'Wallet', title: 'Financeiro', text: 'Entradas e saídas por origem, taxas por forma de pagamento e o que está pago ou pendente.' },
+  { icon: 'BarChart3', title: 'Relatórios', text: 'Receita, ocupação por quadra e horário, ranking de produtos e mensalistas ativos.' },
+  { icon: 'Palette', title: 'A cara da sua arena', text: 'Logo e cores da sua arena no painel e no link de reserva.' },
+  { icon: 'ShieldCheck', title: 'Acessos e auditoria', text: 'Perfis de administrador e operador, registro das ações e dados isolados por arena (LGPD).' },
+];
+
+export const PUBLIC_LINK_POINTS = [
+  { title: 'Sinal no Pix antes de ocupar o horário', text: 'Você define a porcentagem (ex.: 30%) e o horário só fica reservado depois do pagamento.' },
+  { title: 'O dinheiro cai direto na sua conta', text: 'O Pix vai para a conta da arena — o Grupo MK não fica no meio do seu recebimento.' },
+  { title: 'Confirmação automática', text: 'Com a integração Asaas o pagamento é confirmado sozinho; se preferir, use sua chave Pix.' },
+  { title: 'Aberto 24 horas', text: 'O cliente reserva às 23h de sábado sem te chamar — e a agenda amanhece cheia.' },
+];
+
+export const STEPS = [
+  { title: 'Conversa e demonstração', text: 'Você mostra como sua arena funciona hoje e a gente apresenta o Arena Hub rodando.' },
+  { title: 'Implantação com o nosso time', text: 'O Grupo MK cadastra quadras, horários, preços e a identidade da sua arena com você.' },
+  { title: 'Link de reserva no ar', text: 'Você divulga o link no Instagram e no WhatsApp e os clientes começam a reservar sozinhos.' },
+  { title: 'Operação no automático', text: 'Agenda, comandas e financeiro atualizados no painel — e suporte sempre que precisar.' },
+];
+
+export const BENEFITS = [
+  { title: 'Mais horário vendido', text: 'Reserva online 24h e sinal no Pix reduzem horário vago e falta sem aviso.' },
+  { title: 'Seu tempo de volta', text: 'Chega de confirmar reserva no WhatsApp, anotar comanda no papel e fechar caixa no chute.' },
+  { title: 'Decisão com dado', text: 'Ocupação e faturamento por quadra e horário pra definir preço e promoção.' },
+];
+
+export const TESTIMONIALS = [
   {
     name: 'Dono de arena',
     role: 'Beach tennis',
-    brandSlug: 'arenahub',
     quote: 'Antes eu vivia no WhatsApp confirmando horário. Com o agendamento automático, o cliente reserva sozinho e eu só apareço pra abrir a quadra.',
-    placeholder: false,
   },
   {
     name: 'Gestora de quadras',
     role: 'Futebol society',
-    brandSlug: 'arenahub',
     quote: 'O controle financeiro mudou a rotina. O sistema mostra quem pagou e quem não pagou — sem constrangimento, sem esquecimento.',
-    placeholder: false,
-  },
-  {
-    name: 'Depoimento de exemplo',
-    role: 'Substitua por um professor real que dá aula numa arena cliente',
-    brandSlug: 'arenahub',
-    quote: 'Espaço reservado para o depoimento real de um professor/instrutor que usa o MK Arena — troque este texto antes de publicar.',
-    placeholder: true,
-  },
-  {
-    name: 'Depoimento de exemplo',
-    role: 'Substitua por um cliente real da MK Core',
-    brandSlug: 'mk-core',
-    quote: 'Espaço reservado para um depoimento real de um cliente da MK Core — troque este texto antes de publicar.',
-    placeholder: true,
-  },
-  {
-    name: 'Depoimento de exemplo',
-    role: 'Substitua por um cliente real da MK Growth',
-    brandSlug: 'mk-scale',
-    quote: 'Espaço reservado para um depoimento real de um cliente da MK Growth — troque este texto antes de publicar.',
-    placeholder: true,
-  },
-  {
-    name: 'Depoimento de exemplo',
-    role: 'Substitua por um cliente real da MK Sport Store',
-    brandSlug: 'mk-sport-store',
-    quote: 'Espaço reservado para um depoimento real de um cliente da MK Sport Store — troque este texto antes de publicar.',
-    placeholder: true,
-  },
-  {
-    name: 'Depoimento de exemplo',
-    role: 'Substitua por um atleta real que compra na MK Sport Store',
-    brandSlug: 'mk-sport-store',
-    quote: 'Espaço reservado para o depoimento real de um atleta cliente da MK Sport Store — troque este texto antes de publicar.',
-    placeholder: true,
   },
 ];
 
-// Premissa do grupo: trazer tecnologia pra arena e alavancar o resultado
-// dela em 4 frentes, uma por operação.
-export const PREMISE = {
-  statement: 'Nossa premissa é trazer tecnologia para as arenas e alavancar os resultados com gestão, posicionamento, escala e material.',
+export const ABOUT = {
+  text: 'O Grupo MK cria tecnologia para negócios que vivem de agenda e atendimento. O Arena Hub é o nosso produto principal: nasceu dentro da rotina de arenas esportivas e evolui toda semana com o que os donos de arena pedem.',
   pillars: [
-    { word: 'Gestão', brandSlug: 'arenahub' },
-    { word: 'Posicionamento', brandSlug: 'mk-core' },
-    { word: 'Escala', brandSlug: 'mk-scale' },
-    { word: 'Material', brandSlug: 'mk-sport-store' },
+    { title: 'Feito com quem usa', text: 'Cada configuração específica de uma arena vira opção liga/desliga para todas — o sistema cresce com os clientes.' },
+    { title: 'Implantação acompanhada', text: 'Você não recebe só um login: a gente configura junto e entrega a arena funcionando.' },
+    { title: 'Suporte de verdade', text: 'Time próximo, que responde rápido e conhece a operação de uma arena por dentro.' },
   ],
 };
 
-export const ABOUT = {
-  mission: 'Trazer tecnologia para as arenas esportivas e alavancar o resultado delas em quatro frentes: gestão, posicionamento, escala e material — cada uma resolvida por uma operação do grupo.',
-  pillars: [
-    { title: 'Produto', description: 'Cada operação do grupo nasce de um problema concreto de um tipo de negócio — não de uma ideia genérica.' },
-    { title: 'Execução', description: 'Time enxuto, decisão rápida, entrega contínua — preferimos lançar e melhorar a planejar demais.' },
-    { title: 'Longo prazo', description: 'Relação com cliente pensada pra durar — suporte de verdade, não só venda.' },
-  ],
-};
+export const SPORTS = [
+  { name: 'Beach tennis', image: '/sport/beach-tennis.jpg' },
+  { name: 'Futevôlei', image: '/sport/futevolei.jpg' },
+  { name: 'Vôlei de areia', image: '/sport/volei-de-areia.jpg' },
+];
+
+export const FAQ_ITEMS = [
+  { question: 'Precisa instalar algum aplicativo?', answer: 'Não. O Arena Hub roda no navegador — para você no painel e para seus clientes na hora de reservar. Se quiser, dá pra instalar como app no celular.' },
+  { question: 'Meus clientes precisam criar conta para reservar?', answer: 'Não. O cliente abre o link, escolhe o horário e confirma com dados mínimos.' },
+  { question: 'Como o cliente paga a reserva?', answer: 'Pelo Pix, no próprio link. Você define a porcentagem do sinal e o valor vai direto para a conta da arena — com confirmação automática pela Asaas ou pela sua chave Pix.' },
+  { question: 'Funciona para qualquer modalidade?', answer: 'Sim. Você cadastra cada quadra com a modalidade, o preço e a duração do horário — beach tennis, futevôlei, vôlei, society, padel, tênis e o que mais sua arena tiver.' },
+  { question: 'Vocês ajudam a configurar?', answer: 'Sim. A implantação é feita com o time do Grupo MK: quadras, horários, preços, mensalistas e a identidade visual da sua arena.' },
+  { question: 'Como funciona a cobrança?', answer: 'Mensalidade recorrente, sem fidelidade. Fale com a gente para saber o plano que se aplica à sua arena.' },
+];
