@@ -3,14 +3,14 @@ import { ThemeProvider } from './theme';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
 import { Navbar, Footer } from './components/landing/Layout';
 import {
-  Hero, Sports, Problem, Features, PublicLink, Video, HowItWorks, Benefits, AboutGroup, Faq, FinalCta,
+  Hero, Sports, Presentation, Problem, Features, PublicLink, Video, HowItWorks, Benefits, AboutGroup, Faq, FinalCta,
 } from './components/landing/Sections';
 
 // O site agora é uma página única. Endereços antigos (/mk-arena, /sobre, /mk-core...) continuam
 // funcionando: voltam para "/" e rolam até a seção que faz mais sentido.
 const LEGACY_PATHS: Record<string, string> = {
-  '/mk-arena': 'arena-hub',
-  '/arenahub': 'arena-hub',
+  '/mk-arena': 'apresentacao',
+  '/arenahub': 'apresentacao',
   '/sobre': 'grupo-mk',
 };
 
@@ -32,6 +32,7 @@ export default function App() {
       <main>
         <Hero />
         <Sports />
+        <Presentation />
         <Problem />
         <Features />
         <PublicLink />

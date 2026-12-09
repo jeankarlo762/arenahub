@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Arena Hub — apresentação</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#0B0B0D;font-family:Montserrat,sans-serif;color:#F3F4F6;-webkit-font-smoothing:antialiased}
+.it{font-style:italic}
+.x800{font-style:italic;font-weight:800;letter-spacing:-.02em}
+.red{color:#E01B1B}
+.mk{color:#B80000}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:0;background:
+  radial-gradient(900px 600px at 85% 10%,rgba(184,0,0,.28),transparent 70%),
+  radial-gradient(700px 500px at 5% 100%,rgba(184,0,0,.14),transparent 70%),#0B0B0D}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:64px 64px;
+  -webkit-mask-image:radial-gradient(70% 70% at 60% 40%,#000,transparent 85%)}
+.cena{position:absolute;inset:0;display:none}
+.cena.on{display:block}
+.wrap{position:absolute;inset:0;animation:sceneIn .45s ease-out both}
+/* chrome fixo */
+#logo{position:absolute;left:72px;top:48px;display:flex;align-items:center;gap:16px;z-index:5}
+#logo .nm{font-style:italic;font-weight:800;font-size:30px;letter-spacing:-.02em}
+#tag{position:absolute;right:72px;top:54px;display:flex;align-items:center;gap:12px;z-index:5;font-size:24px;font-weight:700}
+#leg{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);max-width:1480px;text-align:center;z-index:6;
+  font-size:34px;line-height:1.35;font-weight:600;padding:14px 30px;border-radius:14px;background:rgba(0,0,0,.62);color:#fff}
+#bar{position:absolute;left:0;bottom:0;height:6px;background:#B80000;z-index:7}
+/* animações (controladas pelo seek) */
+.a{animation-duration:.7s;animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both;animation-delay:var(--d,0s)}
+.up{animation-name:up}.pop{animation-name:pop}.fade{animation-name:fade}.left{animation-name:left}.right{animation-name:right}
+.growy{animation-name:growy;transform-origin:bottom}.growx{animation-name:growx;transform-origin:left}
+.stamp{animation-name:stamp;animation-duration:.5s}
+.press{animation-name:press;animation-duration:.5s;animation-fill-mode:none}
+.glow{animation:glow 3s ease-in-out infinite}
+@keyframes sceneIn{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:none}}
+@keyframes up{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
+@keyframes left{from{opacity:0;transform:translateX(-70px)}to{opacity:1;transform:none}}
+@keyframes right{from{opacity:0;transform:translateX(70px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.05)}100%{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes growy{from{transform:scaleY(0)}to{transform:none}}
+@keyframes growx{from{transform:scaleX(0)}to{transform:none}}
+@keyframes stamp{0%{opacity:0;transform:scale(2.2) rotate(-14deg)}100%{opacity:1;transform:scale(1) rotate(-14deg)}}
+@keyframes press{0%,100%{transform:none}45%{transform:scale(.93)}}
+@keyframes glow{0%,100%{opacity:.55}50%{opacity:1}}
+/* componentes */
+.card{background:#141417;border:1px solid #26262B;border-radius:22px}
+.phone{position:absolute;width:430px;height:860px;border-radius:56px;border:14px solid #1B1B1F;background:#0E0E11;overflow:hidden;box-shadow:0 60px 120px -40px rgba(0,0,0,.8)}
+.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:120px;height:30px;border-radius:20px;background:#1B1B1F;z-index:3}
+.eyebrow{font-style:italic;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#E01B1B;font-size:24px;display:flex;align-items:center;gap:14px}
+.eyebrow:before{content:"";width:40px;height:3px;background:#B80000}
+.h1{font-style:italic;font-weight:800;letter-spacing:-.025em;line-height:1.04}
+.hl{background:#B80000;color:#fff;padding:0 .18em;display:inline-block;transform:skewX(-8deg)}
+.hl>span{display:inline-block;transform:skewX(8deg)}
+.chip{display:inline-flex;align-items:center;gap:10px;padding:10px 18px;border-radius:999px;font-size:22px;font-weight:600}
+.ok{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(16,185,129,.16);color:#34D399;font-weight:800;font-size:20px}
+.cell{border-radius:10px;display:flex;align-items:center;padding:0 14px;font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden}
+.c-res{background:#B80000;color:#fff}.c-men{background:rgba(184,0,0,.28);border:1.5px solid rgba(184,0,0,.75);color:#fff}
+.c-rot{border:2px dashed #DD4B4B;color:#F5A3A3}.c-aula{background:rgba(255,255,255,.1);color:#fff}.c-liv{border:2px dashed rgba(255,255,255,.16);color:rgba(255,255,255,.45)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg"></div><div class="grid"></div>
+
+  <div id="logo">
+    <svg width="58" height="58" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/><g fill="#B80000" transform="translate(5.6 0) skewX(-10)"><polygon points="8,46 8,18 14.5,18 21,30 27.5,18 34,18 34,46 28,46 28,28 22.5,38 19.5,38 14,28 14,46"/><polygon points="38,18 44,18 44,28 51,18 58,18 49,31 58,46 51,46 44,34 44,46 38,46"/></g></svg>
+    <span class="nm">Grupo <span class="mk" style="color:#E01B1B">MK</span></span>
+  </div>
+  <div id="tag"><svg width="40" height="40" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#B80000"/><path d="M13.5 33.5 24 14l10.5 19.5" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="33" r="3.3" fill="#fff"/></svg><span>Arena<span style="font-weight:300">Hub</span></span></div>
+
+  <!-- 1. Gancho: WhatsApp -->
+  <section class="cena"><div class="wrap">
+    <div style="position:absolute;left:150px;top:250px;width:900px">
+      <div class="eyebrow a up">Dono de arena</div>
+      <div class="h1 a up" style="--d:.15s;font-size:96px;margin-top:28px">Quanto do seu dia vai embora no <span class="hl"><span>WhatsApp?</span></span></div>
+      <div class="a up it" style="--d:.5s;font-size:36px;font-weight:600;margin-top:36px;color:#D6D9DF">Confirmando horário. De novo. E de novo.</div>
+    </div>
+    <div class="phone a right" style="left:1270px;top:110px;height:780px">
+      <div class="notch"></div>
+      <div style="background:#1F2C34;padding:56px 22px 18px;display:flex;gap:14px;align-items:center">
+        <div style="width:52px;height:52px;border-radius:50%;background:#25D366;display:grid;place-items:center;font-weight:800;font-size:20px;color:#0B2E17">AR</div>
+        <div><div style="font-size:21px;font-weight:700">Reservas da Arena</div><div style="font-size:16px;color:#AEBAC1">238 participantes</div></div>
+      </div>
+      <div id="chat" style="background:#0B141A;height:100%;padding:20px 18px;display:flex;flex-direction:column;gap:14px;font-size:20px"></div>
+      <div class="a pop" style="--d:3.6s;position:absolute;right:20px;top:120px;background:#E01B1B;color:#fff;font-weight:800;font-size:22px;padding:8px 16px;border-radius:999px">+47 não lidas</div>
+    </div>
+  </div></section>
+
+  <!-- 2. Problema -->
+  <section class="cena"><div class="wrap">
+    <div style="position:absolute;left:150px;right:150px;top:170px;display:grid;grid-template-columns:repeat(3,1fr);gap:40px" id="probs"></div>
+    <div class="h1 a up" style="--d:3.4s;position:absolute;left:0;right:0;top:640px;text-align:center;font-size:76px">Horário vago é <span class="hl"><span>dinheiro que não volta.</span></span></div>
+  </div></section>
+
+  <!-- 3. Apresentação -->
+  <section class="cena"><div class="wrap">
+    <div class="glow" style="position:absolute;left:50%;top:44%;width:900px;height:900px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(184,0,0,.45),transparent 65%)"></div>
+    <div style="position:absolute;left:0;right:0;top:170px;display:flex;flex-direction:column;align-items:center">
+      <svg class="a pop" style="--d:.2s" width="200" height="200" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#B80000"/><path d="M13.5 33.5 24 14l10.5 19.5" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="33" r="3.3" fill="#fff"/></svg>
+      <div class="a up" style="--d:.6s;font-size:136px;font-weight:800;letter-spacing:-.03em;margin-top:26px;line-height:1">Arena<span style="font-weight:300">Hub</span></div>
+      <div class="a up it" style="--d:1.6s;font-size:44px;font-weight:700;margin-top:30px">O braço direito do <span class="red">dono da arena.</span></div>
+      <div class="a fade" style="--d:2.4s;margin-top:34px;display:flex;align-items:center;gap:14px;font-size:26px;color:#D6D9DF">um sistema do
+        <svg width="44" height="44" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/><g fill="#B80000" transform="translate(5.6 0) skewX(-10)"><polygon points="8,46 8,18 14.5,18 21,30 27.5,18 34,18 34,46 28,46 28,28 22.5,38 19.5,38 14,28 14,46"/><polygon points="38,18 44,18 44,28 51,18 58,18 49,31 58,46 51,46 44,34 44,46 38,46"/></g></svg>
+        <b class="x800" style="color:#fff">Grupo MK</b></div>
+    </div>
+  </div></section>
+
+  <!-- 4. Agenda -->
+  <section class="cena"><div class="wrap">
+    <div class="card a up" style="position:absolute;left:250px;top:128px;width:1420px;height:752px;background:#0E0E11;overflow:hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:22px 30px;border-bottom:1px solid rgba(255,255,255,.1)">
+        <div style="display:flex;align-items:center;gap:16px"><span class="x800" style="font-size:30px">Agenda</span><span style="font-size:21px;color:#C9CDD4">Sábado, 12/12/2026</span></div>
+        <span class="chip" style="background:rgba(16,185,129,.12);color:#6EE7B7;font-size:18px"><span style="width:10px;height:10px;border-radius:50%;background:#34D399"></span>ao vivo</span>
+      </div>
+      <div id="agenda" style="padding:22px 30px;display:grid;grid-template-columns:70px repeat(4,1fr);gap:10px;grid-auto-rows:58px"></div>
+      <div style="position:absolute;left:30px;bottom:24px;display:flex;gap:16px" id="legenda4"></div>
+    </div>
+  </div></section>
+
+  <!-- 5. Link público -->
+  <section class="cena"><div class="wrap">
+    <div class="phone a up" style="left:300px;top:110px;height:800px" id="ph5"></div>
+    <div style="position:absolute;left:880px;top:220px;width:860px">
+      <div class="eyebrow a up">Reserva online</div>
+      <div class="h1 a up" style="--d:.15s;font-size:84px;margin-top:24px">O cliente reserva <span class="red">sozinho.</span></div>
+      <div id="pts5" style="margin-top:46px;display:flex;flex-direction:column;gap:22px"></div>
+    </div>
+  </div></section>
+
+  <!-- 6. Pix + WhatsApp -->
+  <section class="cena"><div class="wrap">
+    <div class="phone a up" style="left:300px;top:110px;height:800px">
+      <div class="notch"></div>
+      <div style="padding:70px 32px 0;text-align:center">
+        <div style="font-size:22px;color:#C9CDD4">Arena Exemplo · Quadra 1 · Sáb 12/12 · 19h</div>
+        <div class="x800" style="font-size:34px;margin-top:20px">Pague o sinal no Pix</div>
+        <div id="qr" style="margin:28px auto 0;width:250px;height:250px;background:#fff;border-radius:16px;padding:16px;display:grid;grid-template-columns:repeat(21,1fr);gap:0"></div>
+        <div style="margin-top:28px;font-size:21px;color:#C9CDD4">Valor da reserva (30%)</div>
+        <div class="x800" style="font-size:52px;color:#F08A8A">R$ 36,00</div>
+        <div style="margin-top:22px;border-radius:12px;background:rgba(255,255,255,.06);padding:14px;font-size:20px">Copiar código Pix</div>
+      </div>
+      <div class="a fade" style="--d:1.6s;position:absolute;inset:0;background:rgba(14,14,17,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px">
+        <div class="a pop" style="--d:1.8s;width:130px;height:130px;border-radius:50%;background:#10B981;display:grid;place-items:center;font-size:72px;font-weight:800;color:#fff">✓</div>
+        <div class="x800" style="font-size:38px">Reserva confirmada</div>
+        <div style="font-size:22px;color:#C9CDD4">Quadra 1 · Sáb 12/12 · 19h–20h</div>
+      </div>
+    </div>
+    <div style="position:absolute;left:880px;top:210px;width:840px;display:flex;flex-direction:column;gap:34px">
+      <div class="card a right" style="--d:2.4s;padding:30px 34px;display:flex;align-items:center;gap:26px">
+        <div class="ok" style="width:76px;height:76px;font-size:40px">✓</div>
+        <div><div style="font-size:24px;color:#C9CDD4">Pix recebido · direto na conta da arena</div><div class="x800" style="font-size:56px;margin-top:4px">R$ 36,00</div></div>
+      </div>
+      <div class="a right" style="--d:3.5s;background:#005C4B;border-radius:22px 22px 22px 6px;padding:28px 34px;font-size:27px;line-height:1.45;max-width:760px;box-shadow:0 30px 60px -30px rgba(0,0,0,.8)">
+        <div style="font-size:20px;color:#9FE5C9;font-weight:700;margin-bottom:6px">WhatsApp · Arena Exemplo</div>
+        <b>Reserva confirmada! ✅</b><br>Quadra 1 · Sábado, 12/12 · 19h às 20h<br>Sinal de R$ 36,00 recebido. Até lá!
+      </div>
+    </div>
+  </div></section>
+
+  <!-- 7. Comandas -->
+  <section class="cena"><div class="wrap">
+    <div class="card a up" style="position:absolute;left:250px;top:150px;width:760px;height:700px;padding:38px 42px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="x800" style="font-size:40px">Comanda · Mesa 4</div><div style="font-size:22px;color:#C9CDD4;margin-top:6px">Turma do Rafa · Bar</div></div>
+        <span class="chip" style="background:rgba(184,0,0,.18);color:#F5A3A3">aberta</span>
+      </div>
+      <div id="itens" style="margin-top:34px;display:flex;flex-direction:column;gap:6px"></div>
+      <div style="position:absolute;left:42px;right:42px;bottom:130px;display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #26262B;padding-top:20px">
+        <span style="font-size:28px;font-weight:600">Total</span><span class="x800" style="font-size:54px" data-count="0,90,0.4,2.4">R$ 0,00</span>
+      </div>
+      <div class="a press" style="--d:3.1s;position:absolute;left:42px;right:42px;bottom:36px;height:74px;border-radius:14px;background:#B80000;display:grid;place-items:center" ><span class="it" style="font-weight:700;font-size:28px">Fechar no caixa</span></div>
+      <div class="a fade" style="--d:3.45s;animation-duration:.3s;position:absolute;left:42px;right:42px;bottom:36px;height:74px;border-radius:14px;background:#10B981;display:grid;place-items:center"><span class="it" style="font-weight:800;font-size:28px;color:#fff">✓ Pago no Pix · comanda fechada</span></div>
+    </div>
+    <div class="card a right" style="--d:3.6s;position:absolute;left:1090px;top:300px;width:580px;padding:38px 42px">
+      <div style="font-size:24px;color:#C9CDD4">Caixa de hoje</div>
+      <div class="x800" style="font-size:72px;margin-top:8px" data-count="1875,1965,3.8,1.0">R$ 1.875,00</div>
+      <div style="font-size:22px;color:#6EE7B7;margin-top:10px;font-weight:600">+ R$ 90,00 da Mesa 4</div>
+    </div>
+  </div></section>
+
+  <!-- 8. Mensalistas, torneios, financeiro -->
+  <section class="cena"><div class="wrap">
+    <div style="position:absolute;left:150px;right:150px;top:150px;display:grid;grid-template-columns:repeat(3,1fr);gap:40px;height:700px">
+      <div class="card a up" style="padding:34px">
+        <div class="x800" style="font-size:38px">Mensalistas</div>
+        <div id="mens" style="margin-top:26px;display:flex;flex-direction:column;gap:14px"></div>
+      </div>
+      <div class="card a up" style="--d:2.2s;padding:34px;position:relative">
+        <div class="x800" style="font-size:38px">Torneios</div>
+        <svg width="460" height="420" viewBox="0 0 460 420" style="margin-top:30px" id="bracket"></svg>
+        <span class="chip a pop" style="--d:4s;position:absolute;right:30px;top:34px;background:rgba(184,0,0,.2);color:#F5A3A3;font-size:18px">Modo TV</span>
+      </div>
+      <div class="card a up" style="--d:4.2s;padding:34px">
+        <div class="x800" style="font-size:38px">Financeiro</div>
+        <div style="margin-top:34px;display:flex;flex-direction:column;gap:30px">
+          <div><div style="font-size:22px;color:#C9CDD4">Entradas do mês</div><div class="x800" style="font-size:46px;color:#6EE7B7" data-count="0,18420,4.6,1.4">R$ 0,00</div>
+            <div style="height:14px;border-radius:8px;background:#26262B;margin-top:10px"><div class="a growx" style="--d:4.6s;animation-duration:1.4s;width:100%;height:100%;border-radius:8px;background:#10B981"></div></div></div>
+          <div><div style="font-size:22px;color:#C9CDD4">Saídas do mês</div><div class="x800" style="font-size:46px;color:#F5A3A3" data-count="0,6310,4.9,1.4">R$ 0,00</div>
+            <div style="height:14px;border-radius:8px;background:#26262B;margin-top:10px"><div class="a growx" style="--d:4.9s;animation-duration:1.4s;width:34%;height:100%;border-radius:8px;background:#DD4B4B"></div></div></div>
+          <div style="border-top:1px solid #26262B;padding-top:20px"><div style="font-size:22px;color:#C9CDD4">Saldo</div><div class="x800" style="font-size:56px" data-count="0,12110,5.3,1.4">R$ 0,00</div></div>
+        </div>
+      </div>
+    </div>
+  </div></section>
+
+  <!-- 9. Relatórios -->
+  <section class="cena"><div class="wrap">
+    <div class="card a up" style="position:absolute;left:150px;top:140px;width:1060px;height:720px;padding:38px 44px">
+      <div class="x800" style="font-size:38px">Ocupação por horário</div>
+      <div style="font-size:21px;color:#C9CDD4;margin-top:6px">Todas as quadras · últimos 30 dias</div>
+      <div id="chart" style="position:absolute;left:44px;right:44px;bottom:44px;height:500px;display:flex;align-items:flex-end;gap:14px"></div>
+    </div>
+    <div style="position:absolute;left:1270px;top:140px;width:500px;display:flex;flex-direction:column;gap:30px">
+      <div class="card a right" style="--d:.8s;padding:34px 38px"><div style="font-size:23px;color:#C9CDD4">Ocupação média</div><div class="x800" style="font-size:76px" data-count="0,74,1.0,1.6,%">0%</div></div>
+      <div class="card a right" style="--d:1.6s;padding:34px 38px"><div style="font-size:23px;color:#C9CDD4">Faturamento do mês</div><div class="x800" style="font-size:58px" data-count="0,38900,1.8,1.8">R$ 0,00</div></div>
+      <div class="card a right" style="--d:2.6s;padding:30px 38px;border-color:rgba(184,0,0,.6)"><div style="font-size:23px;color:#C9CDD4">Quadra mais rentável</div><div class="x800" style="font-size:33px;margin-top:6px;white-space:nowrap">Quadra 1 · Beach tennis</div></div>
+    </div>
+  </div></section>
+
+  <!-- 10. CTA -->
+  <section class="cena"><div class="wrap">
+    <div class="glow" style="position:absolute;left:50%;top:42%;width:1100px;height:1100px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(184,0,0,.4),transparent 65%)"></div>
+    <div style="position:absolute;left:0;right:0;top:150px;display:flex;flex-direction:column;align-items:center;text-align:center">
+      <div class="eyebrow a up" style="justify-content:center">Implantação com o time do Grupo MK</div>
+      <div class="h1 a up" style="--d:.2s;font-size:110px;margin-top:30px">Agende sua<br><span class="red">demonstração.</span></div>
+      <div class="a pop" style="--d:3.0s;margin-top:50px;display:flex;align-items:center;gap:18px;background:#25D366;color:#06301A;border-radius:18px;padding:24px 44px">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="#06301A"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>
+        <span><span style="display:block;font-size:22px;font-weight:700;text-align:left">Chame no WhatsApp</span><span class="x800" style="display:block;font-size:44px">(48) 99122-1256</span></span>
+      </div>
+      <div class="a fade" style="--d:3.8s;margin-top:34px;font-size:30px;font-weight:700;letter-spacing:.01em">grupomksistemas.com.br</div>
+      <div class="a fade" style="--d:4.4s;margin-top:40px;display:flex;align-items:center;gap:16px;font-size:24px;color:#D6D9DF"><svg width="40" height="40" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#B80000"/><path d="M13.5 33.5 24 14l10.5 19.5" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="33" r="3.3" fill="#fff"/></svg><b style="color:#fff">Arena<span style="font-weight:300">Hub</span></b> · um sistema do <b class="x800" style="color:#fff">Grupo MK</b></div>
+    </div>
+  </div></section>
+
+  <div id="leg"></div>
+  <div id="bar"></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const brl=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+// 1. chat
+const msgs=[['in','Tem horário amanhã às 19h?',.5],['in','Quadra 2 tá livre sábado??',1.1],['out','Tenho às 20h, pode ser?',1.7],['in','Confirma pra mim que eu vou levar mais 2',2.3],['in','Alguém sabe se ainda tem vaga?',2.9],['in','Oi?? Vai ter ou não?',3.4]];
+$('#chat').innerHTML=msgs.map(([w,t,d])=>`<div class="a up" style="--d:${d}s;align-self:${w=='in'?'flex-start':'flex-end'};max-width:82%;padding:12px 16px;border-radius:14px;background:${w=='in'?'#202C33':'#005C4B'};line-height:1.35">${t}</div>`).join('');
+// 2. problemas
+const pr=[['Caderno','Some, rasga e só você entende.'],['Planilha','Desatualizada antes do fim do dia.'],['Grupo de mensagem','Mensagem perdida, horário duplicado.']];
+const ico=['<rect x="14" y="8" width="36" height="48" rx="4"/><path d="M22 20h20M22 30h20M22 40h12"/>','<rect x="8" y="12" width="48" height="40" rx="4"/><path d="M8 24h48M8 36h48M24 12v40M40 12v40"/>','<path d="M10 14h44v28H30l-12 10V42h-8z"/>'];
+$('#probs').innerHTML=pr.map(([t,s],i)=>`<div class="card a up" style="--d:${.2+i*.7}s;height:360px;padding:40px;position:relative">
+ <svg width="80" height="80" viewBox="0 0 64 64" fill="none" stroke="#D6D9DF" stroke-width="3.5" stroke-linejoin="round">${ico[i]}</svg>
+ <div class="x800" style="font-size:44px;margin-top:28px">${t}</div><div style="font-size:26px;color:#C9CDD4;margin-top:12px;line-height:1.35">${s}</div>
+ <div class="a stamp" style="--d:${.7+i*.7}s;position:absolute;right:36px;top:34px;width:96px;height:96px;border-radius:50%;background:#B80000;display:grid;place-items:center;color:#fff;font-size:60px;font-weight:800">×</div></div>`).join('');
+// 4. agenda
+const courts=['Quadra 1 · Beach tennis','Quadra 2 · Futevôlei','Quadra 3 · Vôlei','Quadra 4 · Society'];
+const rows=[['17h',['res','Fernanda N.'],['aula','Aula · Prof. Ana'],['res','Diego P.'],['men','Time do Bruno']],
+['18h',['men','Turma do Rafa'],['res','Lucas R.'],['liv'],['res','Caio M.']],
+['19h',['res','Beatriz L.'],['rot','Rotativo · 14/20'],['res','Juliana R.'],['res','Felipe A.']],
+['20h',['liv'],['men','Gabriel S.'],['res','Pedro A.'],['men','Racha da Quinta']],
+['21h',['res','Thiago M.'],['res','Vanessa C.'],['liv'],['res','Rodrigo F.']],
+['22h',['liv'],['res','Marcos T.'],['men','Grupo da Sexta'],['liv']],
+['23h',['rot','Rotativo · 8/20'],['liv'],['res','Ana Clara'],['liv']]];
+let h='<span></span>'+courts.map(c=>`<span style="font-size:19px;font-weight:700;color:#E5E7EB;align-self:end;padding-bottom:4px">${c}</span>`).join('');
+rows.forEach((r,ri)=>{h+=`<span style="font-size:20px;color:#AEB4BD;align-self:center">${r[0]}</span>`;r.slice(1).forEach((c,ci)=>{h+=`<span class="cell c-${c[0]} a pop" style="--d:${.4+ri*.22+ci*.08}s">${c[1]||'Livre'}</span>`})});
+$('#agenda').innerHTML=h;
+$('#legenda4').innerHTML=[['res','Reserva',4.0],['men','Mensalista',4.6],['rot','Rotativo',5.2],['liv','Livre',5.8]].map(([k,t,d])=>`<span class="chip a pop" style="--d:${d}s;background:rgba(255,255,255,.05);font-size:20px"><span class="c-${k}" style="width:22px;height:22px;border-radius:6px;display:inline-block"></span>${t}</span>`).join('');
+// 5. celular com link público
+const days=[['Qui','10'],['Sex','11'],['Sáb','12',1],['Dom','13']];
+const times=[['17:00',1],['18:00'],['19:00',0,1],['20:00'],['21:00',1],['22:00']];
+$('#ph5').innerHTML=`<div class="notch"></div><div style="padding:66px 26px 0">
+ <div style="display:flex;align-items:center;gap:14px"><div style="width:62px;height:62px;border-radius:50%;background:linear-gradient(135deg,#FBBF24,#EA580C);display:grid;place-items:center" class="x800">AE</div><div><div style="font-size:24px;font-weight:700">Arena Exemplo</div><div style="font-size:18px;color:#C9CDD4">Reserve seu horário</div></div></div>
+ <div style="display:flex;gap:10px;margin-top:26px">${['Beach tennis','Futevôlei','Vôlei'].map((m,i)=>`<span style="font-size:17px;padding:8px 14px;border-radius:999px;background:${i?'rgba(255,255,255,.07)':'#B80000'}">${m}</span>`).join('')}</div>
+ <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px">${days.map(([d,n,a])=>`<div style="border-radius:12px;padding:10px 0;text-align:center;background:${a?'#fff':'rgba(255,255,255,.07)'};color:${a?'#0E0E11':'#E5E7EB'}"><div style="font-size:15px">${d}</div><div class="x800" style="font-size:26px">${n}</div></div>`).join('')}</div>
+ <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px">${times.map(([t,tk,sel])=>`<div style="position:relative;border-radius:10px;padding:13px 0;text-align:center;font-size:20px;font-weight:600;${tk?'color:rgba(255,255,255,.3);text-decoration:line-through;background:rgba(255,255,255,.03)':'border:1.5px solid rgba(255,255,255,.18)'}">${t}${sel?'<div class="a fade" style="--d:1.9s;animation-duration:.25s;position:absolute;inset:-1.5px;border-radius:10px;background:#B80000;color:#fff;padding:13px 0">19:00</div>':''}</div>`).join('')}</div>
+ <div class="a up" style="--d:2.3s;margin-top:22px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);padding:18px">
+  <div style="font-size:16px;color:#C9CDD4">Quadra 1 · Sáb 12/12 · 19:00–20:00</div>
+  <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:19px"><span>Total</span><b>R$ 120,00</b></div>
+  <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:19px"><span>Valor da reserva (30%)</span><b class="it" style="color:#F08A8A">R$ 36,00</b></div></div>
+ <div class="a up" style="--d:2.6s;margin-top:16px;border-radius:12px;background:#B80000;padding:17px;text-align:center;font-size:22px;font-weight:700" class="it"><i>Pagar e Reservar</i></div></div>
+ <div class="a pop" style="--d:1.5s;animation-duration:.6s;position:absolute;left:285px;top:291px;width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid #fff"></div>`;
+$('#pts5').innerHTML=[['Link com a marca da sua arena',1.0],['Aberto 24 horas, todos os dias',2.0],['Sem baixar app e sem criar conta',3.0]].map(([t,d])=>`<div class="a left" style="--d:${d}s;display:flex;align-items:center;gap:20px;font-size:36px;font-weight:600"><span class="ok" style="width:50px;height:50px;font-size:28px">✓</span>${t}</div>`).join('');
+// 6. QR fictício (padrão fixo)
+let q='',s=7;for(let i=0;i<441;i++){s=(s*9301+49297)%233280;const r=Math.floor(i/21),c=i%21;const f=(r<7&&c<7)||(r<7&&c>13)||(r>13&&c<7);const on=f?((r%20<7&&c%20<7)&&!(((r%14)==1||(r%14)==5||(c%14)==1||(c%14)==5)&&!((r%14)>=2&&(r%14)<=4&&(c%14)>=2&&(c%14)<=4))):(s/233280>.5);q+=`<i style="background:${on?'#0E0E11':'#fff'}"></i>`}
+$('#qr').innerHTML=q;
+// 7. itens da comanda
+$('#itens').innerHTML=[['Água sem gás','2×','R$ 10,00',.4],['Cerveja long neck','4×','R$ 48,00',1.1],['Porção de fritas','1×','R$ 32,00',1.8]].map(([n,qt,v,d])=>`<div class="a left" style="--d:${d}s;display:flex;justify-content:space-between;font-size:30px;padding:16px 0;border-bottom:1px solid #1F1F24"><span>${n} <span style="color:#AEB4BD">${qt}</span></span><b>${v}</b></div>`).join('');
+// 8. mensalistas e chave
+$('#mens').innerHTML=[['Turma do Rafa','Em dia'],['Gabriel S.','Em dia'],['Racha da Quinta','Em dia'],['Grupo da Sexta','Atrasado'],['Time do Bruno','Em dia'],['Felipe A.','Em dia']].map(([n,s],i)=>`<div class="a left" style="--d:${.3+i*.2}s;display:flex;justify-content:space-between;align-items:center;font-size:25px;padding:10px 0;border-bottom:1px solid #1F1F24"><span>${n}</span><span class="chip" style="font-size:17px;padding:6px 14px;background:${s=='Em dia'?'rgba(16,185,129,.14)':'rgba(234,179,8,.16)'};color:${s=='Em dia'?'#6EE7B7':'#FDE047'}">${s}</span></div>`).join('');
+const tm=['Dupla A','Dupla B','Dupla C','Dupla D'];
+let b='';tm.forEach((t,i)=>{const y=20+i*100;b+=`<g class="a left" style="--d:${2.5+i*.15}s"><rect x="0" y="${y}" width="170" height="56" rx="10" fill="#1F1F24"/><text x="18" y="${y+36}" fill="#fff" font-size="22" font-weight="600">${t}</text></g>`});
+b+=`<g class="a fade" style="--d:3.2s" stroke="#DD4B4B" stroke-width="3" fill="none"><path d="M170 48h30v100h-30M200 98h30"/><path d="M170 248h30v100h-30M200 298h30"/><path d="M400 120h-0"/></g>`;
+b+=`<g class="a left" style="--d:3.4s"><rect x="230" y="70" width="170" height="56" rx="10" fill="#1F1F24"/><text x="248" y="106" fill="#fff" font-size="22" font-weight="600">Dupla A</text><rect x="230" y="270" width="170" height="56" rx="10" fill="#1F1F24"/><text x="248" y="306" fill="#fff" font-size="22" font-weight="600">Dupla D</text></g>`;
+b+=`<g class="a fade" style="--d:3.8s" stroke="#DD4B4B" stroke-width="3" fill="none"><path d="M400 98h20v200h-20M420 198h20"/></g><g class="a pop" style="--d:4.0s"><rect x="300" y="170" width="160" height="56" rx="10" fill="#B80000"/><text x="318" y="206" fill="#fff" font-size="22" font-weight="800" font-style="italic">Final 🏆</text></g>`;
+$('#bracket').innerHTML=b;
+// 9. gráfico
+const occ=[22,30,41,35,28,33,46,58,71,88,96,92,79,54];
+$('#chart').innerHTML=occ.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;height:100%;justify-content:flex-end"><div class="a growy" style="--d:${.3+i*.08}s;animation-duration:.9s;width:100%;height:${v*4.2}px;border-radius:8px 8px 0 0;background:${v>=70?'#B80000':'rgba(255,255,255,.16)'}"></div><span style="font-size:17px;color:#AEB4BD">${i+9}h</span></div>`).join('');
+
+// ---------- tempo ----------
+const cenas=[...document.querySelectorAll('.cena')];
+window.setup=tl=>{window.TL=tl};
+window.seek=t=>{
+  const tl=window.TL;let i=tl.findIndex(s=>t<s.end);if(i<0)i=tl.length-1;const lt=t-tl[i].start;
+  cenas.forEach((c,k)=>c.classList.toggle('on',k===i));
+  const sc=cenas[i];
+  sc.getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=Math.max(0,lt*1000)});
+  document.querySelectorAll('.glow').forEach(g=>g.getAnimations().forEach(a=>{a.pause();a.currentTime=t*1000}));
+  sc.querySelectorAll('[data-count]').forEach(el=>{const [a,b,d,du,suf]=el.dataset.count.split(',');const p=Math.min(1,Math.max(0,(lt-+d)/+du));const e=1-Math.pow(1-p,3);const v=+a+(+b-+a)*e;
+    el.textContent=suf==='%'?Math.round(v)+'%':brl(v)});
+  $('#leg').textContent=tl[i].leg;
+  const T=tl[tl.length-1].end;$('#bar').style.width=(t/T*100)+'%';
+};
+</script>
+</body>
+</html>

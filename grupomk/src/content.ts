@@ -19,10 +19,12 @@ export const LINKS = {
   instagramHandle: '@grupomk.com.br',
   instagramUrl: 'https://www.instagram.com/grupomk.com.br/',
   video: 'https://www.youtube-nocookie.com/embed/4n8Fc88jMEQ',
+  presentation: '/video/arena-hub-apresentacao.mp4',
+  presentationPoster: '/video/arena-hub-apresentacao-capa.jpg',
 };
 
 export const NAV = [
-  { label: 'Arena Hub', id: 'arena-hub' },
+  { label: 'Arena Hub', id: 'apresentacao' },
   { label: 'Funcionalidades', id: 'funcionalidades' },
   { label: 'Reserva online', id: 'reserva-online' },
   { label: 'Como funciona', id: 'como-funciona' },

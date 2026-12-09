@@ -1,7 +1,8 @@
 import {
   ArrowRight, Check, X, Plus, Quote, CalendarDays, Link2, MessageCircle, LayoutGrid, Users, Repeat,
-  Receipt, Trophy, Wallet, BarChart3, Palette, ShieldCheck, PlayCircle,
+  Receipt, Trophy, Wallet, BarChart3, Palette, ShieldCheck, PlayCircle, Play,
 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import AnimatedSection from '../AnimatedSection';
 import { AgendaMock, PhoneBookingMock } from './Mocks';
 import { ArenaHubLogo, ArenaHubMark, ButtonLink, Container, Eyebrow, GrupoMkLogo, SectionHeading } from '../ui';
@@ -44,8 +45,8 @@ export function Hero() {
             <ButtonLink href={LINKS.demo} size="lg">
               Agendar demonstração <ArrowRight size={16} />
             </ButtonLink>
-            <ButtonLink href="#funcionalidades" variant="secondary" size="lg" external={false}>
-              Ver funcionalidades
+            <ButtonLink href="#apresentacao" variant="secondary" size="lg" external={false}>
+              <PlayCircle size={17} className="text-mk-500" /> Assistir apresentação
             </ButtonLink>
           </AnimatedSection>
           <AnimatedSection delay={0.32} className="flex flex-wrap gap-x-5 gap-y-2 mt-8">
@@ -88,6 +89,62 @@ export function Sports() {
             </AnimatedSection>
           ))}
         </div>
+      </Container>
+    </section>
+  );
+}
+
+export function Presentation() {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+
+  function play() {
+    setStarted(true);
+    void ref.current?.play();
+  }
+
+  return (
+    <section id="apresentacao" className="pt-20 md:pt-28">
+      <Container>
+        <SectionHeading
+          center
+          eyebrow="Apresentação"
+          title={<>Conheça o Arena Hub <span className="text-mk-500 whitespace-nowrap">em 1 minuto.</span></>}
+          text="Da reserva no link ao relatório no fim do mês: veja como o sistema do Grupo MK organiza a rotina da sua arena."
+        />
+        <AnimatedSection delay={0.1}>
+          <div className="relative w-full max-w-5xl mx-auto mt-10 aspect-video rounded-2xl overflow-hidden border border-line bg-black shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)]">
+            <video
+              ref={ref}
+              className="absolute inset-0 w-full h-full"
+              src={LINKS.presentation}
+              poster={LINKS.presentationPoster}
+              preload="metadata"
+              playsInline
+              controls={started}
+              onEnded={() => setStarted(false)}
+              aria-label="Vídeo de apresentação do Arena Hub com narração"
+            />
+            {!started && (
+              <button
+                type="button"
+                onClick={play}
+                className="group absolute inset-0 grid place-items-center bg-black/35 hover:bg-black/25 transition-colors"
+                aria-label="Assistir à apresentação do Arena Hub"
+              >
+                <span className="flex items-center gap-3 rounded-full bg-mk-500 p-2.5 sm:pl-5 sm:pr-7 sm:py-4 text-white shadow-[0_12px_32px_-8px_rgba(184,0,0,0.8)] transition-transform group-hover:scale-105">
+                  <span className="w-11 h-11 rounded-full bg-white text-mk-500 grid place-items-center">
+                    <Play size={20} fill="currentColor" className="ml-0.5" />
+                  </span>
+                  <span className="hidden sm:block text-left">
+                    <span className="block italic font-bold text-lg leading-tight">Assistir apresentação</span>
+                    <span className="block text-xs text-white/85">1 minuto · com narração</span>
+                  </span>
+                </span>
+              </button>
+            )}
+          </div>
+        </AnimatedSection>
       </Container>
     </section>
   );
@@ -197,7 +254,7 @@ export function Video() {
         <AnimatedSection className="text-center">
           <Eyebrow>Demonstração</Eyebrow>
           <h2 className="mk-display text-3xl md:text-4xl text-fg mt-4 flex items-center justify-center gap-3">
-            <PlayCircle className="text-mk-500 hidden sm:block" size={34} /> Veja o Arena Hub rodando
+            <PlayCircle className="text-mk-500 hidden sm:block" size={34} /> Veja o sistema por dentro
           </h2>
         </AnimatedSection>
         <AnimatedSection delay={0.1}>
