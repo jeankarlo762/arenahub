@@ -176,13 +176,13 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-dvh grid grid-cols-1 min-[960px]:grid-cols-[1fr_1fr] gap-6 p-3 min-[960px]:p-4 bg-background">
-      {/* Painel esquerdo: arte de Natal (some abaixo de 960px). A mensagem já faz
-          parte da imagem; o fundo escuro cobre as sobras quando o painel é mais alto. */}
-      <aside className="hidden min-[960px]:flex items-center justify-center overflow-hidden rounded-3xl bg-[#0a0a0c] min-h-[calc(100dvh-32px)]">
+      {/* Painel esquerdo: arte de Natal (some abaixo de 960px). O painel assume a
+          proporção da própria imagem (4:3), sem faixas pretas nem cortes no texto. */}
+      <aside className="hidden min-[960px]:flex items-center">
         <img
           src={natalArt}
           alt="Papai Noel deseja Feliz Natal e boas festas. O Grupo MK deseja a você e à sua arena um Natal cheio de alegria."
-          className="w-full h-full object-contain select-none"
+          className="w-full aspect-[4/3] max-h-[calc(100dvh-32px)] object-cover rounded-3xl select-none"
           draggable={false}
         />
       </aside>
