@@ -135,6 +135,11 @@ async function main() {
   const byCourt = { OR: [{ tenantId }, { court: { tenantId } }] }
   const byOrder = { OR: [{ tenantId }, { order: { tenantId } }] }
   await prisma.landingPage.deleteMany({ where: { tenantId } }) // cascade -> assets
+  await prisma.couponRedemption.deleteMany({ where: { coupon: { tenantId } } })
+  await prisma.coupon.deleteMany({ where: { tenantId } })
+  await prisma.promotion.deleteMany({ where: { tenantId } }) // cascade -> itens
+  await prisma.manualEntry.deleteMany({ where: { tenantId } })
+  await prisma.fixedExpense.deleteMany({ where: { tenantId } })
   await prisma.tournamentTeam.deleteMany({ where: { OR: [{ tenantId }, { tournament: byCourt }] } })
   await prisma.tournament.deleteMany({ where: byCourt })
   await prisma.barOrderItem.deleteMany({ where: { OR: [...byOrder.OR, { product: { tenantId } }] } })
@@ -626,6 +631,64 @@ async function main() {
     }
   }
   console.log(`✅ ${barOrdersCount} comandas (2 abertas de propósito, pro alerta do Dashboard)`)
+
+  // ── Financeiro: despesas fixas e lançamentos manuais ────────────────
+  // Sem isso as telas de Financeiro/Fluxo de caixa ficam só com receita de reservas.
+  const fixedExpenses = [
+    { name: 'Aluguel do espaço', category: 'RENT', amount: 6500, dueDay: 5 },
+    { name: 'Energia elétrica', category: 'UTILITIES', amount: 1850, dueDay: 10 },
+    { name: 'Água', category: 'UTILITIES', amount: 420, dueDay: 12 },
+    { name: 'Internet e telefonia', category: 'UTILITIES', amount: 290, dueDay: 15 },
+    { name: 'Folha — recepção e limpeza', category: 'PAYROLL', amount: 4200, dueDay: 5 },
+    { name: 'Manutenção das quadras (areia/rede)', category: 'MAINTENANCE', amount: 780, dueDay: 20 },
+    { name: 'Marketing e anúncios', category: 'MARKETING', amount: 600, dueDay: 25 },
+  ]
+  for (const e of fixedExpenses) {
+    await prisma.fixedExpense.create({ data: { tenantId, ...e } })
+  }
+  const manualEntries = [
+    { type: 'INCOME', description: 'Patrocínio — loja de materiais esportivos', amount: 1500, daysAgo: 3, method: 'PIX' },
+    { type: 'INCOME', description: 'Aluguel do salão para evento corporativo', amount: 2200, daysAgo: 9, method: 'TRANSFER' },
+    { type: 'INCOME', description: 'Venda de camisetas da arena', amount: 640, daysAgo: 6, method: 'CARD' },
+    { type: 'EXPENSE', description: 'Reposição de bolas e raquetes de aluguel', amount: 890, daysAgo: 4, method: 'CARD' },
+    { type: 'EXPENSE', description: 'Compra de areia para a quadra 2', amount: 1350, daysAgo: 11, method: 'PIX' },
+    { type: 'EXPENSE', description: 'Troca de refletores', amount: 970, daysAgo: 15, method: 'CASH' },
+    { type: 'EXPENSE', description: 'Material de limpeza', amount: 210, daysAgo: 1, method: 'CASH' },
+  ]
+  for (const m of manualEntries) {
+    await prisma.manualEntry.create({
+      data: { tenantId, type: m.type, description: m.description, amount: m.amount, method: m.method, date: dateAtBR(addDaysStr(todayStr, -m.daysAgo)) },
+    })
+  }
+  console.log(`✅ ${fixedExpenses.length} despesas fixas e ${manualEntries.length} lançamentos manuais`)
+
+  // ── Marketing: cupons e promoções (ativa, recorrente, esgotado, expirado) ──
+  const coupons = [
+    { code: 'BEMVINDO10', description: 'Primeira reserva', discountPercent: 10, maxUses: 100, usedCount: 23 },
+    { code: 'NATAL20', description: 'Campanha de fim de ano', discountPercent: 20, maxDiscount: 40, expiresAt: dateAtBR(addDaysStr(todayStr, 20), '23:59:59'), usedCount: 8 },
+    { code: 'AMIGOS15', description: 'Grupo de 4 ou mais', discountPercent: 15, minAmount: 120, maxUses: 30, usedCount: 30 },
+    { code: 'VERAO5', description: 'Campanha encerrada', discountPercent: 5, expiresAt: dateAtBR(addDaysStr(todayStr, -15), '23:59:59'), usedCount: 41, active: false },
+  ]
+  for (const c of coupons) await prisma.coupon.create({ data: { tenantId, ...c } })
+
+  const productByName = (name: string) => products.find((p) => p.name === name)
+  const promoOf = async (data: Parameters<typeof prisma.promotion.create>[0]['data'], items: { barProductId?: string; courtId?: string; role?: string; quantity?: number }[]) => {
+    const promo = await prisma.promotion.create({ data })
+    for (const it of items) await prisma.promotionItem.create({ data: { tenantId, promotionId: promo.id, ...it } })
+  }
+  await promoOf(
+    { tenantId, name: 'Cerveja em dobro', type: 'BUY_X_GET_Y', scope: 'BAR_PRODUCTS', description: 'Compre 1 e leve 2', buyQuantity: 1, getQuantity: 2, recurring: true, weekdays: JSON.stringify([5]) },
+    [{ barProductId: productByName('Cerveja Long Neck')?.id, role: 'BUY' }].filter((i) => i.barProductId) as { barProductId: string; role: string }[],
+  )
+  await promoOf(
+    { tenantId, name: 'Combo pós-jogo', type: 'BUNDLE', scope: 'BAR_PRODUCTS', description: 'Açaí + isotônico', bundlePrice: 22, startDate: dateAtBR(addDaysStr(todayStr, -5)), endDate: dateAtBR(addDaysStr(todayStr, 25)) },
+    [productByName('Açaí na Tigela'), productByName('Isotônico')].flatMap((p) => (p ? [{ barProductId: p.id, role: 'BUY', quantity: 1 }] : [])),
+  )
+  await promoOf(
+    { tenantId, name: 'Happy hour das quadras', type: 'DISCOUNT', scope: 'COURTS', description: '20% de desconto de segunda a quinta, 14h às 17h', discountPercent: 20, recurring: true, weekdays: JSON.stringify([1, 2, 3, 4]), startTime: '14:00', endTime: '17:00' },
+    courts.slice(0, 2).map((c) => ({ courtId: c.id })),
+  )
+  console.log(`✅ ${coupons.length} cupons e 3 promoções`)
 
   // ── Landing Page (completa e publicada) ─────────────────────────────
   await prisma.landingPage.create({

@@ -7,7 +7,7 @@ import toast from 'react-hot-toast'
 import { Mail, Lock, ArrowLeft, Eye, EyeOff, Phone, KeyRound } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import natalArt from '../../assets/login/natal-grupo-mk.webp'
-import { ArenaHubLogo } from '../../components/ui/ArenaHubLogo'
+import grupoMkLogo from '../../assets/login/grupo-mk-logo.webp'
 import { Spinner } from '../../components/ui/Spinner'
 import * as authApi from '../../api/auth.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
@@ -44,6 +44,15 @@ type ResetFormData = z.infer<typeof resetSchema>
 
 type Step = 'login' | 'request-code' | 'reset-password'
 
+// Acesso de demonstração (Arena Demonstração, populada por prisma/seed-demo.ts).
+// Só aparece onde o build define VITE_DEMO_LOGIN=1 (ambiente de desenvolvimento);
+// em produção a variável não existe e o bloco some.
+const DEMO_LOGIN_ENABLED = import.meta.env.VITE_DEMO_LOGIN === '1'
+const DEMO_ACCOUNTS = [
+  { label: 'Entrar como Administrador', email: 'admin@quadras.com', password: 'admin123' },
+  { label: 'Entrar como Operador', email: 'operador@quadras.com', password: 'op123456' },
+]
+
 export default function LoginPage() {
   const { login, loading, isAuthenticated } = useAuth()
   const navigate = useNavigate()
@@ -73,8 +82,12 @@ export default function LoginPage() {
   }, [isAuthenticated, navigate])
 
   async function onSubmit(data: FormData) {
+    await signIn(data.email, data.password)
+  }
+
+  async function signIn(email: string, password: string) {
     try {
-      await login(data.email, data.password)
+      await login(email, password)
       navigate('/', { replace: true })
     } catch (err: unknown) {
       const response = (err as { response?: { status?: number; data?: { message?: string } } }).response
@@ -175,7 +188,16 @@ export default function LoginPage() {
   const backCls = 'flex items-center justify-center gap-1.5 text-sm font-medium text-fg-muted hover:text-fg transition-colors'
 
   return (
-    <div className="min-h-dvh grid grid-cols-1 min-[960px]:grid-cols-[1fr_1fr] gap-6 p-3 min-[960px]:p-4 bg-background">
+    <div className="relative isolate overflow-hidden min-h-dvh grid grid-cols-1 min-[960px]:grid-cols-[1fr_1fr] gap-6 p-3 min-[960px]:p-4 bg-background">
+      {/* Fundo com detalhes em vermelho (decorativo) */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute -top-[15%] -right-[10%] w-[55%] h-[75%] bg-gradient-to-b from-[#d10000]/25 via-[#b80000]/10 to-transparent -skew-x-[28deg]" />
+        <div className="absolute -top-[10%] right-[22%] w-[7%] h-[60%] bg-gradient-to-b from-[#b80000]/20 to-transparent -skew-x-[28deg]" />
+        <div className="absolute -bottom-[20%] -right-[5%] w-[45%] h-[60%] bg-gradient-to-t from-[#b80000]/20 via-[#b80000]/8 to-transparent -skew-x-[28deg]" />
+        <div className="absolute -bottom-[25%] -left-[10%] w-[40%] aspect-square rounded-full bg-[#d10000]/10 blur-3xl" />
+        <div className="absolute top-[18%] right-[30%] w-px h-[45%] bg-[#b80000]/30 rotate-[28deg] origin-top" />
+      </div>
+
       {/* Painel esquerdo: arte de Natal (some abaixo de 960px). O painel assume a
           proporção da própria imagem (4:3), sem faixas pretas nem cortes no texto. */}
       <aside className="hidden min-[960px]:flex items-center">
@@ -191,7 +213,7 @@ export default function LoginPage() {
       <main className="flex items-center justify-center">
         <div className="w-full max-w-[480px] rounded-3xl bg-surface shadow-sm border border-border px-[clamp(20px,5vw,40px)] py-10 flex flex-col gap-7">
           <div className="flex flex-col items-center gap-3 text-center">
-            <ArenaHubLogo className="mb-2" />
+            <img src={grupoMkLogo} alt="Grupo MK" width={88} height={88} draggable={false} className="size-[88px] rounded-[22px] shadow-lg shadow-red-900/25 select-none mb-2" />
             <h1 className="text-lg font-medium text-fg">{headerText[step].title}</h1>
             <p className="text-sm leading-5 text-fg-muted max-w-[340px]">{headerText[step].subtitle}</p>
           </div>
@@ -255,6 +277,25 @@ export default function LoginPage() {
                 Esqueci minha senha
               </button>
             </form>
+          )}
+
+          {step === 'login' && DEMO_LOGIN_ENABLED && (
+            <div className="flex flex-col gap-2 border-t border-border pt-5">
+              <p className="text-xs text-center text-fg-muted">
+                Ambiente de demonstração — arena populada com dados fictícios
+              </p>
+              {DEMO_ACCOUNTS.map((a) => (
+                <button
+                  key={a.email}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => signIn(a.email, a.password)}
+                  className="w-full h-11 rounded-full border-2 border-[#b80000] text-[#b80000] dark:text-red-300 dark:border-red-400 font-medium text-sm hover:bg-[#b80000]/5 disabled:opacity-60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400"
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
           )}
 
           {step === 'request-code' && (
