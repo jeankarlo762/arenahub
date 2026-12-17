@@ -71,11 +71,7 @@ export const SETTINGS_MODULES: SettingsModule[] = [
         label: 'Exibir adicionais de horários no link público',
         description: 'O cliente pode estender o horário escolhido no intervalo da faixa (ex.: +30 min), pagando o valor proporcional.',
       },
-      {
-        key: 'public_link_pix',
-        label: 'Realizar pagamentos pelo link público',
-        description: 'Ao reservar, abre o pagamento via Pix (QR Code e copia e cola do sinal) com 5 minutos para pagar. No modo automático (Asaas) a reserva só é confirmada quando o Pix cai; no manual, quando o cliente informa que pagou. Modo, conta e % do sinal em Configurações → Financeiro.',
-      },
+      // 'public_link_pix' (pagamento pelo link público) fica oculto até ser liberado.
     ],
   },
   {

@@ -21,6 +21,16 @@ export type FeatureFlags = Record<FeatureFlagKey, boolean>
 // de arenas existentes enquanto ninguém ligar.
 const DEFAULT_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['court_specific_bands', 'public_link_addons', 'public_link_pix'])
 
+// Flags travadas DESLIGADAS em produção, mesmo que a arena tenha salvo `true`.
+// Pagamento pelo link público (Pix/Asaas) ainda não foi liberado: o código
+// existe, mas fica inacessível até sair daqui.
+const LOCKED_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['public_link_pix'])
+
+function withLocks(flags: FeatureFlags): FeatureFlags {
+  for (const key of LOCKED_OFF) flags[key] = false
+  return flags
+}
+
 function defaults(): FeatureFlags {
   return Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, !DEFAULT_OFF.has(k)])) as FeatureFlags
 }
@@ -34,7 +44,7 @@ export async function getFeatureFlags(tenantIdOverride?: string | null): Promise
   if (!tenant?.featureFlags) return defaults()
   try {
     const saved = JSON.parse(tenant.featureFlags) as Partial<FeatureFlags>
-    return { ...defaults(), ...saved }
+    return withLocks({ ...defaults(), ...saved })
   } catch {
     return defaults()
   }
@@ -44,7 +54,7 @@ export async function setFeatureFlags(flags: Partial<FeatureFlags>): Promise<Fea
   const tenantId = getTenantId()
   if (!tenantId) throw Object.assign(new Error('Arena não identificada'), { statusCode: 403 })
   const current = await getFeatureFlags()
-  const merged = { ...current, ...flags }
+  const merged = withLocks({ ...current, ...flags })
   await prisma.tenant.update({ where: { id: tenantId }, data: { featureFlags: JSON.stringify(merged) } })
   return merged
 }

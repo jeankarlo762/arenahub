@@ -6,7 +6,6 @@ import { UsersTab } from './UsersTab'
 import { CourtsConfigTab } from './CourtsConfigTab'
 import { CourtsManageSection } from './CourtsManageSection'
 import { PaymentFeesTab } from './PaymentFeesTab'
-import { PixReceiverCard } from './PixReceiverCard'
 import { IntegrationsTab } from './IntegrationsTab'
 import { SchedulesTab } from './SchedulesTab'
 import { AlertsTab } from './AlertsTab'
@@ -84,8 +83,8 @@ export default function SettingsPage() {
         )}
         {activeTab === 'schedules' && <SchedulesTab />}
         {activeTab === 'financial' && (
+          // Recebedor Pix (link público) oculto até o pagamento pelo link ser liberado.
           <div className="flex flex-col gap-6">
-            <PixReceiverCard />
             <PaymentFeesTab />
           </div>
         )}
