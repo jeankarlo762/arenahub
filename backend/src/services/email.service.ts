@@ -5,6 +5,7 @@ import { jwtConfig } from '../shared/config/jwt'
 import { encryptSecret, decryptSecret } from '../shared/security/crypto'
 import { formatDateBR } from '../shared/lib/date'
 import { createSystemAlert } from './system-alert.service'
+import { formatMoneyNumber } from '../shared/lib/money'
 
 // ─── Config global (linha única id="default") ────────────────────────────────
 const CONFIG_ID = 'default'
@@ -294,7 +295,7 @@ export async function notifyNewBookingEmail(input: BookingEmailInput): Promise<v
       quadra: input.courtName,
       data,
       horario: `${input.startTime} às ${input.endTime}`,
-      total: Number(input.totalPrice).toFixed(2).replace('.', ','),
+      total: formatMoneyNumber(input.totalPrice),
     }
 
     // Cliente

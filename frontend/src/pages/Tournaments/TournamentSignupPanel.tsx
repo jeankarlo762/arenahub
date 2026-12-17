@@ -9,6 +9,7 @@ import * as tournamentsApi from '../../api/tournaments.api'
 import { formatCurrency } from '../../utils/format'
 import { formatDate } from '../../utils/date'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 // Link de inscrição do torneio + cupons de desconto em R$ (válidos só no link).
 
@@ -175,7 +176,7 @@ export function TournamentSignupPanel({ tournament, canEdit }: { tournament: Tou
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-fg-muted">
               Desconto (R$)
-              <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="10,00" inputMode="decimal" className={inputClass} />
+              <MoneyInput bare optional value={amount} onValueChange={(v) => setAmount(v === null ? '' : v.toFixed(2).replace('.', ','))} placeholder="R$ 10,00" className={inputClass} />
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-fg-muted">
               Limite de usos (opcional)

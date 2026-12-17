@@ -1,11 +1,13 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
+import { StatCard, StatRow } from '../../components/ui/StatCard'
 import { Card } from '../../components/ui/Card'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, formatCurrencyAxis } from '../../utils/format'
 import * as financialApi from '../../api/financial.api'
 import * as barApi from '../../api/bar.api'
 import * as rentalsApi from '../../api/rentals.api'
@@ -74,55 +76,35 @@ export default function ReportsPage() {
   const totalGeral = courtsReceived + barRevenue + rentalsReceived
 
   return (
-    <Layout title="Relatório Geral">
-      <div className="flex flex-col gap-6">
-        {/* Date filter */}
-        <div className="flex items-end gap-3 flex-wrap">
-          <DatePicker label="De" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-36" />
-          <DatePicker label="Até" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-36" />
+    <Layout title="Relatórios" hideTitle>
+      <div className="flex flex-col gap-4">
+        <PageHead title="Relatórios" subtitle={`${formatDate(startDate, 'dd/MM/yyyy')} a ${formatDate(endDate, 'dd/MM/yyyy')}`}>
+          <DatePicker value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-36" />
+          <DatePicker value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-36" />
           <Button variant="secondary" onClick={load}>Atualizar</Button>
-        </div>
+        </PageHead>
 
         {loading ? (
           <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
         ) : (
           <>
-            {/* ─── Receita total ─── */}
-            <section>
-              <h2 className="text-base font-bold italic text-fg mb-3">Receita por Origem (período)</h2>
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                <Card>
-                  <p className="text-xs text-fg-muted mb-1">Quadras (recebido)</p>
-                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-tight break-words text-fg">{formatCurrency(courtsReceived)}</p>
-                  <p className="text-xs text-fg-muted">{courtsSummary?.paymentCount ?? 0} pagamento(s)</p>
-                </Card>
-                <Card>
-                  <p className="text-xs text-fg-muted mb-1">Bar</p>
-                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-tight break-words text-link">{formatCurrency(barRevenue)}</p>
-                  <p className="text-xs text-fg-muted">{barStats?.orderCount ?? 0} comandas</p>
-                </Card>
-                <Card>
-                  <p className="text-xs text-fg-muted mb-1">Mensalistas (estimado)</p>
-                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-tight break-words text-link">{formatCurrency(rentalsEstimated)}</p>
-                  <p className="text-xs text-fg-muted">{rentalReport?.activeCount ?? 0} mensalistas ativos</p>
-                </Card>
-                <Card className="border-primary-500/40 bg-primary-soft">
-                  <p className="text-xs text-fg-muted mb-1">Total Geral (recebido)</p>
-                  <p className="text-lg min-[400px]:text-xl sm:text-2xl font-extrabold italic tracking-tight break-words text-tone-green-fg">{formatCurrency(totalGeral)}</p>
-                  <p className="text-xs text-fg-muted">Quadras + Bar + Mensalistas pagos no período</p>
-                </Card>
-              </div>
-            </section>
+            {/* ─── Receita por origem (indicadores) ─── */}
+            <StatRow>
+              <StatCard accent label="Total recebido" value={formatCurrency(totalGeral)} hint="Quadras + bar + mensalistas pagos" />
+              <StatCard label="Quadras" value={formatCurrency(courtsReceived)} hint={`${courtsSummary?.paymentCount ?? 0} pagamento(s)`} />
+              <StatCard label="Bar" value={formatCurrency(barRevenue)} hint={`${barStats?.orderCount ?? 0} comandas`} />
+              <StatCard label="Mensalistas (estimado)" value={formatCurrency(rentalsEstimated)} hint={`${rentalReport?.activeCount ?? 0} mensalistas ativos`} />
+            </StatRow>
 
             {/* ─── Receita diária ─── */}
             {daily.length > 0 && (
               <Card>
-                <h2 className="text-base font-bold italic text-fg mb-4">Receita Diária</h2>
+                <h2 className="text-sm font-semibold tracking-tight text-fg mb-4">Receita Diária</h2>
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={daily}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgb(var(--border))" />
                     <XAxis dataKey="date" tickFormatter={(d) => formatDate(d, 'dd/MM')} tick={{ fontSize: 11 }} />
-                    <YAxis tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11 }} width={55} />
+                    <YAxis tickFormatter={(v: number) => formatCurrencyAxis(v)} tick={{ fontSize: 11 }} width={55} />
                     <Tooltip formatter={(v) => [formatCurrency(Number(v)), 'Receita']} labelFormatter={(l) => formatDate(l as string)} />
                     <Line type="monotone" dataKey="revenue" stroke="rgb(var(--primary))" strokeWidth={2} dot={false} />
                   </LineChart>
@@ -133,10 +115,10 @@ export default function ReportsPage() {
             {/* ─── Bar ─── */}
             {barStats && (
               <section>
-                <h2 className="text-base font-bold italic text-fg mb-3">Bar</h2>
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <h2 className="text-sm font-semibold tracking-tight text-fg mb-3">Bar</h2>
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   <Card>
-                    <h3 className="text-sm font-bold italic text-fg mb-3">Produtos mais vendidos</h3>
+                    <h3 className="text-sm font-semibold text-fg mb-3">Produtos mais vendidos</h3>
                     {barStats.topProducts.length === 0 ? (
                       <p className="text-sm text-fg-muted text-center py-6">Sem dados</p>
                     ) : (
@@ -153,7 +135,7 @@ export default function ReportsPage() {
                   </Card>
 
                   <Card>
-                    <h3 className="text-sm font-bold italic text-fg mb-3">Resumo do bar</h3>
+                    <h3 className="text-sm font-semibold text-fg mb-3">Resumo do bar</h3>
                     <div className="flex flex-col gap-3">
                       <div className="flex justify-between text-sm">
                         <span className="text-fg-muted">Total de comandas</span>
@@ -180,10 +162,10 @@ export default function ReportsPage() {
             {/* ─── Mensalistas ─── */}
             {rentalReport && (
               <section>
-                <h2 className="text-base font-bold italic text-fg mb-3">Mensalistas</h2>
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <h2 className="text-sm font-semibold tracking-tight text-fg mb-3">Mensalistas</h2>
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   <Card>
-                    <h3 className="text-sm font-bold italic text-fg mb-3">Quadras com mais mensalistas</h3>
+                    <h3 className="text-sm font-semibold text-fg mb-3">Quadras com mais mensalistas</h3>
                     {rentalReport.topCourts.length === 0 ? (
                       <p className="text-sm text-fg-muted text-center py-6">Sem dados</p>
                     ) : (
@@ -191,7 +173,7 @@ export default function ReportsPage() {
                         {rentalReport.topCourts.slice(0, 5).map((c, i) => (
                           <div key={i} className="flex items-center justify-between gap-2 text-sm py-1 border-b border-divider last:border-0">
                             <div className="flex items-center gap-2 min-w-0">
-                              <div className="w-5 h-5 rounded-full bg-primary-soft flex items-center justify-center text-[10px] font-bold italic text-primary-soft-fg shrink-0">{i + 1}</div>
+                              <div className="w-5 h-5 rounded-full bg-primary-soft flex items-center justify-center text-[10px] font-semibold text-primary-soft-fg shrink-0">{i + 1}</div>
                               <span className="truncate font-medium text-fg">{c.courtName}</span>
                             </div>
                             <span className="shrink-0 text-link font-semibold">{formatCurrency(c.estimatedRevenue)}</span>
@@ -202,7 +184,7 @@ export default function ReportsPage() {
                   </Card>
 
                   <Card>
-                    <h3 className="text-sm font-bold italic text-fg mb-3">Atividade por dia da semana</h3>
+                    <h3 className="text-sm font-semibold text-fg mb-3">Atividade por dia da semana</h3>
                     {rentalReport.weekdayActivity.length === 0 ? (
                       <p className="text-sm text-fg-muted text-center py-6">Sem dados</p>
                     ) : (
@@ -225,23 +207,23 @@ export default function ReportsPage() {
 
             {/* ─── Torneios ─── */}
             <section>
-              <h2 className="text-base font-bold italic text-fg mb-3">Torneios</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg mb-3">Torneios</h2>
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
                 <Card>
                   <p className="text-xs text-fg-muted mb-1">Total</p>
-                  <p className="text-2xl font-extrabold italic tracking-tight text-fg">{tournaments.length}</p>
+                  <p className="text-2xl font-semibold tracking-tight text-fg">{tournaments.length}</p>
                 </Card>
                 <Card>
                   <p className="text-xs text-fg-muted mb-1">Em andamento</p>
-                  <p className="text-2xl font-extrabold italic tracking-tight text-link">{activeTournaments.length}</p>
+                  <p className="text-2xl font-semibold tracking-tight text-link">{activeTournaments.length}</p>
                 </Card>
                 <Card>
                   <p className="text-xs text-fg-muted mb-1">Finalizados</p>
-                  <p className="text-2xl font-extrabold italic tracking-tight text-tone-green-fg">{finishedTournaments.length}</p>
+                  <p className="text-2xl font-semibold tracking-tight text-tone-green-fg">{finishedTournaments.length}</p>
                 </Card>
                 <Card>
                   <p className="text-xs text-fg-muted mb-1">Total de participantes</p>
-                  <p className="text-2xl font-extrabold italic tracking-tight text-fg">
+                  <p className="text-2xl font-semibold tracking-tight text-fg">
                     {tournaments.reduce((s, t) => s + (t._count?.teams ?? t.teams?.length ?? 0), 0)}
                   </p>
                 </Card>
@@ -249,15 +231,15 @@ export default function ReportsPage() {
 
               {tournaments.length > 0 && (
                 <Card>
-                  <h3 className="text-sm font-bold italic text-fg mb-3">Todos os torneios</h3>
+                  <h3 className="text-sm font-semibold text-fg mb-3">Todos os torneios</h3>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-border">
-                          <th className="text-left py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Torneio</th>
-                          <th className="text-left py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Esporte</th>
-                          <th className="text-left py-2 pr-4 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Status</th>
-                          <th className="text-right py-2 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em]">Participantes</th>
+                          <th className="text-left py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Torneio</th>
+                          <th className="text-left py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Esporte</th>
+                          <th className="text-left py-2 pr-4 text-[11px] font-semibold text-fg-muted ">Status</th>
+                          <th className="text-right py-2 text-[11px] font-semibold text-fg-muted ">Participantes</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -266,7 +248,7 @@ export default function ReportsPage() {
                             <td className="py-2 pr-4 font-medium text-fg">{t.name}</td>
                             <td className="py-2 pr-4 text-fg-muted">{t.sport}</td>
                             <td className="py-2 pr-4">
-                              <span className={`text-xs font-semibold italic px-2 py-0.5 rounded-full ${
+                              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                                 t.status === 'FINISHED' ? 'bg-tone-green-bg text-tone-green-fg' :
                                 t.status === 'IN_PROGRESS' ? 'bg-primary-soft text-primary-soft-fg' :
                                 t.status === 'OPEN' ? 'bg-tone-sky-bg text-tone-sky-fg' :

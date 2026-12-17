@@ -72,7 +72,7 @@ export function BusinessDaysSection() {
           <CalendarDays size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-base font-bold italic text-fg">Dias da semana</p>
+          <p className="text-sm font-semibold tracking-tight text-fg">Dias da semana</p>
           <p className="text-xs text-fg-muted">
             Dias em que o estabelecimento atende. Nos dias desmarcados, nenhuma quadra aceita reservas.
           </p>

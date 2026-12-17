@@ -100,7 +100,7 @@ export function ArenaLogoCard() {
   return (
     <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
       <div className="px-5 py-3 border-b border-border">
-        <p className="text-base font-bold italic text-fg-muted">Logo da arena</p>
+        <p className="text-sm font-semibold tracking-tight text-fg-muted">Logo da arena</p>
       </div>
       <div className="px-5 py-4 flex items-center gap-4 flex-wrap">
         <div className="w-20 h-20 rounded-xl border border-border bg-white flex items-center justify-center overflow-hidden shrink-0">

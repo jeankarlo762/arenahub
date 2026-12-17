@@ -7,6 +7,7 @@ export type FeatureFlagKey =
   | 'whatsapp_reminder'
   | 'court_specific_bands'
   | 'public_link_addons'
+  | 'public_link_pix'
 
 export type FeatureFlags = Record<FeatureFlagKey, boolean>
 
@@ -70,6 +71,11 @@ export const SETTINGS_MODULES: SettingsModule[] = [
         label: 'Exibir adicionais de horários no link público',
         description: 'O cliente pode estender o horário escolhido no intervalo da faixa (ex.: +30 min), pagando o valor proporcional.',
       },
+      {
+        key: 'public_link_pix',
+        label: 'Realizar pagamentos pelo link público',
+        description: 'Ao reservar, abre o pagamento via Pix (QR Code e copia e cola do sinal) com 5 minutos para pagar. No modo automático (Asaas) a reserva só é confirmada quando o Pix cai; no manual, quando o cliente informa que pagou. Modo, conta e % do sinal em Configurações → Financeiro.',
+      },
     ],
   },
   {
@@ -92,7 +98,7 @@ export const SETTINGS_MODULES: SettingsModule[] = [
 ]
 
 // Espelha DEFAULT_OFF do backend: opções novas que nascem desligadas.
-const DEFAULT_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['court_specific_bands', 'public_link_addons'])
+const DEFAULT_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['court_specific_bands', 'public_link_addons', 'public_link_pix'])
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = Object.fromEntries(
   SETTINGS_MODULES.flatMap((m) => m.flags.map((f) => [f.key, !DEFAULT_OFF.has(f.key)])),

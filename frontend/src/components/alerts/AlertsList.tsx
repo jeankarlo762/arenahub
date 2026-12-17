@@ -40,7 +40,7 @@ function AlertRow({ alert, onResolved }: { alert: SystemAlert; onResolved: (id: 
           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${CHANNEL_STYLES[alert.channel] ?? CHANNEL_STYLES.EMAIL}`}>
             {CHANNEL_LABELS[alert.channel] ?? alert.channel}
           </span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">{alert.context}</span>
+          <span className="text-xs text-fg-muted">{alert.context}</span>
         </div>
         <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0 whitespace-nowrap">
           {new Date(alert.createdAt).toLocaleString('pt-BR')}
@@ -48,7 +48,7 @@ function AlertRow({ alert, onResolved }: { alert: SystemAlert; onResolved: (id: 
       </div>
 
       {alert.recipient && (
-        <p className="text-sm text-gray-700 dark:text-gray-300">
+        <p className="text-sm text-fg">
           <span className="text-gray-400 dark:text-gray-500">Destinatário:</span> {alert.recipient}
         </p>
       )}
@@ -103,7 +103,7 @@ export function AlertsList() {
     return (
       <div className="py-16 text-center">
         <AlertTriangle size={40} className="mx-auto text-gray-300 dark:text-gray-600 mb-3" />
-        <p className="text-gray-500 dark:text-gray-400 text-sm">Nenhum alerta pendente</p>
+        <p className="text-fg-muted text-sm">Nenhum alerta pendente</p>
       </div>
     )
   }

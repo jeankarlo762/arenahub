@@ -3,6 +3,8 @@ import { CreateCourtInput, UpdateCourtInput, UpdateScheduleInput } from '../sche
 import { generateSlots, timeToMinutes, closingTimeToMinutes, minutesToTime } from '../shared/lib/date'
 import { slotsForWeekday } from '../utils/rental-schedule'
 import { getDayHours } from './business-hours.service'
+import { getBookingDuration } from './establishment.service'
+import { getTenantId } from '../shared/config/tenant-context'
 import { resolveSlotPricing, resolveBookingPricing, TimePeriodDTO } from './time-period.service'
 import { getFeatureFlags } from './feature-flags.service'
 import { getCourtSlotPriceMap } from './court-slot-price.service'
@@ -13,6 +15,7 @@ import {
   applyPromotionToSlotPrice,
 } from './marketing.service'
 import { isPaginationRequested, resolvePagination } from '../shared/http/pagination'
+import { listActiveHolds } from '../modules/pix'
 
 export async function listCourts(filters: { active?: string; type?: string; page?: number; pageSize?: number }) {
   // Quadra "excluída" nunca aparece em nenhuma listagem — diferente de
@@ -62,13 +65,17 @@ export async function getCourt(id: string) {
   return court
 }
 
+// Duração única da arena (Configurações → Estabelecimento): quadra nova nasce com ela e a duração
+// enviada por quadra é ignorada enquanto ela estiver definida.
 export async function createCourt(data: CreateCourtInput, client: Db = prisma) {
-  return client.court.create({ data })
+  const duration = await getBookingDuration((data as unknown as { tenantId?: string | null }).tenantId ?? getTenantId())
+  return client.court.create({ data: duration ? { ...data, slotMinutes: duration } : data })
 }
 
 export async function updateCourt(id: string, data: UpdateCourtInput) {
-  await getCourt(id)
-  return prisma.court.update({ where: { id }, data })
+  const court = await getCourt(id)
+  const duration = await getBookingDuration(court.tenantId)
+  return prisma.court.update({ where: { id }, data: duration ? { ...data, slotMinutes: duration } : data })
 }
 
 export async function deactivateCourt(id: string) {
@@ -176,43 +183,52 @@ export async function getCourtsOccupancy() {
   }))
 }
 
+// Grade de horários de uma quadra num dia da semana: a mesma que a agenda e o
+// link público mostram (duração/passo da quadra, turnos, faixa rotativa e
+// horário de funcionamento). `allSlots` vem vazio com a quadra fechada.
+export async function getCourtDayGrid(court: Awaited<ReturnType<typeof getCourt>>, dayOfWeek: number) {
+  // Horário desta quadra — a união dos turnos que ela atende
+  // (Court.enabledShiftKeys; "[]" = todos os turnos ativos do tenant).
+  const hours = await getDayHours(court.tenantId, dayOfWeek, court)
+  const shifts = await getShiftsForCourt(court)
+  const slotMinutes = court.slotMinutes
+  // Passo entre os horários mostrados — pode ser menor que a duração da
+  // reserva (ex.: de 30 em 30 min, cada reserva ocupando 1h).
+  const slotInterval = court.slotInterval ?? slotMinutes
+  if (!hours.active) return { hours, shifts, slotMinutes, slotInterval, allSlots: [] as string[] }
+
+  const openMin = timeToMinutes(hours.openTime)
+  const closeMin = closingTimeToMinutes(hours.closeTime)
+  const withinOpening = (startMin: number, endMin: number) => startMin >= openMin && endMin <= closeMin
+
+  // `hours` é a união dos turnos ativos — se eles não forem contíguos, o
+  // intervalo cobre o buraco entre os dois; filtra pra só sobrar horário que
+  // cai de fato dentro de algum turno ativo. Faixa rotativa vira uma sessão
+  // só (montada à parte) — nenhum horário normal pode invadi-la.
+  const allSlots = (shifts.some((s) => s.intervalMinutes || s.rotating)
+    ? generateShiftSlots(shifts, hours.closeTime, slotMinutes, slotInterval)
+    : generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
+        .filter((slotStart) => findShiftForTime(shifts, slotStart) !== null)
+  ).filter((slotStart) => !overlapsRotating(shifts, timeToMinutes(slotStart), timeToMinutes(slotStart) + slotMinutes))
+    .filter((slotStart) => withinOpening(timeToMinutes(slotStart), timeToMinutes(slotStart) + slotMinutes))
+
+  return { hours, shifts, slotMinutes, slotInterval, allSlots }
+}
+
 export async function getCourtAvailability(courtId: string, date: string, options: { publicMode?: boolean } = {}) {
   const court = await getCourt(courtId)
 
   const dateObj = new Date(date + 'T00:00:00')
   const dayOfWeek = dateObj.getDay()
 
-  // Horário desta quadra — a união dos turnos que ela atende
-  // (Court.enabledShiftKeys; "[]" = todos os turnos ativos do tenant).
-  const hours = await getDayHours(court.tenantId, dayOfWeek, court)
-
-  if (!hours.active) {
+  const grid = await getCourtDayGrid(court, dayOfWeek)
+  if (!grid.hours.active) {
     return { available: false, reason: 'Estabelecimento fechado neste dia', slots: [] }
   }
-
-  // Turnos (Manhã/Tarde/Noite) que valem pra esta quadra, com preço/promoção próprios.
-  const shifts = await getShiftsForCourt(court)
-
-  const slotMinutes = court.slotMinutes
-  // Passo entre os horários mostrados — pode ser menor que a duração da
-  // reserva (ex.: mostrar de 30 em 30 min, cada reserva ocupando 1h). Sem
-  // configurar, cai no comportamento de sempre (passo = duração).
-  const slotInterval = court.slotInterval ?? slotMinutes
-  // `hours` é a união (menor início ao maior fim) dos turnos ativos — se eles
-  // não forem contíguos (ex.: Manhã até 12:00, Tarde só a partir de 14:00),
-  // esse intervalo cobre o buraco entre os dois. Filtra pra só sobrar horário
-  // que cai de fato dentro de algum turno ativo — sem isso, o buraco vira
-  // horário "solto" (fora de qualquer turno) na grade, sem preço nem grupo.
-  // Faixas da quadra com passo próprio (Configurações → Horários) geram os
-  // horários faixa a faixa; sem nenhum passo próprio, mantém a grade de
-  // sempre (um passo único a partir da abertura).
-  // Faixa rotativa vira uma sessão só (montada mais abaixo) — nenhum horário
-  // normal pode invadi-la.
-  const allSlots = (shifts.some((s) => s.intervalMinutes || s.rotating)
-    ? generateShiftSlots(shifts, hours.closeTime, slotMinutes, slotInterval)
-    : generateSlots(hours.openTime, hours.closeTime, slotInterval, slotMinutes)
-        .filter((slotStart) => findShiftForTime(shifts, slotStart) !== null)
-  ).filter((slotStart) => !overlapsRotating(shifts, timeToMinutes(slotStart), timeToMinutes(slotStart) + slotMinutes))
+  const { hours, shifts, slotMinutes, slotInterval, allSlots } = grid
+  const openMin = timeToMinutes(hours.openTime)
+  const closeMin = closingTimeToMinutes(hours.closeTime)
+  const withinOpening = (startMin: number, endMin: number) => startMin >= openMin && endMin <= closeMin
 
   // Faixas de horário foram removidas — preço/promoção agora só vêm dos
   // Turnos (acima). `periods` fica vazio pra não quebrar as assinaturas de
@@ -236,6 +252,16 @@ export async function getCourtAvailability(courtId: string, date: string, option
       _count: { select: { participants: true } },
     },
   })
+
+  // Link público: horário seguro por quem está pagando o Pix agora (checkout com prazo) aparece
+  // ocupado. No painel não entra — lá só conta reserva de verdade.
+  if (options.publicMode) {
+    const holds = await listActiveHolds(prisma, courtId, new Date(date + 'T00:00:00'))
+    holds.forEach((h, i) => existingBookings.push({
+      id: `checkout-${i}`, startTime: h.startTime, endTime: h.endTime,
+      customerName: '', customerPhone: '', rotating: false, _count: { participants: 0 },
+    }))
+  }
 
   // Check active rentals for this date
   const dateObj2 = new Date(date + 'T00:00:00')
@@ -371,7 +397,9 @@ export async function getCourtAvailability(courtId: string, date: string, option
 
   // Sessões rotativas: a faixa inteira é um horário só, com valor por pessoa
   // e vagas. Lotou (participantes = limite) → Esgotado.
-  const rotatingSlots = rotatingSessions(shifts).map((band) => {
+  const rotatingSlots = rotatingSessions(shifts)
+    .filter((band) => withinOpening(timeToMinutes(band.startTime), closingTimeToMinutes(band.endTime)))
+    .map((band) => {
     const startMin = timeToMinutes(band.startTime)
     const endMin = closingTimeToMinutes(band.endTime)
     const session = existingBookings.find((b) => b.rotating && b.startTime === band.startTime)

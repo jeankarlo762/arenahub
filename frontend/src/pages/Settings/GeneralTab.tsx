@@ -6,19 +6,17 @@ import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { Input } from '../../components/ui/Input'
 import * as settingsApi from '../../api/settings.api'
-import { SETTINGS_MODULES, DEFAULT_FEATURE_FLAGS, type FeatureFlagKey, type FeatureFlags, type SettingsModuleKey } from '../../config/featureFlags'
-import { cn } from '../../utils/cn'
+import { SETTINGS_MODULES, DEFAULT_FEATURE_FLAGS, type FeatureFlagKey, type FeatureFlags } from '../../config/featureFlags'
 import { invalidateFeatureFlagsCache } from '../../hooks/useFeatureFlags'
 import { errMsg } from '../../utils/apiError'
 import { WeatherCityCard } from './WeatherCityCard'
-import { ArenaLogoCard } from './ArenaLogoCard'
 
 export function GeneralTab() {
   const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS)
   const [loading, setLoading] = useState(true)
   const [savingKey, setSavingKey] = useState<FeatureFlagKey | null>(null)
-  const [moduleKey, setModuleKey] = useState<SettingsModuleKey>('general')
-  const activeModule = SETTINGS_MODULES.find((m) => m.key === moduleKey) ?? SETTINGS_MODULES[0]
+  // Todas as opções de uma vez, agrupadas pelo módulo a que pertencem (módulo sem opção não aparece).
+  const modulesWithFlags = SETTINGS_MODULES.filter((m) => m.flags.length > 0)
   const [resetOpen, setResetOpen] = useState(false)
   const [resetText, setResetText] = useState('')
   const [resetting, setResetting] = useState(false)
@@ -76,71 +74,52 @@ export function GeneralTab() {
           <Sliders size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-base font-bold italic text-fg">Configurações gerais</p>
-          <p className="text-xs text-fg-muted">Ligue ou desligue funções específicas dentro de cada módulo</p>
+          <p className="text-sm font-semibold tracking-tight text-fg">Configurações gerais</p>
+          <p className="text-xs text-fg-muted">Todas as opções do sistema, por módulo: ligue ou desligue funções específicas</p>
         </div>
       </div>
 
-      <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden">
-        {/* Módulos — ordem fixa; cada opção fica no módulo a que pertence */}
-        <div className="px-4 py-3 border-b border-border flex gap-1.5 flex-wrap" role="tablist" aria-label="Módulos">
-          {SETTINGS_MODULES.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              role="tab"
-              aria-selected={m.key === moduleKey}
-              onClick={() => setModuleKey(m.key)}
-              className={cn(
-                'px-3 h-8 rounded-full text-xs font-semibold italic transition-colors inline-flex items-center gap-1.5',
-                m.key === moduleKey ? 'bg-fg text-background' : 'bg-surface-hover text-fg-muted hover:text-fg',
-              )}
-            >
-              {m.label}
-              {m.flags.length > 0 && (
-                <span className={cn('text-[10px] font-bold not-italic', m.key === moduleKey ? 'opacity-70' : 'text-orange-500')}>
-                  {m.flags.length}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-        <div className="px-5 py-2 flex flex-col divide-y divide-border" role="tabpanel">
-          {activeModule.flags.length === 0 ? (
-            <p className="text-sm text-fg-muted py-6 text-center">
-              Nenhuma opção específica em {activeModule.label} ainda.
-            </p>
-          ) : (
-            activeModule.flags.map((flag) => (
-              <div key={flag.key} className="flex items-center justify-between gap-4 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-fg">{flag.label}</p>
-                  <p className="text-xs text-fg-muted">{flag.description}</p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={flags[flag.key]}
-                  aria-label={flag.label}
-                  disabled={savingKey === flag.key}
-                  onClick={() => toggle(flag.key)}
-                  className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${
-                    flags[flag.key] ? 'bg-orange-500' : 'bg-border'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-surface rounded-full shadow transition-transform ${
-                      flags[flag.key] ? 'translate-x-5' : 'translate-x-0'
+      <div className="bg-surface border border-border rounded-xl shadow-card overflow-hidden divide-y divide-border">
+        {modulesWithFlags.map((module) => (
+          <section key={module.key} aria-labelledby={`flags-${module.key}`}>
+            <div className="px-5 py-2.5 bg-surface-hover/60 flex items-center justify-between gap-2">
+              <h3 id={`flags-${module.key}`} className="text-xs font-semibold uppercase tracking-wider text-fg-muted">
+                {module.label}
+              </h3>
+              <span className="text-[11px] text-fg-muted">
+                {module.flags.filter((f) => flags[f.key]).length} de {module.flags.length} ligada{module.flags.length > 1 ? 's' : ''}
+              </span>
+            </div>
+            <div className="px-5 flex flex-col divide-y divide-border">
+              {module.flags.map((flag) => (
+                <div key={flag.key} className="flex items-center justify-between gap-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-fg">{flag.label}</p>
+                    <p className="text-xs text-fg-muted">{flag.description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={flags[flag.key]}
+                    aria-label={flag.label}
+                    disabled={savingKey === flag.key}
+                    onClick={() => toggle(flag.key)}
+                    className={`relative shrink-0 w-11 h-6 rounded-full transition-colors disabled:opacity-50 ${
+                      flags[flag.key] ? 'bg-orange-500' : 'bg-border'
                     }`}
-                  />
-                </button>
-              </div>
-            ))
-          )}
-        </div>
+                  >
+                    <span
+                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-surface rounded-full shadow transition-transform ${
+                        flags[flag.key] ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
-
-      <ArenaLogoCard />
 
       <WeatherCityCard />
 
@@ -148,7 +127,7 @@ export function GeneralTab() {
       <div className="border border-tone-red-fg/30 rounded-xl shadow-card overflow-hidden">
         <div className="px-5 py-3 bg-tone-red-bg border-b border-tone-red-fg/30 flex items-center gap-2">
           <AlertTriangle size={15} className="text-tone-red-fg" />
-          <p className="text-base font-bold italic text-tone-red-fg">Zona de perigo</p>
+          <p className="text-base font-semibold text-tone-red-fg">Zona de perigo</p>
         </div>
         <div className="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
           <div className="min-w-0">

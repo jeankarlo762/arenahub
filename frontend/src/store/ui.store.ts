@@ -17,8 +17,17 @@ interface UIState {
 const STORAGE_KEY = 'theme'
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 
+// Marca que o navegador já recebeu o visual Pulso (escuro por padrão). Na primeira visita depois da
+// troca, o tema volta para o escuro uma única vez; depois disso vale o que a pessoa escolher.
+const VISUAL_KEY = 'arenahub:visual'
+
 function readSaved(): ThemePreference {
   try {
+    if (localStorage.getItem(VISUAL_KEY) !== 'pulso') {
+      localStorage.setItem(VISUAL_KEY, 'pulso')
+      localStorage.setItem(STORAGE_KEY, 'dark')
+      return 'dark'
+    }
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved === 'light' || saved === 'dark' || saved === 'system') return saved
     // Migra a chave antiga (boolean "darkMode") do toggle binário anterior.
@@ -26,7 +35,8 @@ function readSaved(): ThemePreference {
     if (legacy === 'true') return 'dark'
     if (legacy === 'false') return 'light'
   } catch { /* localStorage indisponível */ }
-  return 'system'
+  // Visual Pulso: escuro por padrão para quem ainda não escolheu um tema.
+  return 'dark'
 }
 
 function resolveDark(theme: ThemePreference): boolean {

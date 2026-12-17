@@ -10,6 +10,7 @@ import { Select } from '../../components/ui/Select'
 import api from '../../api/axios'
 import { errMsg } from '../../utils/apiError'
 import type { User } from '../../types/auth'
+import { formatPersonName } from '../../utils/format'
 
 const schema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -32,6 +33,7 @@ export function EditUserForm({ user, onClose, onSuccess, lockRole }: EditUserFor
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) })
 
@@ -74,7 +76,7 @@ export function EditUserForm({ user, onClose, onSuccess, lockRole }: EditUserFor
     >
       <div className="flex flex-col gap-4">
         <p className="text-xs text-fg-muted">{user?.email}</p>
-        <Input label="Nome" error={errors.name?.message} {...register('name')} />
+        <Input label="Nome" error={errors.name?.message} {...register('name', { onBlur: (e) => setValue('name', formatPersonName(e.target.value)) })} />
         <Select
           label="Perfil"
           options={[

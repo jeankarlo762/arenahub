@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import api from '../../api/axios'
+import { formatPersonName } from '../../utils/format'
 
 const schema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -28,6 +29,7 @@ export function UserForm({ open, onClose, onSuccess }: UserFormProps) {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -64,7 +66,7 @@ export function UserForm({ open, onClose, onSuccess }: UserFormProps) {
       }
     >
       <div className="flex flex-col gap-4">
-        <Input label="Nome" error={errors.name?.message} {...register('name')} />
+        <Input label="Nome" error={errors.name?.message} {...register('name', { onBlur: (e) => setValue('name', formatPersonName(e.target.value)) })} />
         <Input label="Email" type="email" error={errors.email?.message} {...register('email')} />
         <Input label="Senha" type="password" error={errors.password?.message} {...register('password')} />
         <Select

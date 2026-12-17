@@ -5,6 +5,7 @@ import {
   UpdateCouponInput,
   CreatePromotionInput,
 } from '../schemas/marketing.schema'
+import { formatBRL } from '../shared/lib/money'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Cupons
@@ -193,7 +194,7 @@ export async function resolveCoupon(
   const minAmount = coupon.minAmount ? Number(coupon.minAmount) : 0
   if (minAmount > 0 && amount < minAmount) {
     throw Object.assign(
-      new Error(`Este cupom vale para compras a partir de R$ ${minAmount.toFixed(2).replace('.', ',')}`),
+      new Error(`Este cupom vale para compras a partir de ${formatBRL(minAmount)}`),
       { statusCode: 400 },
     )
   }

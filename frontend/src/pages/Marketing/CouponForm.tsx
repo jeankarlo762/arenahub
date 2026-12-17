@@ -10,6 +10,7 @@ import { Textarea } from '../../components/ui/Textarea'
 import * as marketingApi from '../../api/marketing.api'
 import type { Coupon } from '../../types/marketing'
 import { errMsg } from '../../utils/apiError'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const optionalNumber = z.preprocess(
   (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
@@ -160,23 +161,21 @@ export function CouponForm({ open, coupon, onClose, onSuccess }: CouponFormProps
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            label="Valor mínimo (R$)"
-            type="number"
-            min={0}
-            step={0.01}
+          <MoneyInput
+            label="Valor mínimo"
+            optional
             placeholder="Sem mínimo"
             error={errors.minAmount?.message}
-            {...register('minAmount')}
+            value={watch('minAmount')}
+            onValueChange={(v) => setValue('minAmount', v, { shouldDirty: true })}
           />
-          <Input
-            label="Desconto máximo (R$)"
-            type="number"
-            min={0}
-            step={0.01}
+          <MoneyInput
+            label="Desconto máximo"
+            optional
             placeholder="Sem teto"
             error={errors.maxDiscount?.message}
-            {...register('maxDiscount')}
+            value={watch('maxDiscount')}
+            onValueChange={(v) => setValue('maxDiscount', v, { shouldDirty: true })}
           />
         </div>
 

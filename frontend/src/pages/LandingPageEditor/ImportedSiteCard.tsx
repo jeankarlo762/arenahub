@@ -110,7 +110,7 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
           <FileArchive size={18} className="text-white" />
         </div>
         <div className="min-w-0">
-          <p className="text-base font-bold italic text-fg">Importar site pronto</p>
+          <p className="text-sm font-semibold tracking-tight text-fg">Importar site pronto</p>
           <p className="text-xs text-fg-muted">
             Use um site feito em outra ferramenta no lugar da página montada aqui no editor.
           </p>
@@ -139,9 +139,9 @@ export function ImportedSiteCard({ page, onChanged }: ImportedSiteCardProps) {
                   disabled={switching}
                   onClick={() => handleMode(opt.value)}
                   className={cn(
-                    'px-3 py-1.5 text-xs font-semibold italic rounded-md transition-colors disabled:opacity-60',
+                    'px-3 py-1.5 text-xs font-semibold rounded-md transition-colors disabled:opacity-60',
                     page.mode === opt.value
-                      ? 'bg-fg text-background shadow-sm'
+                      ? 'bg-primary-500 text-on-brand shadow-sm'
                       : 'text-fg-muted hover:bg-surface-hover',
                   )}
                 >

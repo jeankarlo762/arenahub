@@ -12,6 +12,7 @@ import {
   AddItemInput,
   OrdersReportFilters,
 } from '../schemas/bar.schema'
+import { formatBRL } from '../shared/lib/money'
 
 // ─── Categories ──────────────────────────────────────────────────────────────
 
@@ -583,7 +584,7 @@ export async function addPayment(orderId: string, amount: number, paymentMethod:
     throw Object.assign(new Error('Esta comanda não tem saldo a receber'), { statusCode: 409 })
   }
   if (amountCents > remaining) {
-    throw Object.assign(new Error(`O valor passa do saldo em aberto (R$ ${fromCents(remaining).toFixed(2).replace('.', ',')})`), { statusCode: 400 })
+    throw Object.assign(new Error(`O valor passa do saldo em aberto (${formatBRL(fromCents(remaining))})`), { statusCode: 400 })
   }
   const newPaidCents = paidCents + amountCents
   const fullyPaid = newPaidCents >= totalCents

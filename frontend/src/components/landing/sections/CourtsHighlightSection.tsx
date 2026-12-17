@@ -5,6 +5,7 @@ import type { LandingSectionsContent } from './types'
 import courtFutevolei from '../../../assets/landing/court-futevolei.jpg'
 import courtBeachTennis from '../../../assets/landing/court-beachtennis.jpg'
 import courtVolei from '../../../assets/landing/court-volei.jpg'
+import { formatCurrency } from '../../../utils/format'
 
 const FALLBACK_BY_KEYWORD: [RegExp, string][] = [
   [/futev[oô]lei/i, courtFutevolei],
@@ -50,7 +51,7 @@ export function CourtsHighlightSection({ content }: { content: LandingSectionsCo
                       className="absolute text-white"
                       style={{ top: '1rem', right: '1rem', background: accent, fontWeight: 600, fontSize: '.92rem', padding: '.4rem 1rem', borderRadius: '999px' }}
                     >
-                      R$ {Number(court.pricePerSlot).toFixed(2).replace('.', ',')}/h
+                      {formatCurrency(court.pricePerSlot)}/h
                     </span>
                   )}
                 </div>

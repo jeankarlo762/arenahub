@@ -4,6 +4,8 @@ import * as weatherController from '../controllers/weather.controller'
 import { authenticate, requireAdmin } from '../shared/http/auth'
 import { prisma } from '../shared/config/database'
 import * as arenaLogoService from '../services/arena-logo.service'
+import * as establishmentService from '../services/establishment.service'
+import { establishmentSchema } from '../schemas/establishment.schema'
 import { setArenaLogoSchema } from '../schemas/arena-logo.schema'
 import * as courtBandService from '../services/court-band.service'
 import { setCourtBandsSchema, setSharedBandsSchema, courtIdParamSchema } from '../schemas/court-band.schema'
@@ -15,15 +17,36 @@ const admin = { preHandler: requireAdmin }
 export async function settingsRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
 
-  // Identificação da arena no seletor da barra lateral: nome, cidade e a logo (Configurações > Geral).
+  // Identificação da arena no seletor da barra lateral: nome, cidade, logo e as cores do painel
+  // (Configurações > Estabelecimento). Lido por todo usuário da arena — o tema vale para todos.
   app.get('/arena', async (req: FastifyRequest, reply) => {
     if (!req.user.tenantId) return reply.send(null)
     const tenant = await prisma.tenant.findUnique({
       where: { id: req.user.tenantId },
-      select: { name: true, weatherCity: true },
+      select: { name: true, weatherCity: true, brandPrimary: true, brandSecondary: true, brandTertiary: true },
     })
     const logoId = await arenaLogoService.getLogoId(req.user.tenantId)
-    return reply.send({ name: tenant?.name ?? null, city: tenant?.weatherCity ?? null, logoId })
+    return reply.send({
+      name: tenant?.name ?? null,
+      city: tenant?.weatherCity ?? null,
+      logoId,
+      brand: {
+        primary: tenant?.brandPrimary ?? null,
+        secondary: tenant?.brandSecondary ?? null,
+        tertiary: tenant?.brandTertiary ?? null,
+      },
+    })
+  })
+
+  // Configurações → Estabelecimento: cores do painel, horário de abrir/fechar e duração única.
+  app.get('/establishment', async (req: FastifyRequest, reply) => {
+    if (!req.user.tenantId) return reply.status(403).send({ message: 'Arena não identificada' })
+    return reply.send(await establishmentService.getEstablishment(req.user.tenantId))
+  })
+  app.put('/establishment', admin, async (req: FastifyRequest, reply) => {
+    if (!req.user.tenantId) return reply.status(403).send({ message: 'Arena não identificada' })
+    const input = establishmentSchema.parse(req.body)
+    return reply.send(await establishmentService.saveEstablishment(req.user.tenantId, input))
   })
 
   // Logo da arena: envio em base64 (já redimensionado no navegador) e remoção. Só ADMIN.

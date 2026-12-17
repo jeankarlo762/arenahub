@@ -11,6 +11,7 @@ export const FEATURE_FLAG_KEYS = [
   'whatsapp_reminder',    // Notificações: lembrete de presença via WhatsApp
   'court_specific_bands', // Horários: faixas de horário diferentes em cada quadra
   'public_link_addons',   // Link público: cliente escolhe adicional de horário (+30 min…)
+  'public_link_pix',      // Link público: Pix copia e cola + QR Code com o valor, na chave da arena
 ] as const
 
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number]
@@ -18,7 +19,7 @@ export type FeatureFlags = Record<FeatureFlagKey, boolean>
 
 // Flags que nascem DESLIGADAS — funções novas opcionais, que não mudam nada
 // de arenas existentes enquanto ninguém ligar.
-const DEFAULT_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['court_specific_bands', 'public_link_addons'])
+const DEFAULT_OFF: ReadonlySet<FeatureFlagKey> = new Set<FeatureFlagKey>(['court_specific_bands', 'public_link_addons', 'public_link_pix'])
 
 function defaults(): FeatureFlags {
   return Object.fromEntries(FEATURE_FLAG_KEYS.map((k) => [k, !DEFAULT_OFF.has(k)])) as FeatureFlags

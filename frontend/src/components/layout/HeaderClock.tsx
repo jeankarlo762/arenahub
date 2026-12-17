@@ -80,7 +80,7 @@ export function HeaderClock({ compact = false }: { compact?: boolean }) {
         </span>
         {rain}
       </span>
-      <span className="text-[11px] text-gray-500 dark:text-gray-400 capitalize">{dateFmt.format(now)} · Brasília</span>
+      <span className="text-[11px] text-fg-muted capitalize">{dateFmt.format(now)} · Brasília</span>
     </div>
   )
 }

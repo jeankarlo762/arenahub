@@ -1,16 +1,23 @@
 import type { Config } from 'tailwindcss'
 
+const brandScale = (steps: number[]) =>
+  Object.fromEntries(steps.map((n) => [n, `rgb(var(--brand-${n}) / <alpha-value>)`]))
+
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   darkMode: 'class',
   theme: {
     extend: {
-      fontFamily: { sans: ['Montserrat', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] },
+      fontFamily: { sans: ['Sora', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] },
       boxShadow: { card: 'var(--shadow)' },
+      // Visual Pulso: cantos mais amplos em toda a escala (campos 12px, cartões 20px).
+      borderRadius: { md: '10px', lg: '12px', xl: '16px', '2xl': '20px', '3xl': '28px' },
       // Qualquer `border`/`divide` sem cor explícita usa o token (evita o gray-200 padrão do Tailwind, que fica branco no dark).
       borderColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },
       divideColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },
       colors: {
+        // Visual Pulso: as classes gray-* fixas das telas antigas passam a usar os neutros grafite.
+        gray: { 50: '#F4F5F7', 100: '#EEF0F4', 200: '#DEE2E8', 300: '#C3CAD5', 400: '#9AA3B2', 500: '#6B7585', 600: '#566070', 700: '#2C323C', 800: '#1F242C', 900: '#14171C', 950: '#0B0D10' },
         background: 'rgb(var(--background) / <alpha-value>)',
         surface: 'rgb(var(--surface) / <alpha-value>)',
         'surface-hover': 'rgb(var(--surface-hover) / <alpha-value>)',
@@ -24,6 +31,9 @@ export default {
         chart: { 2: 'rgb(var(--c2) / <alpha-value>)', 3: 'rgb(var(--c3) / <alpha-value>)' },
         overlay: 'rgb(var(--overlay) / <alpha-value>)',
         'primary-soft-fg': 'rgb(var(--primary-soft-fg) / <alpha-value>)',
+        // Texto sobre a cor primária e item selecionado do menu — ajustados à cor da arena (utils/arenaTheme.ts).
+        'on-brand': 'rgb(var(--brand-fg) / <alpha-value>)',
+        'nav-active': { DEFAULT: 'rgb(var(--nav-active) / <alpha-value>)', fg: 'rgb(var(--nav-active-fg) / <alpha-value>)' },
         tone: {
         green: { bg: 'rgb(var(--tone-green-bg) / <alpha-value>)', fg: 'rgb(var(--tone-green-fg) / <alpha-value>)', solid: 'rgb(var(--tone-green-solid) / <alpha-value>)' },
         amber: { bg: 'rgb(var(--tone-amber-bg) / <alpha-value>)', fg: 'rgb(var(--tone-amber-fg) / <alpha-value>)', solid: 'rgb(var(--tone-amber-solid) / <alpha-value>)' },
@@ -37,29 +47,11 @@ export default {
         gray: { bg: 'rgb(var(--tone-gray-bg) / <alpha-value>)', fg: 'rgb(var(--tone-gray-fg) / <alpha-value>)', solid: 'rgb(var(--tone-gray-solid) / <alpha-value>)' },
         pink: { bg: 'rgb(var(--tone-pink-bg) / <alpha-value>)', fg: 'rgb(var(--tone-pink-fg) / <alpha-value>)', solid: 'rgb(var(--tone-pink-solid) / <alpha-value>)' },
       },
-        // Paleta da marca MK — vermelho #B80000 como primária (era âmbar #F2B705).
-        // Mantemos a CHAVE "orange" para não precisar renomear ~66 telas que já
-        // usam classes orange-*; os valores agora são tons de vermelho.
-        orange: {
-          50:  '#fef2f2',
-          100: '#fde0e0',
-          200: '#f9b8b8',
-          300: '#f08a8a',
-          400: '#dd4b4b',
-          500: '#B80000',
-          600: '#9f0000',
-          700: '#8f0000',
-          800: '#750000',
-          900: '#5c0000',
-        },
-        primary: {
-          50:  '#fef2f2',
-          100: '#fde0e0',
-          500: '#B80000',
-          600: '#9f0000',
-          700: '#8f0000',
-          900: '#5c0000',
-        },
+        // Paleta da marca — padrão vermelho MK #B80000, trocada pela cor primária da arena
+        // (Configurações → Estabelecimento) via CSS variables (--brand-*, ver index.css e utils/arenaTheme.ts).
+        // Mantemos a CHAVE "orange" para não precisar renomear ~66 telas que já usam classes orange-*.
+        orange: brandScale([50, 100, 200, 300, 400, 500, 600, 700, 800, 900]),
+        primary: brandScale([50, 100, 500, 600, 700, 900]),
       },
     },
   },

@@ -122,7 +122,7 @@ export function CourtForm({ open, onClose, onSuccess, court }: CourtFormProps) {
           error={errors.type?.message}
           {...register('type')}
         />
-        <p className="text-xs text-fg-muted -mt-1">Duração, faixas de horário e valores ficam em Configurações → Horários.</p>
+        <p className="text-xs text-fg-muted -mt-1">Duração do agendamento fica em Configurações → Estabelecimento; faixas de horário e valores, em Configurações → Horários.</p>
         <Input
           label="Capacidade (pessoas)"
           type="number"

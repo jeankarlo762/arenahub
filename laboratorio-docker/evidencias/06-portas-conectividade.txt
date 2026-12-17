@@ -1,0 +1,34 @@
+++ set -x
+++ docker run -d --name app-lab -p 3000:3000 unisenai-app:1.0
+713136b63af3c675bdc6a4c301ad704a2487e1ade33af74ec0df8372a895fbc8
+++ sleep 2
+++ docker port app-lab
+3000/tcp -> 0.0.0.0:3000
+++ sed -n '1p;$p'
+++ curl -s -i http://localhost:3000/
+HTTP/1.1 200 OK
+Laboratorio Docker UniSENAI++ curl -s -i http://localhost:3000/health
+++ sed -n '1p;$p'
+HTTP/1.1 200 OK
+OK++ docker stop app-lab
+app-lab
+++ docker rm app-lab
+app-lab
+++ docker run -d --name app-lab -p 8081:3000 unisenai-app:1.0
+cf34b70e483e06dcf281bf6c7260e3277c872791348dcb1aa7752b28b3bfb82a
+++ sleep 2
+++ docker port app-lab
+3000/tcp -> 0.0.0.0:8081
+++ curl -s -i http://localhost:8081/
+++ sed -n '1p;$p'
+HTTP/1.1 200 OK
+Laboratorio Docker UniSENAI++ sed -n '1p;$p'
+++ curl -s -i http://localhost:8081/health
+HTTP/1.1 200 OK
+OK++ curl -s -m 2 http://localhost:3000/
+++ echo 'porta 3000 do host nao responde mais (esperado)'
+porta 3000 do host nao responde mais (esperado)
+++ docker exec app-lab id
+uid=1000(node) gid=1000(node) groups=1000(node)
+++ docker rm -f app-lab
+app-lab

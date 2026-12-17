@@ -14,6 +14,7 @@ import type { Court } from '../../types/court'
 import * as tournamentsApi from '../../api/tournaments.api'
 import * as courtsApi from '../../api/courts.api'
 import { resizeImageToDataUrl } from '../../utils/image'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const MATCH_TYPE_OPTIONS = [
   { value: 'INDIVIDUAL', label: 'Individual', description: 'Cada participante compete individualmente' },
@@ -262,9 +263,11 @@ export function TournamentForm({ open, onClose, onSuccess, tournament }: Tournam
           <DatePicker label="Data fim" error={errors.endDate?.message} {...register('endDate')} />
         </div>
         <Input label={maxTeamsLabel} type="number" error={errors.maxTeams?.message} {...register('maxTeams')} />
-        <Input
-          label="Valor da inscrição (opcional)" placeholder="ex: 80,00" inputMode="decimal"
-          error={errors.entryFee?.message} {...register('entryFee')}
+        <MoneyInput
+          label="Valor da inscrição (opcional)" optional placeholder="ex: R$ 80,00"
+          error={errors.entryFee?.message}
+          value={watch('entryFee')}
+          onValueChange={(v) => setValue('entryFee', v === null ? '' : v.toFixed(2).replace('.', ','), { shouldDirty: true })}
         />
 
         {/* Inscrição pelo link público */}

@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/Input'
 import * as playersApi from '../../api/players.api'
 import { resizeImageToDataUrl } from '../../utils/image'
 import type { Player } from '../../api/players.api'
+import { formatPersonName } from '../../utils/format'
 
 interface PlayerFormProps {
   open: boolean
@@ -122,6 +123,7 @@ export function PlayerForm({ open, onClose, onSuccess, player }: PlayerFormProps
           label="Nome"
           value={name}
           onChange={(e) => setName(e.target.value)}
+          onBlur={(e) => setName(formatPersonName(e.target.value))}
           placeholder="Nome do jogador"
         />
 

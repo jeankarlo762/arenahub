@@ -296,7 +296,7 @@ export default function TournamentBracketPage() {
       {/* Footer / marca d'água */}
       <div className="relative z-10 px-6 py-2.5 flex items-center justify-between text-xs text-gray-500 shrink-0 border-t border-white/10 bg-black/40 backdrop-blur">
         <span className="flex items-center gap-2 font-bold tracking-tight">
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-black italic text-white" style={{ background: 'linear-gradient(135deg,#B80000,#FF3B30)' }}>A</span>
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-semibold text-white" style={{ background: 'linear-gradient(135deg,#B80000,#FF3B30)' }}>A</span>
           <span className="text-gray-300">ArenaHub</span>
           <span className="text-gray-600 font-normal">· {tournament.name}</span>
         </span>

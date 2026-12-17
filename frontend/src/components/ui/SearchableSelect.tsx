@@ -75,7 +75,7 @@ export function SearchableSelect({
           type="button"
           onClick={handleOpen}
           disabled={disabled}
-          className="w-full flex items-center justify-between gap-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-left transition-colors hover:border-orange-300 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full flex items-center justify-between gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-left transition-colors hover:border-orange-300 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {selected ? (
             <div className="flex-1 min-w-0">

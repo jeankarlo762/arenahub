@@ -22,6 +22,8 @@ import {
 } from '../../types/marketing'
 import { errMsg } from '../../utils/apiError'
 import { toInputDate } from '../../utils/date'
+import { MoneyInput } from '../../components/ui/MoneyInput'
+import { formatCurrency } from '../../utils/format'
 
 interface PromotionFormProps {
   open: boolean
@@ -141,7 +143,7 @@ export function PromotionForm({ open, promotion, onClose, onSuccess }: Promotion
 
   const catalog = useMemo(() => {
     if (scope === 'BAR_PRODUCTS') {
-      return products.map((p) => ({ id: p.id, label: p.name, hint: `R$ ${Number(p.price).toFixed(2)}` }))
+      return products.map((p) => ({ id: p.id, label: p.name, hint: formatCurrency(p.price) }))
     }
     return courts.map((c) => ({ id: c.id, label: c.name, hint: c.type }))
   }, [scope, products, courts])
@@ -280,13 +282,11 @@ export function PromotionForm({ open, promotion, onClose, onSuccess }: Promotion
           />
         )}
         {type === 'BUNDLE' && (
-          <Input
-            label="Preço do combo (R$)"
-            type="number"
-            min={0}
-            step={0.01}
+          <MoneyInput
+            label="Preço do combo"
+            optional
             value={bundlePrice}
-            onChange={(e) => setBundlePrice(e.target.value)}
+            onValueChange={(v) => setBundlePrice(v === null ? '' : String(v))}
           />
         )}
         {type === 'BUY_X_GET_Y' && (

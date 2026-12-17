@@ -4,6 +4,7 @@ import { sendMessage as sendWhatsApp } from './whatsapp.service'
 import { DEFAULT_WHATSAPP_REMINDER_TEMPLATE } from './settings.service'
 import { getFeatureFlags } from './feature-flags.service'
 import { createSystemAlert } from './system-alert.service'
+import { formatMoneyNumber } from '../shared/lib/money'
 
 // Mensagens automáticas de WhatsApp (Configurações > Mensagens).
 //
@@ -112,8 +113,9 @@ export function isReminderDue(minutesUntilStart: number, offsetMinutes: number):
   return minutesUntilStart <= offsetMinutes && minutesUntilStart > offsetMinutes - REMINDER_CATCH_UP_MINUTES && minutesUntilStart > 0
 }
 
+// Valor sem o "R$" (os modelos já trazem): 1.234,56.
 export function money(v: number): string {
-  return v.toFixed(2).replace('.', ',')
+  return formatMoneyNumber(v)
 }
 
 function dateBR(date: Date): string {

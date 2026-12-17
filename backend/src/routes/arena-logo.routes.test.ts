@@ -56,12 +56,19 @@ describe('detectImageMime', () => {
 })
 
 describe('GET /api/settings/arena', () => {
-  it('devolve nome, cidade e o id da logo (não mais a foto da quadra)', async () => {
-    db.tenant.findUnique.mockResolvedValue({ name: 'Arena Demonstração', weatherCity: 'Tubarão - SC' })
+  it('devolve nome, cidade, o id da logo (não mais a foto da quadra) e as cores do painel', async () => {
+    db.tenant.findUnique.mockResolvedValue({
+      name: 'Arena Demonstração', weatherCity: 'Tubarão - SC', brandPrimary: '#0055FF', brandSecondary: null, brandTertiary: null,
+    })
     db.tenantLogo.findUnique.mockResolvedValue({ id: 'logo1' })
     const app = await buildApp()
     const res = await app.inject({ method: 'GET', url: '/api/settings/arena' })
-    expect(res.json()).toEqual({ name: 'Arena Demonstração', city: 'Tubarão - SC', logoId: 'logo1' })
+    expect(res.json()).toEqual({
+      name: 'Arena Demonstração',
+      city: 'Tubarão - SC',
+      logoId: 'logo1',
+      brand: { primary: '#0055FF', secondary: null, tertiary: null },
+    })
     expect(db.tenantLogo.findUnique).toHaveBeenCalledWith({ where: { tenantId: 't1' }, select: { id: true } })
     await app.close()
   })

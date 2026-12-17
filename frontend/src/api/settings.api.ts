@@ -190,3 +190,43 @@ export async function setSharedBands(slotMinutes: number, bands: CourtBandInput[
   const res = await api.put<SharedBandsView>('/settings/bands', { slotMinutes, bands })
   return res.data
 }
+
+// ---------- Pix da arena (link público) ----------
+// Como a arena recebe as reservas feitas pelo link público:
+// - STATIC (manual): o ArenaHub gera o Pix copia e cola e o QR Code com a chave do dono; o cliente
+//   informa que pagou e o dono confere no extrato.
+// - ASAAS (automático): a cobrança é criada na conta Asaas do dono e a reserva só é confirmada quando o
+//   Asaas avisa que o Pix caiu.
+
+export type PixKeyType = 'CPF' | 'CNPJ' | 'EMAIL' | 'PHONE' | 'EVP'
+export type PixMode = 'STATIC' | 'ASAAS'
+
+export interface PixConfig {
+  mode: PixMode
+  keyType: PixKeyType | ''
+  key: string
+  receiverName: string
+  city: string
+  /** Sinal cobrado na reserva pelo link público: 30 = 30% do valor, 100 = valor total. */
+  depositPercent: number
+  /** Conta Asaas conectada (a API key nunca volta do servidor). */
+  asaas: { connected: boolean; sandbox: boolean; accountName: string | null } | null
+}
+
+export type PixConfigInput =
+  | { mode: 'STATIC'; keyType: PixKeyType; key: string; receiverName: string; city: string; depositPercent: number }
+  | { mode: 'ASAAS'; apiKey?: string; sandbox: boolean; depositPercent: number }
+
+export async function getPixConfig(): Promise<PixConfig | null> {
+  const res = await api.get<{ config: PixConfig | null }>('/settings/pix')
+  return res.data.config
+}
+
+export async function savePixConfig(config: PixConfigInput): Promise<PixConfig> {
+  const res = await api.put<{ config: PixConfig }>('/settings/pix', config)
+  return res.data.config
+}
+
+export async function deletePixConfig(): Promise<void> {
+  await api.delete('/settings/pix')
+}

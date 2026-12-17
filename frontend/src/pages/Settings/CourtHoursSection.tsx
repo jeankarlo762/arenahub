@@ -13,6 +13,7 @@ import { SHIFT_PROMO_SLOT_COUNT } from '../../utils/shifts'
 import { formatCurrency } from '../../utils/format'
 import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 // Configurações → Horários: duração e faixas de horário (Manhã, Tarde, Horário
 // nobre, Noite…). O PREÇO vem só da faixa — não existe valor padrão da quadra.
@@ -221,7 +222,7 @@ export function CourtHoursSection() {
           <Clock3 size={18} className="text-white" />
         </div>
         <div>
-          <p className="text-base font-bold italic text-fg">Faixas de horário</p>
+          <p className="text-sm font-semibold tracking-tight text-fg">Faixas de horário</p>
           <p className="text-xs text-fg-muted">
             {perCourt
               ? 'Cada quadra com as próprias faixas, intervalos e valores.'
@@ -251,8 +252,8 @@ export function CourtHoursSection() {
                     setCourtId(c.id)
                   }}
                   className={cn(
-                    'px-3 h-8 rounded-full text-xs font-semibold italic transition-colors',
-                    c.id === courtId ? 'bg-fg text-background' : 'bg-surface-hover text-fg-muted hover:text-fg',
+                    'px-3 h-8 rounded-full text-xs font-semibold transition-colors',
+                    c.id === courtId ? 'bg-primary-500 text-on-brand' : 'bg-surface-hover text-fg-muted hover:text-fg',
                   )}
                 >
                   {c.name}
@@ -264,14 +265,10 @@ export function CourtHoursSection() {
           <div className="px-6 py-5 flex flex-col gap-5">
             {/* Duração do serviço */}
             <div className="flex flex-col gap-3">
-              <div className="max-w-[220px]">
-                <label className={labelClass}>Duração de cada reserva (min)</label>
-                <input
-                  type="number" min={15} step={15} value={slotMinutes}
-                  onChange={(e) => setSlotMinutes(e.target.value)}
-                  className={inputClass}
-                />
-              </div>
+              <p className="text-sm text-fg">
+                Duração de cada reserva: <strong>{duration || '—'} min</strong>
+                <span className="text-xs text-fg-muted"> · única para todas as quadras, definida em Configurações → Estabelecimento</span>
+              </p>
               <div className="flex gap-2.5 rounded-lg bg-primary-soft border border-border px-3 py-2.5 text-xs text-primary-soft-fg">
                 <Info size={14} className="shrink-0 mt-0.5" />
                 <p>
@@ -343,9 +340,9 @@ export function CourtHoursSection() {
                         </div>
                         <div>
                           <label className={labelClass}>{b.rotating ? 'Valor por pessoa *' : `Valor (${duration || '—'} min) *`}</label>
-                          <input
-                            type="number" min={0} step={0.01} placeholder="R$"
-                            value={b.price} onChange={(e) => setBandField(i, 'price', e.target.value)}
+                          <MoneyInput
+                            bare optional placeholder="R$ 0,00"
+                            value={b.price} onValueChange={(v) => setBandField(i, 'price', v === null ? '' : String(v))}
                             className={cn(inputClass, !hasPrice && 'border-tone-amber-fg/50')}
                           />
                         </div>
@@ -377,10 +374,10 @@ export function CourtHoursSection() {
 
                       {!b.rotating && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className={labelClass}>Promoção: {SHIFT_PROMO_SLOT_COUNT} horários por (R$)</label>
-                          <input
-                            type="number" min={0} step={0.01} placeholder="Sem promoção"
-                            value={b.promoPrice} onChange={(e) => setBandField(i, 'promoPrice', e.target.value)} className={inputClass}
+                          <label className={labelClass}>Promoção: {SHIFT_PROMO_SLOT_COUNT} horários por</label>
+                          <MoneyInput
+                            bare optional placeholder="Sem promoção"
+                            value={b.promoPrice} onValueChange={(v) => setBandField(i, 'promoPrice', v === null ? '' : String(v))} className={inputClass}
                           />
                         </div>
                         {b.promoPrice.trim() !== '' && (

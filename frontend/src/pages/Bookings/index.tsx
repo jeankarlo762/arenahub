@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Plus, CalendarDays, List, Search, History, Download, BarChart2, Globe, Medal, Trophy, Flame, Ticket, ArrowRightLeft, MoreVertical, Eye, Receipt, XCircle } from 'lucide-react'
+import { Plus, CalendarDays, Search, History, Download, Globe, Medal, Trophy, Flame, Ticket, ArrowRightLeft, MoreVertical, Eye, Receipt, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh'
 import { Layout } from '../../components/layout/Layout'
@@ -16,6 +16,7 @@ import { BookingForm } from './BookingForm'
 import { AdHocBookingForm } from './AdHocBookingForm'
 import { BookingDetail } from './BookingDetail'
 import { BookingsCalendar } from './BookingsCalendar'
+import { BookingsDayBoard } from './BookingsDayBoard'
 import { TransferBookingModal } from './TransferBookingModal'
 import { OrderDetail } from '../Bar/OrderDetail'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -29,11 +30,27 @@ import type { BookingStats } from '../../api/bookings.api'
 import * as courtsApi from '../../api/courts.api'
 import * as marketingApi from '../../api/marketing.api'
 import type { Coupon } from '../../types/marketing'
-import { formatCurrency, BOOKING_STATUS_LABELS } from '../../utils/format'
+import { formatCurrency, BOOKING_STATUS_LABELS, displayPhone } from '../../utils/format'
 import { formatDate, toInputDate } from '../../utils/date'
 import { useAuthStore } from '../../store/auth.store'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
-type ViewMode = 'list' | 'calendar' | 'history' | 'report'
+type ViewMode = 'day' | 'week' | 'month' | 'list' | 'history' | 'report'
+
+const VIEW_TABS: { mode: ViewMode; label: string }[] = [
+  { mode: 'day', label: 'Dia' },
+  { mode: 'week', label: 'Semana' },
+  { mode: 'month', label: 'Mês' },
+  { mode: 'list', label: 'Lista' },
+  { mode: 'history', label: 'Histórico' },
+  { mode: 'report', label: 'Relatório' },
+]
+
+function shiftDay(date: string, days: number): string {
+  const d = new Date(date + 'T12:00:00')
+  d.setDate(d.getDate() + days)
+  return toInputDate(d)
+}
 
 function sanitizeCSVCell(value: string): string {
   return /^[=+\-@]/.test(value) ? `'${value}` : value
@@ -46,10 +63,10 @@ function exportHistoryCSV(bookings: Booking[]) {
       b.date,
       b.court?.name ?? '',
       b.customerName,
-      b.customerPhone ?? '',
+      displayPhone(b.customerPhone),
       b.startTime,
       b.endTime,
-      Number(b.totalPrice).toFixed(2),
+      formatCurrency(b.totalPrice),
       b.payment?.status === 'PAID' ? 'Pago' : 'Pendente',
     ]),
   ]
@@ -66,7 +83,12 @@ function exportHistoryCSV(bookings: Booking[]) {
 export default function BookingsPage() {
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'ADMIN'
-  const [viewMode, setViewMode] = useState<ViewMode>('list')
+  const [viewMode, setViewMode] = useState<ViewMode>('day')
+  // Agenda do dia (visual Pulso): dia mostrado, horário pré-escolhido ao clicar num livre e gatilho de recarga.
+  const todayDate = toInputDate(new Date())
+  const [dayDate, setDayDate] = useState(todayDate)
+  const [preSelect, setPreSelect] = useState<{ courtId: string; date: string; startTimes: string[] } | undefined>(undefined)
+  const [boardKey, setBoardKey] = useState(0)
   const [adHocOpen, setAdHocOpen] = useState(false)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [courts, setCourts] = useState<Court[]>([])
@@ -197,6 +219,15 @@ export default function BookingsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (viewMode === 'report' && !reportStats) loadReport() }, [viewMode])
 
+  // Fechou um formulário, o detalhe ou uma confirmação: a agenda do dia recarrega.
+  const anyDialogOpen = formOpen || detailOpen || adHocOpen || !!transferTarget || !!cancelTarget || !!viewOrderId
+  useEffect(() => { if (!anyDialogOpen) setBoardKey((k) => k + 1) }, [anyDialogOpen])
+
+  function openNewBooking(slot?: { courtId: string; date: string; startTimes: string[] }) {
+    setPreSelect(slot)
+    setFormOpen(true)
+  }
+
   function openDetail(booking: Booking) {
     setSelected(booking)
     setDetailOpen(true)
@@ -256,7 +287,7 @@ export default function BookingsPage() {
           <p className="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
             {b.customerName}
             {b.source === 'RENTAL' && (
-              <span className="shrink-0 text-[10px] font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-1.5 py-0.5 rounded-full">
+              <span className="shrink-0 text-[10px] font-semibold text-fg bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-400 px-1.5 py-0.5 rounded-full">
                 Mensalista
               </span>
             )}
@@ -282,7 +313,7 @@ export default function BookingsPage() {
               </span>
             )}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{b.customerPhone}</p>
+          <p className="text-xs text-fg-muted">{displayPhone(b.customerPhone)}</p>
         </div>
       ),
     },
@@ -292,7 +323,7 @@ export default function BookingsPage() {
       cell: (b: Booking) => (
         <div>
           <p>{formatDate(b.date)}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+          <p className="text-xs text-fg-muted flex items-center gap-1.5">
             {b.startTime} – {b.endTime}
             <RainIndicator forecast={rainForecast} date={b.date} startTime={b.startTime} endTime={b.endTime} size={12} />
           </p>
@@ -343,47 +374,68 @@ export default function BookingsPage() {
 
 
   return (
-    <Layout title="Agendamentos">
-      <div className="flex flex-col gap-6">
-        {/* Tabs + Action */}
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
-          <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700 w-max min-w-full">
-            {([
-              { mode: 'list' as ViewMode, icon: List, label: 'Lista' },
-              { mode: 'calendar' as ViewMode, icon: CalendarDays, label: 'Calendário' },
-              { mode: 'history' as ViewMode, icon: History, label: 'Histórico' },
-              { mode: 'report' as ViewMode, icon: BarChart2, label: 'Relatório' },
-            ] as const).map(({ mode, icon: Icon, label }) => (
-              <button
-                key={mode}
-                onClick={() => setViewMode(mode)}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
-                  viewMode === mode
-                    ? 'border-orange-500 text-orange-600'
-                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-                }`}
-              >
-                <Icon size={15} /> {label}
-              </button>
-            ))}
-          </div>
+    <Layout title="Agendamentos" hideTitle>
+      <div className="flex flex-col gap-4">
+        {/* Cabeçalho (visual Pulso): título + dia à esquerda; navegação do dia e ações à direita */}
+        <div className="flex items-end justify-between gap-x-4 gap-y-3 flex-wrap">
+          <div className="min-w-0">
+            <h1 className="hidden lg:block text-2xl font-semibold tracking-tight text-fg">Agendamentos</h1>
+            <p className="text-sm text-fg-muted capitalize">
+              {formatDate(viewMode === 'day' ? dayDate : todayDate, "EEEE, d 'de' MMMM")}
+            </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            {viewMode === 'day' && (
+              <>
+                <Button variant="ghost" onClick={() => setDayDate((d) => shiftDay(d, -1))}>
+                  ‹ {dayDate === todayDate ? 'Ontem' : 'Anterior'}
+                </Button>
+                <Button variant="secondary" onClick={() => setDayDate(todayDate)}>Hoje</Button>
+                <Button variant="ghost" onClick={() => setDayDate((d) => shiftDay(d, 1))}>
+                  {dayDate === todayDate ? 'Amanhã' : 'Próximo'} ›
+                </Button>
+              </>
+            )}
             {isAdmin && (
               <Button variant="secondary" onClick={() => setAdHocOpen(true)}>
-                <Plus size={16} /> Agendamento avulso
+                <Plus size={16} /> Avulso
               </Button>
             )}
-            <Button onClick={() => setFormOpen(true)}>
-              <Plus size={16} /> Novo Agendamento
-            </Button>
+            <Button onClick={() => openNewBooking()}>Novo agendamento</Button>
           </div>
         </div>
 
+        {/* Abas */}
+        <div className="max-w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
+          <div className="inline-flex gap-0.5 p-1 rounded-full border border-border bg-surface w-max">
+            {VIEW_TABS.map(({ mode, label }) => (
+              <button
+                key={mode}
+                onClick={() => setViewMode(mode)}
+                className={`px-3.5 sm:px-4 h-8 text-[13px] font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${
+                  viewMode === mode ? 'bg-surface-hover text-fg font-semibold' : 'text-fg-muted hover:text-fg'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ── Dia: uma coluna por quadra ── */}
+        {viewMode === 'day' && (
+          <BookingsDayBoard
+            courts={courts.filter((c) => c.active)}
+            date={dayDate}
+            onBookingClick={openDetail}
+            onFreeSlotClick={(courtId, date, startTime) => openNewBooking({ courtId, date, startTimes: [startTime] })}
+            refreshKey={boardKey}
+          />
+        )}
+
         {/* List filters card */}
         {viewMode === 'list' && (
-          <div className="bg-surface rounded-xl border border-border shadow-card p-4 flex flex-col gap-4">
+          <div className="bg-surface rounded-2xl border border-border p-4 flex flex-col gap-4">
             <div className="flex items-end gap-4 flex-wrap">
               <label className="flex flex-col gap-1 flex-1 basis-64 min-w-0">
                 <span className="text-xs font-medium text-fg-muted">Cliente</span>
@@ -409,7 +461,7 @@ export default function BookingsPage() {
                       key={label}
                       type="button"
                       onClick={() => setFilterCreatedDate(value)}
-                      className={`px-3.5 text-[13px] rounded-md font-semibold italic transition-colors ${
+                      className={`px-3.5 text-[13px] rounded-md font-semibold transition-colors ${
                         filterCreatedDate === value
                           ? 'bg-orange-500 text-white'
                           : 'text-fg-muted hover:text-fg'
@@ -476,7 +528,7 @@ export default function BookingsPage() {
                 action={{ label: 'Novo Agendamento', onClick: () => setFormOpen(true) }}
               />
             ) : (
-              <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+              <div className="bg-surface rounded-2xl border border-border overflow-hidden">
                 {/* Resumo + filtros ativos */}
                 {!loading && (
                   <div className="flex items-center justify-between gap-3 flex-wrap p-4">
@@ -485,7 +537,7 @@ export default function BookingsPage() {
                         <CalendarDays size={18} />
                       </div>
                       <div>
-                        <p className="text-[28px] leading-[30px] font-extrabold italic text-fg">{bookings.length}</p>
+                        <p className="text-[28px] leading-[30px] font-semibold text-fg">{bookings.length}</p>
                         <p className="text-xs text-fg-muted">
                           agendamento{bookings.length !== 1 ? 's' : ''}
                           {filterCreatedDate
@@ -508,7 +560,7 @@ export default function BookingsPage() {
 
                 <ScrollX className="border-t border-border">
                   <div role="table" aria-label="Lista de agendamentos" className="min-w-[960px]">
-                    <div role="row" className={`${LIST_GRID} h-10 bg-surface-hover border-b border-border text-[11px] font-semibold italic uppercase tracking-[.06em] text-fg-muted`}>
+                    <div role="row" className={`${LIST_GRID} h-10 bg-surface-hover border-b border-border text-[11px] font-semibold uppercase tracking-[.06em] text-fg-muted`}>
                       <span role="columnheader">Data e horário</span>
                       <span role="columnheader">Quadra</span>
                       <span role="columnheader">Cliente</span>
@@ -538,7 +590,7 @@ export default function BookingsPage() {
                           </div>
                           <div role="cell" className="text-fg">{b.court?.name ?? '—'}</div>
                           <div role="cell" className="flex items-center gap-3 min-w-0">
-                            <span aria-hidden="true" className="w-9 h-9 shrink-0 rounded-full bg-primary-soft text-primary-soft-fg inline-flex items-center justify-center text-[13px] font-bold italic">
+                            <span aria-hidden="true" className="w-9 h-9 shrink-0 rounded-full bg-primary-soft text-primary-soft-fg inline-flex items-center justify-center text-[13px] font-semibold">
                               {initials(b.customerName)}
                             </span>
                             <div className="min-w-0">
@@ -571,7 +623,7 @@ export default function BookingsPage() {
                                   </span>
                                 )}
                               </p>
-                              {b.customerPhone && <p className="text-xs text-fg-muted">{b.customerPhone}</p>}
+                              {b.customerPhone && <p className="text-xs text-fg-muted">{displayPhone(b.customerPhone)}</p>}
                             </div>
                           </div>
                           <div role="cell" className="font-semibold text-fg">{formatCurrency(Number(b.totalPrice))}</div>
@@ -610,8 +662,14 @@ export default function BookingsPage() {
         )}
 
         {/* ── Calendário ── */}
-        {viewMode === 'calendar' && (
-          <BookingsCalendar courts={courts.filter((c) => c.active)} onBookingClick={openDetail} canTransfer={isAdmin} />
+        {(viewMode === 'week' || viewMode === 'month') && (
+          <BookingsCalendar
+            key={viewMode}
+            initialView={viewMode}
+            courts={courts.filter((c) => c.active)}
+            onBookingClick={openDetail}
+            canTransfer={isAdmin}
+          />
         )}
 
         {/* ── Histórico ── */}
@@ -696,21 +754,21 @@ export default function BookingsPage() {
               <DatePicker label="De" value={reportStartDate} onChange={(e) => setReportStartDate(e.target.value)} className="w-36" />
               <DatePicker label="Até" value={reportEndDate} onChange={(e) => setReportEndDate(e.target.value)} className="w-36" />
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor mín.</label>
-                <input
-                  type="number" min={0} step="0.01" placeholder="0,00"
+                <label className="text-sm font-medium text-fg">Valor mín.</label>
+                <MoneyInput
+                  bare optional placeholder="R$ 0,00"
                   value={reportMinValue}
-                  onChange={(e) => setReportMinValue(e.target.value)}
-                  className="w-28 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  onValueChange={(v) => setReportMinValue(v === null ? '' : String(v))}
+                  className="w-32 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Valor máx.</label>
-                <input
-                  type="number" min={0} step="0.01" placeholder="0,00"
+                <label className="text-sm font-medium text-fg">Valor máx.</label>
+                <MoneyInput
+                  bare optional placeholder="R$ 0,00"
                   value={reportMaxValue}
-                  onChange={(e) => setReportMaxValue(e.target.value)}
-                  className="w-28 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
+                  onValueChange={(v) => setReportMaxValue(v === null ? '' : String(v))}
+                  className="w-32 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 focus:border-orange-400 focus:ring-1 focus:ring-orange-200 outline-none"
                 />
               </div>
               <Select
@@ -739,7 +797,7 @@ export default function BookingsPage() {
 
                 {reportStats.searchResult && (
                   <Card className="border-orange-200 dark:border-orange-900/40 bg-orange-50/50 dark:bg-orange-900/10">
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Resultado da busca "{reportSearch}" no período</p>
+                    <p className="text-xs text-fg-muted mb-1">Resultado da busca "{reportSearch}" no período</p>
                     <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
                       {reportStats.searchResult.count} agendamento{reportStats.searchResult.count !== 1 ? 's' : ''}
                       <span className="text-orange-600 font-bold ml-2">{formatCurrency(reportStats.searchResult.total)}</span>
@@ -749,20 +807,20 @@ export default function BookingsPage() {
 
                 {/* Summary cards — período selecionado */}
                 <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Agendamentos no período</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.totalFiltered}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Valor total</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-bold text-orange-600 break-words">{formatCurrency(reportStats.totalValue)}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média por dia (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerDay.toFixed(1)}</p></Card>
-                  <Card><p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média por semana (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerWeek.toFixed(1)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Agendamentos no período</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.totalFiltered}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Valor total</p><p className="text-lg min-[400px]:text-xl sm:text-2xl font-bold text-orange-600 break-words">{formatCurrency(reportStats.totalValue)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Média por dia (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerDay.toFixed(1)}</p></Card>
+                  <Card><p className="text-xs text-fg-muted mb-1">Média por semana (período)</p><p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgPerWeek.toFixed(1)}</p></Card>
                 </div>
 
                 {/* Janelas fixas — últimos 30 dias / total histórico */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Card>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Média diária (últimos 30 dias)</p>
+                    <p className="text-xs text-fg-muted mb-1">Média diária (últimos 30 dias)</p>
                     <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{reportStats.avgLast30Days.toFixed(1)}</p>
                   </Card>
                   <Card>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Cliente que mais agendou (últimos 30 dias)</p>
+                    <p className="text-xs text-fg-muted mb-1">Cliente que mais agendou (últimos 30 dias)</p>
                     {reportStats.topClientLast30Days ? (
                       <p className="text-base font-bold text-gray-900 dark:text-gray-100">
                         {reportStats.topClientLast30Days.name}
@@ -790,15 +848,15 @@ export default function BookingsPage() {
                         <div key={r.name + i} className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
                           <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                             i === 0 ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400' :
-                            i === 1 ? 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400' :
+                            i === 1 ? 'bg-gray-200 dark:bg-gray-700 text-fg-muted' :
                             i === 2 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400' :
-                            'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+                            'bg-gray-100 dark:bg-gray-700 text-fg-muted'
                           }`}>
                             {i < 3 ? <Medal size={13} /> : i + 1}
                           </span>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{r.name}</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">{r.count} agendamento{r.count !== 1 ? 's' : ''}</p>
+                            <p className="text-xs text-fg-muted">{r.count} agendamento{r.count !== 1 ? 's' : ''}</p>
                           </div>
                           <p className="text-sm font-bold text-orange-600 shrink-0">{formatCurrency(r.total)}</p>
                         </div>
@@ -812,7 +870,13 @@ export default function BookingsPage() {
         )}
       </div>
 
-      <BookingForm open={formOpen} onClose={() => setFormOpen(false)} onSuccess={load} courts={courts} />
+      <BookingForm
+        open={formOpen}
+        onClose={() => { setFormOpen(false); setPreSelect(undefined) }}
+        onSuccess={load}
+        courts={courts}
+        preSelect={preSelect}
+      />
       {isAdmin && (
         <AdHocBookingForm open={adHocOpen} onClose={() => setAdHocOpen(false)} onSuccess={load} courts={courts} />
       )}

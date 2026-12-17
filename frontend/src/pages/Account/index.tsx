@@ -5,7 +5,7 @@ import { Layout } from '../../components/layout/Layout'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
-import { formatPhone } from '../../utils/format'
+import { formatPhone, formatPersonName } from '../../utils/format'
 import { useAuthStore } from '../../store/auth.store'
 import { useUIStore } from '../../store/ui.store'
 import * as authApi from '../../api/auth.api'
@@ -61,20 +61,20 @@ export default function AccountPage() {
   }
 
   return (
-    <Layout title="Minha Conta">
+    <Layout title="Minha conta" subtitle="Seus dados de acesso">
       {loading ? (
         <div className="flex justify-center py-16"><Spinner size="lg" className="text-link" /></div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5 max-w-5xl items-start">
-          <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div className="bg-surface rounded-2xl border border-border overflow-hidden">
             <div className="flex items-center gap-4 px-6 py-5 border-b border-border">
               <div className="w-12 h-12 rounded-full bg-primary-soft flex items-center justify-center shrink-0">
-                <span className="text-lg font-extrabold italic text-primary-soft-fg">
+                <span className="text-lg font-semibold text-primary-soft-fg">
                   {(firstName[0] ?? '') + (lastName[0] ?? '')}
                 </span>
               </div>
               <div className="min-w-0">
-                <p className="text-base font-bold italic text-fg truncate">
+                <p className="text-sm font-semibold tracking-tight text-fg truncate">
                   {firstName} {lastName}
                 </p>
                 <p className="text-sm text-fg-muted truncate">{email}</p>
@@ -82,7 +82,7 @@ export default function AccountPage() {
             </div>
 
             <div className="px-6 py-5 flex flex-col gap-4">
-              <h2 className="text-base font-bold italic text-fg">Dados pessoais</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-fg">Dados pessoais</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
                   label="Nome *"
@@ -90,12 +90,14 @@ export default function AccountPage() {
                   icon={<UserIcon size={15} />}
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
+                  onBlur={(e) => setFirstName(formatPersonName(e.target.value))}
                 />
                 <Input
                   label="Sobrenome (opcional)"
                   placeholder="Silva"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
+                  onBlur={(e) => setLastName(formatPersonName(e.target.value, { surname: true }))}
                 />
               </div>
 
@@ -125,16 +127,16 @@ export default function AccountPage() {
           </div>
 
           <div className="flex flex-col gap-5">
-            <div className="bg-surface rounded-xl border border-border shadow-card p-5 flex flex-col gap-3">
-              <h2 className="text-base font-bold italic text-fg">Papel</h2>
+            <div className="bg-surface rounded-2xl border border-border p-5 flex flex-col gap-3">
+              <h2 className="text-sm font-semibold tracking-tight text-fg">Papel</h2>
               <div className="flex items-center gap-2 rounded-[10px] border border-border bg-surface-hover px-3 py-2.5">
                 <ShieldCheck size={15} className="text-link" />
                 <span className="text-sm text-fg">{ROLE_LABELS[role] ?? role}</span>
               </div>
             </div>
 
-            <div className="bg-surface rounded-xl border border-border shadow-card p-5 flex flex-col gap-3">
-              <h2 className="text-base font-bold italic text-fg">Aparência</h2>
+            <div className="bg-surface rounded-2xl border border-border p-5 flex flex-col gap-3">
+              <h2 className="text-sm font-semibold tracking-tight text-fg">Aparência</h2>
               <div className="inline-flex rounded-lg border border-border p-0.5 bg-surface-hover self-start">
                 {([['light', 'Claro', Sun], ['dark', 'Escuro', Moon]] as const).map(([value, label, Icon]) => {
                   const active = (value === 'dark') === darkMode
@@ -143,8 +145,8 @@ export default function AccountPage() {
                       key={value}
                       type="button"
                       onClick={() => { if (!active) toggleDarkMode() }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold italic rounded-md transition-colors ${
-                        active ? 'bg-fg text-background' : 'text-fg-muted hover:text-fg'
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                        active ? 'bg-primary-500 text-on-brand' : 'text-fg-muted hover:text-fg'
                       }`}
                     >
                       <Icon size={13} /> {label}

@@ -1,0 +1,27 @@
+++ docker compose -f ../compose.yaml exec redis redis-cli CONFIG GET appendonly
+appendonly
+yes
+++ docker compose -f ../compose.yaml exec redis redis-cli SET aluno 'Aluno Exemplo'
+OK
+++ docker compose -f ../compose.yaml exec redis redis-cli GET aluno
+Aluno Exemplo
+++ docker volume ls --filter name=redisdata
+DRIVER    VOLUME NAME
+local     laboratorio_redisdata
+++ docker compose -f ../compose.yaml rm -sf redis
+ Container laboratorio-redis-1 Stopping 
+ Container laboratorio-redis-1 Stopped 
+Going to remove laboratorio-redis-1
+ Container laboratorio-redis-1 Removing 
+ Container laboratorio-redis-1 Removed 
+++ tail -3
+++ docker compose -f ../compose.yaml up -d redis
+ Container laboratorio-redis-1 Created 
+ Container laboratorio-redis-1 Starting 
+ Container laboratorio-redis-1 Started 
+++ sleep 4
+++ docker compose -f ../compose.yaml exec redis redis-cli GET aluno
+Aluno Exemplo
+++ docker volume ls --filter name=redisdata
+DRIVER    VOLUME NAME
+local     laboratorio_redisdata

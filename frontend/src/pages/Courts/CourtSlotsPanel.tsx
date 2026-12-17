@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button'
 import type { Court, AvailabilitySlot, SlotBookingInfo } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 import { toInputDate, isSlotPast, timesOverlap } from '../../utils/date'
-import { formatCurrency, formatDuration } from '../../utils/format'
+import { formatCurrency, formatDuration, displayPhone } from '../../utils/format'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 
 /** Largura do popup de detalhes do horário (px) — usada no estilo e no cálculo de posição. */
@@ -362,7 +362,7 @@ export function CourtSlotsPanel({ court, onBookSlots, refreshKey }: CourtSlotsPa
               onClick={(e) => e.stopPropagation()}
             >
               <Phone size={13} />
-              {popup.booking.customerPhone}
+              {displayPhone(popup.booking.customerPhone)}
             </a>
           </div>
         </div>

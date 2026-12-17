@@ -2,6 +2,7 @@ import { prisma, Prisma } from '../shared/config/database'
 import { getTenantId } from '../shared/config/tenant-context'
 import { timeToMinutes, closingTimeToMinutes, minutesToTime } from '../shared/lib/date'
 import { getShiftsForCourt, CourtShiftScope } from './shift.service'
+import { getOpeningWindow } from './establishment.service'
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6]
 const DEFAULT = { openTime: '08:00', closeTime: '22:00', active: true, bufferMinutes: 0 }
@@ -44,6 +45,15 @@ export async function getDayHours(
   for (const s of shifts) {
     minStart = Math.min(minStart, timeToMinutes(s.startTime))
     maxEnd = Math.max(maxEnd, closingTimeToMinutes(s.endTime))
+  }
+
+  // Horário do estabelecimento (Configurações → Estabelecimento) é um LIMITE: a agenda é a interseção
+  // dele com as faixas. Sem interseção, a quadra não abre no dia.
+  const opening = await getOpeningWindow(tenantId)
+  if (opening) {
+    minStart = Math.max(minStart, opening.open)
+    maxEnd = Math.min(maxEnd, opening.close)
+    if (minStart >= maxEnd) return CLOSED
   }
 
   return {

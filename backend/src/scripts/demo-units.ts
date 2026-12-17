@@ -6,7 +6,8 @@
  * tem quadra (bar, despesas, lançamentos) fica na Arena A, e o cardápio do bar
  * é copiado para a Arena B.
  *
- * Idempotente: se a demo já tem 2 unidades ou mais, não faz nada.
+ * Idempotente: se a demo já tem 2 unidades ou mais, só distribui entre as duas primeiras o que
+ * estiver sem unidade (caso de quem rodou o seed-demo de novo); sem nada solto, não faz nada.
  * Só mexe no tenant da demo. Rodar uma vez no ambiente de teste:
  *   node dist/scripts/demo-units.js
  */
@@ -26,19 +27,28 @@ async function main() {
   const tenantId = tenant.id
 
   const existing = await prisma.unit.findMany({ where: { tenantId }, orderBy: { createdAt: 'asc' } })
-  if (existing.length >= 2) {
-    console.log(`[demo-units] ${tenant.name} já tem ${existing.length} unidades — nada a fazer.`)
-    return
+  // Com 2 unidades ou mais, só distribui o que estiver sem unidade (ex.: depois de rodar o seed-demo de novo).
+  const alreadySplit = existing.length >= 2
+  if (alreadySplit) {
+    const loose = await prisma.court.count({ where: { tenantId, unitId: null } })
+    if (loose === 0) {
+      console.log(`[demo-units] ${tenant.name} já tem ${existing.length} unidades e nenhuma quadra sem unidade — nada a fazer.`)
+      return
+    }
   }
 
   await prisma.$transaction(async (tx) => {
-    const unitA = existing[0]
-      ? await tx.unit.update({ where: { id: existing[0].id }, data: { name: 'Arena A', active: true } })
-      : await tx.unit.create({ data: { tenantId, name: 'Arena A', address: 'Unidade Centro' } })
-    const unitB = await tx.unit.create({ data: { tenantId, name: 'Arena B', address: 'Unidade Zona Sul' } })
+    const unitA = alreadySplit
+      ? existing[0]
+      : existing[0]
+        ? await tx.unit.update({ where: { id: existing[0].id }, data: { name: 'Arena A', active: true } })
+        : await tx.unit.create({ data: { tenantId, name: 'Arena A', address: 'Unidade Centro' } })
+    const unitB = alreadySplit
+      ? existing[1]
+      : await tx.unit.create({ data: { tenantId, name: 'Arena B', address: 'Unidade Zona Sul' } })
 
     // Quadras: metade para cada unidade (ordem de cadastro).
-    const courts = await tx.court.findMany({ where: { tenantId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true } })
+    const courts = await tx.court.findMany({ where: { tenantId, unitId: null }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true } })
     const half = Math.ceil(courts.length / 2)
     const unitOfCourt = new Map<string, string>()
     courts.forEach((c, i) => unitOfCourt.set(c.id, i < half ? unitA.id : unitB.id))
@@ -93,16 +103,18 @@ async function main() {
     }
 
     // Bar: cardápio na Arena A e uma cópia na Arena B.
+    const looseCategoryIds = (await tx.barCategory.findMany({ where: { tenantId, unitId: null }, select: { id: true } })).map((c) => c.id)
+    const looseProductIds = (await tx.barProduct.findMany({ where: { tenantId, unitId: null }, select: { id: true } })).map((p) => p.id)
     await tx.barCategory.updateMany(toA)
     await tx.barProduct.updateMany(toA)
     await tx.barProductPhoto.updateMany(toA)
-    const categories = await tx.barCategory.findMany({ where: { tenantId, unitId: unitA.id } })
+    const categories = await tx.barCategory.findMany({ where: { tenantId, id: { in: looseCategoryIds } } })
     const categoryMap = new Map<string, string>()
     for (const c of categories) {
       const copy = await tx.barCategory.create({ data: { tenantId, unitId: unitB.id, name: c.name } })
       categoryMap.set(c.id, copy.id)
     }
-    const products = await tx.barProduct.findMany({ where: { tenantId, unitId: unitA.id } })
+    const products = await tx.barProduct.findMany({ where: { tenantId, id: { in: looseProductIds } } })
     for (const p of products) {
       await tx.barProduct.create({
         data: {

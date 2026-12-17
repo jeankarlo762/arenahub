@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Search, UserPlus, X } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { formatPhone } from '../utils/format'
+import { formatPhone, displayPhone, formatPersonName } from '../utils/format'
 import type { Client } from '../types/client'
 import * as clientsApi from '../api/clients.api'
 
@@ -95,7 +95,7 @@ export function ClientSearchInput({ value, onChange, error, label = 'Cliente *' 
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-900 truncate">{c.firstName} {c.lastName}</p>
-                  {c.phone && <p className="text-xs text-gray-400">{c.phone}</p>}
+                  {c.phone && <p className="text-xs text-gray-400">{displayPhone(c.phone)}</p>}
                 </div>
               </button>
             ))}
@@ -131,9 +131,9 @@ export function ClientSearchInput({ value, onChange, error, label = 'Cliente *' 
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <input value={newFirst} onChange={e => setNewFirst(e.target.value)} placeholder="Nome *"
+            <input value={newFirst} onChange={e => setNewFirst(e.target.value)} onBlur={e => setNewFirst(formatPersonName(e.target.value))} placeholder="Nome *"
               className="text-sm border border-gray-300 rounded-lg px-2 py-1.5 outline-none focus:border-orange-400 bg-white" />
-            <input value={newLast} onChange={e => setNewLast(e.target.value)} placeholder="Sobrenome (opcional)"
+            <input value={newLast} onChange={e => setNewLast(e.target.value)} onBlur={e => setNewLast(formatPersonName(e.target.value, { surname: true }))} placeholder="Sobrenome (opcional)"
               className="text-sm border border-gray-300 rounded-lg px-2 py-1.5 outline-none focus:border-orange-400 bg-white" />
           </div>
           <input value={newPhone} onChange={e => setNewPhone(formatPhone(e.target.value))} placeholder="(11) 99999-9999"

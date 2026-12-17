@@ -15,4 +15,5 @@ export const METHOD_LABELS: Record<string, string> = {
   MIXED: 'Misto',
 }
 
-export const CHART_COLORS = ['#B80000', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444']
+// Primeira e segunda séries seguem as cores da arena (Configurações → Estabelecimento → Aparência).
+export const CHART_COLORS = ['rgb(var(--primary))', 'rgb(var(--c2))', '#f59e0b', '#10b981', '#ef4444']

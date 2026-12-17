@@ -1,16 +1,17 @@
 ﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Plus, Search, Users, ArrowUp, ArrowDown, RotateCcw, Download } from 'lucide-react'
+import { Search, Users, ArrowUp, ArrowDown, RotateCcw, Download } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
 import { Layout } from '../../components/layout/Layout'
+import { PageHead } from '../../components/layout/PageHead'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
-import { formatCurrency, formatPhone } from '../../utils/format'
+import { formatCurrency, formatPhone, displayPhone, formatPersonName } from '../../utils/format'
 import { LG_MEDIA_QUERY } from '../../utils/breakpoints'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Spinner } from '../../components/ui/Spinner'
@@ -204,37 +205,40 @@ export default function ClientsPage() {
     downloadCsv(
       [
         ['Nome', 'Sobrenome', 'Telefone', 'Agendamentos', 'Comandas', 'Total gasto'],
-        ...visibleClients.map((c) => [c.firstName, c.lastName, c.phone ?? '', c.totalBookings ?? 0, c.totalOrders ?? 0, (c.totalSpent ?? 0).toFixed(2)]),
+        ...visibleClients.map((c) => [c.firstName, c.lastName, displayPhone(c.phone), c.totalBookings ?? 0, c.totalOrders ?? 0, formatCurrency(c.totalSpent ?? 0)]),
       ],
       'clientes.csv',
     )
   }
 
   return (
-    <Layout title="Clientes">
-      <div className="flex flex-col gap-5">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-48">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Buscar por nome ou telefone..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 h-[38px] text-sm not-italic rounded-lg border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted"
-            />
-          </div>
-          <Button variant="secondary" onClick={exportCsv} disabled={visibleClients.length === 0}><Download size={15} /> Exportar CSV</Button>
-          <Button onClick={openCreate}><Plus size={16} /> Novo cliente</Button>
-        </div>
+    <Layout title="Clientes" hideTitle>
+      <div className="flex flex-col gap-4">
+        <PageHead
+          title="Clientes"
+          subtitle={loading ? 'Carregando…' : `${clients.length} ${clients.length === 1 ? 'cadastrado' : 'cadastrados'} · ${rentals.length} ${rentals.length === 1 ? 'mensalista' : 'mensalistas'}`}
+        >
+          <Button variant="secondary" onClick={exportCsv} disabled={visibleClients.length === 0}><Download size={15} /> Exportar</Button>
+          <Button onClick={openCreate}>Novo cliente</Button>
+        </PageHead>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative w-full sm:w-[340px] sm:mr-2">
+            <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Buscar por nome ou telefone"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 h-10 text-sm rounded-full border border-border focus:border-orange-500 focus:ring-1 focus:ring-orange-400 outline-none bg-surface text-fg placeholder:text-fg-muted"
+            />
+          </div>
           {CLIENT_FILTERS.map((f) => (
             <button
               key={f.value}
               onClick={() => setClientFilter(f.value)}
-              className={`px-3.5 h-8 rounded-full text-xs font-semibold italic transition-colors ${
-                clientFilter === f.value ? 'bg-fg text-background' : 'bg-surface border border-border text-fg-muted hover:bg-surface-hover'
+              className={`px-3.5 h-8 rounded-full text-xs border transition-colors ${
+                clientFilter === f.value ? 'bg-primary-500 border-primary-500 text-on-brand font-semibold' : 'bg-surface border-border text-fg-muted font-medium hover:text-fg'
               }`}
             >
               {f.label}
@@ -260,7 +264,7 @@ export default function ClientsPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="flex items-center gap-1.5 text-xs font-semibold italic text-fg-muted hover:text-tone-red-fg transition-colors"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-fg-muted hover:text-tone-red-fg transition-colors"
                 >
                   <RotateCcw size={13} /> Limpar
                 </button>
@@ -275,17 +279,17 @@ export default function ClientsPage() {
           <EmptyState icon={<Users size={48} />} title="Nenhum cliente cadastrado" description="Adicione clientes para gerenciá-los aqui" action={{ label: 'Novo cliente', onClick: openCreate }} />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
-            <div className="bg-surface rounded-xl border border-border shadow-card overflow-hidden">
+            <div className="bg-surface rounded-2xl border border-border overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="min-w-full">
-                  <thead className="bg-surface-hover">
+                  <thead>
                     <tr>
                       {['Cliente', 'Telefone', 'Reservas', 'Comandas', 'Total gasto'].map((h, i) => (
-                        <th key={h} className={`px-4 py-3 text-[11px] font-semibold italic text-fg-muted uppercase tracking-[.05em] ${i >= 2 ? 'text-right' : 'text-left'}`}>{h}</th>
+                        <th key={h} className={`px-4 pt-4 pb-2.5 text-[11px] font-medium text-fg-muted ${i >= 2 ? 'text-right' : 'text-left'}`}>{h}</th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-divider">
+                  <tbody className="divide-y divide-border border-t border-border">
                     {visibleClients.length === 0 ? (
                       <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-fg-muted">Nenhum cliente neste filtro</td></tr>
                     ) : visibleClients.map((c) => (
@@ -297,15 +301,15 @@ export default function ClientsPage() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
                             <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${avatarColor(c.firstName + c.lastName)}`}>
-                              <span className="text-xs font-extrabold italic">{c.firstName[0]}{c.lastName[0]}</span>
+                              <span className="text-xs font-semibold">{c.firstName[0]}{c.lastName[0]}</span>
                             </div>
                             <span className="text-sm font-semibold text-fg">{c.firstName} {c.lastName}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-sm text-fg-muted whitespace-nowrap">{c.phone || '—'}</td>
+                        <td className="px-4 py-3 text-sm text-fg-muted whitespace-nowrap">{displayPhone(c.phone) || '—'}</td>
                         <td className="px-4 py-3 text-sm text-fg text-right">{c.totalBookings ?? 0}</td>
                         <td className="px-4 py-3 text-sm text-fg text-right">{c.totalOrders ?? 0}</td>
-                        <td className="px-4 py-3 text-sm font-bold italic text-fg text-right whitespace-nowrap">{formatCurrency(c.totalSpent ?? 0)}</td>
+                        <td className="px-4 py-3 text-sm font-semibold text-fg text-right whitespace-nowrap">{formatCurrency(c.totalSpent ?? 0)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -316,7 +320,7 @@ export default function ClientsPage() {
               </p>
             </div>
 
-            <aside className="hidden lg:block lg:sticky lg:top-24 bg-surface rounded-xl border border-border shadow-card p-5">
+            <aside className="hidden lg:block lg:sticky lg:top-24 bg-surface rounded-2xl border border-border p-5">
               {profileClient ? (
                 <ClientProfile
                   key={profileClient.id}
@@ -349,8 +353,8 @@ export default function ClientsPage() {
       >
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Nome *" placeholder="João" error={errors.firstName?.message} {...register('firstName')} />
-            <Input label="Sobrenome" placeholder="Silva (opcional)" error={errors.lastName?.message} {...register('lastName')} />
+            <Input label="Nome *" placeholder="João" error={errors.firstName?.message} {...register('firstName', { onBlur: (e) => setValue('firstName', formatPersonName(e.target.value)) })} />
+            <Input label="Sobrenome" placeholder="Silva (opcional)" error={errors.lastName?.message} {...register('lastName', { onBlur: (e) => setValue('lastName', formatPersonName(e.target.value, { surname: true })) })} />
           </div>
           <Input label="Telefone" placeholder="(11) 99999-9999" inputMode="tel"
             {...register('phone')} onChange={(e) => setValue('phone', formatPhone(e.target.value))} />

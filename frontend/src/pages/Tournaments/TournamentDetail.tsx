@@ -13,7 +13,7 @@ import type { Tournament, TournamentStatus } from '../../types/tournament'
 import { parsePlayers } from '../../types/tournament'
 import * as tournamentsApi from '../../api/tournaments.api'
 import { formatDate } from '../../utils/date'
-import { formatCurrency } from '../../utils/format'
+import { formatCurrency, displayPhone } from '../../utils/format'
 import { cn } from '../../utils/cn'
 import {
   MATCH_TYPE_LABELS, STATUS_STEPS, STATUS_STYLE, AVATAR_COLORS, initial, countdownLabel,
@@ -203,7 +203,7 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
                   <ArrowLeft size={14} /> Torneios
                 </button>
                 <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="text-2xl sm:text-4xl font-extrabold italic tracking-tight break-words">{tournament.name}</h1>
+                  <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight break-words">{tournament.name}</h1>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-xs font-bold text-gray-800">
                     <span className={cn('w-2 h-2 rounded-full', st.dot)} />
                     {st.label}
@@ -462,7 +462,7 @@ export function TournamentDetail({ tournament, onRefresh }: TournamentDetailProp
                       <p className="text-[11px] text-fg-muted -mt-1">
                         {team.source === 'PUBLIC' && <span className="font-semibold text-link">Pelo link · </span>}
                         {team.contactName ? `${team.contactName}` : ''}
-                        {team.contactPhone ? ` · ${team.contactPhone}` : ''}
+                        {team.contactPhone ? ` · ${displayPhone(team.contactPhone)}` : ''}
                         {team.fee != null ? ` · ${formatCurrency(Number(team.fee))} a pagar` : ''}
                         {team.couponCode ? ` (cupom ${team.couponCode})` : ''}
                       </p>
@@ -757,7 +757,7 @@ function BracketPreview({ tournament, matchType, onRefresh }: BracketPreviewProp
       <div className="flex items-start gap-1 min-w-max">
         {rounds.map((round, rIdx) => (
           <div key={rIdx} className="flex flex-col shrink-0" style={{ paddingTop: SLOT_H * (Math.pow(2, rIdx) - 1) }}>
-            <div className="text-center text-xs font-bold italic text-fg-muted uppercase tracking-wider mb-2 px-2 whitespace-nowrap">
+            <div className="text-center text-xs font-semibold text-fg-muted uppercase tracking-wider mb-2 px-2 whitespace-nowrap">
               {round.name}
             </div>
             <div className="flex flex-col" style={{ gap: 2 * SLOT_H * (Math.pow(2, rIdx) - 1) }}>

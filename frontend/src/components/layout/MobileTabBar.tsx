@@ -26,7 +26,7 @@ export function MobileTabBar() {
           end={end}
           className={({ isActive }) =>
             cn(
-              'flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-[11px] font-semibold italic transition-colors',
+              'flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-[11px] font-semibold transition-colors',
               isActive ? 'text-white' : 'text-rail-muted',
             )
           }
@@ -41,7 +41,7 @@ export function MobileTabBar() {
       ))}
       <button
         onClick={toggleSidebar}
-        className="flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-[11px] font-semibold italic text-rail-muted"
+        className="flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-[11px] font-semibold text-rail-muted"
       >
         <Menu size={20} />
         <span>Mais</span>

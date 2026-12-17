@@ -14,7 +14,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import type { Court, AvailabilitySlot } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 import * as bookingsApi from '../../api/bookings.api'
-import { formatCurrency, formatPhone } from '../../utils/format'
+import { formatCurrency, formatPhone, formatPersonName } from '../../utils/format'
 import { toInputDate } from '../../utils/date'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 
@@ -240,7 +240,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
         />
 
         {selectedCourt && (
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-xs text-fg-muted">
             {selectedCourt.slotMinutes} min por slot · {formatCurrency(Number(selectedCourt.pricePerSlot))} / slot
           </p>
         )}
@@ -256,7 +256,7 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
         {date && courtId && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label className="text-sm font-medium text-fg">
                 Horários
                 {selectionCount > 0 && (
                   <span className="ml-2 text-xs font-normal text-orange-600">
@@ -352,9 +352,9 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
         )}
 
         <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">Dados do Cliente</p>
+          <p className="text-xs font-semibold text-fg-muted uppercase mb-3">Dados do Cliente</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input label="Nome" placeholder="Nome do cliente" error={errors.customerName?.message} {...register('customerName')} />
+            <Input label="Nome" placeholder="Nome do cliente" error={errors.customerName?.message} {...register('customerName', { onBlur: (e) => setValue('customerName', formatPersonName(e.target.value)) })} />
             <Input
               label="Telefone"
               placeholder="(11) 99999-9999"

@@ -1,5 +1,6 @@
 import { PrismaClient, Prisma } from '@prisma/client'
 import { getTenantId, getUnitId, getUser } from './tenant-context'
+import { PERSON_NAME_FIELDS, formatPersonNameFields } from '../lib/person-name'
 
 export const prisma = new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
@@ -166,6 +167,36 @@ prisma.$use(async (params, next) => {
       break
   }
 
+  return next(params)
+})
+
+// ─── Nomes de pessoa ───────────────────────────────────────────────────────
+// Toda gravação de nome de pessoa (cliente, reserva, comanda, mensalista, usuário...) sai com a primeira
+// letra de cada palavra maiúscula: "JOÃO DA SILVA" vira "João da Silva". Fica aqui, e não em cada
+// service, para valer em todos os caminhos (link público, painel, CRM, scripts). Campos em
+// shared/lib/person-name.ts.
+prisma.$use(async (params, next) => {
+  const model = params.model
+  if (model && PERSON_NAME_FIELDS[model] && params.args) {
+    const args = params.args
+    switch (params.action) {
+      case 'create':
+      case 'update':
+      case 'updateMany':
+        formatPersonNameFields(model, args.data)
+        break
+      case 'createMany':
+        if (Array.isArray(args.data)) args.data.forEach((d: Record<string, unknown>) => formatPersonNameFields(model, d))
+        else formatPersonNameFields(model, args.data)
+        break
+      case 'upsert':
+        formatPersonNameFields(model, args.create)
+        formatPersonNameFields(model, args.update)
+        break
+      default:
+        break
+    }
+  }
   return next(params)
 })
 

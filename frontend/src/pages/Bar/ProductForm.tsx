@@ -12,6 +12,7 @@ import type { BarCategory } from '../../api/bar.api'
 import * as barApi from '../../api/bar.api'
 import { errMsg } from '../../utils/apiError'
 import { ProductPhotoField, type PendingPhoto } from './ProductPhotoField'
+import { MoneyInput } from '../../components/ui/MoneyInput'
 
 const schema = z.object({
   name: z.string().min(1, 'Nome obrigatório'),
@@ -37,7 +38,7 @@ interface ProductFormProps {
 
 export function ProductForm({ open, onClose, onSuccess, product, categories = [] }: ProductFormProps) {
   const isEdit = !!product
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
   })
   const [pendingPhoto, setPendingPhoto] = useState<PendingPhoto | null>(null)
@@ -114,8 +115,19 @@ export function ProductForm({ open, onClose, onSuccess, product, categories = []
           </select>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input label="Custo (R$)" type="number" step="0.01" min="0" placeholder="0,00" error={errors.costPrice?.message} {...register('costPrice')} />
-          <Input label="Preço de venda (R$)" type="number" step="0.01" min="0" error={errors.price?.message} {...register('price')} />
+          <MoneyInput
+            label="Custo"
+            error={errors.costPrice?.message}
+            value={watch('costPrice')}
+            onValueChange={(v) => setValue('costPrice', v ?? 0, { shouldDirty: true })}
+          />
+          <MoneyInput
+            label="Preço de venda"
+            optional
+            error={errors.price?.message}
+            value={watch('price')}
+            onValueChange={(v) => setValue('price', (v ?? undefined) as unknown as number, { shouldDirty: true, shouldValidate: !!errors.price })}
+          />
         </div>
         <Input
           label="Quantidade em estoque (opcional)"

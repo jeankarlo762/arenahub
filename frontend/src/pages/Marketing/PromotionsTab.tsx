@@ -122,7 +122,7 @@ export function PromotionsTab() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-bold italic text-fg truncate">{p.name}</h3>
+                    <h3 className="font-semibold text-fg truncate">{p.name}</h3>
                     {activeToday.has(p.id) && p.active && (
                       <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-tone-green-bg text-tone-green-fg">
                         Vale hoje
