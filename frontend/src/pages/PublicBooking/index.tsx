@@ -35,11 +35,10 @@ function publicCourtPhotoUrl(photoId: string): string {
   return `${base}/api/public/court-photos/${photoId}`
 }
 
-// Logo da arena (mesma escolhida no editor da Landing Page, módulo à parte)
-// — bytes servidos pela mesma rota pública dos assets dela.
-function publicLogoUrl(logoId: string): string {
+// Logo da arena: o backend manda o caminho da logo da plataforma (ou, sem ela, a da Landing Page).
+function publicLogoUrl(path: string): string {
   const base = import.meta.env.VITE_API_URL ?? ''
-  return `${base}/api/public/landing-photos/${logoId}`
+  return `${base}${path}`
 }
 
 interface PublicCourt {
@@ -57,8 +56,10 @@ interface PublicCourt {
 
 interface TenantInfo {
   name: string
+  /** Cor primária da plataforma (ou, sem ela, a da Landing Page). */
   themeColor: string | null
-  logoId: string | null
+  /** Caminho da logo na API: a da plataforma ou, sem ela, a da Landing Page. */
+  logoUrl: string | null
   /** Contato preenchido na Landing Page (opcional) — mostrado no cabeçalho. */
   whatsapp?: string | null
   address?: string | null
@@ -67,7 +68,7 @@ interface TenantInfo {
 }
 
 // Vermelho da marca ArenaHub — usado enquanto a arena não escolheu uma cor
-// própria na Landing Page (módulo à parte, ver themeColor em TenantInfo).
+// própria (na Aparência da plataforma ou na Landing Page, ver themeColor em TenantInfo).
 const DEFAULT_ACCENT = '#B80000'
 
 interface AvailabilitySlot {
@@ -536,7 +537,7 @@ export default function PublicBookingPage() {
     setConfirmedTimes([]); setFailedTimes([]); setPaidAmount(null); setCheckout(null)
   }
 
-  // Cor da própria arena (mesma escolhida na Landing Page) em vez do vermelho
+  // Cor da própria arena (a primária da plataforma ou a da Landing Page) em vez do vermelho
   // fixo do ArenaHub — assim cada arena tem o link de agendamento na sua cor.
   // Vira uma CSS custom property no container, herdada por todo mundo aqui
   // dentro (inclusive os componentes mais abaixo neste arquivo) sem precisar
@@ -1149,10 +1150,10 @@ function ArenaHeader({ tenant }: { tenant: TenantInfo; courts: PublicCourt[] }) 
 
 function ArenaLogo({ tenant, size, shadow }: { tenant: TenantInfo; size: number; shadow?: boolean }) {
   const box: CSSProperties = { width: size, height: size, boxShadow: shadow ? '0 10px 28px rgba(0,0,0,0.35)' : undefined }
-  if (tenant.logoId) {
+  if (tenant.logoUrl) {
     return (
       <span className="shrink-0 rounded-[10px] bg-white overflow-hidden flex items-center justify-center" style={box}>
-        <img src={publicLogoUrl(tenant.logoId)} alt={tenant.name} className="w-full h-full object-cover" />
+        <img src={publicLogoUrl(tenant.logoUrl)} alt={tenant.name} className="w-full h-full object-contain" />
       </span>
     )
   }

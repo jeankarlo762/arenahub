@@ -524,7 +524,7 @@ export async function publicRoutes(app: FastifyInstance) {
     const { slug } = request.params as { slug: string }
     const tenant = await prisma.tenant.findUnique({
       where: { bookingSlug: slug },
-      select: { id: true, name: true, active: true },
+      select: { id: true, name: true, active: true, brandPrimary: true, logo: { select: { id: true } } },
     })
     if (!tenant || !tenant.active) return reply.status(404).send({ message: 'Página não encontrada' })
 
@@ -537,10 +537,9 @@ export async function publicRoutes(app: FastifyInstance) {
       orderBy: { name: 'asc' },
     })
 
-    // Mesma cor de destaque e logo escolhidos na Landing Page (módulo à
-    // parte) — reaproveitados aqui pra cada arena ter o link de agendamento
-    // com a própria identidade em vez do vermelho/ícone padrão do ArenaHub.
-    // Sem Landing Page configurada ainda, cai no padrão de sempre (null).
+    // Identidade da arena no link: vale a cor primária e a logo definidas na plataforma (Configurações →
+    // Estabelecimento → Aparência / logo). Sem elas, cai na cor e na logo da Landing Page e, sem nenhuma,
+    // no vermelho/ícone padrão do ArenaHub (null).
     const landingPage = await prisma.landingPage.findUnique({
       where: { tenantId: tenant.id },
       select: {
@@ -548,12 +547,17 @@ export async function publicRoutes(app: FastifyInstance) {
         assets: { where: { kind: 'LOGO' }, select: { id: true }, take: 1 },
       },
     })
+    const landingLogoId = landingPage?.assets[0]?.id
+    const logoUrl = tenant.logo
+      ? `/api/public/arena-logos/${tenant.logo.id}`
+      : landingLogoId ? `/api/public/landing-photos/${landingLogoId}` : null
 
     return reply.send({
       tenant: {
         name: tenant.name,
-        themeColor: landingPage?.themeColor ?? null,
-        logoId: landingPage?.assets[0]?.id ?? null,
+        themeColor: tenant.brandPrimary ?? landingPage?.themeColor ?? null,
+        // Caminho relativo à API (o front prefixa VITE_API_URL).
+        logoUrl,
         // Contato da Landing Page — o cabeçalho do agendamento mostra o
         // endereço e um botão de WhatsApp quando a arena preencheu.
         whatsapp: landingPage?.whatsapp ?? null,
