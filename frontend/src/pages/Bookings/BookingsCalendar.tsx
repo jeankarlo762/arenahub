@@ -137,6 +137,8 @@ interface Props {
   canTransfer?: boolean
   /** Visão já escolhida pelas abas da tela (Semana/Mês): abre nela e esconde o seletor interno. */
   initialView?: CalView
+  /** Clique numa área vazia de um dia (Semana/Dia): abre um novo agendamento nesse dia. */
+  onEmptyDayClick?: (date: string) => void
 }
 
 // Só agendamentos confirmados e avulsos podem trocar de quadra (as ocorrências
@@ -145,7 +147,7 @@ function isTransferable(b?: Booking): b is Booking {
   return !!b && b.status === 'CONFIRMED'
 }
 
-export function BookingsCalendar({ courts, onBookingClick, canTransfer = false, initialView }: Props) {
+export function BookingsCalendar({ courts, onBookingClick, canTransfer = false, initialView, onEmptyDayClick }: Props) {
   // No celular a grade semanal fica apertada: abre no dia. No desktop abre na semana.
   const [view, setView] = useState<CalView>(() =>
     initialView ? initialView :
@@ -478,7 +480,9 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false, 
               return (
                 <div
                   key={di}
-                  className={`flex-1 relative border-r border-gray-100 dark:border-gray-800 last:border-0 ${isToday ? 'bg-orange-50/30 dark:bg-orange-900/10' : ''}`}
+                  onClick={onEmptyDayClick ? () => onEmptyDayClick(toInputDate(day)) : undefined}
+                  title={onEmptyDayClick ? 'Clique para agendar neste dia' : undefined}
+                  className={`flex-1 relative border-r border-gray-100 dark:border-gray-800 last:border-0 ${onEmptyDayClick ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40' : ''} ${isToday ? 'bg-orange-50/30 dark:bg-orange-900/10' : ''}`}
                 >
                   {/* Hour dividers */}
                   {HOURS.map((hour) => (
@@ -522,7 +526,11 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false, 
                         key={item.key}
                         role={clickable ? 'button' : undefined}
                         tabIndex={clickable ? 0 : undefined}
-                        onClick={clickable ? () => onBookingClick(item.booking as Booking) : undefined}
+                        // Card nunca deixa o clique chegar na coluna do dia (que abriria um novo agendamento).
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (clickable) onBookingClick(item.booking as Booking)
+                        }}
                         onKeyDown={clickable ? (e) => {
                           if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                             e.preventDefault()
