@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+﻿import { useState, useEffect, useCallback, useMemo, type MouseEvent as ReactMouseEvent } from 'react'
 import { ChevronLeft, ChevronRight, ArrowRightLeft } from 'lucide-react'
 import { Spinner } from '../../components/ui/Spinner'
 import type { Booking } from '../../types/booking'
@@ -83,6 +83,17 @@ function timeToMinutes(t: string): number {
   return h * 60 + m
 }
 
+function minutesToTime(min: number): string {
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+}
+
+/** Meia hora (em minutos do dia) sob o ponteiro numa coluna da grade. */
+function slotAt(e: ReactMouseEvent<HTMLElement>): number {
+  const y = e.clientY - e.currentTarget.getBoundingClientRect().top
+  const half = Math.min(Math.max(Math.floor(y / (HOUR_HEIGHT / 2)), 0), HOURS.length * 2 - 1)
+  return START_HOUR * 60 + half * 30
+}
+
 type Timed = { startTime: string; endTime: string }
 
 function doOverlap(a: Timed, b: Timed): boolean {
@@ -137,8 +148,8 @@ interface Props {
   canTransfer?: boolean
   /** Visão já escolhida pelas abas da tela (Semana/Mês): abre nela e esconde o seletor interno. */
   initialView?: CalView
-  /** Clique numa área vazia de um dia (Semana/Dia): abre um novo agendamento nesse dia. */
-  onEmptyDayClick?: (date: string) => void
+  /** Clique numa área vazia de um dia (Semana/Dia): abre um novo agendamento nesse dia e horário (HH:mm, de 30 em 30 min). */
+  onEmptyDayClick?: (date: string, startTime: string) => void
 }
 
 // Só agendamentos confirmados e avulsos podem trocar de quadra (as ocorrências
@@ -159,6 +170,8 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false, 
   const [loading, setLoading] = useState(false)
   const [isDark, setIsDark] = useState(false)
   const [transferTarget, setTransferTarget] = useState<Booking | null>(null)
+  // Meia hora sob o mouse na grade (Semana/Dia), para mostrar onde o clique vai agendar.
+  const [hoverSlot, setHoverSlot] = useState<{ day: string; min: number } | null>(null)
   const rainForecast = useRainForecast()
 
   useEffect(() => {
@@ -474,16 +487,30 @@ export function BookingsCalendar({ courts, onBookingClick, canTransfer = false, 
 
             {/* Day columns */}
             {days.map((day, di) => {
-              const isToday = toInputDate(day) === todayStr
+              const dayStr = toInputDate(day)
+              const isToday = dayStr === todayStr
               const laid = layoutDay(itemsForDay(day))
 
               return (
                 <div
                   key={di}
-                  onClick={onEmptyDayClick ? () => onEmptyDayClick(toInputDate(day)) : undefined}
-                  title={onEmptyDayClick ? 'Clique para agendar neste dia' : undefined}
-                  className={`flex-1 relative border-r border-gray-100 dark:border-gray-800 last:border-0 ${onEmptyDayClick ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40' : ''} ${isToday ? 'bg-orange-50/30 dark:bg-orange-900/10' : ''}`}
+                  onClick={onEmptyDayClick ? (e) => onEmptyDayClick(dayStr, minutesToTime(slotAt(e))) : undefined}
+                  onMouseMove={onEmptyDayClick ? (e) => {
+                    const min = slotAt(e)
+                    if (hoverSlot?.day !== dayStr || hoverSlot.min !== min) setHoverSlot({ day: dayStr, min })
+                  } : undefined}
+                  onMouseLeave={onEmptyDayClick ? () => setHoverSlot(null) : undefined}
+                  className={`flex-1 relative border-r border-gray-100 dark:border-gray-800 last:border-0 ${onEmptyDayClick ? 'cursor-pointer' : ''} ${isToday ? 'bg-orange-50/30 dark:bg-orange-900/10' : ''}`}
                 >
+                  {/* Onde o clique vai agendar */}
+                  {onEmptyDayClick && hoverSlot?.day === dayStr && (
+                    <div
+                      className="absolute left-0.5 right-0.5 rounded-md bg-primary-soft border border-dashed border-primary-500/60 pointer-events-none flex items-start px-1.5 pt-0.5"
+                      style={{ top: (hoverSlot.min - START_HOUR * 60) / 60 * HOUR_HEIGHT, height: HOUR_HEIGHT / 2 }}
+                    >
+                      <span className="text-[10px] font-semibold text-primary-soft-fg">+ {minutesToTime(hoverSlot.min)}</span>
+                    </div>
+                  )}
                   {/* Hour dividers */}
                   {HOURS.map((hour) => (
                     <div
