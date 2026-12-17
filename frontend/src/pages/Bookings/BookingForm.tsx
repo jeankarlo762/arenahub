@@ -15,7 +15,7 @@ import type { Court, AvailabilitySlot } from '../../types/court'
 import * as courtsApi from '../../api/courts.api'
 import * as bookingsApi from '../../api/bookings.api'
 import { formatCurrency, formatPhone, formatPersonName } from '../../utils/format'
-import { toInputDate } from '../../utils/date'
+import { toInputDate, timeToMinutes } from '../../utils/date'
 import { groupSlotsByShift, effectivePriceOf } from '../../utils/shifts'
 
 const schema = z.object({
@@ -44,7 +44,11 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [selectedTimes, setSelectedTimes] = useState<string[]>([])
   const [slotsError, setSlotsError] = useState('')
+  // Horário clicado na agenda: fica guardado para ser marcado assim que os
+  // horários da quadra/data carregarem (inclusive se trocar de quadra), até o
+  // usuário mexer na seleção.
   const [pendingTimes, setPendingTimes] = useState<string[]>([])
+  const [pendingMiss, setPendingMiss] = useState('')
 
   const {
     register,
@@ -66,9 +70,14 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
       setSelectedTimes([])
       setSlotsError('')
       setPendingTimes([])
+      setPendingMiss('')
     } else if (preSelect) {
       reset({ courtId: preSelect.courtId, date: preSelect.date })
       setPendingTimes(preSelect.startTimes)
+      setPendingMiss('')
+      // Veio da agenda sem quadra (Semana/Dia mostram todas): escolhe a
+      // primeira quadra ativa com o horário clicado livre.
+      if (!preSelect.courtId) pickCourtFor(preSelect.date, preSelect.startTimes)
     } else {
       // Fresh booking — ensure no fields are pre-filled from a previous open
       reset({ courtId: '', date: '', customerName: '', customerPhone: '', customerEmail: '', notes: '' })
@@ -77,8 +86,27 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
       setSelectedTimes([])
       setSlotsError('')
       setPendingTimes([])
+      setPendingMiss('')
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, reset, preSelect])
+
+  async function pickCourtFor(day: string, times: string[]) {
+    const active = courts.filter((c) => c.active)
+    if (active.length === 0) return
+    if (times.length > 0) {
+      for (const c of active) {
+        try {
+          const av = await courtsApi.getCourtAvailability(c.id, day)
+          if (matchTimes(av.slots ?? [], times).length > 0) {
+            setValue('courtId', c.id, { shouldValidate: true })
+            return
+          }
+        } catch { /* tenta a próxima quadra */ }
+      }
+    }
+    setValue('courtId', active[0].id, { shouldValidate: true })
+  }
 
   useEffect(() => {
     const court = courts.find((c) => c.id === courtId) ?? null
@@ -97,9 +125,9 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
         const newSlots = av.slots ?? []
         setSlots(newSlots)
         if (pendingTimes.length > 0) {
-          const valid = pendingTimes.filter((t) => newSlots.some((s) => s.startTime === t && s.available))
-          if (valid.length > 0) setSelectedTimes(valid)
-          setPendingTimes([])
+          const valid = matchTimes(newSlots, pendingTimes)
+          setSelectedTimes(valid)
+          setPendingMiss(valid.length > 0 ? '' : `${pendingTimes.join(', ')} não está livre nesta quadra — escolha outro horário`)
         }
       })
       .catch(() => setSlots([]))
@@ -109,6 +137,8 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
 
   function toggleSlot(startTime: string) {
     setSlotsError('')
+    setPendingTimes([])
+    setPendingMiss('')
     const clicked = slots.find((s) => s.startTime === startTime)
     setSelectedTimes((prev) => {
       if (prev.includes(startTime)) return prev.filter((t) => t !== startTime)
@@ -280,7 +310,11 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
                 <Spinner size="sm" className="text-orange-500" />
                 <span className="text-sm text-gray-400 dark:text-gray-500">Carregando horários...</span>
               </div>
-            ) : availableSlots.length === 0 ? (
+            ) : null}
+            {!loadingSlots && pendingMiss && (
+              <p className="text-xs text-tone-amber-fg">{pendingMiss}</p>
+            )}
+            {loadingSlots ? null : availableSlots.length === 0 ? (
               <p className="text-sm text-gray-400 dark:text-gray-500 py-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-center">
                 Nenhum horário disponível nesta data
               </p>
@@ -378,4 +412,21 @@ export function BookingForm({ open, onClose, onSuccess, courts, preSelect }: Boo
       </div>
     </Modal>
   )
+}
+
+/**
+ * Converte os horários clicados na agenda nos horários livres da quadra: vale o
+ * início exato ou o horário livre que contém o ponto clicado (ex.: clique em
+ * 08:30 numa quadra de slots de 1h que começa às 08:00).
+ */
+function matchTimes(slots: AvailabilitySlot[], times: string[]): string[] {
+  const out: string[] = []
+  for (const t of times) {
+    const m = timeToMinutes(t)
+    const hit =
+      slots.find((s) => s.available && s.startTime === t) ??
+      slots.find((s) => s.available && timeToMinutes(s.startTime) <= m && m < timeToMinutes(s.endTime))
+    if (hit && !out.includes(hit.startTime)) out.push(hit.startTime)
+  }
+  return out
 }

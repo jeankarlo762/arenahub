@@ -428,8 +428,8 @@ export default function BookingsPage() {
             courts={courts.filter((c) => c.active)}
             date={dayDate}
             onBookingClick={openDetail}
-            // Abre com quadra e dia preenchidos; o horário é escolhido no formulário.
-            onFreeSlotClick={(courtId, date) => openNewBooking({ courtId, date, startTimes: [] })}
+            // Abre com quadra, dia e o horário clicado já marcado.
+            onFreeSlotClick={(courtId, date, startTime) => openNewBooking({ courtId, date, startTimes: [startTime] })}
             refreshKey={boardKey}
           />
         )}
@@ -670,7 +670,7 @@ export default function BookingsPage() {
             courts={courts.filter((c) => c.active)}
             onBookingClick={openDetail}
             canTransfer={isAdmin}
-            onEmptyDayClick={(date) => openNewBooking({ courtId: '', date, startTimes: [] })}
+            onEmptyDayClick={(date, startTime) => openNewBooking({ courtId: '', date, startTimes: [startTime] })}
           />
         )}
 
