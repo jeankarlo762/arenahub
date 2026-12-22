@@ -122,11 +122,11 @@ export default function ReportsPage() {
                     {barStats.topProducts.length === 0 ? (
                       <p className="text-sm text-fg-muted text-center py-6">Sem dados</p>
                     ) : (
-                      <ResponsiveContainer width="100%" height={180}>
-                        <BarChart data={barStats.topProducts} layout="vertical">
+                      <ResponsiveContainer width="100%" height={Math.max(180, barStats.topProducts.length * 34 + 40)}>
+                        <BarChart data={barStats.topProducts} layout="vertical" margin={{ left: 4, right: 12 }}>
                           <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgb(var(--border))" />
                           <XAxis type="number" tick={{ fontSize: 11 }} />
-                          <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={110} />
+                          <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={140} interval={0} />
                           <Tooltip formatter={(v) => [`${v} un.`, 'Qtd']} />
                           <Bar dataKey="quantity" fill="rgb(var(--c2))" radius={[0, 4, 4, 0]} />
                         </BarChart>
