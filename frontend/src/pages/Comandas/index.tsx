@@ -417,7 +417,7 @@ export default function ComandasPage() {
               </div>
 
               {/* ── Comanda selecionada ── */}
-              <section className="bg-surface border border-border rounded-2xl flex flex-col lg:max-h-[calc(100vh-190px)]">
+              <section className="bg-surface border border-border rounded-2xl flex flex-col lg:max-h-[calc(100vh-190px)] lg:overflow-y-auto">
                 {!ticket ? (
                   <div className="flex flex-col items-center justify-center text-center py-16 px-6 text-fg-muted">
                     <Receipt size={40} className="mb-3 opacity-40" />
@@ -425,7 +425,7 @@ export default function ComandasPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-border">
+                    <div className="shrink-0 flex items-start justify-between gap-3 px-4 py-3 border-b border-border">
                       <div className="min-w-0">
                         <h2 className="text-sm font-semibold tracking-tight text-fg">Comanda nº {ticket.number}</h2>
                         <p className="text-sm text-fg-muted truncate">{ticket.customerName}</p>
@@ -480,7 +480,7 @@ export default function ComandasPage() {
                       )}
                     </div>
 
-                    <div className="border-t border-border p-4 flex flex-col gap-3">
+                    <div className="shrink-0 border-t border-border p-4 flex flex-col gap-3">
                       <div className="flex flex-col gap-1 text-xs text-fg-muted">
                         <div className="flex justify-between">
                           <span>Itens</span>
